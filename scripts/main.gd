@@ -52,6 +52,7 @@ var _mark_mat: StandardMaterial3D
 var _engine: AudioStreamPlayer
 var _skid: AudioStreamPlayer
 var _auto := false
+var _art_frames := 0
 var _shot_dir := ""
 var _shot_level := "medium"
 var _t := 0.0
@@ -110,6 +111,8 @@ func _ready() -> void:
 	_ui()
 	_audio()
 	_show_title()
+	if not _auto:
+		menu.tap_screen()
 
 
 func _inputs() -> void:
@@ -449,6 +452,9 @@ func _physics_process(dt: float) -> void:
 
 
 func _process(delta: float) -> void:
+	# The race is drawn for a few frames under the title picture, so its shaders are ready, then rested.
+	_art_frames = _art_frames + 1 if menu.visible and menu.showing_art else 0
+	get_viewport().disable_3d = _art_frames > 20
 	if race == null:
 		return
 	if Input.is_action_just_pressed("pause") or touch.take_menu():

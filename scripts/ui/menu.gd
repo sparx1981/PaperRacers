@@ -24,6 +24,8 @@ var mat: Material
 var sfx: Sfx
 
 var _back := Callable()
+var showing_art := false    # the title picture covers the screen, so the race behind need not be drawn
+var _waiting := false       # for the first tap
 
 
 func _ready() -> void:
@@ -40,6 +42,10 @@ func back() -> bool:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if visible and _waiting and event.is_pressed() and (event is InputEventKey or event is InputEventJoypadButton):
+		get_viewport().set_input_as_handled()
+		_started()
+		return
 	if visible and event.is_action_pressed("ui_cancel") and back():
 		get_viewport().set_input_as_handled()
 
@@ -49,6 +55,8 @@ func _clear() -> void:
 		remove_child(c)
 		c.queue_free()
 	_back = Callable()
+	showing_art = false
+	_waiting = false
 	visible = true
 
 
@@ -124,19 +132,34 @@ func _pop_in(node: Control, delay: float) -> void:
 	t.tween_property(node, "rotation", 0.0, 0.5).set_delay(delay).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
+## The first screen: the picture and "Tap to start". A tap anywhere goes on to the main menu.
+func tap_screen() -> void:
+	_clear()
+	showing_art = true
+	_waiting = true
+	add_child(TitleArt.new(true))
+	var all := Button.new()
+	all.flat = true
+	all.focus_mode = Control.FOCUS_NONE
+	all.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for state in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+		all.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	all.pressed.connect(_started)
+	add_child(all)
+
+
+func _started() -> void:
+	if sfx:
+		sfx.play("click", -6.0)
+	title()
+
+
 func title() -> void:
 	_clear()
-	var v := _margin(48, 28)
-	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	var logo := PaperTheme.plate("PAPER RACERS", 66)
-	logo.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	v.add_child(logo)
-	var sub := PaperTheme.strip("A cut-and-fold racing game", 22)
-	sub.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	v.add_child(sub)
-	var gap := Control.new()
-	gap.custom_minimum_size.y = 10
-	v.add_child(gap)
+	showing_art = true
+	add_child(TitleArt.new(false))
+	var v := _margin(48, 24)
+	v.alignment = BoxContainer.ALIGNMENT_END    # below the painted title
 	var tray := PanelContainer.new()
 	tray.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	tray.add_theme_stylebox_override("panel", PaperBox.make(Color("#4a3b2c"), Color("#2c2018"), {"radius": 8.0, "shadow": 1.2, "light": 0.5, "margins": Vector4(8, 8, 8, 8)}))
@@ -153,7 +176,7 @@ func title() -> void:
 			mode = "trial"
 			car_select()], ["Settings", settings], ["Quit", func(): get_tree().quit()]]:
 		var b := _button(item[0], item[1], 360)
-		b.custom_minimum_size.y = 62
+		b.custom_minimum_size.y = 58
 		b.add_theme_stylebox_override("normal", plain)
 		for state in ["pressed", "hover", "hover_pressed", "focus"]:
 			b.add_theme_stylebox_override(state, ribbon)
@@ -164,9 +187,7 @@ func title() -> void:
 		tv.add_child(b)
 		if first == null:
 			first = b
-	_pop_in(logo, 0.0)
-	_pop_in(sub, 0.06)
-	_pop_in(tray, 0.12)
+	_pop_in(tray, 0.05)
 	first.grab_focus.call_deferred()
 
 
