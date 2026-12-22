@@ -117,6 +117,7 @@ func apply(weather_kind: String, at_night: bool, quality: String) -> void:
 	_world.env.background_color = sky[4]
 	for m: ShaderMaterial in _world.materials:
 		m.set_shader_parameter("leak", sky[5])
+	_share("w_lamps", _lamp_texture)
 	for m: ShaderMaterial in _world.wintry:
 		m.set_shader_parameter("winter", 0.92 if kind == "snow" else 0.0)
 	_world.env.fog_enabled = kind != "clear"
@@ -134,7 +135,7 @@ func apply(weather_kind: String, at_night: bool, quality: String) -> void:
 			_field.setup(_area, pixels)
 		elif _field.size.x != pixels:
 			_resize_field(pixels)
-		RenderingServer.global_shader_parameter_set("w_grooves", _field.get_texture())
+		_share("w_grooves", _field.get_texture())
 	RenderingServer.global_shader_parameter_set("w_groove", Vector4(detail, 1.6 / pixels, _area.size.x / pixels, 0))
 	_rain.visible = kind == "rain"
 	_snow.visible = kind == "snow"
@@ -147,6 +148,19 @@ func apply(weather_kind: String, at_night: bool, quality: String) -> void:
 		(mist.material_override as ShaderMaterial).set_shader_parameter("ink", Color(tint, 0.46 - 0.2 * i))
 	_lamp_node.visible = night
 	new_race()
+
+
+## Give a map to every material that reads it.
+func _share(param: String, texture: Texture2D) -> void:
+	for m: ShaderMaterial in _world.materials:
+		m.set_shader_parameter(param, texture)
+
+
+## Test builds: cut a short track beside `at`, so the snow map is really painted during start-up.
+func try_tracks(at: Vector2) -> void:
+	if _field != null and _field.get_child_count() > 0:
+		_field.cut(at, at + Vector2(0, 6), true)
+		_field.flush()
 
 
 func _resize_field(pixels: int) -> void:
@@ -462,7 +476,6 @@ func _build_maps() -> void:
 		at_s += _rng.randf_range(14.0, 34.0)
 	var image := Image.create_from_data(MAP_PIXELS, MAP_PIXELS, false, Image.FORMAT_RGBA8, data)
 	_lamp_texture = ImageTexture.create_from_image(image)
-	RenderingServer.global_shader_parameter_set("w_lamps", _lamp_texture)
 	_lamp_node = MeshInstance3D.new()
 	_lamp_node.mesh = posts.mesh()
 	_lamp_node.material_override = _world.mat

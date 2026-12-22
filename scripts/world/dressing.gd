@@ -82,6 +82,8 @@ func _water() -> void:
 					_poly(water if band[3] else shore, poly, band[1], band[2])
 	var wm := ShaderMaterial.new()
 	wm.shader = preload("res://shaders/water.gdshader")
+	if _root is World:
+		(_root as World).materials.append(wm)   # the weather hands it the lamp map
 	_add(shore, _paper, false)
 	_add(water, _paper if Boot.off.has("water") else wm, false)
 

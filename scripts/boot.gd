@@ -5,8 +5,9 @@ extends Node
 ## feature, and once it starts, a box on screen says what was off and where it stopped before.
 
 const FILE := "user://boot.cfg"
-const VERSION := "0.8.1 test"
-const ORDER := ["weather", "surfaces", "water", "smoothing", "shadows", "scenery"]
+const VERSION := "0.8.2 test"
+const DEFINES := {"reflections": "NO_REFLECTIONS", "snow tracks": "NO_TRACKS", "headlights": "NO_HEADLIGHTS"}
+const ORDER := ["reflections", "snow tracks", "headlights", "weather", "surfaces", "water", "smoothing", "shadows", "scenery"]
 const STUB := """
 const float w_night = 0.0;
 const float w_wet = 0.0;
@@ -35,15 +36,26 @@ var _kept: Array = []   # changed shaders, held so the game gets these copies
 static func step(name: String) -> void:
 	if _node == null:
 		return
+	await _node._frames(12)   # the part before is drawn first, so a crash is still put down to it
 	_node._note(name, true)
-	for i in 12:   # let it be drawn, so a crash is pinned on the right part
-		await _node.get_tree().process_frame
+	await _node._frames(2)
+
+
+static func active() -> bool:
+	return _node != null
+
+
+func _frames(count: int) -> void:
+	for i in count:
+		await get_tree().process_frame
 
 
 func _ready() -> void:
 	_node = self
 	var cfg := ConfigFile.new()
 	cfg.load(FILE)
+	if cfg.get_value("boot", "version", "") != VERSION:
+		cfg.clear()   # a new build starts again with everything switched on
 	off = cfg.get_value("boot", "off", [])
 	_history = cfg.get_value("boot", "history", [])
 	if cfg.get_value("boot", "running", false):
@@ -56,10 +68,18 @@ func _ready() -> void:
 	_build_screen()
 	await Boot.step("opening")
 	await Boot.step("loading the game")
-	if off.has("weather"):
+	const INCLUDE := '#include "res://shaders/weather.gdshaderinc"'
+	var instead := STUB
+	if not off.has("weather"):
+		instead = ""
+		for k: String in DEFINES:
+			if off.has(k):
+				instead += "#define %s\n" % DEFINES[k]
+		instead += INCLUDE
+	if instead != INCLUDE:
 		for p: String in ["res://shaders/paper.gdshader", "res://shaders/surface.gdshader", "res://shaders/water.gdshader"]:
 			var s: Shader = load(p)
-			s.code = s.code.replace('#include "res://shaders/weather.gdshaderinc"', STUB)
+			s.code = s.code.replace(INCLUDE, instead)
 			_kept.append(s)
 	if off.has("smoothing"):
 		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
@@ -80,6 +100,7 @@ static func started() -> void:
 func _note(stage: String, running: bool) -> void:
 	_stage = stage
 	var cfg := ConfigFile.new()
+	cfg.set_value("boot", "version", VERSION)
 	cfg.set_value("boot", "off", off)
 	cfg.set_value("boot", "history", _history)
 	cfg.set_value("boot", "stage", stage)

@@ -118,7 +118,23 @@ func _ready() -> void:
 	_show_title()
 	set_process(true)
 	set_physics_process(true)
+	await _warm_up()
 	Boot.started()
+
+
+## Test builds only: draw each kind of weather once during start-up, so a fault in one shows at once.
+func _warm_up() -> void:
+	if not Boot.active() or Boot.off.has("weather"):
+		return
+	menu.visible = false
+	for w: Array in [["rain", true], ["snow", true], ["fog", false]]:
+		await Boot.step("%s%s" % [w[0], " at night" if w[1] else ""])
+		_set_weather(w[0], w[1])
+		if w[0] == "snow":
+			_weather.try_tracks(car.pos)
+	await Boot.step("back to a clear day")
+	_set_weather("clear", false)
+	menu.visible = true
 
 
 func _inputs() -> void:
