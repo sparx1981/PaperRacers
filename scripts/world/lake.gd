@@ -9,12 +9,14 @@ const POOLS := [[38.0, 41.0, 27.0, 25.0], [184.0, 40.0, 20.0, 36.0], [86.0, 170.
 const SHORE := 3.4          # metres of dry ground kept between the road's edge and a lake
 
 var _track: Track
+var _any := true            # the mountain has no open water
 var _noise := FastNoiseLite.new()
 var _rivers: Array = []     # [x0, x1, z]
 
 
 func _init(track: Track) -> void:
 	_track = track
+	_any = track.def.theme == "lake"
 	_noise.seed = 31
 	_noise.frequency = 0.075
 	for j: Dictionary in track.jumps:
@@ -25,6 +27,8 @@ func _init(track: Track) -> void:
 
 
 func field(p: Vector2) -> float:
+	if not _any:
+		return -9.0
 	var wob := _noise.get_noise_2d(p.x, p.y)
 	var best := -9.0
 	for l: Array in POOLS:

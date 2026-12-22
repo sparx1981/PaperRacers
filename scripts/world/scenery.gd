@@ -20,6 +20,12 @@ const BIOMES := [
 	{"tall": ["pine1", "birch2"], "low": ["rock0", "rock1", "rock2", "heather", "tuft0"], "open": 0.2},
 	{"tall": ["tree4", "tree1", "tree0", "birch1"], "low": ["bush4", "bush1", "flowers", "fern0"], "open": -0.25},
 ]
+## The same for the mountain: snow-laden firs over drifts and boulders.
+const SNOWY := [
+	{"tall": ["fir0", "fir1", "fir2"], "low": ["drift0", "crag0", "bush3", "drift1"], "open": -0.4},
+	{"tall": ["fir1", "fir2"], "low": ["drift0", "drift1", "crag1", "drift2"], "open": -0.15},
+	{"tall": ["fir0", "fir2", "birch3"], "low": ["crag2", "crag0", "drift1", "crag1"], "open": 0.1},
+]
 var quality := ""
 var total := 0
 
@@ -29,6 +35,7 @@ const CHUNK := 40.0
 ## ground shows, so the pop is seen.
 const UP := Rect2(0.03, 0.10, 0.94, 0.76)
 const KEEP := Rect2(-0.10, -0.08, 1.20, 1.0)
+const LEAN := 0.67          # how far along the ground a metre of height looks from the tilted camera
 const LOOK_EVERY := 1.0 / 40.0
 
 var bouncy := false   # the "big bouncy" setting: taller overshoot, slower spring, rolls out from the road
@@ -41,16 +48,23 @@ var _since := LOOK_EVERY
 var _keep_clear: Array = []  # [centre, radius] around the landmarks
 var _shade := {}             # Vector2i -> [transform] of the soft shadows in that square
 var _shadows := {}           # Vector2i -> their MultiMesh
+var _track: Track
+var _level := 0.0            # height of the ground in view
 
 
 func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 	quality = quality_id
+	_track = track
+	var biomes: Array = SNOWY if track.terrain else BIOMES
 	var spacing: float = SPACING[quality]
 	PaperKit.lean = true
 	var lib := _library()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2026
-	_set_pieces(track, mat, lake, _palette(3), rng)
+	if track.terrain:
+		_village(track, mat, _palette(3), rng)
+	else:
+		_set_pieces(track, mat, lake, _palette(3), rng)
 	PaperKit.lean = false
 	var noise := FastNoiseLite.new()
 	noise.seed = 9
@@ -73,10 +87,12 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 			var wet := lake.field(p)
 			if wet > -0.2 or _keep_clear.any(func(c): return p.distance_to(c[0]) < c[1]):
 				continue
+			if track.terrain and (track.terrain.normal(p).y < 0.66 or _in_gorge(p)):
+				continue
 			# Each square of ground has its own character, so the lap passes through different places.
 			var chunk := Vector2i((p / CHUNK).floor())
 			var centre := (Vector2(chunk) + Vector2(0.5, 0.5)) * CHUNK
-			var biome: Dictionary = BIOMES[int(clampf((region.get_noise_2d(centre.x, centre.y) + 0.55) / 1.1, 0.0, 0.999) * BIOMES.size())]
+			var biome: Dictionary = biomes[int(clampf((region.get_noise_2d(centre.x, centre.y) + 0.55) / 1.1, 0.0, 0.999) * biomes.size())]
 			var name := ""
 			var big := false
 			if wet > -1.8:   # the water's edge: reeds and boulders
@@ -94,7 +110,10 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 				if big and road < Track.WIDTH * 0.5 + 4.6:
 					big = false
 					name = biome.low[rng.randi() % biome.low.size()]
-				if road < Track.WIDTH * 0.5 + 1.8:
+				if big and track.terrain and _hides(p, road):
+					big = false
+					name = biome.low[rng.randi() % biome.low.size()]
+				if road < Track.WIDTH * 0.5 + (2.6 if track.terrain else 1.8):
 					continue
 			var size := rng.randf_range(0.75, 1.2)
 			if big and road < Track.WIDTH * 0.5 + 8.0:
@@ -102,7 +121,7 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 			var key := [chunk, name]
 			if not batches.has(key):
 				batches[key] = []
-			var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(p.x, -0.04, p.y))
+			var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(p.x, _floor(p, 0.4), p.y))
 			var shadow := -1
 			if name not in ["flowers", "heather", "reedgrass", "tuft0", "tuft1"]:
 				shadow = _blob(chunk, p, (2.0 if big else 0.8) * size)
@@ -119,14 +138,14 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 		node.material_override = mat
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var corner: Vector2 = Vector2(key[0]) * CHUNK
-		node.custom_aabb = AABB(Vector3(corner.x - 5.0, -1.0, corner.y - 5.0), Vector3(CHUNK + 10.0, 14.0, CHUNK + 10.0))
+		node.custom_aabb = AABB(Vector3(corner.x - 5.0, -1.0, corner.y - 5.0), Vector3(CHUNK + 10.0, 70.0 if track.terrain else 14.0, CHUNK + 10.0))
 		add_child(node)
 		batches[key] = [mm, list]
 	# Soft printed shadows under the plants: far cheaper than casting real ones. Each grows with its plant.
 	var dark := StandardMaterial3D.new()
 	dark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	dark.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	dark.albedo_color = Color(0.2, 0.12, 0.04, 0.28)
+	dark.albedo_color = Color(0.2, 0.12, 0.04, 0.28) if track.terrain == null else Color(0.16, 0.24, 0.5, 0.17)
 	dark.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var disc := PaperKit.Builder.new(8)
 	for k in 7:
@@ -144,7 +163,7 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 		node.material_override = dark
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var corner: Vector2 = Vector2(chunk) * CHUNK
-		node.custom_aabb = AABB(Vector3(corner.x - 6.0, -1.0, corner.y - 6.0), Vector3(CHUNK + 12.0, 2.0, CHUNK + 12.0))
+		node.custom_aabb = AABB(Vector3(corner.x - 6.0, -1.0, corner.y - 6.0), Vector3(CHUNK + 12.0, 60.0 if track.terrain else 2.0, CHUNK + 12.0))
 		add_child(node)
 		_shadows[chunk] = mm
 		for i in mm.instance_count:
@@ -154,7 +173,7 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 		var list: Array = batches[key][1]
 		for i in list.size():
 			var xf: Transform3D = list[i][0]
-			var piece := {"batch": mm, "index": i, "xf": xf, "up": false, "pos": Vector2(xf.origin.x, xf.origin.z), "size": 0.4}
+			var piece := {"batch": mm, "index": i, "xf": xf, "up": false, "pos": Vector2(xf.origin.x, xf.origin.z), "y": maxf(xf.origin.y, 0.0), "size": 0.4}
 			if list[i][1] >= 0:
 				piece["shadow"] = [_shadows[key[0]], list[i][1], _shade[key[0]][list[i][1]]]
 			_add_piece(piece)
@@ -165,7 +184,13 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 func _blob(chunk: Vector2i, p: Vector2, r: float) -> int:
 	if not _shade.has(chunk):
 		_shade[chunk] = []
-	_shade[chunk].append(Transform3D(Basis().scaled(Vector3(r, 1.0, r)), Vector3(p.x + r * 0.55, 0.0, p.y + r * 0.75)))
+	var at := Vector2(p.x + r * 0.55, p.y + r * 0.75)
+	if _track.terrain:   # laid on the slope
+		var n := _track.terrain.normal(at)
+		var side := n.cross(Vector3.BACK).normalized()
+		_shade[chunk].append(Transform3D(Basis(side * r, n, side.cross(n) * r), Vector3(at.x, _track.ground(at) + 0.12, at.y)))
+	else:
+		_shade[chunk].append(Transform3D(Basis().scaled(Vector3(r, 1.0, r)), Vector3(at.x, 0.0, at.y)))
 	return _shade[chunk].size() - 1
 
 
@@ -179,9 +204,44 @@ func _library() -> Dictionary:
 	var green := _palette(3)
 	for spec: Array in [["pine0", "pine", 3, 91], ["pine1", "pine", 3, 97], ["rock0", "rock", 3, 92], ["rock1", "rock", 3, 93], ["rock2", "rock", 3, 95],
 			["bulrush", "bulrush", 3, 61], ["reedgrass", "tuft", 1, 62], ["tuft0", "tuft", 3, 63], ["tuft1", "tuft", 1, 64], ["fern0", "fern", 3, 65], ["fern1", "fern", 4, 66],
-			["heather", "heather", 2, 67], ["flowers", "flowers", 4, 73], ["logs", "logs", 3, 71], ["moss", "moss", 3, 72], ["bale", "bale", 1, 74]]:
+			["heather", "heather", 2, 67], ["flowers", "flowers", 4, 73], ["logs", "logs", 3, 71], ["moss", "moss", 3, 72], ["bale", "bale", 1, 74],
+			["fir0", "pine_snow", 3, 191], ["fir1", "pine_snow", 3, 197], ["fir2", "pine_snow", 3, 203]]:
 		lib[spec[0]] = Pieces.make(spec[1], _palette(spec[2]), spec[3])["mesh"]
+		if spec[1] == "pine_snow":   # a third of the triangles, and no difference to be seen from up here
+			lib[spec[0]] = Pieces.area_lod(lib[spec[0]], 0.005)
+	for k in 3:
+		lib["drift%d" % k] = _lump(500 + k, [1.5, 2.1, 1.1][k], [0.7, 0.8, 0.95][k], false)
+		lib["crag%d" % k] = _lump(510 + k, [1.0, 1.5, 0.75][k], [1.5, 1.9, 1.0][k], true)
 	return lib
+
+
+## A folded-paper lump: a snowdrift, or a boulder with snow lying on it.
+func _lump(seed_v: int, r: float, h: float, stone: bool) -> Mesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v
+	var b := PaperKit.Builder.new(seed_v)
+	var sides := 7
+	var rings: Array = []
+	for level: Array in [[1.0, 0.0], [0.82 if stone else 0.66, 0.55 if stone else 0.62], [0.3, 1.0]]:
+		var ring: Array = []
+		for k in sides:
+			var a := TAU * (k + rng.randf_range(-0.25, 0.25)) / sides
+			var out: float = r * level[0] * rng.randf_range(0.8, 1.15)
+			ring.append(Vector3(cos(a) * out, h * level[1] * rng.randf_range(0.85, 1.1) - 0.1, sin(a) * out * 0.8))
+		rings.append(ring)
+	var snow := [Color("#eef3fb"), Color("#d6e1f0"), Color("#e4ecf7")]
+	var rock := [Color("#6d6f7a"), Color("#85868f"), Color("#5a5e6b")]
+	var tip := Vector3(0, h * 1.04, 0)
+	for k in sides:
+		var n := (k + 1) % sides
+		for f: Array in [[rings[0][k], rings[0][n], rings[1][n]], [rings[0][k], rings[1][n], rings[1][k]], [rings[1][k], rings[1][n], rings[2][n]], [rings[1][k], rings[2][n], rings[2][k]], [rings[2][k], rings[2][n], tip]]:
+			var nm: Vector3 = (f[1] - f[0]).cross(f[2] - f[0]).normalized()
+			if nm.y < 0.0:
+				nm = -nm
+			var low: bool = f[0] == rings[0][k]
+			var c := PaperKit.lin(rock[rng.randi() % 3] if stone and low else snow[rng.randi() % 3])
+			b.tri3(f[0], f[1], f[2], nm, c, c, c)
+	return b.mesh()
 
 
 func _add_piece(piece: Dictionary) -> void:
@@ -211,12 +271,12 @@ func _place(v: Dictionary, mat: Material, p: Vector2, yaw: float, size: float, f
 	var node := MeshInstance3D.new()
 	node.mesh = v.mesh
 	node.material_override = mat
-	node.position = Vector3(p.x, -0.04, p.y)
+	node.position = Vector3(p.x, _floor(p, flap * 3.0), p.y)
 	node.rotation.y = yaw
 	node.scale = Vector3.ONE * size
 	node.visible = false
 	add_child(node)
-	_add_piece({"node": node, "up": false, "pos": p, "size": flap})
+	_add_piece({"node": node, "up": false, "pos": p, "y": maxf(node.position.y, 0.0), "size": flap})
 
 
 ## Hand-placed landmarks: cabins by the water, tents and a crowd by the start, flags on the jump.
@@ -235,7 +295,7 @@ func _set_pieces(track: Track, mat: Material, lake: Lake, pal: Dictionary, rng: 
 		node.rotation.y = m[2]
 		node.visible = false
 		add_child(node)
-		_add_piece({"node": node, "up": false, "pos": at, "size": 0.6})
+		_add_piece({"node": node, "up": false, "pos": at, "y": 0.0, "size": 0.6})
 		_keep_clear.append([at, float(m[3]) * 0.6])
 	var spots := [["logs", Vector2(26, 62), 0.4], ["net_shed", Vector2(66, 62), -2.2], ["wood_store", Vector2(-20, 158), 0.5],
 		["barn", Vector2(176, 100), -1.2], ["house", Vector2(170, 122), 2.0], ["house", Vector2(188, 112), 0.6], ["bale", Vector2(172, 112), 0.2], ["bale", Vector2(176, 116), 1.4], ["gate_fence", Vector2(166, 92), 0.0],
@@ -251,6 +311,63 @@ func _set_pieces(track: Track, mat: Material, lake: Lake, pal: Dictionary, rng: 
 	for spot: Array in spots:
 		var p: Vector2 = spot[1]
 		if track.clearance(p) < Track.WIDTH * 0.5 + 1.4 or lake.field(p) > -0.5:
+			continue
+		_place(_variant(spot[0], pal, rng.randi() % 1000), mat, p, spot[2], 1.0, 0.5)
+
+
+## Where a piece this wide stands: the lowest ground under it, so no edge hangs over a slope.
+func _floor(p: Vector2, r: float) -> float:
+	if _track.terrain == null:
+		return -0.04
+	var low := _track.ground(p)
+	for k in 4:
+		low = minf(low, _track.ground(p + Vector2(r, 0).rotated(k * PI * 0.5)))
+	return low - 0.04
+
+
+func _in_gorge(p: Vector2) -> bool:
+	return _track.jumps.any(func(j): return j.get("gorge", false) and absf(p.x - _track.pos_at(j.lip + j.gap * 0.5).x) < j.gap * 0.5 + 1.5 and p.y > j.at[1] - 24.0)
+
+
+## Would a tall tree here stand between the camera and a car on the road beside it?
+func _hides(p: Vector2, road: float) -> bool:
+	var i := _track.nearest(p)
+	return i >= 0 and _track.ground(p) - _track.elev[i] + 6.5 > (road - 2.0) * 1.35
+
+
+## The ski village by the start: chalets, stalls, flags and a crowd. More firs and signs up the mountain.
+func _village(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGenerator) -> void:
+	for k in track.def.cabins.size():
+		var at := Vector2(track.def.cabins[k][0], track.def.cabins[k][1])
+		if k % 2 == 0:
+			var node := Models.make("cabin", 8.5, 0.2)
+			node.position = Vector3(at.x, _floor(at, 3.0), at.y)
+			node.rotation.y = 0.25 * sin(k * 2.3) + (PI if at.y > 0.0 else 0.0)
+			node.visible = false
+			add_child(node)
+			_add_piece({"node": node, "up": false, "pos": at, "y": node.position.y, "size": 0.6})
+		else:
+			_place(_variant("cabin", pal, 300 + k), mat, at, 0.3 * sin(k * 1.7) + (PI if at.y > 0.0 else 0.0), 1.75, 0.6)
+		_keep_clear.append([at, 6.0])
+	# The lift's line is cut through the trees.
+	for k in 40:
+		_keep_clear.append([Mountain.LIFT_FROM.lerp(Mountain.LIFT_TO, k / 39.0), 3.4])
+	var spots := [["tent", Vector2(39, -12.5), 0.2], ["tent", Vector2(106, -12.5), -0.2], ["crates", Vector2(74, -11.5), 0.6], ["crates", Vector2(36, 11), 1.6],
+		["board", Vector2(88, -10.5), 0.0], ["board", Vector2(128, -10.5), 0.0], ["board", Vector2(-20, 118.5), PI], ["warn", Vector2(-30, 141.5), PI], ["warn", Vector2(-24, 162), 0.0]]
+	for k in 12:
+		spots.append(["spectators", Vector2(14 + k * 3.3, -9.4 if k % 5 != 4 else -11.0), PI])
+	for k in 5:
+		spots.append(["spectators", Vector2(20 + k * 3.6, 9.6), 0.0])
+	for k in 9:
+		spots.append(["flag", Vector2(12 + k * 12.0, -8.9), 0.0])
+	for jump: Dictionary in track.jumps:
+		for k in 4:
+			var i := track.index_at(jump.lip - 13.0 + k * (jump.gap + 26.0) / 3.0)
+			for side: float in [-1.0, 1.0]:
+				spots.append(["flag", track.pts[i] + track.nrm[i] * side * 9.2, 0.0 if side > 0.0 else PI])
+	for spot: Array in spots:
+		var p: Vector2 = spot[1]
+		if track.clearance(p) < Track.WIDTH * 0.5 + 1.4 or _in_gorge(p):
 			continue
 		_place(_variant(spot[0], pal, rng.randi() % 1000), mat, p, spot[2], 1.0, 0.5)
 
@@ -278,24 +395,31 @@ func update(cam: Camera3D, delta: float) -> void:
 
 
 func _look(cam: Camera3D) -> void:
+	_level = (cam as RaceCamera).ground if cam is RaceCamera else 0.0
+	var loose := 16.0 if _track.terrain else 0.0   # heights shift where a piece is seen
 	var up := _ground_shape(cam, UP)
 	var keep := _ground_shape(cam, KEEP)
 	for k in range(_up.size() - 1, -1, -1):
-		if _inside(keep, _up[k].pos) < 0.0:
+		if _inside(keep, _seen(_up[k], keep)) < 0.0:
 			_fold(_up[k], false, 0.0)
 			_up.remove_at(k)
-	var lo := Vector2i((up.lo / CHUNK).floor())
-	var hi := Vector2i((up.hi / CHUNK).floor())
+	var lo := Vector2i(((up.lo - Vector2.ONE * loose) / CHUNK).floor())
+	var hi := Vector2i(((up.hi + Vector2.ONE * loose) / CHUNK).floor())
 	for cx in range(lo.x, hi.x + 1):
 		for cz in range(lo.y, hi.y + 1):
 			for piece: Dictionary in _cells.get(Vector2i(cx, cz), []):
 				if piece.up:
 					continue
-				var across := _inside(up, piece.pos)
+				var across := _inside(up, _seen(piece, up))
 				if across >= 0.0:
 					# Bouncy rolls out from the middle of the view; otherwise all but together.
 					_fold(piece, true, across * 0.22 + randf() * 0.04 if bouncy else randf() * 0.1)
 					_up.append(piece)
+
+
+## Where on the flat a piece seems to stand: one uphill of the road looks further off than it is.
+func _seen(piece: Dictionary, shape: Dictionary) -> Vector2:
+	return piece.pos + shape.ahead * (piece.y - _level) * LEAN if _track.terrain else piece.pos
 
 
 ## The stretch of ground seen in a part of the screen: a trapezium, described along the camera's heading.
@@ -305,7 +429,7 @@ func _ground_shape(cam: Camera3D, part: Rect2) -> Dictionary:
 	for corner: Vector2 in [Vector2(part.position.x, part.end.y), part.end, part.position, Vector2(part.end.x, part.position.y)]:
 		var from := cam.project_ray_origin(corner * screen)
 		var dir := cam.project_ray_normal(corner * screen)
-		var hit := from + dir * (from.y / maxf(-dir.y, 0.05))
+		var hit := from + dir * ((from.y - _level) / maxf(-dir.y, 0.05))
 		at.append(Vector2(hit.x, hit.z))
 	var near: Vector2 = (at[0] + at[1]) * 0.5
 	var far: Vector2 = (at[2] + at[3]) * 0.5

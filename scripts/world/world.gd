@@ -15,6 +15,9 @@ var _gravel: ShaderMaterial
 var _grass: ShaderMaterial
 var card_ground: ShaderMaterial   # the torn patches of coloured ground
 var armco := Armco.new()
+var snowfield: ShaderMaterial     # hills and rock under snow
+var wood: ShaderMaterial          # card that never gets snowed on
+var mountain: Mountain            # only on a circuit with hills
 
 
 ## One of the textured surfaces: which relief and grain, how strong, and tarmac wear or grass patches.
@@ -42,8 +45,16 @@ func build(trk: Track, paper: ShaderMaterial) -> void:
 	_grass = _surface("relief_dirt", "surf_ground", Vector4(1, 0, 0, 0), {"grain": 0.7, "relief_k": 0.5, "relief_scale": 0.21, "patchy": 0.8})
 	card_ground = _surface("relief_dirt", "surf_ground", Vector4(1, 0, 0, 0), {"grain": 0.35, "relief_k": 0.3, "relief_scale": 0.21})
 	_light()
-	_ground()
-	Dressing.new().build(self, track, mat, Lake.new(track))
+	if track.terrain:
+		snowfield = _surface("relief_dirt", "surf_ground", Vector4(1, 0, 0, 0), {"grain": 0.7, "relief_k": 0.7, "relief_scale": 0.21, "snow_tint": Color(0.70, 0.76, 0.88)})
+		wood = mat.duplicate()
+		materials.append(wood)
+		mountain = Mountain.new()
+		add_child(mountain)
+		mountain.build(self, track)
+	else:
+		_ground()
+		Dressing.new().build(self, track, mat, Lake.new(track))
 	_road()
 	_start_line()
 
@@ -158,9 +169,16 @@ func _road() -> void:
 			var bank: float = track.slope[si][i]
 			var o0 := _v(i, side * (e0 + 0.45), h0)
 			var o1 := _v(j, side * (e1 + 0.45), h1)
-			if type == Track.RAIL:
+			if track.terrain and type != Track.RAIL:   # down to the hillside, however far below it is
+				var g0 := track.ground(Vector2(o0.x, o0.z))
+				var g1 := track.ground(Vector2(o1.x, o1.z))
+				wall.quad(Vector3(o0.x, minf(g0 - 1.0, h0 - 0.8), o0.z), Vector3(o1.x, minf(g1 - 1.0, h1 - 0.8), o1.z), o1, o0, -inward, PaperKit.lin(Color("#6d6f7a") if int(mid / 3.0) % 2 == 0 else Color("#7d7c84")))
+			elif type == Track.RAIL:
 				wall.quad(o0 - Vector3(0, 0.55, 0), o1 - Vector3(0, 0.55, 0), o1, o0, -inward, PaperKit.lin(Color("#6f4a2c")))
-				if i % 12 == 0 and h0 > 0.4:
+				if track.terrain:
+					if i % 16 == 0:
+						_trestle(wall, i, side, o0)
+				elif i % 12 == 0 and h0 > 0.4:
 					wall.box(Vector3(o0.x, h0 * 0.5 - 0.3, o0.z), Vector3(0.45, h0, 0.45), Transform3D(), Color("#5a3b28"))
 			elif h0 > 0.08:
 				if bank > 0.3:
@@ -175,9 +193,9 @@ func _road() -> void:
 			var i := track.index_at(s)
 			var dir := Vector3(track.tang[i].x, 0, track.tang[i].y) * (1.0 if s <= jump.lip else -1.0)
 			var top := track.height(s)
-			var base := -0.05 if jump.water else top - 0.9
-			wall.quad(_v(i, -half, base), _v(i, half, base), _v(i, half, top + 0.03), _v(i, -half, top + 0.03), dir, PaperKit.lin(Color("#3b3734")))
-			if not jump.water:   # piers holding up the flyover
+			var base := -0.05 if jump.water else (float(jump.floor) - 0.3 if jump.get("gorge", false) else top - 0.9)
+			wall.quad(_v(i, -half, base), _v(i, half, base), _v(i, half, top + 0.03), _v(i, -half, top + 0.03), dir, PaperKit.lin(Color("#3b3734") if not track.terrain else Color("#5b5f6e")))
+			if not jump.water and not jump.get("gorge", false):   # piers holding up the flyover
 				for side: float in [-1.0, 1.0]:
 					var p := _v(i, side * (half - 0.8), top * 0.5 - 0.3)
 					wall.box(p, Vector3(1.2, top - 0.6, 1.2), Transform3D(), Color("#8d8a86"))
@@ -230,12 +248,52 @@ func _barrier(b: PaperKit.Builder, type: int, i: int, a: Vector3, c: Vector3, in
 			if not bales.any(func(q): return at.distance_squared_to(q.origin) < 6.5):
 				var along := (c - a).normalized()
 				bales.append(Transform3D(Basis(Vector3.UP, atan2(along.x, along.z)), at))
+		Track.BANK:   # snow thrown up by the plough, in lumps two metres long
+			var lump := func(at_s: float, k: float) -> float: return 0.5 + 0.5 * sin(at_s * 1.9 + k) * cos(at_s * 0.83 + k * 2.0)
+			var prev: Array = []
+			for q: Array in [[a, mid - 0.25], [c, mid + 0.25]]:
+				var h: float = 0.75 + 0.5 * lump.call(q[1], 0.0)
+				var w: float = 0.55 + 0.35 * lump.call(q[1], 2.0)
+				var row := [q[0] + inward * 0.25 * lump.call(q[1], 4.0), q[0] - inward * w * 0.6 + up * h * 0.8, q[0] - inward * (w + 0.55) + up * h, q[0] - inward * (w + 2.3) - up * 0.9]
+				if not prev.is_empty():
+					for k in 3:
+						var n: Vector3 = (row[k] - prev[k]).cross(prev[k + 1] - prev[k]).normalized()
+						if n.y < 0.0:
+							n = -n
+						b.quad(prev[k], row[k], row[k + 1], prev[k + 1], n, PaperKit.lin([Color("#cfdaea"), Color("#eef3fa"), Color("#dbe5f2")][k]))
+				prev = row
+		Track.DROP:   # only marker canes between you and the valley
+			_flat(b, a, c, c + out, a + out, Color("#eef3fa"))
+			if i % 14 == 0:
+				var p := a + out * 0.5
+				b.box(p + up * 0.35, Vector3(0.14, 0.7, 0.14), Transform3D(), Color("#f4ede0"))
+				b.box(p + up * 0.95, Vector3(0.15, 0.5, 0.15), Transform3D(), Color("#c4302b"))
 		Track.RAIL:   # timber bridge rail
 			for y: float in [0.55, 0.95]:
 				b.quad(a + up * y, c + up * y, c + up * (y + 0.16), a + up * (y + 0.16), inward, PaperKit.lin(Color("#8a5a3b")))
 				_flat(b, a + up * (y + 0.16), c + up * (y + 0.16), c + out * 0.4 + up * (y + 0.16), a + out * 0.4 + up * (y + 0.16), Color("#b07d4f"))
 			if i % 5 == 0:
 				b.box(a + out * 0.4 + up * 0.6, Vector3(0.3, 1.25, 0.3), Transform3D(), Color("#5a3b28"))
+
+
+## A leg of the high bridge, crossed with braces, wherever it would not stand on the road below.
+func _trestle(b: PaperKit.Builder, i: int, side: float, top: Vector3) -> void:
+	var p := Vector2(top.x, top.z)
+	var g := track.ground(p)
+	if track.clearance(p, true) < Track.WIDTH * 0.5 + 1.2 or top.y - g < 0.8:
+		return
+	var tall := top.y - g
+	b.box(Vector3(top.x, g + tall * 0.5 - 0.6, top.z), Vector3(0.55, tall + 0.6, 0.55), Transform3D(), Color("#5a3b28"))
+	if side < 0.0:
+		return
+	var over := track.nrm[i] * -(Track.WIDTH + 0.9)
+	var far := Vector3(p.x + over.x, g, p.y + over.y)
+	var near := Vector3(p.x, g, p.y)
+	var thick := Vector3(0, 0.38, 0)
+	var face := Vector3(track.tang[i].x, 0, track.tang[i].y)
+	for e: Array in [[near + Vector3.UP * 0.6, far + Vector3.UP * (tall - 0.9)], [far + Vector3.UP * 0.6, near + Vector3.UP * (tall - 0.9)]]:
+		b.quad(e[0], e[1], e[1] + thick, e[0] + thick, face, PaperKit.lin(Color("#6f4a2c")))
+		b.quad(e[0], e[1], e[1] + thick, e[0] + thick, -face, PaperKit.lin(Color("#6f4a2c")))
 
 
 func _drum(b: PaperKit.Builder, at: Vector3, r: float, h: float, col: Color) -> void:

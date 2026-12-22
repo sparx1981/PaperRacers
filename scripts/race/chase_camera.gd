@@ -9,6 +9,7 @@ const TURN_RATE := 2.3                   # how quickly the view catches up with 
 var zoom := 0
 var yaw := 0.0
 var focus := Vector2.ZERO
+var ground := 0.0       # height of the road in view, on a circuit with hills
 var _shake := 0.0
 var _shake_t := 0.0
 
@@ -37,7 +38,12 @@ func follow(car: Car, dt: float) -> void:
 	focus = focus.lerp(lead, 1.0 - exp(-6.0 * dt)) if dt > 0.0 else lead
 	var fw := Vector3(sin(yaw), 0, cos(yaw))
 	var d: float = DISTANCES[zoom]
-	var target := Vector3(focus.x, car.y * 0.85, focus.y) + fw * d * 0.07   # car sits a little below centre
+	if car.track.terrain:
+		var road := car.track.deck(car.s)
+		ground = lerpf(ground, road, 1.0 - exp(-5.0 * dt)) if dt > 0.0 else road
+	else:
+		ground = 0.0
+	var target := Vector3(focus.x, ground + (car.y - ground) * 0.85, focus.y) + fw * d * 0.07   # car sits a little below centre
 	var pitch := deg_to_rad(PITCH)
 	position = target - fw * cos(pitch) * d + Vector3.UP * sin(pitch) * d
 	look_at(target, Vector3.UP)

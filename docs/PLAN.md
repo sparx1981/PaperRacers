@@ -130,9 +130,12 @@ Later: mud, gravel, sand and snow that deform as cars drive over them, seen from
 Built on the autumn lake first: rain, fog, snow and night (`scripts/world/weather.gd`), picked before a race.
 Snow takes wheel tracks by graphics setting: piled grooves (High), grooves (Medium), flat (Low).
 
+Circuits are data in `scripts/world/tracks.gd`; hills come from `terrain.gd` and the mountain's own scenery from `mountain.gd`.
+
 Next, the tracks, each with its own weather:
 
-- Snowy mountain pass: snow, icy bends, pines, cliffs, a bridge over a gorge
+- Snowy mountain pass: **built in 0.12.0**. Hairpins up from a ski village, a tunnel whose roof folds open round the car,
+  a gorge jump, a high timber bridge and a sweeping descent, with ice patches and a few open edges. It is always snowy underfoot.
 - Foggy forest: mist, tall trees, log jumps, a river crossing
 - Rainy harbour at night: wet quays, lamps, cranes, containers, jumps between quays
 - Canyon at dusk: red rock, gorge jumps, dust

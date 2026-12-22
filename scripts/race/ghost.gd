@@ -10,9 +10,9 @@ var _now: Array = []
 var _path := ""
 
 
-## Each car keeps its own best lap.
-func load_best(car_id: String) -> void:
-	_path = "user://timetrial_lake4_%s.dat" % car_id
+## Each car keeps its own best lap on each track.
+func load_best(track_id: String, car_id: String) -> void:
+	_path = "user://timetrial_%s_%s.dat" % [{"lake": "lake4", "pass": "pass1"}.get(track_id, track_id), car_id]
 	best_time = INF
 	best = []
 	_now = []

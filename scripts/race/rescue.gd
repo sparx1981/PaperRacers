@@ -10,7 +10,6 @@ signal done
 
 enum Phase { FALL, SINK, SWOOP, CARRY, LEAVE }
 
-const WATER_Y := 0.0
 const DEPTH := 2.1      # how far under the car ends up, enough to close over its roof
 const SINK := 0.8
 const SWOOP := 0.45
@@ -21,6 +20,7 @@ const HANG := 5.0       # car below the crane, metres
 var car: Car
 var water := true
 var to_s := 0.0
+var floor_y := 0.0     # the water, or the ground it lands on
 
 var _phase := Phase.FALL
 var _t := 0.0
@@ -51,7 +51,7 @@ func setup(c: Car, over_water: bool, at_s: float, mat: Material) -> void:
 	to_s = at_s
 	_mat = mat
 	_vel = car.vel * 0.45
-	_vy = -5.0
+	_vy = minf(car.vy, -5.0) if car.track.terrain == null else minf(car.vy, -2.0)
 	car.vel = Vector2.ZERO
 	car.airborne = true
 	car.vy = 0.0
@@ -294,28 +294,30 @@ func step(dt: float) -> void:
 			_vy -= Car.GRAVITY * dt
 			car.y += _vy * dt
 			car.pos += _vel * dt
+			if car.track.terrain:
+				floor_y = _land_below()
 			# Nose over and roll as it drops.
 			car.tilt = minf(car.tilt + dt * 1.9, 0.75)
 			car.roll += dt * 1.5
-			if car.y <= WATER_Y:
-				car.y = WATER_Y
+			if car.y <= floor_y:
+				car.y = floor_y
 				_clock = 0.0
 				_next(Phase.SINK)
-				_hit = Vector3(car.pos.x, 0.1, car.pos.y)
+				_hit = Vector3(car.pos.x, floor_y + 0.1, car.pos.y)
 				if water:
 					_burst(_hit, 1.0)
 					for k in 3:
 						_wave(_hit, k * 0.2)
 					splashed.emit(_hit, absf(_vy) + _vel.length() * 0.5)
 				else:
-					thumped.emit(Vector3(car.pos.x, 0.3, car.pos.y), absf(_vy) + _vel.length())
+					thumped.emit(Vector3(car.pos.x, floor_y + 0.3, car.pos.y), absf(_vy) + _vel.length())
 		Phase.SINK:
 			var k := _t / SINK
 			if water:
 				# Slaps the surface, rocks, then slides under nose first while bubbles come up.
 				var rock := exp(-_t * 3.5)
 				var under := smoothstep(0.22, 0.9, k)
-				car.y = WATER_Y - 0.55 * sin(minf(_t * 9.0, PI)) + sin(_t * 11.0) * 0.28 * rock - DEPTH * under
+				car.y = floor_y - 0.55 * sin(minf(_t * 9.0, PI)) + sin(_t * 11.0) * 0.28 * rock - DEPTH * under
 				car.tilt = lerpf(0.75, 0.2, minf(_t * 5.0, 1.0)) * (1.0 - under) + 0.55 * under
 				car.roll = car.roll * exp(-dt * 5.0) + sin(_t * 8.0) * 0.22 * rock * dt * 6.0
 				car.pos += _vel * dt * maxf(0.0, 0.45 - k)
@@ -325,7 +327,7 @@ func step(dt: float) -> void:
 					_burst(Vector3(car.pos.x, 0.1, car.pos.y), 0.45)   # the water closing over it
 					_wave(Vector3(car.pos.x, 0.1, car.pos.y), 0.05)
 			else:
-				car.y = WATER_Y + absf(sin(k * PI * 2.0)) * 0.7 * (1.0 - k)
+				car.y = floor_y + absf(sin(k * PI * 2.0)) * 0.7 * (1.0 - k)
 				car.tilt = lerpf(car.tilt, 0.0, dt * 10.0)
 				car.roll = lerpf(car.roll, 0.0, dt * 10.0)
 			if _t >= SINK:
@@ -336,7 +338,7 @@ func step(dt: float) -> void:
 		Phase.SWOOP:
 			# Glides in from high to one side and dips to the water to catch hold.
 			var k := _t / SWOOP
-			var grab := Vector3(_from.x, maxf(_from.y, WATER_Y - 0.4) + HANG, _from.z)
+			var grab := Vector3(_from.x, maxf(_from.y, floor_y - 0.4) + HANG, _from.z)
 			var side := Vector3(cos(_from_h), 0, -sin(_from_h))
 			var start := grab + side * 17.0 + Vector3(0, 9.0, 0)
 			var bend := grab + side * 6.0 + Vector3(0, -1.6, 0)
@@ -354,7 +356,7 @@ func step(dt: float) -> void:
 			var k := smoothstep(0.0, 1.0, raw)
 			var p := track.pos_at(to_s, 0.0)
 			var goal := Vector3(p.x, track.height(to_s) + 0.05, p.y)
-			var start := Vector3(_from.x, maxf(_from.y, WATER_Y - 0.4) + HANG, _from.z)
+			var start := Vector3(_from.x, maxf(_from.y, floor_y - 0.4) + HANG, _from.z)
 			var end := goal + Vector3(0, HANG, 0)
 			var over := start.lerp(end, 0.4) + Vector3(0, 9.0, 0)
 			var anchor := _bezier(start, over, end, k)
@@ -399,6 +401,20 @@ func step(dt: float) -> void:
 			if _t >= LEAVE:
 				queue_free()
 	_effects(dt)
+
+
+## The hillside, the road further down, or the frozen river: whatever is under the car. In a gorge it is
+## kept off the walls.
+func _land_below() -> float:
+	var track := car.track
+	for j: Dictionary in track.jumps:
+		var d := track.past_lip(car.s, j)
+		if d > -1.0 and d < j.gap + 6.0:
+			var along := (track.pos_at(j.lip + j.gap) - track.pos_at(j.lip)).normalized()
+			var far := (car.pos - track.pos_at(j.lip)).dot(along)
+			car.pos += along * (clampf(far, 2.6, j.gap - 2.6) - far)
+			return j.floor
+	return track.ground(car.pos) + 0.3
 
 
 func _next(phase: Phase) -> void:

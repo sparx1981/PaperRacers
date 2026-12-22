@@ -1,42 +1,23 @@
 class_name Track
 extends RefCounted
 ## A closed circuit built from corner points with a fillet radius at every corner, sampled every STEP
-## metres. Coordinates are Vector2(x, z). `s` is distance round the lap, `lat` is offset along nrm (left +).
+## metres. The circuits themselves are in tracks.gd. Coordinates are Vector2(x, z). `s` is distance round the lap, `lat` is offset along nrm (left +).
 ## Jumps, hills, bridges and barriers are placed by map position and turned into lap distances.
 
 const STEP := 0.5
 const WIDTH := 12.0
 const RUNOFF := 8.0         # extra metres of grass or gravel beside an open section
 
-enum { WALL, ARMCO, TYRES, OPEN, RAIL }
-
-## [x, z, corner radius].
-const VERTS := [
-	[0, 0, 10], [145, 0, 10], [145, 60, 10], [100, 60, 10], [100, 25, 10], [80, 25, 10], [80, 80, 10],
-	[130, 80, 12], [130, 112, 12], [-36, 112, 12], [-36, 142, 12], [52, 142, 12], [52, 84, 11], [20, 84, 11],
-	[0, 80, 9], [0, 60, 9], [-40, 44, 12], [-40, 0, 16],
-]
-## Height keys [x, z, metres], in lap order.
-const ELEV := [
-	[14, 0, 0.0], [80, 50, 0.0], [118, 80, 0.5], [130, 104, 3.2], [100, 112, 4.0], [66, 112, 4.0], [38, 112, 2.2],
-	[10, 112, 1.6], [-36, 128, 0.0], [-18, 142, 0.0], [12, 142, 3.4], [32, 142, 3.4], [52, 132, 0.0],
-	[4, 68, 0.0], [-14, 55, 0.2], [-40, 34, 2.4], [-40, 16, 2.4], [-24, 0, 0.0],
-]
-## Jump gaps: take-off point, gap length, ramp height and length, and whether water lies below.
-const JUMP_DEFS := [
-	{"at": [82, 0], "gap": 25.0, "ramp_h": 4.6, "ramp_len": 19.0, "water": true},
-	{"at": [65, 112], "gap": 26.0, "ramp_h": 3.0, "ramp_len": 16.0, "water": false},
-]
-## [x, z, left side, right side]: each holds until the next one.
-const BARRIERS := [
-	[14, 0, ARMCO, OPEN], [118, 0, TYRES, OPEN], [145, 20, OPEN, OPEN], [135, 60, OPEN, OPEN], [100, 48, TYRES, TYRES],
-	[80, 40, OPEN, OPEN], [92, 80, OPEN, OPEN], [130, 96, ARMCO, ARMCO], [40, 112, ARMCO, OPEN], [-36, 124, OPEN, OPEN],
-	[0, 142, ARMCO, ARMCO], [52, 130, ARMCO, ARMCO], [52, 100, OPEN, OPEN], [34, 84, OPEN, OPEN], [0, 72, OPEN, OPEN],
-	[-26, 50, RAIL, RAIL], [-40, 12, OPEN, OPEN], [-24, 0, TYRES, OPEN],
-]
+enum { WALL, ARMCO, TYRES, OPEN, RAIL, BANK, DROP }   # BANK: ploughed snow. DROP: nothing at all, mind the edge
 
 const START_S := 18.0
 
+var id := ""
+var def: Dictionary
+var terrain: Terrain         # the hills, or null where the land is flat
+var tunnel := Vector2(-1, -1)  # lap distances of its two mouths
+var ice: Array = []         # {s, lat, len, wid}
+var ice_at := PackedFloat32Array()   # grip a driver should count on at each point, 1 off the ice
 var pts := PackedVector2Array()
 var tang := PackedVector2Array()
 var nrm := PackedVector2Array()
@@ -53,7 +34,9 @@ var _grid := {}
 const CELL := 15.0
 
 
-func _init() -> void:
+func _init(track_id := "lake") -> void:
+	id = track_id if Tracks.LIST.has(track_id) else "lake"
+	def = Tracks.by_id(id)
 	_build_line()
 	for i in pts.size():
 		var key := Vector2i((pts[i] / CELL).floor())
@@ -62,18 +45,30 @@ func _init() -> void:
 				_grid[key] = PackedInt32Array()
 			_grid[key].append(i)
 		bounds = bounds.expand(pts[i]) if i > 0 else Rect2(pts[0], Vector2.ZERO)
-	for j: Dictionary in JUMP_DEFS:
+	for j: Dictionary in def.jumps:
 		var d := j.duplicate()
 		d.lip = _nearest_s(Vector2(j.at[0], j.at[1]))
 		jumps.append(d)
 	_heights()
 	_sides()
+	if def.has("tunnel"):
+		tunnel = Vector2(_nearest_s(Vector2(def.tunnel[0][0], def.tunnel[0][1])), _nearest_s(Vector2(def.tunnel[1][0], def.tunnel[1][1])))
+	ice_at.resize(pts.size())
+	ice_at.fill(1.0)
+	for k: Array in def.ice:
+		var patch := {"s": _nearest_s(Vector2(k[0], k[1])), "lat": float(k[2]), "len": float(k[3]), "wid": float(k[4])}
+		ice.append(patch)
+		for i in pts.size():
+			if absf(wrapf(i * length / pts.size() - patch.s, -length * 0.5, length * 0.5)) < patch.len + 3.0:
+				ice_at[i] = 0.78
+	if def.theme == "mountain":
+		terrain = Terrain.new(self)
 
 
 func _build_line() -> void:
 	var poly := PackedVector2Array()
 	var radii := PackedFloat32Array()
-	for v: Array in VERTS:
+	for v: Array in def.verts:
 		poly.append(Vector2(v[0], v[1]))
 		radii.append(v[2])
 	var raw := PackedVector2Array()
@@ -133,7 +128,7 @@ func _nearest_s(p: Vector2) -> float:
 
 func _heights() -> void:
 	var keys: Array = [[0.0, 0.0]]
-	for k: Array in ELEV:
+	for k: Array in def.elev:
 		keys.append([_nearest_s(Vector2(k[0], k[1])), k[2]])
 	keys.append([length, 0.0])
 	var at := 0
@@ -148,7 +143,7 @@ func _heights() -> void:
 func _sides() -> void:
 	var n := pts.size()
 	var starts: Array = []
-	for b: Array in BARRIERS:
+	for b: Array in def.barriers:
 		starts.append([_nearest_s(Vector2(b[0], b[1])), b[2], b[3]])
 	for side in 2:
 		var types := PackedByteArray()
@@ -164,14 +159,14 @@ func _sides() -> void:
 					t = st[1 + side]
 			types.append(ARMCO if t == OPEN and elev[i] >= 0.3 else t)
 			var room := _room(i, out)
-			var e := RUNOFF if t == OPEN and elev[i] < 0.3 else 0.0
+			var e := RUNOFF if t == OPEN and elev[i] < 0.3 else (1.4 if t == BANK else (0.7 if t == DROP else 0.0))
 			# Never wider than the inside of the bend or the gap to another part of the track.
 			var k := curvature(i) * out
 			if k > 0.001:
 				e = minf(e, maxf(0.0, 1.0 / k - WIDTH * 0.5 - 1.0))
 			want.append(minf(e, maxf(0.0, room - 1.5)))
 			give.append(clampf(room - 2.0 - want[i], 0.0, 3.0) if want[i] > 2.0 else 0.0)
-			bank.append(clampf(minf(elev[i] * 1.4, room - 1.0), 0.0, 8.0) if t != RAIL else 0.0)
+			bank.append(clampf(minf(elev[i] * 1.4, room - 1.0), 0.0, 8.0) if t != RAIL and def.theme != "mountain" else 0.0)
 		# Taper the ends of run-off areas so the barrier closes in gently.
 		var eased := PackedFloat32Array()
 		var reach := int(9.0 / STEP)
@@ -236,8 +231,16 @@ func safe_s(s: float) -> float:
 ## Height of the driving surface at lap distance s (water level inside a jump gap).
 func height(s: float) -> float:
 	var v := fposmod(s, length)
-	if in_gap(v):
-		return 0.03
+	for j: Dictionary in jumps:
+		var past := past_lip(v, j)
+		if past > 0.0 and past < j.gap:
+			return j.floor
+	return deck(v)
+
+
+## The road's own height, ramps included, taking no notice of gaps.
+func deck(s: float) -> float:
+	var v := fposmod(s, length)
 	var x := v / length * pts.size()
 	var i := int(x) % pts.size()
 	var h := lerpf(elev[i], elev[(i + 1) % pts.size()], x - floorf(x))
@@ -246,6 +249,23 @@ func height(s: float) -> float:
 		if d > -j.ramp_len and d <= 0.0:
 			h += j.ramp_h * pow(1.0 + d / j.ramp_len, 1.25)
 	return h
+
+
+## Height of the land at p, and so where scenery stands and falling cars stop.
+func ground(p: Vector2) -> float:
+	return terrain.at(p) if terrain else 0.0
+
+
+func on_ice(at_s: float, at_lat: float) -> bool:
+	for k: Dictionary in ice:
+		var d := Vector2(wrapf(at_s - k.s, -length * 0.5, length * 0.5) / k.len, (at_lat - k.lat) / k.wid)
+		if d.length_squared() < 1.0:
+			return true
+	return false
+
+
+func in_tunnel(s: float, margin := 0.0) -> bool:
+	return tunnel.x >= 0.0 and s > tunnel.x - margin and s < tunnel.y + margin
 
 
 ## Nearest point on the lap, searched near `hint` so neighbouring sections never steal the car.
@@ -304,6 +324,21 @@ func curvature(i: int) -> float:
 	var a := tang[posmod(i - 4, pts.size())]
 	var b := tang[posmod(i + 4, pts.size())]
 	return -a.angle_to(b) / (8.0 * length / pts.size())
+
+
+## The point of the lap nearest to p on the map, or -1 when no road is within about 30 m.
+func nearest(p: Vector2) -> int:
+	var best := -1
+	var near := INF
+	var key := Vector2i((p / CELL).floor())
+	for dx in range(-2, 3):
+		for dz in range(-2, 3):
+			for i: int in _grid.get(key + Vector2i(dx, dz), PackedInt32Array()):
+				var d := p.distance_squared_to(pts[i])
+				if d < near:
+					near = d
+					best = i
+	return best
 
 
 ## Distance from p to the nearest road centre, less any run-off or bank on that side (keeps scenery clear).

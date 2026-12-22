@@ -17,7 +17,8 @@ var laps := 3
 var quality := "high"
 var popup := "normal"
 var car_sound := "original"
-var weather := "clear"   # for now picked here; later each level has its own
+var track_id := "lake"
+var weather := "clear"   # the track's own to begin with
 var night := false
 var car_id := "comet"
 var mat: Material
@@ -290,15 +291,68 @@ func car_select() -> void:
 	nav.add_child(_button("<", func(): step.call(-1), 90))
 	nav.add_child(_button(">", func(): step.call(1), 90))
 	var go := _button("Select", func():
-		race_setup(), 220, false, true)
+		track_select(), 220, false, true)
 	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nav.add_child(go)
 	refresh.call()
 	go.grab_focus.call_deferred()
 
 
+## One card per circuit: its picture, a map and a line about it.
+func track_select() -> void:
+	var page := _page("Choose your track", car_select)
+	var row := HBoxContainer.new()
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 36)
+	page[0].add_child(row)
+	for id: String in Tracks.LIST:
+		var def: Dictionary = Tracks.LIST[id]
+		var card := _button("", func():
+			track_id = id
+			weather = def.weather
+			night = false
+			race_setup(), 0, id == track_id)
+		card.custom_minimum_size = Vector2(500, 420)
+		card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var v := VBoxContainer.new()
+		v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 20)
+		v.add_theme_constant_override("separation", 6)
+		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var pic := TrackCard.new()
+		pic.def = def
+		pic.photo = load("res://assets/tracks/%s.jpg" % id)
+		pic.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		v.add_child(pic)
+		for line: Array in [[String(def.name).to_upper(), 36, 900], [def.blurb, 20, 500]]:
+			var l := Label.new()
+			l.text = line[0]
+			l.add_theme_font_size_override("font_size", line[1])
+			if line[2] == 900:
+				l.add_theme_font_override("font", PaperCraft.font("cond", 900))
+			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			v.add_child(l)
+		card.add_child(v)
+		row.add_child(card)
+		if id == track_id:
+			card.grab_focus.call_deferred()
+
+
+## Shown while another circuit is put together.
+func building(track_name: String) -> void:
+	_clear()
+	showing_art = true
+	add_child(TitleArt.new(false))
+	var v := _margin()
+	v.alignment = BoxContainer.ALIGNMENT_END
+	var note := PaperTheme.plate("Unfolding %s..." % track_name, 34)
+	note.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(note)
+
+
 func race_setup() -> void:
-	var page := _page("Race" if mode == "race" else "Time Trial", car_select)
+	var page := _page("Race" if mode == "race" else "Time Trial", track_select)
 	var content: VBoxContainer = page[0]
 	if mode == "race":
 		var sub := PaperTheme.strip("Choose your rivals", 22)
@@ -339,7 +393,7 @@ func race_setup() -> void:
 			lap_row.add_child(_button("%d lap%s" % [n, "" if n == 1 else "s"], func():
 				laps = n
 				race_setup(), 170, n == laps))
-	var sub := PaperTheme.strip("Weather  (for now; new tracks will bring their own)", 22)
+	var sub := PaperTheme.strip("Weather  (%s is usually %s)" % [Tracks.by_id(track_id).name, String(Weather.KINDS[Tracks.by_id(track_id).weather].name).to_lower()], 22)
 	sub.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	content.add_child(sub)
 	var sky := HBoxContainer.new()
@@ -429,3 +483,42 @@ class StatBar:
 		sb.bg_color = PaperTheme.ACCENT
 		sb.set_corner_radius_all(3)
 		draw_style_box(sb, Rect2(Vector2(3, 3), Vector2((size.x - 6) * value, size.y - 6)))
+
+
+## A photograph of a circuit with its map in the corner.
+class TrackCard:
+	extends Control
+	var def: Dictionary
+	var photo: Texture2D
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		clip_contents = true
+
+	func _draw() -> void:
+		var frame := Vector2(photo.get_size())
+		var k := maxf(size.x / frame.x, size.y / frame.y)
+		draw_texture_rect(photo, Rect2((size - frame * k) * 0.5, frame * k), false)
+		var pts := PackedVector2Array()
+		var box := Rect2(def.verts[0][0], def.verts[0][1], 0, 0)
+		for i in def.verts.size():
+			var here := Vector2(def.verts[i][0], def.verts[i][1])
+			var before: Array = def.verts[i - 1]
+			var after: Array = def.verts[(i + 1) % def.verts.size()]
+			var a := here.move_toward(Vector2(before[0], before[1]), def.verts[i][2])
+			var b := here.move_toward(Vector2(after[0], after[1]), def.verts[i][2])
+			for n in 7:   # round the corner
+				var t := n / 6.0
+				pts.append(a.lerp(here, t).lerp(here.lerp(b, t), t))
+			box = box.expand(here)
+		pts.append(pts[0])
+		var pad := Rect2(size - Vector2(178, 138), Vector2(168, 128))
+		draw_style_box(PaperTheme.box(PaperTheme.CREAM, PaperTheme.EDGE, 2, 4, 3), pad)
+		var scale := minf(pad.size.x - 28.0, 200.0) / box.size.x
+		scale = minf(scale, (pad.size.y - 28.0) / box.size.y)
+		for i in pts.size():   # north up, as driven: x to the right, z up the page
+			var q := (pts[i] - box.get_center()) * scale
+			pts[i] = pad.get_center() + Vector2(q.x, -q.y)
+		draw_polyline(pts, PaperTheme.INK, 7.0, true)
+		draw_polyline(pts, PaperTheme.ACCENT, 3.5, true)
+		draw_circle(pts[0], 5.0, PaperTheme.INK)

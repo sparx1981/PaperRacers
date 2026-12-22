@@ -48,6 +48,7 @@ var brake := 0.0
 var steer := 0.0
 var handbrake := 0.0
 var frozen := false
+var over_edge := false   # gone over an open drop
 
 var ti := 0
 var s := 0.0
@@ -110,6 +111,7 @@ func place(at_s: float, at_lat := 0.0) -> void:
 	vy = 0.0
 	_prev_gh = y
 	airborne = false
+	over_edge = false
 	slip = 0.0
 	tilt = 0.0
 	roll = 0.0
@@ -154,6 +156,9 @@ func step(dt: float) -> void:
 	s = hit[1]
 	lat = hit[2]
 	progress += wrapf(s - old_s, -track.length * 0.5, track.length * 0.5)
+	if over_edge:
+		fell.emit()
+		return
 	_ramp_help(dt)
 
 	# Vertical: follow the road, and leave it when it falls away faster than gravity.
@@ -164,6 +169,9 @@ func step(dt: float) -> void:
 		vel *= 1.0 - 0.12 * dt
 		vy -= GRAVITY * dt
 		y += vy * dt
+		if track.terrain and y < track.deck(s) - 1.4:   # short of the far side of a gorge
+			fell.emit()
+			return
 		if y <= gh:
 			landed.emit(absf(vy))
 			y = gh
@@ -198,6 +206,8 @@ func step(dt: float) -> void:
 	# Tyres by era, as in Paper Rally: later cars grip harder and gain downforce with speed.
 	var tyres := float(era.grip_peak) / float(CarEraProfile.CLASSIC.grip_peak) * (1.0 + float(era.aero) * clampf(pow(absf(vl) / top_speed(), 2.0), 0.0, 1.2))
 	var cap := Vector2(front_w, 1.0 - front_w) * MU * float(stats["grip"]) * tyres * grounded * surface_grip * (1.0 - 0.35 * off_road * (1.0 - 0.7 * float(stats["offroad"])))
+	if not track.ice.is_empty() and track.on_ice(s, lat):
+		cap *= 0.5
 	var split: float = {"fwd": 1.0, "rwd": 0.0, "awd": float(stats["front_split"])}[stats["drive"]]
 	_update_gear(vl, thr)
 	_ratio = move_toward(_ratio, float(GEAR_TORQUE[gear]), dt * 2.0)
@@ -287,6 +297,9 @@ func _walls() -> void:
 	var k := 0 if off >= 0.0 else 1
 	var limit: float = Track.WIDTH * 0.5 + track.extra[k][i] + track.soft[k][i] - half_wid - 0.15
 	if absf(off) <= limit or track.in_gap(float(hit[1])):
+		return
+	if track.kind[k][i] == Track.DROP:   # nothing to hit: over it goes once its middle is past the edge
+		over_edge = over_edge or (absf(off) > limit + half_wid + 0.2 and not airborne)
 		return
 	var side := signf(off)
 	var n := track.nrm[i]
@@ -517,9 +530,9 @@ func _update_parts(delta: float) -> void:
 		pt.ti = hit[0]
 		var side := 0 if hit[2] >= 0.0 else 1
 		var on_deck: bool = absf(hit[2]) < Track.WIDTH * 0.5 + track.extra[side][hit[0]] + 0.45
-		var under := (track.height(hit[1]) if on_deck else -0.08) + 0.05 + float(pt.thick)
+		var under := (track.height(hit[1]) if on_deck else track.ground(Vector2(at.x, at.z)) - 0.08) + 0.05 + float(pt.thick)
 		if track.in_gap(hit[1]) and on_deck:
-			under = -4.0             # into the gap and gone
+			under = track.ground(Vector2(at.x, at.z)) if track.terrain else -4.0   # down the gap
 		if at.y < under and v.y < 0.0:
 			n.global_position.y = under
 			pt.turn = turn * 0.5
@@ -529,7 +542,7 @@ func _update_parts(delta: float) -> void:
 				_parts.remove_at(i)
 				continue
 		pt.vel = v
-		if at.y < -3.0:
+		if at.y < -3.0 and not track.terrain:
 			n.queue_free()
 			_parts.remove_at(i)
 

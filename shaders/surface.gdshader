@@ -58,7 +58,8 @@ void fragment() {
 	vec3 glow = vec3(0.0);
 	if (w_snow > 0.5) {
 		// Snow lies over everything; the road keeps a little of its grey showing through.
-		c = mix(snow_tint * (1.0 + d * 0.18), c, 0.04 + wear * 0.12);
+		float bare = 1.0 - smoothstep(0.66, 0.80, wn.y);   // too steep for it to lie: rock
+		c = mix(snow_tint * (1.0 + d * 0.18) * COLOR.a, c, max(0.04 + wear * 0.12, bare * 0.9));
 		bumps *= 0.35;
 	}
 	if (w_groove.x > 0.5 && (w_snow > 0.5 || wear < 0.5)) {

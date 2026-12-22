@@ -2,7 +2,7 @@ class_name Weather
 extends Node3D
 ## The sky over a level: clear, rain, fog or snow, by day or night. Sets the light and the shared shader
 ## values, drops the rain and snow, lights the lamps and headlights, and keeps the puddles and the grooves
-## cut in the snow. Each level will name its own weather; for now it is picked before the race.
+## cut in the snow. Each track names its own weather, which can be changed before the race.
 
 const KINDS := {
 	"clear": {"name": "Clear", "grip": 1.0},
@@ -22,6 +22,7 @@ const DROPS := {"low": 500, "medium": 900, "high": 1400}
 
 var kind := "clear"
 var night := false
+var snowy := false    # snow on the ground: always so on the mountain, whatever the sky does
 var grip := 1.0
 
 var _track: Track
@@ -94,9 +95,15 @@ func apply(weather_kind: String, at_night: bool, quality: String) -> void:
 	kind = weather_kind if KINDS.has(weather_kind) else "clear"
 	night = at_night
 	_quality = quality
-	grip = KINDS[kind].grip
+	snowy = kind == "snow" or _track.terrain != null
+	grip = minf(KINDS[kind].grip, KINDS["snow"].grip) if snowy else KINDS[kind].grip
 	var sky: Array = (SKIES["night"] if night else SKIES[kind]).duplicate()
-	if night and kind == "snow":   # snow doubles the blue, so it is greyed a little
+	if snowy and kind != "snow" and not night:   # bright enough already with snow to throw the light back
+		sky[1] *= 0.68
+		sky[2] = Color("#c6d6f4")
+		sky[3] *= 0.85
+		sky[5] = Color("#7387c4")
+	if night and snowy:   # snow doubles the blue, so it is greyed a little
 		sky[1] = 0.26
 		sky[2] = Color("#6e7cae")
 		sky[3] = 0.4
@@ -115,15 +122,15 @@ func apply(weather_kind: String, at_night: bool, quality: String) -> void:
 	for i in 8:
 		_share("w_head%d" % i, Vector4.ZERO)
 	for m: ShaderMaterial in _world.wintry:
-		m.set_shader_parameter("winter", 0.92 if kind == "snow" else 0.0)
+		m.set_shader_parameter("winter", 0.92 if snowy else 0.0)
 	_world.env.fog_enabled = kind != "clear"
 	_world.env.fog_mode = Environment.FOG_MODE_DEPTH
 	var haze: Color = sky[4]
 	_world.env.fog_light_color = haze.lerp(Color("#e8e8e4"), 0.35) if not night else haze.lightened(0.08)
 	_world.env.fog_sky_affect = 1.0
 	_share("w_night", 1.0 if night else 0.0)
-	_share("w_wet", 1.0 if kind == "rain" else 0.0)
-	_share("w_snow", 1.0 if kind == "snow" else 0.0)
+	_share("w_wet", 1.0 if kind == "rain" and not snowy else 0.0)
+	_share("w_snow", 1.0 if snowy else 0.0)
 	# Snow takes wheel tracks everywhere; in other weather only the soft ground beside the road does.
 	var detail := 0 if quality == "low" else (1 if quality == "medium" else 2)
 	var pixels := 2048 if detail == 2 else 1024
@@ -187,7 +194,7 @@ func update(delta: float, entries: Array, cam: RaceCamera, player: Car, quiet: b
 	if paused:
 		return
 	var reach: float = RaceCamera.DISTANCES[cam.zoom]
-	var focus := Vector3(cam.focus.x, 0, cam.focus.y)
+	var focus := Vector3(cam.focus.x, cam.ground, cam.focus.y)
 	var span := reach * 0.85 + 18.0
 	for fall: MultiMeshInstance3D in [_rain, _snow]:
 		var m := fall.material_override as ShaderMaterial
@@ -203,9 +210,9 @@ func update(delta: float, entries: Array, cam: RaceCamera, player: Car, quiet: b
 	for e: Dictionary in entries:
 		var c: Car = e.car
 		var moving := not c.airborne and not e.has("rescue") and c.speed() > 6.0
-		if kind == "rain" or (kind == "snow" and _quality == "high"):
+		if (kind == "rain" and not snowy) or (snowy and _quality == "high"):
 			_spray(c, moving)
-		if kind == "rain":
+		if kind == "rain" and not snowy:
 			_puddle_splash(c, moving, c == player)
 		if _quality != "low":
 			_grooves(c, not c.airborne and not e.has("rescue"))
@@ -224,7 +231,7 @@ func _grooves(c: Car, down: bool) -> void:
 		var prev = _wheels[c][w]
 		# Out of the snow, tarmac and bridges take no mark.
 		var out := absf(c.lat + (p - c.pos).dot(_track.nrm[c.ti]))
-		if kind != "snow" and out < Track.WIDTH * 0.5 + 0.1:
+		if (not snowy and out < Track.WIDTH * 0.5 + 0.1) or (_track.terrain and _bare(c, out)):
 			_wheels[c][w] = null
 			continue
 		if not down or (prev != null and p.distance_to(prev) > 6.0):
@@ -236,9 +243,14 @@ func _grooves(c: Car, down: bool) -> void:
 			_wheels[c][w] = p
 
 
+## On the mountain: the bridge, the tunnel floor and the ice hold no tracks.
+func _bare(c: Car, out: float) -> bool:
+	return _track.kind[0][c.ti] == Track.RAIL or _track.in_tunnel(c.s) or (out < Track.WIDTH * 0.5 and _track.on_ice(c.s, c.lat))
+
+
 func _spray(c: Car, moving: bool) -> void:
 	if not _sprays.has(c):
-		var p := _puffs({"low": 8, "medium": 14, "high": 22}[_quality], 0.9 if kind == "rain" else 0.4, 0.55)
+		var p := _puffs({"low": 8, "medium": 14, "high": 22}[_quality], 0.9 if not snowy else 0.4, 0.55)
 		p.direction = Vector3(0, 0.55, -1)
 		p.spread = 28.0
 		p.initial_velocity_min = 2.0
@@ -251,7 +263,7 @@ func _spray(c: Car, moving: bool) -> void:
 		fade.set_color(1, Color(1, 1, 1, 0))
 		p.color_ramp = fade
 		var shade := 0.45 if night else 1.0
-		p.color = Color(0.82 * shade, 0.88 * shade, 0.95 * shade, 0.36) if kind == "rain" else Color(shade, shade, shade, 0.85)
+		p.color = Color(0.82 * shade, 0.88 * shade, 0.95 * shade, 0.36) if not snowy else Color(shade, shade, shade, 0.85)
 		_sprays[c] = p
 	var spray: CPUParticles3D = _sprays[c]
 	spray.position = c.position - Vector3(sin(c.h), -0.3, cos(c.h)) * Vector3(c.half_len, 1.0, c.half_len)
@@ -447,7 +459,7 @@ func _build_maps() -> void:
 		var k := 0 if side > 0.0 else 1
 		var off: float = half + _track.extra[k][i] + _track.soft[k][i] + 1.3
 		var p := _track.pts[i] + _track.nrm[i] * side * off
-		if not _track.in_gap(s) and _track.kind[k][i] != Track.RAIL and _lake.field(p) < -0.7 and _track.clearance(p) > half + 0.6:
+		if not _track.in_gap(s) and _track.kind[k][i] != Track.RAIL and _track.kind[k][i] != Track.DROP and not _track.in_tunnel(s, 3.0) and _lake.field(p) < -0.7 and _track.clearance(p) > half + 0.6:
 			var base := Vector3(p.x, _track.height(s), p.y)
 			var inward := Vector3(_track.nrm[i].x, 0, _track.nrm[i].y) * -side
 			posts.box(base + Vector3(0, 2.0, 0), Vector3(0.22, 4.0, 0.22), Transform3D(), Color("#3a3532"))
@@ -461,14 +473,14 @@ func _build_maps() -> void:
 		side = -side
 		s += 24.0
 	# Warm light spilling from the cabins.
-	for at: Vector2 in [Vector2(22, 61), Vector2(12, -18), Vector2(-64, 112), Vector2(162, 140)]:
-		_stamp(data, at, 11.0, 0, Color(1.0, 0.6, 0.25) * 0.55)
+	for at: Array in _track.def.cabins:
+		_stamp(data, Vector2(at[0], at[1]), 11.0, 0, Color(1.0, 0.6, 0.25) * 0.55)
 	# Puddles on the tarmac, away from the jumps.
 	var at_s := 40.0
 	while at_s < _track.length - 10.0:
 		var near_jump := _track.jumps.any(func(j): return absf(_track.past_lip(at_s, j)) < 30.0)
 		var i := _track.index_at(at_s)
-		if not near_jump and _track.kind[0][i] != Track.RAIL:
+		if not near_jump and _track.kind[0][i] != Track.RAIL and not _track.in_tunnel(at_s):
 			var lat := _rng.randf_range(-3.6, 3.6)
 			var r := _rng.randf_range(1.3, 2.6)
 			for n in 3:   # a few overlapping blots along the road

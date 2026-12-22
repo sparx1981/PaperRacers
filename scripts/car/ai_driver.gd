@@ -41,11 +41,11 @@ func _make_plan() -> void:
 	_plan.resize(n)
 	for i in n:
 		var k := lerpf(absf(track.curvature(i)), absf(track.line_curve[i]), float(level.line))
-		_plan[i] = sqrt(side / maxf(k, 0.0001))
+		_plan[i] = sqrt(side * track.ice_at[i] / maxf(k, 0.0001))
 	for pass_no in 2:   # twice round, so bends just after the start line are braked for before it
 		for j in n:
 			var i := n - 1 - j
-			_plan[i] = minf(_plan[i], sqrt(pow(_plan[(i + 1) % n], 2.0) + 2.0 * slow * step))
+			_plan[i] = minf(_plan[i], sqrt(pow(_plan[(i + 1) % n], 2.0) + 2.0 * slow * track.ice_at[i] * step))
 
 
 ## `lead` is how many metres further on the player is (negative when behind). Returns true when the car
