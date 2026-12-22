@@ -134,7 +134,7 @@ func _build_crane() -> void:
 
 ## The colours of a splash: white and blue paper, unless what the level has to fall into is something else.
 func _wet(k: int) -> Color:
-	return track.look.get("splash", [Color("#f4fbf8"), Color("#a9ddda"), Color("#eaf8f6"), Color("#b9e4e0"), Color("#dff2ef"), Color("#5fb0b6")])[k]
+	return car.track.look.get("splash", [Color("#f4fbf8"), Color("#a9ddda"), Color("#eaf8f6"), Color("#b9e4e0"), Color("#dff2ef"), Color("#5fb0b6")])[k]
 
 
 func _build_water() -> void:

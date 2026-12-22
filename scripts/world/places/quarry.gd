@@ -15,7 +15,7 @@ var _dust: CPUParticles3D
 var _rubble: Array = []
 var _blast := 9.0
 var _face := 0
-var _lamps_on: Array = []
+var _keeps: Array = [[Vector2(66, 34), 11.0]]
 
 
 static func look() -> Dictionary:
@@ -111,7 +111,7 @@ func _belt(b: PaperKit.Builder, a: Vector3, c: Vector3) -> void:
 	if _track.clearance(foot) > 12.0:
 		var y := _track.ground(foot)
 		Folds.lathe(b, Folds.at(foot.x, y, foot.y), [[5.4, -0.4], [4.2, 1.1], [2.0, 3.2], [0.0, 4.6]], [STONE[1], STONE[2], STONE[0]], 11, 0.1)
-		keep(foot, 6.0)
+		_keeps.append([foot, 6.0])
 	var m := PaperKit.Builder.new(5)
 	Folds.lathe(m, Folds.I, [[0.0, -0.1], [0.48, 0.05], [0.4, 0.4], [0.0, 0.62]], [STONE[2], STONE[0], STONE[2]], 6, 0.16)
 	var mm := MultiMesh.new()
@@ -149,7 +149,6 @@ func _plant(b: PaperKit.Builder) -> void:
 		b.box(Vector3(x, 8.7, 4.6), Vector3(0.6, 0.4, 0.3), xf, LAMP, Color(-1, 0, 0), true)
 	Folds.bar(b, xf * Vector3(-4.6, 12.6, -2.0), xf * Vector3(-4.6, 17.4, -2.0), 0.55, 0.5, [STEEL, STEEL.lightened(0.1)], 9)
 	glow(Vector3(66, 9, 38), 9.0, LAMP, 1.8)
-	keep(Vector2(66, 34), 11.0)
 
 
 ## A mine truck as big as a house: yellow, a canopy over the cab, a load of stone, wheels taller than a car.
@@ -231,6 +230,8 @@ func library(lib: Dictionary) -> void:
 
 
 func dress() -> void:
+	for k: Array in _keeps:
+		keep(k[0], k[1])
 	# The truck in the pit under the second jump, and a few resting ones.
 	var j: Dictionary = _track.jumps[1]
 	var mid := _track.pos_at(j.lip + j.gap * 0.5)
