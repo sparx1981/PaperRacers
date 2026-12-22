@@ -127,6 +127,28 @@ func rain_loop() -> AudioStreamWAV:
 	return _wav(_norm(out, 0.55), true)
 
 
+## The two-tone wail of a police car, looped.
+func siren_loop() -> AudioStreamWAV:
+	var n := RATE * 2
+	var out := _buf(n)
+	var turn := 0.0
+	for i in n:
+		var t := float(i) / n
+		turn += lerpf(660.0, 960.0, 0.5 - 0.5 * cos(TAU * t * 2.0)) / RATE
+		out[i] = sin(TAU * turn) * 0.6 + sin(TAU * turn * 2.0) * 0.25 + sin(TAU * turn * 3.0) * 0.12
+	return _wav(_norm(out, 0.6), true)
+
+
+## Rotor blades beating the air, looped.
+func rotor_loop() -> AudioStreamWAV:
+	return _wav(_norm(_noise_band(RATE, 40.0, 420.0, func(t): return 0.15 + pow(0.5 + 0.5 * sin(TAU * t * 13.0), 5.0)), 0.8), true)
+
+
+## Steel wheels over rail joints, looped.
+func train_loop() -> AudioStreamWAV:
+	return _wav(_norm(_noise_band(RATE * 2, 60.0, 900.0, func(t): return 0.4 + 0.6 * pow(maxf(sin(TAU * t * 2.0), sin(TAU * (t + 0.09) * 2.0)), 10.0)), 0.8), true)
+
+
 ## A crack, then a long low roll.
 func _make_thunder() -> PackedFloat32Array:
 	var n := int(RATE * 3.2)

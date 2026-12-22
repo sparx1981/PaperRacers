@@ -19,6 +19,7 @@ var _noise := FastNoiseLite.new()
 var _ridges := FastNoiseLite.new()
 var _desert := false
 var _forest := false
+var _city := false
 var _low := LOW
 var quays: Array[Rect2] = []     # in the harbour the land is these and nothing else
 var ship := Rect2()              # and the deck of a ship
@@ -32,7 +33,8 @@ func _init(track: Track) -> void:
 	_track = track
 	_desert = track.def.theme == "canyon"
 	_forest = track.def.theme == "forest"
-	if _desert or _forest:
+	_city = track.def.theme == "city"
+	if _desert or _forest or _city:
 		_low = 0.2
 	if track.def.has("quays"):
 		area = track.bounds.grow(EDGE)
@@ -63,6 +65,8 @@ func _wild(p: Vector2) -> float:
 		return _mesas(p)
 	if _forest:
 		return _knolls(p)
+	if _city:
+		return _plain(p)
 	var k := smoothstep(4.0, 170.0, p.y)
 	var front := smoothstep(-35.0, -120.0, p.y) * 13.0
 	var sides := smoothstep(200.0, 290.0, p.x) * 12.0 + smoothstep(-85.0, -165.0, p.x) * 12.0
@@ -83,6 +87,22 @@ func _mesas(p: Vector2) -> float:
 	for f: Array in _track.def.flats:
 		h = lerpf(0.2, h, smoothstep(float(f[2]), float(f[2]) + 7.0, p.distance_to(Vector2(f[0], f[1]))))
 	return h
+
+
+## Flat enough to build on, but for the fields and low hills on the far side of the river.
+func _plain(p: Vector2) -> float:
+	var fields := smoothstep(52.0, 20.0, p.x)
+	var out := maxf(_track.bounds.position.x - p.x, maxf(_track.bounds.position.y - p.y, p.y - _track.bounds.end.y + 40.0))
+	var roll := _noise.get_noise_2d(p.x, p.y)
+	return -0.2 + fields * (0.5 + roll * 2.4 + smoothstep(8.0, 70.0, out + roll * 18.0) * (9.0 + roll * 14.0))
+
+
+## How far p is from the river's edge; less than nothing in the water. Far away where there is no river.
+func river(p: Vector2) -> float:
+	if not _track.def.has("river"):
+		return 9999.0
+	var r: Array = _track.def.river
+	return absf(p.x - lerpf(r[0], r[1], smoothstep(20.0, 80.0, p.y))) - float(r[2])
 
 
 ## Rolling woodland that climbs away from the start, to a high ridge on the left, with hills all round.
@@ -137,6 +157,8 @@ func _shape(p: Vector2) -> float:
 	var h := minf(maxf(wild, lo), hi)
 	if _desert and h > lo + 0.3:
 		h = maxf(_ledges(h), minf(lo, h))
+	if _city:
+		h = minf(h, -4.2 + maxf(river(p) + 0.6, 0.0) * 5.0)
 	for j: Dictionary in _track.jumps:
 		if j.get("gorge", false):
 			h = minf(h, _gorge(p, j))
@@ -166,12 +188,15 @@ func _gorge(p: Vector2, j: Dictionary) -> float:
 func in_gorge(p: Vector2, margin := 1.5) -> bool:
 	if not quays.is_empty():
 		return at(p) < -1.5
+	if _city:
+		return at(p) < -0.9
 	return _track.jumps.any(func(j): return j.get("gorge", false) and _gorge(p, j) < float(j.floor) + 0.5 + margin * 5.0)
 
 
 ## Draws the land, one flat fold to a triangle, in batches. `paint` is given the middle of a fold and its
 ## normal and returns its colour.
-func build_mesh(parent: Node3D, mat: Material, paint: Callable) -> void:
+## With `only`, just the folds whose middle it picks.
+func build_mesh(parent: Node3D, mat: Material, paint: Callable, only := Callable()) -> void:
 	const CHUNK := 16
 	for cj in range(0, nz, CHUNK):
 		for ci in range(0, nx, CHUNK):
@@ -183,11 +208,17 @@ func build_mesh(parent: Node3D, mat: Material, paint: Callable) -> void:
 						var p := area.position + Vector2(i + q.x, j + q.y) * CELL
 						c.append(Vector3(p.x, heights[(j + q.y) * (nx + 1) + i + q.x], p.y))
 					for f: Array in ([[0, 1, 2], [0, 2, 3]] if (i + j) % 2 == 0 else [[0, 1, 3], [1, 2, 3]]):
+						if only.is_valid():
+							var mid: Vector3 = (c[f[0]] + c[f[1]] + c[f[2]]) / 3.0
+							if not only.call(Vector2(mid.x, mid.z)):
+								continue
 						var n: Vector3 = (c[f[1]] - c[f[0]]).cross(c[f[2]] - c[f[0]]).normalized()
 						if n.y < 0.0:
 							n = -n
 						var col: Color = paint.call((c[f[0]] + c[f[1]] + c[f[2]]) / 3.0, n)
 						b.tri3(c[f[0]], c[f[1]], c[f[2]], n, col, col, col)
+			if b.v.is_empty():
+				continue
 			var node := MeshInstance3D.new()
 			node.mesh = b.mesh()
 			node.material_override = mat

@@ -17,6 +17,13 @@ const SKIES := {   # sun colour and strength, sky light and strength, background
 	"snow": [Color("#fff0e0"), 0.48, Color("#c2d2f2"), 0.34, Color("#c4d6e6"), Color("#7d8ec0")],
 	"night": [Color("#8ea6ff"), 0.3, Color("#5a6ec0"), 0.5, Color("#161d38"), Color("#2e386c")],
 }
+## A race that starts at sunset and ends in the dark passes through these.
+const DUSK := [
+	[Color("#ffcb92"), 1.08, Color("#cbc8ec"), 0.40, Color("#e6b08c"), Color("#5c5494")],
+	[Color("#e09ab0"), 0.40, Color("#a298d4"), 0.46, Color("#62507e"), Color("#4a4084")],
+	[Color("#a8b0f0"), 0.24, Color("#8a83b4"), 0.42, Color("#1a1730"), Color("#3c3560")],
+]
+const NIGHTFALL := 0.30     # how dark it is when the lamps come on
 const NEON := ["#ff3c96", "#28d2ff", "#ffb028", "#ff4632", "#46ff96", "#3caaff", "#ffc83c", "#be5aff"]     # the signs on the sheet
 const DIRT := 0.86     # grip on a dirt road, next to tarmac
 const MAP_PIXELS := 512
@@ -24,8 +31,11 @@ const DROPS := {"low": 500, "medium": 900, "high": 1400}
 
 var kind := "clear"
 var night := false
+var dusk := false     # the light is going as the race goes on
+var dark := 0.0       # 0 broad day, 1 night
 var snowy := false    # snow on the ground: always so on the mountain, whatever the sky does
 var grip := 1.0
+var glow := true
 
 var _track: Track
 var _lake: Lake
@@ -34,6 +44,10 @@ var _sfx: Sfx
 var _area := Rect2()
 var _quality := "high"
 var _lamp_node: MeshInstance3D
+var _bulbs: MeshInstance3D
+var _lamp_halos: MultiMeshInstance3D
+var _flare: LensFlare
+var _shown := -1.0            # the darkness last given to the shaders
 var _lamp_texture: ImageTexture
 var _puddles: Array = []      # [centre, radius]
 var _rain: MultiMeshInstance3D
@@ -85,6 +99,12 @@ func setup(track: Track, lake: Lake, world: World, sfx: Sfx) -> void:
 		p.gravity = Vector3(0, -22, 0)
 		p.color = Color(0.86, 0.94, 1.0, 0.8)
 		_splashes.append(p)
+	var over := CanvasLayer.new()
+	over.layer = 0
+	add_child(over)
+	_flare = LensFlare.new()
+	over.add_child(_flare)
+	_flare.visible = false
 	_head_mat = _unshaded(Color("#fff3c4"))
 	_tail_mat = _unshaded(Color("#ff3b2a"))
 	_rain_sound = AudioStreamPlayer.new()
@@ -95,9 +115,12 @@ func setup(track: Track, lake: Lake, world: World, sfx: Sfx) -> void:
 
 
 ## Change the weather. `quality` decides how much falls and how the snow takes wheel tracks.
-func apply(weather_kind: String, at_night: bool, quality: String) -> void:
+func apply(weather_kind: String, at_night: bool, quality: String, at_dusk := false) -> void:
 	kind = weather_kind if KINDS.has(weather_kind) else "clear"
-	night = at_night
+	dusk = at_dusk
+	night = at_night and not dusk
+	dark = 1.0 if night else 0.0
+	_shown = -1.0
 	_quality = quality
 	snowy = kind == "snow" or _track.def.theme == "mountain"
 	grip = minf(KINDS[kind].grip, KINDS["snow"].grip) if snowy else KINDS[kind].grip * (DIRT if _track.dirt else 1.0)
@@ -113,6 +136,9 @@ func apply(weather_kind: String, at_night: bool, quality: String) -> void:
 		sky[2] = Color("#f3ecec")
 		sky[3] = 0.36
 		sky[5] = Color("#8a5a48")
+	if night and _world.city:     # streets this bright are never quite blue
+		sky = DUSK[2].duplicate()
+	_world.sun.directional_shadow_max_distance = 170.0 if _world.city == null else 125.0
 	if night and snowy:   # snow doubles the blue, so it is greyed a little
 		sky[1] = 0.26
 		sky[2] = Color("#6e7cae")
@@ -164,10 +190,60 @@ func apply(weather_kind: String, at_night: bool, quality: String) -> void:
 		bank.node.visible = (kind == "fog" or bank.river) and (bank.layer < 2 or quality != "low")
 		var tint := Color("#e6ebe4") if not night else Color("#4a557c")
 		(bank.node.material_override as ShaderMaterial).set_shader_parameter("ink", Color(tint, (0.44 - 0.06 * bank.layer) * (1.0 if kind == "fog" else 0.6)))
-	_lamp_node.visible = night
+	_lamp_node.visible = night or dusk
+	_world.sun.rotation_degrees = Vector3(-50, 35, 0)
+	_lamps_lit()
 	_world.env.adjustment_enabled = quality != "low"
-	_world.env.adjustment_color_correction = Mood.table(kind, night) if quality != "low" else null
+	_world.env.adjustment_color_correction = Mood.table(kind, night, dusk or (night and _world.city != null)) if quality != "low" else null
 	new_race()
+
+
+## The soft halos and the lens flare, which can be switched off.
+func set_glow(on: bool) -> void:
+	glow = on
+	_lamps_lit()
+
+
+func _lamps_lit() -> void:
+	_bulbs.visible = night
+	_lamp_halos.visible = night and glow
+	if _world.city:
+		_world.city.show_halos(glow and dark > 0.02)
+
+
+## How far the light has gone, 0 at sunset to 1 at night. `now` jumps there instead of easing.
+func darken(want: float, delta: float, now := false) -> void:
+	if not dusk:
+		return
+	dark = clampf(want, 0.0, 1.0) if now else move_toward(dark, clampf(want, 0.0, 1.0), delta * 0.05)
+	if absf(dark - _shown) < 0.004 and _shown >= 0.0:
+		return
+	_shown = dark
+	var part := dark * 2.0
+	var a: Array = DUSK[mini(int(part), 1)]
+	var b: Array = DUSK[mini(int(part), 1) + 1]
+	var k := clampf(part - mini(int(part), 1), 0.0, 1.0)
+	var dull := 1.0 if kind == "clear" else 0.7
+	# The sun sinks in the east-side sky the race sets off toward; then the moon takes over from where it always is.
+	var sunset := dark < 0.55
+	_sun = lerpf(a[1], b[1], k) * dull * smoothstep(0.0, 0.10, absf(dark - 0.55))
+	_ambient = lerpf(a[3], b[3], k)
+	_world.sun.rotation_degrees = Vector3(lerpf(-27.0, -13.0, dark / 0.55), 72, 0) if sunset else Vector3(-50, 35, 0)
+	_world.sun.light_color = (a[0] as Color).lerp(b[0], k)
+	_world.sun.light_energy = _sun
+	_world.env.ambient_light_color = (a[2] as Color).lerp(b[2], k)
+	_world.env.ambient_light_energy = _ambient
+	var sky := (a[4] as Color).lerp(b[4], k)
+	_world.env.background_color = sky
+	_world.env.fog_light_color = sky.lightened(0.08)
+	var leak := (a[5] as Color).lerp(b[5], k)
+	for m: ShaderMaterial in _world.materials:
+		m.set_shader_parameter("leak", leak)
+	_share("w_night", dark)
+	var was := night
+	night = dark > NIGHTFALL
+	if was != night or dark < 0.1:
+		_lamps_lit()
 
 
 ## Give a weather value or map to every material that reads it.
@@ -227,6 +303,8 @@ func update(delta: float, entries: Array, cam: RaceCamera, player: Car, quiet: b
 	_world.env.fog_depth_begin = reach + float(haze[0])
 	_world.env.fog_depth_end = reach + float(haze[1])
 	_lightning(delta)
+	var low := glow and dusk and _quality != "low" and not quiet and kind != "rain"
+	_flare.shine(Vector2(0.95, -0.31), cam.yaw, clampf(1.0 - dark * 2.1, 0.0, 1.0) if low else 0.0, delta)
 	_headlights(entries)
 	for e: Dictionary in entries:
 		var c: Car = e.car
@@ -266,6 +344,8 @@ func _grooves(c: Car, down: bool) -> void:
 
 ## On the mountain: the bridge, the tunnel floor and the ice hold no tracks.
 func _bare(c: Car, out: float) -> bool:
+	if _world.city and City.urban(c.pos) and not City.suburb(c.pos):
+		return true
 	return _track.kind[0][c.ti] == Track.RAIL or _track.in_tunnel(c.s) or _track.on_card(c.s) or (out < Track.WIDTH * 0.5 and _track.on_ice(c.s, c.lat))
 
 
@@ -506,21 +586,27 @@ func _build_maps() -> void:
 	var half := Track.WIDTH * 0.5
 	var posts := PaperKit.Builder.new(91)
 	var glows := PaperKit.Builder.new(92)
+	var heads: Array = []
+	var town := _world.city != null
 	var s := 6.0
 	var side := 1.0
 	while s < _track.length:
 		var i := _track.index_at(s)
 		var k := 0 if side > 0.0 else 1
 		var off: float = half + _track.extra[k][i] + _track.soft[k][i] + 1.3
+		var raised: bool = town and (_track.kind[k][i] == Track.RAIL or (_track.on_card(s) and _track.elev[i] > 0.4))
+		if raised:
+			off = half + 0.3
 		var p := _track.pts[i] + _track.nrm[i] * side * off
 		var made := _track.paving_at(s)
-		if made not in ["boards", "steel", "boxes"] and not _track.over_water(p) and not _track.in_gap(s) and _track.kind[k][i] != Track.RAIL and _track.kind[k][i] != Track.DROP and not _track.in_tunnel(s, 3.0) and _lake.field(p) < -0.7 and _track.clearance(p) > half + 0.6:
-			var base := Vector3(p.x, _track.height(s), p.y)
+		if made not in ["boards", "steel", "boxes"] and not _track.over_water(p) and not _track.in_gap(s) and (_track.kind[k][i] != Track.RAIL or raised) and _track.kind[k][i] != Track.DROP and not _track.in_tunnel(s, 3.0) and _lake.field(p) < -0.7 and (raised or _track.clearance(p) > half + 0.6):
+			var base := Vector3(p.x, maxf(_track.height(s), -0.1) if town else _track.height(s), p.y)
 			var inward := Vector3(_track.nrm[i].x, 0, _track.nrm[i].y) * -side
 			posts.box(base + Vector3(0, 2.0, 0), Vector3(0.22, 4.0, 0.22), Transform3D(), Color("#3a3532"))
 			posts.box(base + Vector3(0, 3.95, 0) + inward * 0.45, Vector3(maxf(absf(inward.x), 0.14), 0.14, maxf(absf(inward.z), 0.14)), Transform3D(), Color("#3a3532"))
 			var head := base + Vector3(0, 3.85, 0) + inward * 0.8
 			glows.box(head, Vector3(0.6, 0.3, 0.6), Transform3D(), Color("#ffd98a"))
+			heads.append(head)
 			# The pool lies under the lamp and reaches out over the road.
 			var pool := p + Vector2(inward.x, inward.z) * (off - half * 0.45)
 			_stamp(data, pool, 12.0, 0, Color(1.0, 0.72, 0.4) * 0.5)
@@ -530,6 +616,9 @@ func _build_maps() -> void:
 	# Warm light spilling from the cabins.
 	for at: Array in _track.def.cabins:
 		_stamp(data, Vector2(at[0], at[1]), 11.0, 0, Color(1.0, 0.6, 0.25) * 0.55)
+	if town:
+		for g: Array in _world.city.glows:
+			_stamp(data, g[0], g[1], 0, (g[2] as Color) * 0.62)
 	for g: Array in _track.def.get("glows", []):
 		_stamp(data, Vector2(g[0], g[1]), g[2], 0, Color(g[3]) * 0.5)
 	for at: Vector2 in (Harbour.masts(_track) if _world.harbour else []):
@@ -537,6 +626,7 @@ func _build_maps() -> void:
 		posts.box(Vector3(at.x, 7.4, at.y), Vector3(2.2, 0.2, 0.2), Transform3D(), Color("#3a3f45"))
 		for x: float in [-0.8, 0.8]:
 			glows.box(Vector3(at.x + x, 7.25, at.y), Vector3(0.7, 0.32, 0.6), Transform3D(), Color("#ffe6b0"))
+		heads.append(Vector3(at.x, 7.4, at.y))
 		_stamp(data, at, 17.0, 0, Color(1.0, 0.80, 0.52) * 0.42)
 	for boat: Array in _track.def.get("boats", []):
 		_stamp(data, Vector2(boat[1], boat[2]), 12.0, 0, Color(1.0, 0.7, 0.35) * 0.55)
@@ -570,6 +660,25 @@ func _build_maps() -> void:
 	bulbs.material_override = _unshaded(Color("#ffdf9a"))
 	bulbs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_lamp_node.add_child(bulbs)
+	_bulbs = bulbs
+	# The soft glow round each lamp: one flat round of light apiece, all in one draw.
+	var round_mesh := PlaneMesh.new()
+	round_mesh.size = Vector2(4.4, 4.4)
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_colors = true
+	many.mesh = round_mesh
+	many.instance_count = heads.size()
+	for i in heads.size():
+		many.set_instance_transform(i, Transform3D(Basis(), heads[i] + Vector3(0, 0.25, 0)))
+		many.set_instance_color(i, Color(1.0, 0.74, 0.40, 0.62))
+	_lamp_halos = MultiMeshInstance3D.new()
+	_lamp_halos.multimesh = many
+	var soft := ShaderMaterial.new()
+	soft.shader = preload("res://shaders/flare.gdshader")
+	_lamp_halos.material_override = soft
+	_lamp_halos.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_lamp_node.add_child(_lamp_halos)
 
 
 ## Adds a soft round blot to the map: lamp light into red, green and blue, or (channel 3) a puddle into alpha.

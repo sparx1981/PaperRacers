@@ -10,13 +10,14 @@ const LOOKS := {
 	"rain": {"dark": Color(0.92, 0.99, 1.08), "light": Color(0.95, 1.0, 1.04), "contrast": 0.16, "sat": 0.86},
 	"fog": {"dark": Color(1.02, 1.0, 1.01), "light": Color(1.03, 1.0, 0.96), "contrast": 0.04, "sat": 0.90},
 	"snow": {"dark": Color(0.90, 0.98, 1.12), "light": Color(0.93, 0.98, 1.04), "contrast": 0.14, "sat": 1.0},
+	"dusk": {"dark": Color(0.99, 0.99, 1.14), "light": Color(1.03, 1.0, 0.95), "contrast": 0.08, "sat": 1.04},
 	"night": {"dark": Color(1.02, 1.10, 1.30), "light": Color(1.08, 1.0, 0.88), "contrast": 0.02, "sat": 1.05},
 }
 static var _made := {}
 
 
-static func table(kind: String, night: bool) -> ImageTexture3D:
-	var id := "night" if night else kind
+static func table(kind: String, night: bool, dusk := false) -> ImageTexture3D:
+	var id := "dusk" if dusk else "night" if night else kind
 	if not _made.has(id):
 		_made[id] = _make(LOOKS[id])
 	return _made[id]
