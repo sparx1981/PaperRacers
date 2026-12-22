@@ -1,0 +1,484 @@
+class_name Weather
+extends Node3D
+## The sky over a level: clear, rain, fog or snow, by day or night. Sets the light and the shared shader
+## values, drops the rain and snow, lights the lamps and headlights, and keeps the puddles and the grooves
+## cut in the snow. Each level will name its own weather; for now it is picked before the race.
+
+const KINDS := {
+	"clear": {"name": "Clear", "grip": 1.0},
+	"rain": {"name": "Rain", "grip": 0.82},
+	"fog": {"name": "Fog", "grip": 1.0},
+	"snow": {"name": "Snow", "grip": 0.7},
+}
+const SKIES := {   # sun colour and strength, sky light and strength, background, shadow tint
+	"clear": [Color("#ffe2bb"), 0.95, Color("#fff0da"), 0.38, Color("#8ccbd0"), Color("#a0602c")],
+	"rain": [Color("#c3cede"), 0.55, Color("#b4c2da"), 0.46, Color("#77899c"), Color("#666880")],
+	"fog": [Color("#f4e6cf"), 0.55, Color("#e4e2da"), 0.52, Color("#c9ccca"), Color("#8a8478")],
+	"snow": [Color("#fff0e0"), 0.48, Color("#c2d2f2"), 0.34, Color("#c4d6e6"), Color("#7d8ec0")],
+	"night": [Color("#8ea6ff"), 0.3, Color("#5a6ec0"), 0.5, Color("#161d38"), Color("#2e386c")],
+}
+const MAP_PIXELS := 512
+const DROPS := {"low": 500, "medium": 900, "high": 1400}
+
+var kind := "clear"
+var night := false
+var grip := 1.0
+
+var _track: Track
+var _lake: Lake
+var _world: World
+var _sfx: Sfx
+var _area := Rect2()
+var _quality := "high"
+var _lamp_node: MeshInstance3D
+var _lamp_texture: ImageTexture
+var _puddles: Array = []      # [centre, radius]
+var _rain: MultiMeshInstance3D
+var _snow: MultiMeshInstance3D
+var _mists: Array = []
+var _field: SnowField
+var _sprays := {}             # car -> CPUParticles3D
+var _splashes: Array[CPUParticles3D] = []
+var _splash_i := 0
+var _wet_cars := {}           # car -> the puddle it is in
+var _wheels := {}             # car -> where its wheels last cut
+var _lamp_quads := {}         # car -> its head and tail lamps
+var _head_mat: StandardMaterial3D
+var _tail_mat: StandardMaterial3D
+var _bolt := 8.0              # seconds to the next flash
+var _flash := 0.0
+var _rumble := -1.0
+var _sun := 0.95
+var _ambient := 0.38
+var _rain_sound: AudioStreamPlayer
+var _rng := RandomNumberGenerator.new()
+
+
+func setup(track: Track, lake: Lake, world: World, sfx: Sfx) -> void:
+	_track = track
+	_lake = lake
+	_world = world
+	_sfx = sfx
+	_rng.seed = 12
+	var b := track.bounds.grow(30.0)
+	var side := maxf(b.size.x, b.size.y)
+	_area = Rect2(b.get_center() - Vector2.ONE * side * 0.5, Vector2.ONE * side)
+	_build_maps()
+	_field = SnowField.new()
+	add_child(_field)
+	_rain = _falling(1400)
+	_snow = _falling(1400)
+	_mist_sheets()
+	for i in 4:
+		var p := _puffs(26, 0.55, 0.45)
+		p.one_shot = true
+		p.explosiveness = 0.95
+		p.direction = Vector3.UP
+		p.spread = 55.0
+		p.initial_velocity_min = 4.0
+		p.initial_velocity_max = 8.0
+		p.gravity = Vector3(0, -22, 0)
+		p.color = Color(0.86, 0.94, 1.0, 0.8)
+		_splashes.append(p)
+	_head_mat = _unshaded(Color("#fff3c4"))
+	_tail_mat = _unshaded(Color("#ff3b2a"))
+	_rain_sound = AudioStreamPlayer.new()
+	_rain_sound.stream = sfx.rain_loop()
+	_rain_sound.volume_db = -60.0
+	add_child(_rain_sound)
+	_rain_sound.play()
+	RenderingServer.global_shader_parameter_set("w_rect", Vector4(_area.position.x, _area.position.y, 1.0 / _area.size.x, 1.0 / _area.size.y))
+
+
+## Change the weather. `quality` decides how much falls and how the snow takes wheel tracks.
+func apply(weather_kind: String, at_night: bool, quality: String) -> void:
+	kind = weather_kind if KINDS.has(weather_kind) else "clear"
+	night = at_night
+	_quality = quality
+	grip = KINDS[kind].grip
+	var sky: Array = (SKIES["night"] if night else SKIES[kind]).duplicate()
+	if night and kind == "snow":   # snow doubles the blue, so it is greyed a little
+		sky[1] = 0.26
+		sky[2] = Color("#6e7cae")
+		sky[3] = 0.4
+		sky[5] = Color("#444c72")
+	_sun = sky[1]
+	_ambient = sky[3]
+	_world.sun.light_color = sky[0]
+	_world.sun.light_energy = _sun
+	_world.env.ambient_light_color = sky[2]
+	_world.env.ambient_light_energy = _ambient
+	_world.env.background_color = sky[4]
+	for m: ShaderMaterial in _world.materials:
+		m.set_shader_parameter("leak", sky[5])
+	for m: ShaderMaterial in _world.wintry:
+		m.set_shader_parameter("winter", 0.92 if kind == "snow" else 0.0)
+	_world.env.fog_enabled = kind != "clear"
+	_world.env.fog_mode = Environment.FOG_MODE_DEPTH
+	var haze: Color = sky[4]
+	_world.env.fog_light_color = haze.lerp(Color("#e8e8e4"), 0.35) if not night else haze.lightened(0.08)
+	_world.env.fog_sky_affect = 1.0
+	RenderingServer.global_shader_parameter_set("w_night", 1.0 if night else 0.0)
+	RenderingServer.global_shader_parameter_set("w_wet", 1.0 if kind == "rain" else 0.0)
+	RenderingServer.global_shader_parameter_set("w_snow", 1.0 if kind == "snow" else 0.0)
+	var detail := 0 if quality == "low" or kind != "snow" else (1 if quality == "medium" else 2)
+	var pixels := 2048 if detail == 2 else 1024
+	if detail > 0:
+		if _field.get_child_count() == 0:
+			_field.setup(_area, pixels)
+		elif _field.size.x != pixels:
+			_resize_field(pixels)
+		RenderingServer.global_shader_parameter_set("w_grooves", _field.get_texture())
+	RenderingServer.global_shader_parameter_set("w_groove", Vector4(detail, 1.6 / pixels, _area.size.x / pixels, 0))
+	_rain.visible = kind == "rain"
+	_snow.visible = kind == "snow"
+	_dress_fall(_rain, DROPS[quality], 30.0, Vector2(4.0, 2.0), 0.0, Vector2(0.06, 1.5), true, Color(0.75, 0.83, 0.95, 0.5 if not night else 0.36))
+	_dress_fall(_snow, DROPS[quality], 3.6, Vector2(1.2, 0.5), 0.55, Vector2(0.17, 0.17), false, Color(1.0, 1.0, 1.0, 0.95 if not night else 0.75))
+	for i in _mists.size():
+		var mist: MeshInstance3D = _mists[i]
+		mist.visible = kind == "fog" and (i == 0 or quality != "low")
+		var tint := Color("#d9dcd8") if not night else Color("#4a557c")
+		(mist.material_override as ShaderMaterial).set_shader_parameter("ink", Color(tint, 0.46 - 0.2 * i))
+	_lamp_node.visible = night
+	new_race()
+
+
+func _resize_field(pixels: int) -> void:
+	_field.queue_free()
+	_field = SnowField.new()
+	add_child(_field)
+	_field.setup(_area, pixels)
+
+
+## Fresh snow, and nothing left over from the last race.
+func new_race() -> void:
+	if _field.get_child_count() > 0:
+		_field.clear()
+	for p: CPUParticles3D in _sprays.values():
+		p.queue_free()
+	_sprays.clear()
+	_wet_cars.clear()
+	_wheels.clear()
+	_lamp_quads.clear()   # they belong to the cars and go with them
+	_bolt = 5.0
+	_flash = 0.0
+	_rumble = -1.0
+
+
+## Called every frame with the race's entries and the camera.
+func update(delta: float, entries: Array, cam: RaceCamera, player: Car, quiet: bool, paused: bool) -> void:
+	_rain_sound.volume_db = -60.0 if kind != "rain" or paused else (-17.0 if quiet else -11.0)
+	if paused:
+		return
+	var reach: float = RaceCamera.DISTANCES[cam.zoom]
+	var focus := Vector3(cam.focus.x, 0, cam.focus.y)
+	var span := reach * 0.85 + 18.0
+	for fall: MultiMeshInstance3D in [_rain, _snow]:
+		var m := fall.material_override as ShaderMaterial
+		m.set_shader_parameter("center", focus + Vector3(0, 0.5, 0))
+		m.set_shader_parameter("box", Vector3(span, 22.0, span))
+	for i in _mists.size():
+		(_mists[i] as MeshInstance3D).position = focus + Vector3(0, 2.2 + i * 2.8, 0)
+	var far := {"fog": [-4.0, 34.0], "rain": [15.0, 190.0], "snow": [10.0, 130.0], "clear": [100.0, 400.0]}
+	_world.env.fog_depth_begin = reach + float(far[kind][0])
+	_world.env.fog_depth_end = reach + float(far[kind][1])
+	_lightning(delta)
+	_headlights(entries)
+	for e: Dictionary in entries:
+		var c: Car = e.car
+		var moving := not c.airborne and not e.has("rescue") and c.speed() > 6.0
+		if kind == "rain" or (kind == "snow" and _quality == "high"):
+			_spray(c, moving)
+		if kind == "rain":
+			_puddle_splash(c, moving, c == player)
+		if kind == "snow" and _quality != "low":
+			_grooves(c, not c.airborne and not e.has("rescue"))
+	if kind == "snow" and _quality != "low":
+		_field.flush()
+
+
+# --- snow, puddles, spray ------------------------------------------------------------------------
+
+func _grooves(c: Car, down: bool) -> void:
+	if not _wheels.has(c):
+		_wheels[c] = [null, null]
+	for w in 2:
+		var side := -1.0 if w == 0 else 1.0
+		var p := c.pos - c.fwd() * (c.half_len - 0.6) + c.right_axis() * side * c.half_wid * 0.8
+		var prev = _wheels[c][w]
+		if not down or (prev != null and p.distance_to(prev) > 6.0):
+			_wheels[c][w] = null
+		elif prev == null:
+			_wheels[c][w] = p
+		elif p.distance_to(prev) > 0.45:
+			_field.cut(prev, p, _quality == "high")
+			_wheels[c][w] = p
+
+
+func _spray(c: Car, moving: bool) -> void:
+	if not _sprays.has(c):
+		var p := _puffs({"low": 8, "medium": 14, "high": 22}[_quality], 0.9 if kind == "rain" else 0.4, 0.55)
+		p.direction = Vector3(0, 0.55, -1)
+		p.spread = 28.0
+		p.initial_velocity_min = 2.0
+		p.initial_velocity_max = 5.5
+		p.gravity = Vector3(0, -6, 0)
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		p.emission_box_extents = Vector3(c.half_wid * 0.8, 0.1, 0.2)
+		var fade := Gradient.new()
+		fade.set_color(0, Color(1, 1, 1, 1))
+		fade.set_color(1, Color(1, 1, 1, 0))
+		p.color_ramp = fade
+		var shade := 0.45 if night else 1.0
+		p.color = Color(0.82 * shade, 0.88 * shade, 0.95 * shade, 0.36) if kind == "rain" else Color(shade, shade, shade, 0.85)
+		_sprays[c] = p
+	var spray: CPUParticles3D = _sprays[c]
+	spray.position = c.position - Vector3(sin(c.h), -0.3, cos(c.h)) * Vector3(c.half_len, 1.0, c.half_len)
+	spray.rotation.y = c.h
+	spray.emitting = moving
+
+
+func _puddle_splash(c: Car, moving: bool, is_player: bool) -> void:
+	var inside := -1
+	if moving:
+		for i in _puddles.size():
+			if c.pos.distance_squared_to(_puddles[i][0]) < pow(float(_puddles[i][1]) + 0.3, 2.0) and absf(c.y - _track.height(c.s)) < 0.5:
+				inside = i
+				break
+	if inside >= 0 and _wet_cars.get(c, -1) != inside:
+		var p := _splashes[_splash_i]
+		_splash_i = (_splash_i + 1) % _splashes.size()
+		p.position = c.position + Vector3(0, 0.15, 0)
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		p.emission_sphere_radius = 1.2
+		p.restart()
+		if is_player:
+			_sfx.play("splash", -9.0, _rng.randf_range(1.3, 1.6))
+	_wet_cars[c] = inside
+
+
+# --- night ---------------------------------------------------------------------------------------
+
+func _headlights(entries: Array) -> void:
+	for i in 8:
+		var v := Vector4.ZERO
+		if night and i < entries.size() and not entries[i].has("rescue"):
+			var c: Car = entries[i].car
+			var f := c.fwd()
+			var at := c.pos + f * (c.half_len - 0.2)
+			v = Vector4(at.x, at.y, f.x, f.y)
+			if not _lamp_quads.has(c):
+				_lamp_quads[c] = _car_lamps(c)
+		RenderingServer.global_shader_parameter_set("w_head%d" % i, v)
+
+
+func _car_lamps(c: Car) -> Array:
+	var out: Array = []
+	for end: float in [1.0, -1.0]:
+		for side: float in [-1.0, 1.0]:
+			var m := MeshInstance3D.new()
+			var box := BoxMesh.new()
+			box.size = Vector3(0.34, 0.16, 0.08)
+			m.mesh = box
+			m.material_override = _head_mat if end > 0.0 else _tail_mat
+			m.position = Vector3(side * c.half_wid * 0.62, 0.62, end * (c.half_len + 0.02))
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			c.add_child(m)
+			out.append(m)
+	return out
+
+
+# --- lightning -----------------------------------------------------------------------------------
+
+func _lightning(delta: float) -> void:
+	if kind != "rain":
+		return
+	_bolt -= delta
+	if _bolt <= 0.0:
+		_bolt = _rng.randf_range(7.0, 17.0)
+		_flash = 0.45
+		_rumble = _rng.randf_range(0.25, 1.3)
+	_flash = maxf(_flash - delta, 0.0)
+	# Two quick beats of light.
+	var k := 0.0
+	if _flash > 0.32:
+		k = 1.0
+	elif _flash > 0.0 and _flash < 0.22:
+		k = _flash * 4.0
+	_world.sun.light_energy = _sun + k * 0.7
+	_world.env.ambient_light_energy = _ambient + k * (1.3 if night else 0.7)
+	if _rumble >= 0.0:
+		_rumble -= delta
+		if _rumble < 0.0:
+			_sfx.play("thunder", -3.0, _rng.randf_range(0.8, 1.1))
+
+
+# --- building ------------------------------------------------------------------------------------
+
+func _unshaded(col: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = col
+	return m
+
+
+## A soft round puff of spray or snow.
+func _puffs(amount: int, size: float, life: float) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.emitting = false
+	p.amount = amount
+	p.lifetime = life
+	p.local_coords = false
+	var grad := Gradient.new()
+	grad.set_color(0, Color(1, 1, 1, 1))
+	grad.set_color(1, Color(1, 1, 1, 0))
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.width = 32
+	tex.height = 32
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(0.5, 0.0)
+	var m := _unshaded(Color.WHITE)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.vertex_color_use_as_albedo = true
+	m.albedo_texture = tex
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.particles_anim_h_frames = 1
+	var q := QuadMesh.new()
+	q.size = Vector2(size, size)
+	q.material = m
+	p.mesh = q
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.4
+	add_child(p)
+	return p
+
+
+func _falling(count: int) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE
+	mm.mesh = q
+	mm.instance_count = count
+	for i in count:
+		mm.set_instance_transform(i, Transform3D(Basis(), Vector3(_rng.randf(), _rng.randf(), _rng.randf())))
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/precip.gdshader")
+	node.material_override = m
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.custom_aabb = AABB(Vector3(-500, -50, -500), Vector3(1000, 120, 1000))
+	node.visible = false
+	add_child(node)
+	return node
+
+
+func _dress_fall(node: MultiMeshInstance3D, count: int, speed: float, drift: Vector2, sway: float, size: Vector2, streak: bool, ink: Color) -> void:
+	node.multimesh.visible_instance_count = count
+	var m := node.material_override as ShaderMaterial
+	for p: Array in [["fall", speed], ["drift", drift], ["sway", sway], ["size", size], ["streak", streak], ["ink", ink]]:
+		m.set_shader_parameter(p[0], p[1])
+
+
+func _mist_sheets() -> void:
+	var noise := FastNoiseLite.new()
+	noise.seed = 8
+	noise.frequency = 0.012
+	noise.fractal_octaves = 4
+	var tex := NoiseTexture2D.new()
+	tex.noise = noise
+	tex.seamless = true
+	for i in 2:
+		var plane := PlaneMesh.new()
+		plane.size = Vector2(230, 230)
+		var m := MeshInstance3D.new()
+		m.mesh = plane
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://shaders/mist.gdshader")
+		mat.set_shader_parameter("noise", tex)
+		mat.set_shader_parameter("drift", Vector2(0.012 - 0.02 * i, 0.005 + 0.004 * i))
+		m.material_override = mat
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.visible = false
+		add_child(m)
+		_mists.append(m)
+
+
+## The lamp posts, the map of the light they throw, and where the puddles lie.
+func _build_maps() -> void:
+	var data := PackedByteArray()
+	data.resize(MAP_PIXELS * MAP_PIXELS * 4)
+	var half := Track.WIDTH * 0.5
+	var posts := PaperKit.Builder.new(91)
+	var glows := PaperKit.Builder.new(92)
+	var s := 6.0
+	var side := 1.0
+	while s < _track.length:
+		var i := _track.index_at(s)
+		var k := 0 if side > 0.0 else 1
+		var off: float = half + _track.extra[k][i] + _track.soft[k][i] + 1.3
+		var p := _track.pts[i] + _track.nrm[i] * side * off
+		if not _track.in_gap(s) and _track.kind[k][i] != Track.RAIL and _lake.field(p) < -0.7 and _track.clearance(p) > half + 0.6:
+			var base := Vector3(p.x, _track.height(s), p.y)
+			var inward := Vector3(_track.nrm[i].x, 0, _track.nrm[i].y) * -side
+			posts.box(base + Vector3(0, 2.0, 0), Vector3(0.22, 4.0, 0.22), Transform3D(), Color("#3a3532"))
+			posts.box(base + Vector3(0, 3.95, 0) + inward * 0.45, Vector3(maxf(absf(inward.x), 0.14), 0.14, maxf(absf(inward.z), 0.14)), Transform3D(), Color("#3a3532"))
+			var head := base + Vector3(0, 3.85, 0) + inward * 0.8
+			glows.box(head, Vector3(0.6, 0.3, 0.6), Transform3D(), Color("#ffd98a"))
+			# The pool lies under the lamp and reaches out over the road.
+			var pool := p + Vector2(inward.x, inward.z) * (off - half * 0.45)
+			_stamp(data, pool, 12.0, 0, Color(1.0, 0.72, 0.4) * 0.5)
+			_stamp(data, p + Vector2(inward.x, inward.z) * 1.2, 4.5, 0, Color(1.0, 0.75, 0.45) * 0.4)
+		side = -side
+		s += 24.0
+	# Warm light spilling from the cabins.
+	for at: Vector2 in [Vector2(22, 61), Vector2(12, -18), Vector2(-64, 112), Vector2(162, 140)]:
+		_stamp(data, at, 11.0, 0, Color(1.0, 0.6, 0.25) * 0.55)
+	# Puddles on the tarmac, away from the jumps.
+	var at_s := 40.0
+	while at_s < _track.length - 10.0:
+		var near_jump := _track.jumps.any(func(j): return absf(_track.past_lip(at_s, j)) < 30.0)
+		var i := _track.index_at(at_s)
+		if not near_jump and _track.kind[0][i] != Track.RAIL:
+			var lat := _rng.randf_range(-3.6, 3.6)
+			var r := _rng.randf_range(1.3, 2.6)
+			for n in 3:   # a few overlapping blots along the road
+				var p := _track.pos_at(at_s + n * r * 0.8, lat + _rng.randf_range(-0.7, 0.7))
+				_stamp(data, p, r * _rng.randf_range(0.8, 1.2), 3, Color(0, 0, 0, 1.0))
+				_puddles.append([p, r * 0.7])
+		at_s += _rng.randf_range(14.0, 34.0)
+	var image := Image.create_from_data(MAP_PIXELS, MAP_PIXELS, false, Image.FORMAT_RGBA8, data)
+	_lamp_texture = ImageTexture.create_from_image(image)
+	RenderingServer.global_shader_parameter_set("w_lamps", _lamp_texture)
+	_lamp_node = MeshInstance3D.new()
+	_lamp_node.mesh = posts.mesh()
+	_lamp_node.material_override = _world.mat
+	_lamp_node.visible = false
+	add_child(_lamp_node)
+	var bulbs := MeshInstance3D.new()
+	bulbs.mesh = glows.mesh()
+	bulbs.material_override = _unshaded(Color("#ffdf9a"))
+	bulbs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_lamp_node.add_child(bulbs)
+
+
+## Adds a soft round blot to the map: lamp light into red, green and blue, or (channel 3) a puddle into alpha.
+func _stamp(data: PackedByteArray, at: Vector2, radius: float, channel: int, col: Color) -> void:
+	var scale := MAP_PIXELS / _area.size.x
+	var c := (at - _area.position) * scale
+	var r := radius * scale
+	for y in range(maxi(0, int(c.y - r)), mini(MAP_PIXELS, int(c.y + r) + 1)):
+		for x in range(maxi(0, int(c.x - r)), mini(MAP_PIXELS, int(c.x + r) + 1)):
+			var d := Vector2(x + 0.5, y + 0.5).distance_to(c) / r
+			if d >= 1.0:
+				continue
+			var k := (1.0 - d * d) * (1.0 - d * d)
+			var o := (y * MAP_PIXELS + x) * 4
+			if channel == 3:
+				data[o + 3] = maxi(data[o + 3], int(minf(k * 1.6, 1.0) * 255.0))
+			else:
+				for n in 3:
+					data[o + n] = mini(255, data[o + n] + int([col.r, col.g, col.b][n] * k * 255.0))

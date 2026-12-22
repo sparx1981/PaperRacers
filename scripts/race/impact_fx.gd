@@ -4,6 +4,7 @@ extends Node3D
 
 var _pools := {}
 var _next := {}
+var _colours := []   # [material, its colour by day]
 
 
 func _ready() -> void:
@@ -30,12 +31,20 @@ func _ready() -> void:
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED
 			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			qm.material = m
+			_colours.append([m, kind[1]])
 			cp.mesh = qm
 			cp.local_coords = false
 			add_child(cp)
 			list.append(cp)
 		_pools[kind[0]] = list
 		_next[kind[0]] = 0
+
+
+## Scale the scraps' brightness, for night.
+func tint(k: float) -> void:
+	for c: Array in _colours:
+		var col: Color = c[1]
+		(c[0] as StandardMaterial3D).albedo_color = Color(col.r * k, col.g * k, col.b * k, col.a)
 
 
 func burst(at: Vector3, strength: float, kind := "paper") -> void:

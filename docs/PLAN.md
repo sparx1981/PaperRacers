@@ -124,3 +124,16 @@ Realistic surfaces on the Paper Rally recipe (grain, relief map, wear): tarmac, 
 
 Later: mud, gravel, sand and snow that deform as cars drive over them, seen from above. Paper Rally's
 `track_write` and `track_depth` shaders are the place to start.
+
+## Weather and levels
+
+Built on the autumn lake first: rain, fog, snow and night (`scripts/world/weather.gd`), picked before a race.
+Snow takes wheel tracks by graphics setting: piled grooves (High), grooves (Medium), flat (Low).
+
+Next, the tracks, each with its own weather:
+
+- Snowy mountain pass: snow, icy bends, pines, cliffs, a bridge over a gorge
+- Foggy forest: mist, tall trees, log jumps, a river crossing
+- Rainy harbour at night: wet quays, lamps, cranes, containers, jumps between quays
+- Canyon at dusk: red rock, gorge jumps, dust
+

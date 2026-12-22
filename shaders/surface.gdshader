@@ -3,6 +3,7 @@
 // oil stains. Lit like the card models, so the colours sit together.
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled, cull_back;
+#include "res://shaders/weather.gdshaderinc"
 
 uniform vec3 leak : source_color = vec3(0.627, 0.376, 0.172);
 uniform float wrap = 0.3;
@@ -15,6 +16,8 @@ uniform float relief_k = 0.7;
 uniform float relief_scale = 0.3;
 uniform float wear = 0.0;       // 1 on tarmac
 uniform float patchy = 0.0;     // grass: drifts of drier and greener colour
+uniform vec3 snow_tint = vec3(0.84, 0.88, 0.96);
+uniform vec3 sky_tint : source_color = vec3(0.55, 0.65, 0.8);
 
 varying vec3 wpos;
 
@@ -46,14 +49,74 @@ void fragment() {
 		c = mix(c, c * vec3(0.5, 0.52, 0.58), max(dd.b, d2.b * 0.7) * 0.5 * wear);
 	}
 	vec4 rl = texture(relief_tex, p * relief_scale);
-	float near = 1.0 - smoothstep(40.0, 110.0, length(wpos - (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz));
+	vec3 eye = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz - wpos;
+	float near = 1.0 - smoothstep(40.0, 110.0, length(eye));
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	wn = normalize(wn + vec3((rl.r - 0.5) * 2.0, 0.0, (rl.g - 0.5) * 2.0) * relief_k * near);
+	float bumps = relief_k * near;
+	vec3 lift = vec3(0.0);
+	vec3 glow = vec3(0.0);
+	if (w_snow > 0.5) {
+		// Snow lies over everything; the road keeps a little of its grey showing through.
+		c = mix(snow_tint * (1.0 + d * 0.18), c, 0.04 + wear * 0.12);
+		bumps *= 0.35;
+		if (w_groove.x > 0.5) {
+			vec2 uv = w_uv(wpos);
+			vec2 g = min(texture(w_grooves, uv).rg, vec2(1.0));
+			c *= mix(vec3(1.0), mix(vec3(0.62, 0.7, 0.86), vec3(0.42, 0.45, 0.54), wear), g.r);
+			c = mix(c, vec3(0.97, 0.98, 1.0), g.g * (1.0 - g.r) * 0.75);
+			if (w_groove.x > 1.5) {
+				float hx = w_snow_height(uv + vec2(w_groove.y, 0.0)) - w_snow_height(uv - vec2(w_groove.y, 0.0));
+				float hz = w_snow_height(uv + vec2(0.0, w_groove.y)) - w_snow_height(uv - vec2(0.0, w_groove.y));
+				lift -= vec3(hx, 0.0, hz) * 1.1;
+			}
+		}
+	}
+	float puddle = 0.0;
+	if (w_wet > 0.5) {
+		c *= 0.76 - wear * 0.12;
+		if (wear > 0.0) {   // puddles stand on the tarmac only
+			puddle = smoothstep(0.3, 0.62, texture(w_lamps, w_uv(wpos)).a + (t1.g - 0.5) * 0.3 + (t2.a - 0.5) * 0.35);
+			c *= 1.0 - puddle * 0.45;
+			bumps *= 1.0 - puddle;
+		}
+		// The wet catches the sky in slow broad sweeps, and puddles more than the rest.
+		float sheen = smoothstep(0.52, 0.78, texture(grain_tex, p * 0.012 + vec2(TIME * 0.004, TIME * 0.002)).a);
+		// A puddle is a pool of sky with a pale lip where the water thins out.
+		float lip = smoothstep(0.05, 0.45, puddle) * (1.0 - smoothstep(0.45, 0.95, puddle));
+		glow += sky_tint * (0.02 + 0.06 * sheen + puddle * (0.24 + 0.1 * sheen) + lip * 0.2) * (1.0 - w_night * 0.8);
+		if (w_night > 0.001) {
+			// Lamps mirrored in the wet road, drawn out towards the viewer.
+			vec2 away = -normalize(eye.xz + vec2(0.0001));
+			vec3 mirrored = vec3(0.0);
+			for (int i = 1; i < 4; i++) {
+				mirrored += texture(w_lamps, w_uv(wpos + vec3(away.x, 0.0, away.y) * float(i) * 2.4)).rgb;
+			}
+			glow += mirrored * (0.14 + 0.55 * puddle) * (0.7 + 0.6 * t1.g) * w_night;
+		}
+		if (puddle > 0.3) {   // raindrops draw widening rings, after Paper Rally
+			float rings = 0.0;
+			for (int L = 0; L < 2; L++) {
+				vec2 gp = p * (1.1 + 0.7 * float(L)) + vec2(float(L) * 17.3, float(L) * 5.1);
+				vec2 cell = floor(gp);
+				float h1 = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
+				float h2 = fract(sin(dot(cell, vec2(269.5, 183.3))) * 43758.5453);
+				float phase = fract(TIME * (0.6 + 0.5 * h1) + h2);
+				float away = length(fract(gp) - vec2(0.25 + 0.5 * h1, 0.25 + 0.5 * h2));
+				rings += smoothstep(0.06, 0.0, abs(away - phase * 0.42)) * (1.0 - phase) * (1.0 - phase);
+			}
+			glow += vec3(0.6, 0.72, 0.85) * rings * puddle * (0.9 - w_night * 0.5);
+		}
+	}
+	wn = normalize(wn + vec3((rl.r - 0.5) * 2.0, 0.0, (rl.g - 0.5) * 2.0) * bumps + lift);
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
-	c *= 1.0 + (rl.b - 0.5) * 0.9 * relief_k * near;
+	c *= 1.0 + (rl.b - 0.5) * 0.9 * bumps;
 	ALBEDO = pow(max(c, vec3(0.0)), vec3(0.58));   // as paper.gdshader: this renderer shows colour darker than printed
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
+	if (w_night > 0.001) {
+		glow += ALBEDO * night_light(wpos) * w_night;
+	}
+	EMISSION = glow;
 }
 
 void light() {

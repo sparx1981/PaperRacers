@@ -18,6 +18,10 @@ var ghost := Ghost.new()
 var mode := "title"            # title, race, trial
 var _paper: ShaderMaterial
 var _plants: ShaderMaterial   # the paper material, swaying in the wind
+var _scene: ShaderMaterial    # the paper material for the world, which snow settles on (cars stay clean)
+var _weather: Weather
+var weather := "clear"
+var night := false
 var _lake: Lake
 var quality := "high"
 var car_id := "comet"
@@ -38,6 +42,7 @@ var _smoke_i := 0
 var _marks: MultiMesh
 var _mark_i := 0
 var _mark_prev := {}
+var _mark_mat: StandardMaterial3D
 var _engine: AudioStreamPlayer
 var _skid: AudioStreamPlayer
 var _auto := false
@@ -67,17 +72,24 @@ func _ready() -> void:
 		return
 	_plants = _paper.duplicate()
 	_plants.set_shader_parameter("sway", 0.7)
+	_scene = _paper.duplicate()
 	_lake = Lake.new(track)
 	_load_settings()
 	var world := World.new()
 	add_child(world)
-	world.build(track, _paper)
+	world.build(track, _scene)
+	world.materials.append(_plants)
+	world.materials.append(_paper)
+	world.wintry.append(_plants)
 	_props = Props.new()
 	add_child(_props)
-	_props.build(world.bales, world.tyres, _paper)
+	_props.build(world.bales, world.tyres, _scene)
 	_props.knocked.connect(_on_knocked)
 	_sfx = Sfx.new()
 	add_child(_sfx)
+	_weather = Weather.new()
+	add_child(_weather)
+	_weather.setup(track, _lake, world, _sfx)
 	_fx = ImpactFx.new()
 	add_child(_fx)
 	cam = RaceCamera.new()
@@ -144,13 +156,17 @@ func _new_race(kind: String, level: String, laps: int) -> void:
 	add_child(race)
 	race.player_car = car_id
 	race.props = _props
+	_set_weather(menu.weather, menu.night)
 	if kind == "race":
 		race.setup(track, _paper, level, laps, Race.FIELD, _auto)
 	else:
 		race.setup(track, _paper, level, 0, 1, _auto)
-		ghost.load_best(car_id)
+		# Each weather keeps its own best lap: the grip is not the same.
+		ghost.load_best(car_id if weather == "clear" and not night else "%s_%s%s" % [car_id, weather, "_night" if night else ""])
 		_ghost_car = _make_ghost()
 	car = race.player.car
+	for e: Dictionary in race.entries:
+		e.car.surface_grip = _weather.grip
 	_wire_cars()
 	race.player_finished.connect(_show_results)
 	race.lap_done.connect(_on_lap)
@@ -163,6 +179,17 @@ func _new_race(kind: String, level: String, laps: int) -> void:
 	touch.release_all()
 	touch.visible = DisplayServer.is_touchscreen_available()
 	get_tree().paused = false
+
+
+func _set_weather(kind: String, at_night: bool) -> void:
+	weather = kind
+	night = at_night
+	_weather.apply(kind, at_night, quality)
+	# Skid marks: black on dry tarmac, faint on wet, and left to the grooves in the snow.
+	var ink := {"clear": 0.55, "fog": 0.45, "rain": 0.25, "snow": 0.3 if quality == "low" else 0.0}
+	_mark_mat.albedo_color = Color(0.3, 0.36, 0.5, ink[kind]) if kind == "snow" else Color(0.05, 0.04, 0.05, ink[kind])
+	# Paper scraps and smoke are unlit, so they are dimmed by hand after dark.
+	_fx.tint(0.45 if at_night else 1.0)
 
 
 func _wire_cars() -> void:
@@ -281,6 +308,7 @@ func _show_title() -> void:
 	race = Race.new()
 	add_child(race)
 	race.player_car = car_id
+	_set_weather("clear", false)
 	race.setup(track, _paper, "medium", 3, Race.FIELD)
 	car = race.player.car
 	cam.snap(car)
@@ -396,6 +424,7 @@ func _process(delta: float) -> void:
 		scenery.update(cam.focus, 46.0 + cam.zoom * 17.0, delta)
 		_update_effects(delta)
 		_update_ghost()
+	_weather.update(delta, race.entries, cam, car, mode == "title", paused)
 	_update_audio()
 	_update_hud()
 	_hud_box.visible = _hud.text != ""
@@ -523,7 +552,8 @@ func _effects() -> void:
 	puff.material = smoke_mat
 	_smoke = _pool(puff, SMOKE_MAX)
 	_smoke_data.resize(SMOKE_MAX)
-	var mark_mat := StandardMaterial3D.new()
+	_mark_mat = StandardMaterial3D.new()
+	var mark_mat := _mark_mat
 	mark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mark_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mark_mat.albedo_color = Color(0.05, 0.04, 0.05, 0.55)
@@ -586,7 +616,8 @@ func _update_effects(delta: float) -> void:
 			continue
 		var k: float = d.age / 1.3
 		_smoke.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * (0.6 + k * 2.2)), d.p + Vector3.UP * k * 0.8))
-		_smoke.set_instance_color(i, Color(0.93, 0.91, 0.88, 0.5 * (1.0 - k)))
+		var shade := (0.42 if night else 1.0) * (0.0 if weather == "rain" else 1.0)
+		_smoke.set_instance_color(i, Color(0.93 * shade, 0.91 * shade, 0.88 * shade, 0.5 * (1.0 - k) * (0.0 if weather == "rain" else 1.0)))
 
 
 func _loop(path: String) -> AudioStreamPlayer:

@@ -46,3 +46,63 @@ beam_d={
 "type": "vec4",
 "value": Vector4(0, 0, 1, 0)
 }
+w_night={
+"type": "float",
+"value": 0.0
+}
+w_wet={
+"type": "float",
+"value": 0.0
+}
+w_snow={
+"type": "float",
+"value": 0.0
+}
+w_lamps={
+"type": "sampler2D",
+"value": ""
+}
+w_grooves={
+"type": "sampler2D",
+"value": ""
+}
+w_rect={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+w_groove={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+w_head0={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+w_head1={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+w_head2={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+w_head3={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+w_head4={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+w_head5={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+w_head6={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+w_head7={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}

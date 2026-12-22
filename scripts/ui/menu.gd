@@ -13,6 +13,8 @@ var mode := "race"
 var level := "medium"
 var laps := 3
 var quality := "high"
+var weather := "clear"   # for now picked here; later each level has its own
+var night := false
 var car_id := "comet"
 var mat: Material
 var sfx: Sfx
@@ -167,7 +169,7 @@ func title() -> void:
 func settings() -> void:
 	var page := _page("Settings", title)
 	var content: VBoxContainer = page[0]
-	var sub := PaperTheme.strip("Scenery: how much pops up", 24)
+	var sub := PaperTheme.strip("Graphics: scenery, rain and snow", 24)
 	sub.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	content.add_child(sub)
 	var row := HBoxContainer.new()
@@ -247,10 +249,7 @@ func car_select() -> void:
 	nav.add_child(_button("<", func(): step.call(-1), 90))
 	nav.add_child(_button(">", func(): step.call(1), 90))
 	var go := _button("Select", func():
-		if mode == "race":
-			race_setup()
-		else:
-			start.emit(mode, level, laps), 220, false, true)
+		race_setup(), 220, false, true)
 	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nav.add_child(go)
 	refresh.call()
@@ -258,46 +257,65 @@ func car_select() -> void:
 
 
 func race_setup() -> void:
-	var page := _page("Race", car_select)
+	var page := _page("Race" if mode == "race" else "Time Trial", car_select)
 	var content: VBoxContainer = page[0]
-	var sub := PaperTheme.strip("Choose your rivals", 22)
-	sub.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	if mode == "race":
+		var sub := PaperTheme.strip("Choose your rivals", 22)
+		sub.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		content.add_child(sub)
+		var row := HBoxContainer.new()
+		row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_theme_constant_override("separation", 30)
+		content.add_child(row)
+		var i := 0
+		for o: Array in [["easy", "Easy", "Gentle rivals. Time to learn the jumps."], ["medium", "Medium", "A proper race. One mistake costs places."], ["hard", "Hard", "Fast and tidy. You will need every metre."]]:
+			var card := _button("", func():
+				level = o[0]
+				race_setup(), 320, o[0] == level)
+			card.custom_minimum_size = Vector2(320, 170)
+			card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			var iv := VBoxContainer.new()
+			iv.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 16)
+			iv.alignment = BoxContainer.ALIGNMENT_CENTER
+			iv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			for line: Array in [[o[1], 46], [o[2], 21]]:
+				var l := Label.new()
+				l.text = line[0]
+				l.add_theme_font_size_override("font_size", line[1])
+				l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				iv.add_child(l)
+			card.add_child(iv)
+			row.add_child(card)
+			i += 1
+		var lap_row := HBoxContainer.new()
+		lap_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		lap_row.add_theme_constant_override("separation", 14)
+		content.add_child(lap_row)
+		for n: int in [1, 3, 5]:
+			lap_row.add_child(_button("%d lap%s" % [n, "" if n == 1 else "s"], func():
+				laps = n
+				race_setup(), 170, n == laps))
+	var sub := PaperTheme.strip("Weather  (for now; new tracks will bring their own)", 22)
+	sub.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	content.add_child(sub)
-	var row := HBoxContainer.new()
-	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 30)
-	content.add_child(row)
-	var i := 0
-	for o: Array in [["easy", "Easy", "Gentle rivals. Time to learn the jumps."], ["medium", "Medium", "A proper race. One mistake costs places."], ["hard", "Hard", "Fast and tidy. You will need every metre."]]:
-		var card := _button("", func():
-			level = o[0]
-			race_setup(), 320, o[0] == level)
-		card.custom_minimum_size = Vector2(320, 240)
-		card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var iv := VBoxContainer.new()
-		iv.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 16)
-		iv.alignment = BoxContainer.ALIGNMENT_CENTER
-		iv.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		for line: Array in [[o[1], 46], [o[2], 21]]:
-			var l := Label.new()
-			l.text = line[0]
-			l.add_theme_font_size_override("font_size", line[1])
-			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			iv.add_child(l)
-		card.add_child(iv)
-		row.add_child(card)
-		i += 1
-	var lap_row := HBoxContainer.new()
-	lap_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	lap_row.add_theme_constant_override("separation", 14)
-	content.add_child(lap_row)
-	for n: int in [1, 3, 5]:
-		lap_row.add_child(_button("%d lap%s" % [n, "" if n == 1 else "s"], func():
-			laps = n
-			race_setup(), 170, n == laps))
+	var sky := HBoxContainer.new()
+	sky.alignment = BoxContainer.ALIGNMENT_CENTER
+	sky.add_theme_constant_override("separation", 12)
+	content.add_child(sky)
+	for k: String in Weather.KINDS:
+		sky.add_child(_button(Weather.KINDS[k].name, func():
+			weather = k
+			race_setup(), 150, k == weather))
+	var gap := Control.new()
+	gap.custom_minimum_size.x = 30
+	sky.add_child(gap)
+	for dark: bool in [false, true]:
+		sky.add_child(_button("Night" if dark else "Day", func():
+			night = dark
+			race_setup(), 150, dark == night))
 	var go := _button("Start", func(): start.emit(mode, level, laps), 260, false, true)
 	page[1].add_child(go)
 	go.grab_focus.call_deferred()

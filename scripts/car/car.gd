@@ -29,6 +29,7 @@ var gear := 1
 var rpm := 900.0
 var _ratio := 1.0
 var boost := 1.0         # a rival's catch-up: a little more power and speed
+var surface_grip := 1.0  # less than 1 on a wet or snowy road
 var tilt := 0.0          # nose-down angle while falling, sinking or hanging
 var roll := 0.0          # and sideways
 var track: Track
@@ -171,7 +172,7 @@ func step(dt: float) -> void:
 	var off_road := 1.0 if absf(lat) > Track.WIDTH * 0.5 + 0.4 and not airborne else 0.0
 	# Tyres by era, as in Paper Rally: later cars grip harder and gain downforce with speed.
 	var tyres := float(era.grip_peak) / float(CarEraProfile.CLASSIC.grip_peak) * (1.0 + float(era.aero) * clampf(pow(absf(vl) / top_speed(), 2.0), 0.0, 1.2))
-	var cap := Vector2(front_w, 1.0 - front_w) * MU * float(stats["grip"]) * tyres * grounded * (1.0 - 0.35 * off_road * (1.0 - 0.7 * float(stats["offroad"])))
+	var cap := Vector2(front_w, 1.0 - front_w) * MU * float(stats["grip"]) * tyres * grounded * surface_grip * (1.0 - 0.35 * off_road * (1.0 - 0.7 * float(stats["offroad"])))
 	var split: float = {"fwd": 1.0, "rwd": 0.0, "awd": float(stats["front_split"])}[stats["drive"]]
 	_update_gear(vl, thr)
 	_ratio = move_toward(_ratio, float(GEAR_TORQUE[gear]), dt * 2.0)

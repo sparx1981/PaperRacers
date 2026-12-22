@@ -6,6 +6,10 @@ var track: Track
 var mat: ShaderMaterial
 var bales: Array = []    # Transform3D of every straw bale
 var tyres: Array = []    # [position, colour] of every loose tyre
+var sun: DirectionalLight3D
+var env: Environment
+var materials: Array = []   # every material here, so the weather can tint their shadows
+var wintry: Array = []      # the card ones that snow settles on
 var _tarmac: ShaderMaterial
 var _gravel: ShaderMaterial
 var _grass: ShaderMaterial
@@ -22,14 +26,17 @@ func _surface(relief: String, grain: String, channel: Vector4, values: Dictionar
 	m.set_shader_parameter("grain_channel", channel)
 	for k: String in values:
 		m.set_shader_parameter(k, values[k])
+	materials.append(m)
 	return m
 
 
 func build(trk: Track, paper: ShaderMaterial) -> void:
 	track = trk
 	mat = paper
-	_tarmac = _surface("subcraft_fine_tarmac", "surf_road", Vector4(0, 1, 0, 0), {"grain": 0.75, "relief_k": 0.7, "wear": 1.0})
-	_gravel = _surface("subcraft_fine_gravel", "surf_road", Vector4(1, 0, 0, 0), {"grain": 0.55, "relief_k": 1.0, "relief_scale": 0.26})
+	materials.append(mat)
+	wintry.append(mat)
+	_tarmac = _surface("subcraft_fine_tarmac", "surf_road", Vector4(0, 1, 0, 0), {"grain": 0.75, "relief_k": 0.7, "wear": 1.0, "snow_tint": Color(0.5, 0.56, 0.68)})
+	_gravel = _surface("subcraft_fine_gravel", "surf_road", Vector4(1, 0, 0, 0), {"grain": 0.55, "relief_k": 1.0, "relief_scale": 0.26, "snow_tint": Color(0.68, 0.72, 0.82)})
 	_grass = _surface("relief_dirt", "surf_ground", Vector4(1, 0, 0, 0), {"grain": 0.7, "relief_k": 0.5, "relief_scale": 0.21, "patchy": 0.8})
 	_light()
 	_ground()
@@ -39,7 +46,7 @@ func build(trk: Track, paper: ShaderMaterial) -> void:
 
 
 func _light() -> void:
-	var sun := DirectionalLight3D.new()
+	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-50, 35, 0)
 	sun.light_color = Color("#ffe2bb")
 	sun.light_energy = 0.95
@@ -48,7 +55,7 @@ func _light() -> void:
 	sun.shadow_bias = 0.12
 	sun.shadow_normal_bias = 2.0
 	add_child(sun)
-	var env := Environment.new()
+	env = Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("#8ccbd0")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -174,11 +181,16 @@ func _road() -> void:
 	_add(tarmac, false, _tarmac)
 	_add(gravel, false, _gravel)
 	_add(banks, false, _grass)
-	_add(road, false)
+	# Kerbs and bridge boards keep their colour under snow, so the road's edge stays clear.
+	var kerbs: ShaderMaterial = mat.duplicate()
+	materials.append(kerbs)
+	_add(road, false, kerbs)
 	# Barriers get Paper Rally's stone blocks and corrugated Armco. Their own copy, so cars stay plain.
 	var barrier: ShaderMaterial = mat.duplicate()
 	barrier.set_shader_parameter("relief", 1.0)
 	barrier.set_shader_parameter("stone_relief", 1.0)
+	materials.append(barrier)
+	wintry.append(barrier)
 	_add(wall, true, barrier)
 
 
@@ -247,4 +259,6 @@ func _start_line() -> void:
 			var a := -half + c * half * 2.0 / cells
 			var d := a + half * 2.0 / cells
 			_flat(b, _v(i, a, 0.06), _v(j, a, 0.06), _v(j, d, 0.06), _v(i, d, 0.06), Color("#f4ede0") if (c + row) % 2 == 0 else Color("#242226"))
-	_add(b, false)
+	var plain: ShaderMaterial = mat.duplicate()
+	materials.append(plain)
+	_add(b, false, plain)

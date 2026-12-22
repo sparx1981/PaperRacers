@@ -35,7 +35,7 @@ func _make_plan() -> void:
 	var track := car.track
 	var n := track.pts.size()
 	var step := track.length / n
-	var grip := Car.MU * float(car.stats["grip"]) * float(car.era.grip_peak) / float(CarEraProfile.CLASSIC.grip_peak)
+	var grip := Car.MU * float(car.stats["grip"]) * float(car.era.grip_peak) / float(CarEraProfile.CLASSIC.grip_peak) * car.surface_grip
 	var side := grip * float(level.corner) * skill
 	var slow := minf(Car.BRAKE, grip) * float(level.brake) * skill
 	_plan.resize(n)

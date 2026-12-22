@@ -43,6 +43,7 @@ const vec3 WOOD_A = vec3(0.4342, 0.1329, 0.0497);
 const vec3 WOOD_B = vec3(0.2423, 0.0802, 0.0395);
 const vec3 WOOD_C = vec3(0.2623, 0.1384, 0.0666);
 
+#include "res://shaders/weather.gdshaderinc"
 global uniform vec4 car_push;   // x, z of the player's car, z = how hard it pushes the plants (0 = not at all), w = reach in metres, set from Race
 
 varying vec3 obj_pos;
@@ -259,10 +260,17 @@ void fragment() {
 		c = mix(c, sqrt(max(c, vec3(0.0))), 0.83);
 	}
 	ALBEDO = pow(max(c, vec3(0.0)), vec3(0.58));   // Paper Racers: this renderer shows colour darker than printed
+	if (w_snow > 0.5 && winter > 0.5 && w_groove.x > 0.5 && wp3.y < 0.3) {   // wheel tracks across the snowy card ground
+		float cut = min(texture(w_grooves, w_uv(wp3)).r, 1.0);
+		ALBEDO *= mix(vec3(1.0), vec3(0.66, 0.74, 0.9), cut);
+	}
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	float g = 1.0 - COLOR.a;
 	EMISSION = c * glow_color * g * (0.35 + glow);
+	if (w_night > 0.001) {
+		EMISSION += ALBEDO * night_light(wp3) * w_night;
+	}
 	if (backlit > 0.0 && rim < 0.5 && COLOR.a > 0.5) {
 		vec3 wnb = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 		float facing_away = clamp(-dot(wnb, normalize(sun_to)), 0.0, 1.0);

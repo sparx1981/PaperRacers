@@ -16,7 +16,8 @@ func _ready() -> void:
 	_srng.seed = 11
 	_streams = {"impact": preload("res://audio/impact.ogg"), "land": preload("res://audio/land.ogg"),
 		"click": preload("res://audio/toggle.ogg"), "thud": _wav(_make_thud(), false), "crunch": _wav(_make_crunch(), false),
-		"splash": _wav(_make_splash(1.1, 1.6), false)}
+		"splash": _wav(_make_splash(1.1, 1.6), false),
+		"thunder": _wav(_make_thunder(), false)}
 	for i in 8:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
@@ -115,6 +116,24 @@ func _make_thud() -> PackedFloat32Array:
 		var t := float(i) / RATE
 		out[i] += sin(TAU * (75.0 - t * 80.0) * t) * exp(-t * 14.0) * 0.9
 	return _norm(out, 0.9)
+
+
+## Rain: a soft hiss with drops pattering through it, looped.
+func rain_loop() -> AudioStreamWAV:
+	var n := RATE * 3
+	var out := _noise_band(n, 500.0, 2600.0, func(_t): return 1.0)
+	for k in 260:
+		_add_click(out, _srng.randi_range(0, n - 200), _srng.randi_range(20, 90), _srng.randf_range(0.3, 1.1), 0.5)
+	return _wav(_norm(out, 0.55), true)
+
+
+## A crack, then a long low roll.
+func _make_thunder() -> PackedFloat32Array:
+	var n := int(RATE * 3.2)
+	var out := _noise_band(n, 25.0, 240.0, func(t): return minf(1.0, t * 30.0) * exp(-t * 1.3) * (0.65 + 0.35 * sin(t * 11.0) * sin(t * 4.3)))
+	for k in 7:
+		_add_click(out, _srng.randi_range(0, int(RATE * 0.18)), _srng.randi_range(300, 900), 0.05, 0.3)
+	return _norm(out, 0.95)
 
 
 func _make_splash(dur: float, size: float) -> PackedFloat32Array:
