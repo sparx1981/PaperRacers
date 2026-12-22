@@ -130,21 +130,17 @@ void fragment() {
 		c = mix(c, sqrt(max(c, vec3(0.0))), 0.83);
 	}
 	ALBEDO = pow(max(c, vec3(0.0)), vec3(0.58));   // Paper Racers: this renderer shows colour darker than printed
-#ifndef NO_CARD_TRACKS
 	if (w_snow > 0.5 && winter > 0.5 && w_groove.x > 0.5 && wp3.y < 0.3) {   // wheel tracks across the snowy card ground
 		float cut = min(texture(w_grooves, w_uv(wp3)).r, 1.0);
 		ALBEDO *= mix(vec3(1.0), vec3(0.66, 0.74, 0.9), cut);
 	}
-#endif
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	float g = 1.0 - COLOR.a;
 	EMISSION = c * glow_color * g * 0.35;
-#ifndef NO_NIGHT
 	if (w_night > 0.001) {
 		EMISSION += ALBEDO * night_light(wp3) * w_night;
 	}
-#endif
 	float pane = (1.0 - smoothstep(0.012, 0.035, distance(COLOR.rgb, GLASS_KEY))) * step(0.5, COLOR.a);
 	if (pane > 0.0) {
 		vec3 refl = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;

@@ -59,8 +59,6 @@ func setup(track: Track, lake: Lake, world: World, sfx: Sfx) -> void:
 	_lake = lake
 	_world = world
 	_sfx = sfx
-	if Boot.off.has("weather"):
-		return
 	_rng.seed = 12
 	var b := track.bounds.grow(30.0)
 	var side := maxf(b.size.x, b.size.y)
@@ -96,10 +94,6 @@ func apply(weather_kind: String, at_night: bool, quality: String) -> void:
 	kind = weather_kind if KINDS.has(weather_kind) else "clear"
 	night = at_night
 	_quality = quality
-	if Boot.off.has("weather"):
-		kind = "clear"
-		night = false
-		return
 	grip = KINDS[kind].grip
 	var sky: Array = (SKIES["night"] if night else SKIES[kind]).duplicate()
 	if night and kind == "snow":   # snow doubles the blue, so it is greyed a little
@@ -156,13 +150,6 @@ func apply(weather_kind: String, at_night: bool, quality: String) -> void:
 func _share(param: String, value: Variant) -> void:
 	for m: ShaderMaterial in _world.materials:
 		m.set_shader_parameter(param, value)
-
-
-## Test builds: cut a short track beside `at`, so the snow map is really painted during start-up.
-func try_tracks(at: Vector2) -> void:
-	if _field != null and _field.get_child_count() > 0:
-		_field.cut(at, at + Vector2(0, 6), true)
-		_field.flush()
 
 
 func _resize_field(pixels: int) -> void:

@@ -115,7 +115,8 @@ func step(dt: float) -> void:
 			if e.driver.update(dt, cars, time, lead):
 				e.resets += 1
 				respawn(e, track.safe_s(car.s))
-			if e.finish != INF:   # cool-down lap after the flag
+			# Cool-down lap after the flag: ease off, but never on the run-up to a jump.
+			if e.finish != INF and not track.jumps.any(func(j): return track.past_lip(car.s, j) > -60.0 and track.past_lip(car.s, j) < j.gap):
 				car.throttle = minf(car.throttle, 0.0 if car.speed() > 12.0 else 0.5)
 		car.step(dt)
 	_contacts()

@@ -55,12 +55,10 @@ void fragment() {
 	float bumps = relief_k * near;
 	vec3 lift = vec3(0.0);
 	vec3 glow = vec3(0.0);
-#ifndef NO_SNOW
 	if (w_snow > 0.5) {
 		// Snow lies over everything; the road keeps a little of its grey showing through.
 		c = mix(snow_tint * (1.0 + d * 0.18), c, 0.04 + wear * 0.12);
 		bumps *= 0.35;
-#ifndef NO_TRACKS
 		if (w_groove.x > 0.5) {
 			vec2 uv = w_uv(wpos);
 			vec2 g = min(texture(w_grooves, uv).rg, vec2(1.0));
@@ -72,11 +70,8 @@ void fragment() {
 				lift -= vec3(hx, 0.0, hz) * 1.1;
 			}
 		}
-#endif
 	}
-#endif
 	float puddle = 0.0;
-#ifndef NO_WET
 	if (w_wet > 0.5) {
 		c *= 0.76 - wear * 0.12;
 		if (wear > 0.0) {   // puddles stand on the tarmac only
@@ -89,7 +84,6 @@ void fragment() {
 		// A puddle is a pool of sky with a pale lip where the water thins out.
 		float lip = smoothstep(0.05, 0.45, puddle) * (1.0 - smoothstep(0.45, 0.95, puddle));
 		glow += sky_tint * (0.02 + 0.06 * sheen + puddle * (0.24 + 0.1 * sheen) + lip * 0.2) * (1.0 - w_night * 0.8);
-#ifndef NO_REFLECTIONS
 		if (w_night > 0.001) {
 			// Lamps mirrored in the wet road, drawn out towards the viewer.
 			vec2 away = -normalize(eye.xz + vec2(0.0001));
@@ -112,20 +106,16 @@ void fragment() {
 			}
 			glow += vec3(0.6, 0.72, 0.85) * rings * puddle * (0.9 - w_night * 0.5);
 		}
-#endif
 	}
-#endif
 	wn = normalize(wn + vec3((rl.r - 0.5) * 2.0, 0.0, (rl.g - 0.5) * 2.0) * bumps + lift);
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	c *= 1.0 + (rl.b - 0.5) * 0.9 * bumps;
 	ALBEDO = pow(max(c, vec3(0.0)), vec3(0.58));   // as paper.gdshader: this renderer shows colour darker than printed
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
-#ifndef NO_NIGHT
 	if (w_night > 0.001) {
 		glow += ALBEDO * night_light(wpos) * w_night;
 	}
-#endif
 	EMISSION = glow;
 }
 

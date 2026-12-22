@@ -80,9 +80,6 @@ func update(dt: float, others: Array, t: float, lead := 0.0) -> bool:
 		var to_lip: float = -track.past_lip(car.s, jump)
 		if to_lip > -4.0 and to_lip < 45.0:
 			target = maxf(target, JUMP_SPEED + 2.0)
-			# Only a car that would not make it (after a shunt, say) gets a push just before the lip.
-			if to_lip > 0.0 and to_lip < 20.0 and sp < JUMP_SPEED and not car.frozen:
-				car.vel += car.fwd() * 30.0 * dt
 	car.throttle = 1.0 if sp < target else 0.0
 	car.brake = clampf((sp - target - 0.5) / 2.5, 0.0, 1.0)
 	car.handbrake = 0.0

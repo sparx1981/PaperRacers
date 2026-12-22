@@ -18,6 +18,10 @@ const MU := 17.0
 const BRAKE := 28.0
 const HANDBRAKE_DRAG := 3.6
 const GRAVITY := 19.0
+## Ramps help slow cars over: with the throttle held, a car is brought up to RAMP_SPEED by the lip. One
+## crawling slower than RAMP_MIN (after a crash on the run-up) still drops in.
+const RAMP_SPEED := 26.0
+const RAMP_MIN := 9.0
 const DISPLAY_KPH := 4.6
 ## How fast the car's physics runs against the clock. Raising it makes the car quicker everywhere while
 ## it keeps the same lines, drift and jump distance.
@@ -118,6 +122,20 @@ func speed() -> float:
 	return vel.length()
 
 
+func _ramp_help(dt: float) -> void:
+	if airborne or frozen or throttle < 0.5:
+		return
+	var going := vel.dot(fwd())
+	if going < RAMP_MIN or going >= RAMP_SPEED:
+		return
+	for jump: Dictionary in track.jumps:
+		var to_lip: float = -track.past_lip(s, jump)
+		var along := (track.pts[(ti + 1) % track.pts.size()] - track.pts[ti]).normalized()
+		if to_lip > 0.0 and to_lip < float(jump.ramp_len) + 8.0 and fwd().dot(along) > 0.7:
+			var need := (RAMP_SPEED * RAMP_SPEED - going * going) / (2.0 * maxf(to_lip, 1.5))
+			vel += fwd() * minf(need, 40.0) * dt
+
+
 func top_speed() -> float:
 	return TOP * float(stats["top"]) * boost
 
@@ -130,6 +148,7 @@ func step(dt: float) -> void:
 	s = hit[1]
 	lat = hit[2]
 	progress += wrapf(s - old_s, -track.length * 0.5, track.length * 0.5)
+	_ramp_help(dt)
 
 	# Vertical: follow the road, and leave it when it falls away faster than gravity.
 	var gh := track.height(s)

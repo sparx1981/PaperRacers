@@ -1,6 +1,5 @@
 // Rain, snow and night, shared by the card, surface and water shaders. scripts/world/weather.gd gives each
-// material its own copy of these. Do NOT make them `global uniform`: every build that read global uniforms
-// while colouring the ground closed at start-up on an Adreno 840 phone.
+// material its own copy of these.
 uniform float w_night;
 uniform float w_wet;
 uniform float w_snow;
@@ -33,18 +32,13 @@ float w_beam(vec4 h, vec2 p) {
 }
 
 // Light added after dark: the lamps' pools and every car's headlights. Multiply by the surface colour.
-// The NO_ names in these shaders are only defined by the test start-up (scripts/boot.gd).
 vec3 night_light(vec3 wp) {
 	vec3 lit = vec3(0.0);
-#ifndef NO_LAMPS
 	lit += texture(w_lamps, w_uv(wp)).rgb * 2.2;
-#endif
-#ifndef NO_HEADLIGHTS
 	vec2 p = wp.xz;
 	float b = w_beam(w_head0, p) + w_beam(w_head1, p) + w_beam(w_head2, p) + w_beam(w_head3, p)
 		+ w_beam(w_head4, p) + w_beam(w_head5, p) + w_beam(w_head6, p) + w_beam(w_head7, p);
 	lit += vec3(1.0, 0.9, 0.68) * min(b, 1.25) * 1.1;
-#endif
 	// Snow throws back far more than tarmac or leaves, so it needs far less light.
 	return lit * (1.0 - w_snow * 0.62);
 }

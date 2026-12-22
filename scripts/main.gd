@@ -20,11 +20,11 @@ var _paper: ShaderMaterial
 var _plants: ShaderMaterial   # the paper material, swaying in the wind
 var _scene: ShaderMaterial    # the paper material for the world, which snow settles on (cars stay clean)
 var _weather: Weather
-var _world: World
 var weather := "clear"
 var night := false
 var _lake: Lake
 var quality := "high"
+var popup := "normal"   # how the scenery unfolds: "normal" or "bouncy"
 var car_id := "comet"
 var _props: Props
 var _fx: ImpactFx
@@ -71,54 +71,35 @@ func _ready() -> void:
 	if test_level != "":
 		_race_test(test_level)
 		return
-	# Nothing runs until everything is built: start-up is spread over several frames.
-	set_process(false)
-	set_physics_process(false)
 	_plants = _paper.duplicate()
 	_plants.set_shader_parameter("sway", 0.7)
 	_scene = _paper.duplicate()
 	_lake = Lake.new(track)
 	_load_settings()
-	cam = RaceCamera.new()
-	add_child(cam)
-	cam.current = true
-	# Look at the start line, so each part is really drawn as it arrives.
-	cam.position = Vector3(track.pts[0].x, 60.0, track.pts[0].y + 40.0)
-	cam.look_at(Vector3(track.pts[0].x, 0.0, track.pts[0].y))
-	await Boot.step("track, ground and water")
 	var world := World.new()
-	_world = world
 	add_child(world)
 	world.build(track, _scene)
 	world.materials.append(_plants)
 	world.materials.append(_paper)
 	world.wintry.append(_plants)
-	await Boot.step("bales and tyres")
 	_props = Props.new()
 	add_child(_props)
 	_props.build(world.bales, world.tyres, _scene)
 	_props.knocked.connect(_on_knocked)
-	await Boot.step("sounds")
 	_sfx = Sfx.new()
 	add_child(_sfx)
-	await Boot.step("weather")
 	_weather = Weather.new()
 	add_child(_weather)
 	_weather.setup(track, _lake, world, _sfx)
-	await Boot.step("effects and menus")
 	_fx = ImpactFx.new()
 	add_child(_fx)
+	cam = RaceCamera.new()
+	add_child(cam)
+	cam.current = true
 	_effects()
 	_ui()
-	menu.visible = false
 	_audio()
-	await Boot.step("trees and scenery")
-	_clear_race()
-	await Boot.step("cars")
 	_show_title()
-	set_process(true)
-	set_physics_process(true)
-	Boot.started()
 
 
 func _inputs() -> void:
@@ -159,6 +140,7 @@ func _clear_race() -> void:
 		scenery.build(track, _plants, quality, _lake)
 	else:
 		scenery.reset()
+	scenery.bouncy = popup == "bouncy"
 	_props.reset()
 	_mark_prev.clear()
 	for i in MARK_MAX:
@@ -297,6 +279,7 @@ func _load_settings() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load("user://settings.cfg") == OK:
 		quality = cfg.get_value("graphics", "scenery", quality)
+		popup = cfg.get_value("graphics", "popup", popup)
 		car_id = cfg.get_value("player", "car", car_id)
 	if not Scenery.SPACING.has(quality):
 		quality = "high"
@@ -314,9 +297,21 @@ func _set_car(id: String) -> void:
 	_save_settings()
 
 
+func _set_popup(style: String) -> void:
+	popup = style
+	_save_settings()
+	menu.popup = style
+	# Fold the scenery flat so the new style can be watched straight away.
+	if scenery:
+		scenery.reset()
+		scenery.bouncy = style == "bouncy"
+	menu.settings()
+
+
 func _save_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("graphics", "scenery", quality)
+	cfg.set_value("graphics", "popup", popup)
 	cfg.set_value("player", "car", car_id)
 	cfg.save("user://settings.cfg")
 
@@ -441,7 +436,7 @@ func _process(delta: float) -> void:
 		for e: Dictionary in race.entries:
 			e.car.sync_visual(delta)
 		cam.follow(car, delta)
-		scenery.update(cam.focus, 46.0 + cam.zoom * 17.0, delta)
+		scenery.update(cam, delta)
 		_update_effects(delta)
 		_update_ghost()
 	_weather.update(delta, race.entries, cam, car, mode == "title", paused)
@@ -534,12 +529,14 @@ func _ui() -> void:
 	layer.add_child(touch)
 	menu = Menu.new()
 	menu.quality = quality
+	menu.popup = popup
 	menu.car_id = car_id
 	menu.mat = _paper
 	menu.sfx = _sfx
 	layer.add_child(menu)
 	menu.car_changed.connect(_set_car)
 	menu.quality_changed.connect(_set_quality)
+	menu.popup_changed.connect(_set_popup)
 	menu.start.connect(func(kind, level, laps): _new_race(kind, level, laps))
 	menu.resume.connect(_resume)
 	menu.restart.connect(func(): _new_race(mode, menu.level, menu.laps))

@@ -7,12 +7,14 @@ signal resume
 signal restart
 signal quit_to_title
 signal quality_changed(quality: String)
+signal popup_changed(style: String)
 signal car_changed(id: String)
 
 var mode := "race"
 var level := "medium"
 var laps := 3
 var quality := "high"
+var popup := "normal"
 var weather := "clear"   # for now picked here; later each level has its own
 var night := false
 var car_id := "comet"
@@ -182,6 +184,14 @@ func settings() -> void:
 		row.add_child(b)
 		if o[0] == quality:
 			b.grab_focus.call_deferred()
+	var how := PaperTheme.strip("Pop-up scenery", 24)
+	how.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	content.add_child(how)
+	var styles := HBoxContainer.new()
+	styles.add_theme_constant_override("separation", 14)
+	content.add_child(styles)
+	for o: Array in [["normal", "Normal"], ["bouncy", "Big bouncy"]]:
+		styles.add_child(_button(o[1], func(): popup_changed.emit(o[0]), 240, o[0] == popup))
 
 
 func car_select() -> void:
