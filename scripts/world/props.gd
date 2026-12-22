@@ -13,8 +13,7 @@ var _moving: Array = []
 
 func build(bales: Array, tyres: Array, mat: Material) -> void:
 	var b := PaperKit.Builder.new(31)
-	b.box(Vector3.ZERO, Vector3(0.85, 0.72, 2.1), Transform3D(), Color("#ffffff"))
-	b.box(Vector3(0, 0.01, 0), Vector3(0.89, 0.74, 0.16), Transform3D(), Color("#8c6a50"))
+	_bale(b)
 	var homes: Array = []
 	var tints: Array = []
 	for i in bales.size():
@@ -35,8 +34,36 @@ func build(bales: Array, tyres: Array, mat: Material) -> void:
 	_pool(t.mesh(), mat, homes, tints, floors, false)
 
 
+## A straw bale: a block bristling with stalks, pale and dark, tied with two loops of twine.
+func _bale(b: PaperKit.Builder) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 17
+	b.box(Vector3.ZERO, Vector3(0.85, 0.72, 2.1), Transform3D(), Color("#d8d4cc"))
+	var shades := [Color("#ffffff"), Color("#fff6d8"), Color("#b9ab8c"), Color("#94866a")]
+	for i in 46:   # stalks lying on the top, running mostly along the bale
+		var at := Vector3(rng.randf_range(-0.34, 0.34), 0.366 + rng.randf() * 0.012, rng.randf_range(-0.9, 0.9))
+		var turn := Basis(Vector3.UP, rng.randf_range(-0.45, 0.45))
+		var half := turn * Vector3(0, 0, rng.randf_range(0.14, 0.32))
+		var wide := turn * Vector3(rng.randf_range(0.018, 0.034), 0, 0)
+		b.quad(at - half - wide, at - half + wide, at + half + wide, at + half - wide, Vector3.UP, PaperKit.lin(shades[rng.randi() % 4]))
+	for side: float in [-1.0, 1.0]:
+		for i in 22:   # and along both flanks
+			var at := Vector3(side * (0.428 + rng.randf() * 0.008), rng.randf_range(-0.3, 0.3), rng.randf_range(-0.9, 0.9))
+			var half := Vector3(0, rng.randf_range(-0.07, 0.07), rng.randf_range(0.14, 0.3))
+			var wide := Vector3(0, 0.022, 0)
+			b.quad(at - half - wide, at - half + wide, at + half + wide, at + half - wide, Vector3(side, 0, 0), PaperKit.lin(shades[rng.randi() % 4]))
+	for i in 26:   # loose ends poking out of the two cut faces and the top edges
+		var end := 1.0 if i % 2 == 0 else -1.0
+		var at := Vector3(rng.randf_range(-0.38, 0.38), rng.randf_range(-0.26, 0.36), end * 1.04)
+		var tip := at + Vector3(rng.randf_range(-0.09, 0.09), rng.randf_range(-0.02, 0.1), end * rng.randf_range(0.1, 0.24))
+		var wide := Vector3(0.03, 0, 0)
+		b.quad(at - wide, at + wide, tip, tip, Vector3.UP, PaperKit.lin(shades[rng.randi() % 3]))
+	for z: float in [-0.52, 0.52]:
+		b.box(Vector3(0, 0.012, z), Vector3(0.885, 0.745, 0.055), Transform3D(), Color("#7d5a43"))
+
+
 func _tyre(b: PaperKit.Builder, r: float, h: float) -> void:
-	var seg := 8
+	var seg := 12
 	var up := Vector3(0, h, 0)
 	var base := Vector3(0, 0, 0)
 	for k in seg:
@@ -44,7 +71,7 @@ func _tyre(b: PaperKit.Builder, r: float, h: float) -> void:
 		var d := TAU * (k + 1) / seg
 		var pa := base + Vector3(cos(a), 0, sin(a)) * r
 		var pd := base + Vector3(cos(d), 0, sin(d)) * r
-		b.quad(pa, pd, pd + up, pa + up, Vector3(cos((a + d) * 0.5), 0, sin((a + d) * 0.5)), PaperKit.lin(Color("#cccccc")))
+		b.quad(pa, pd, pd + up, pa + up, Vector3(cos((a + d) * 0.5), 0, sin((a + d) * 0.5)), PaperKit.lin(Color("#cccccc" if k % 2 == 0 else "#9a9a9a")))   # tread blocks
 		b.quad(up, pa * 1.0 + up, pd + up, pd + up, Vector3.UP, PaperKit.lin(Color("#ffffff")))
 		b.quad(up + Vector3.UP * 0.01, pa * 0.42 + up + Vector3.UP * 0.01, pd * 0.42 + up + Vector3.UP * 0.01, pd * 0.42 + up + Vector3.UP * 0.01, Vector3.UP, PaperKit.lin(Color("#222222")))
 

@@ -6,11 +6,31 @@ var track: Track
 var mat: ShaderMaterial
 var bales: Array = []    # Transform3D of every straw bale
 var tyres: Array = []    # [position, colour] of every loose tyre
+var _tarmac: ShaderMaterial
+var _gravel: ShaderMaterial
+var _grass: ShaderMaterial
+
+
+## One of the textured surfaces: which relief and grain, how strong, and tarmac wear or grass patches.
+func _surface(relief: String, grain: String, channel: Vector4, values: Dictionary) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/surface.gdshader")
+	m.set_shader_parameter("leak", mat.get_shader_parameter("leak"))
+	m.set_shader_parameter("relief_tex", load("res://assets/textures/%s.png" % relief))
+	m.set_shader_parameter("grain_tex", load("res://assets/textures/%s.png" % grain))
+	m.set_shader_parameter("decal_tex", load("res://assets/textures/fx_roaddecals.png"))
+	m.set_shader_parameter("grain_channel", channel)
+	for k: String in values:
+		m.set_shader_parameter(k, values[k])
+	return m
 
 
 func build(trk: Track, paper: ShaderMaterial) -> void:
 	track = trk
 	mat = paper
+	_tarmac = _surface("subcraft_fine_tarmac", "surf_road", Vector4(0, 1, 0, 0), {"grain": 0.75, "relief_k": 0.7, "wear": 1.0})
+	_gravel = _surface("subcraft_fine_gravel", "surf_road", Vector4(1, 0, 0, 0), {"grain": 0.55, "relief_k": 1.0, "relief_scale": 0.26})
+	_grass = _surface("relief_dirt", "surf_ground", Vector4(1, 0, 0, 0), {"grain": 0.7, "relief_k": 0.5, "relief_scale": 0.21, "patchy": 0.8})
 	_light()
 	_ground()
 	Dressing.new().build(self, track, mat, Lake.new(track))
@@ -39,10 +59,10 @@ func _light() -> void:
 	add_child(we)
 
 
-func _add(b: PaperKit.Builder, shadows := true) -> void:
+func _add(b: PaperKit.Builder, shadows := true, with: Material = null) -> void:
 	var m := MeshInstance3D.new()
 	m.mesh = b.mesh()
-	m.material_override = mat
+	m.material_override = with if with else mat
 	if not shadows:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(m)
@@ -73,7 +93,7 @@ func _ground() -> void:
 			var q := p + Vector2(cell, cell)
 			b.quad4(Vector3(p.x, -0.12, p.y), Vector3(q.x, -0.12, p.y), Vector3(q.x, -0.12, q.y), Vector3(p.x, -0.12, q.y), Vector3.UP,
 				tone.call(p), tone.call(Vector2(q.x, p.y)), tone.call(q), tone.call(Vector2(p.x, q.y)))
-	_add(b, false)
+	_add(b, false, _grass)
 
 
 func _v(i: int, lat: float, yy: float) -> Vector3:
@@ -84,6 +104,9 @@ func _v(i: int, lat: float, yy: float) -> Vector3:
 func _road() -> void:
 	var road := PaperKit.Builder.new(2)
 	var wall := PaperKit.Builder.new(3)
+	var tarmac := PaperKit.Builder.new(4)
+	var gravel := PaperKit.Builder.new(5)
+	var banks := PaperKit.Builder.new(7)
 	var n := track.pts.size()
 	var half := Track.WIDTH * 0.5
 	for i in n:
@@ -98,10 +121,11 @@ func _road() -> void:
 		if track.in_gap(s0):
 			h0 = h1
 		var bridge: bool = track.kind[0][i] == Track.RAIL
-		var tar := Color("#6d6b73") if int(mid / 6.0) % 2 == 0 else Color("#69676f")
+		var deck := road if bridge else tarmac
+		var tar := Color("#6b6a6e")
 		if bridge:
 			tar = [Color("#9a6a42"), Color("#86592f"), Color("#a3754b")][int(mid / 1.0) % 3]
-		_flat(road, _v(i, -half + 0.9, h0), _v(j, -half + 0.9, h1), _v(j, half - 0.9, h1), _v(i, half - 0.9, h0), tar)
+		_flat(deck, _v(i, -half + 0.9, h0), _v(j, -half + 0.9, h1), _v(j, half - 0.9, h1), _v(i, half - 0.9, h0), tar)
 		for jump: Dictionary in track.jumps:
 			var d: float = track.past_lip(mid, jump)
 			if d > -2.4 and d <= 0.0:   # orange stripes at the lip
@@ -114,9 +138,8 @@ func _road() -> void:
 			var e1: float = half + track.extra[si][j]
 			_flat(road, _v(i, side * (half - 0.9), h0 + 0.03), _v(j, side * (half - 0.9), h1 + 0.03), _v(j, side * half, h1 + 0.05), _v(i, side * half, h0 + 0.05), kerb)
 			if e0 > half + 0.15:   # run-off: trodden earth and gravel
-				var dirt := Color("#a9824f") if (int(mid / 2.5) + si) % 2 == 0 else Color("#9a7647")
 				var sink := 0.012 - 0.01 * float(i) / n
-				_flat(road, _v(i, side * half, h0 - sink), _v(j, side * half, h1 - sink), _v(j, side * e1, h1 - sink), _v(i, side * e0, h0 - sink), dirt)
+				_flat(gravel, _v(i, side * half, h0 - sink), _v(j, side * half, h1 - sink), _v(j, side * e1, h1 - sink), _v(i, side * e0, h0 - sink), Color("#93816a"))
 			var inward := Vector3(track.nrm[i].x, 0, track.nrm[i].y) * -side
 			var a := _v(i, side * e0, h0)
 			var c := _v(j, side * e1, h1)
@@ -133,7 +156,7 @@ func _road() -> void:
 				if bank > 0.3:
 					var f0 := _v(i, side * (e0 + 0.45 + bank), -0.12)
 					var f1 := _v(j, side * (e1 + 0.45 + track.slope[si][j]), -0.12)
-					_flat(road, o0, o1, f1, f0, Color("#7d8f38") if int(mid / 5.0) % 2 == 0 else Color("#8a9540"))
+					_flat(banks, o0, o1, f1, f0, Color("#83913c"))
 				else:
 					wall.quad(Vector3(o0.x, -0.13, o0.z), Vector3(o1.x, -0.13, o1.z), o1, o0, -inward, PaperKit.lin(Color("#77706a")))
 	# End faces of the road slabs at each jump.
@@ -148,8 +171,15 @@ func _road() -> void:
 				for side: float in [-1.0, 1.0]:
 					var p := _v(i, side * (half - 0.8), top * 0.5 - 0.3)
 					wall.box(p, Vector3(1.2, top - 0.6, 1.2), Transform3D(), Color("#8d8a86"))
+	_add(tarmac, false, _tarmac)
+	_add(gravel, false, _gravel)
+	_add(banks, false, _grass)
 	_add(road, false)
-	_add(wall)
+	# Barriers get Paper Rally's stone blocks and corrugated Armco. Their own copy, so cars stay plain.
+	var barrier: ShaderMaterial = mat.duplicate()
+	barrier.set_shader_parameter("relief", 1.0)
+	barrier.set_shader_parameter("stone_relief", 1.0)
+	_add(wall, true, barrier)
 
 
 ## One half-metre of barrier from a to c.
@@ -158,13 +188,13 @@ func _barrier(b: PaperKit.Builder, type: int, i: int, a: Vector3, c: Vector3, in
 	var out := -inward * 0.45
 	match type:
 		Track.WALL:   # stacked stone card
-			var stone := Color("#9a948c") if int(mid / 2.0) % 2 == 0 else Color("#857f78")
+			var stone := Color("#a39a8c") if int(mid / 2.0) % 2 == 0 else Color("#8f887b")
 			b.quad(a, c, c + up * 0.75, a + up * 0.75, inward, PaperKit.lin(stone))
 			_flat(b, a + up * 0.75, c + up * 0.75, c + out + up * 0.75, a + out + up * 0.75, Color("#c9c4ba"))
 			b.quad(a + out, c + out, c + out + up * 0.75, a + out + up * 0.75, -inward, PaperKit.lin(Color("#77706a")))
 		Track.ARMCO:   # two silver rails on dark posts
 			for y: float in [0.28, 0.68]:
-				b.quad(a + up * y, c + up * y, c + up * (y + 0.24), a + up * (y + 0.24), inward, PaperKit.lin(Color("#c3cad0")))
+				b.quad(a + up * y, c + up * y, c + up * (y + 0.24), a + up * (y + 0.24), inward, PaperKit.lin(Color("#b4b8bb")))
 				_flat(b, a + up * (y + 0.24), c + up * (y + 0.24), c + out * 0.4 + up * (y + 0.24), a + out * 0.4 + up * (y + 0.24), Color("#e4e9ec"))
 			if i % 6 == 0:
 				var p := a + out * 0.5

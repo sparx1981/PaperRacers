@@ -117,3 +117,10 @@ look like cut card and be light enough for phones. Ask before spending credits o
 
 1. Where to use Meshy, ElevenLabs and Blender first.
 2. Whether the Android app can be built and tested in the cloud session (to check in step 1).
+
+## Surfaces
+
+Realistic surfaces on the Paper Rally recipe (grain, relief map, wear): tarmac, gravel and grass are in.
+
+Later: mud, gravel, sand and snow that deform as cars drive over them, seen from above. Paper Rally's
+`track_write` and `track_depth` shaders are the place to start.
