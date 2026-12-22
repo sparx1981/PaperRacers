@@ -6,10 +6,11 @@ Status: draft. No game code yet.
 
 - **Platform:** Android, Godot 4.4 (as Paper Rally).
 - **Look:** folded paper, richer than Paper Rally: bold colours, dense trees, shiny wet roads.
-- **Camera:** one view, high and tilted, following the player's car. Turning behaviour is open (see below).
+- **Camera:** one view, high and tilted, following the player's car
+  and turning slowly with it.
 - **Modes:** lap racing against the computer, and time trial.
 - **Features:** drifting with smoke and skid marks, hills and jumps, rain, snow and night.
-- **Scope:** many tracks. Police chase is not in the first version.
+- **Scope:** many new, twisty tracks in the style of the reference videos. Police chase is not in the first version.
 - **Reuse from Paper Rally:** cars, driving physics, computer drivers, sounds, controls, paper style.
 - **Originality:** the reference videos show another developer's game (Imphenzia's NO PLATES).
   We take the view and style of racing as inspiration. Our name, cars, art, tracks and music are our own.
@@ -77,14 +78,25 @@ Paper Rally has two settings: pieces unfold as they come into view, or everythin
 is drawn in batches (much cheaper). A zoomed-out camera puts far more on screen than Paper Rally
 does, so animating every piece is likely too heavy for phones. This has not been measured.
 
-Proposal, in three layers:
-1. **Ground clutter** (grass, flowers, leaves): printed or batched, never animated.
-2. **Trees, rocks, buildings, crowds:** the whole diorama pops up in a wave during the countdown,
-   then stands still and is batched.
-3. **A few hero pieces** (bridges, start gantry, signs by jumps): animate during the race.
+Chosen: **scenery unfolds as you drive, with less of it** than the videos show.
+1. **Ground** (grass, flowers, leaves): printed on the ground or batched, never animated.
+2. **Trees, rocks, buildings, crowds:** unfold as they come into view. Fewer than in the videos; the
+   number is set by testing speed on a phone.
 
 Trees near the road fade or stay short so they never hide the player's car.
 Density is a graphics setting (Low, Medium, High).
+
+## Tools
+
+| Tool | Planned use | State in this cloud session |
+|---|---|---|
+| ElevenLabs | Engine, skid and crash sounds, music, menu voice | Connected. About 119,000 credits left when checked |
+| Meshy | 3D models such as landmarks and props | Service reachable, but no API key is set |
+| Blender | Cleaning up and shrinking models, paper-style folding | Not installed. Available to install as a Python package (not tried) |
+| SubCraft | Painting textures on models | A desktop app in `sparx1981/subcraft`. Would need building; unattended use not tried |
+
+Most Paper Rally scenery is built in code, which stays the default. Generated models must be made to
+look like cut card and be light enough for phones. Ask before spending credits on a batch.
 
 ## Build order
 
@@ -93,7 +105,7 @@ Density is a graphics setting (Low, Medium, High).
 | 1. Feel | One twisty test circuit with the camera, driving, drifting and a jump. Measure phone speed with dense scenery. |
 | 2. Racing | Computer rivals, laps, positions, time trial |
 | 3. Look | Richer paper style and the scenery layers on that circuit |
-| 4. Tracks | New tight circuits across the locations |
+| 4. Tracks | New twisty circuits across the locations |
 | 5. Conditions | Rain, snow, night |
 | 6. Finish | Menus, sound, speed tuning, test app |
 
@@ -103,7 +115,5 @@ Density is a graphics setting (Low, Medium, High).
 
 ## Open questions
 
-1. Camera: turn slowly with the car, or keep a fixed heading?
-2. Tracks: new tight circuits, reshaped Paper Rally circuits, or Paper Rally circuits as they are?
-3. Pop-up scenery: countdown wave, unfold as you drive, or none?
-4. Whether the Android app can be built and tested in the cloud session (to check in step 1).
+1. Where to use Meshy, ElevenLabs and Blender first.
+2. Whether the Android app can be built and tested in the cloud session (to check in step 1).
