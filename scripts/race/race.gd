@@ -84,8 +84,7 @@ func _on_fell(entry: Dictionary) -> void:
 
 
 func _on_rescued(entry: Dictionary, rescue: Rescue) -> void:
-	entry.erase("rescue")
-	rescue.queue_free()
+	entry.erase("rescue")   # the crane flies off and frees itself
 	respawn(entry, rescue.to_s, true)
 
 
@@ -112,7 +111,8 @@ func step(dt: float) -> void:
 			e.rescue.step(dt)
 			continue
 		if e.driver != null:
-			if e.driver.update(dt, cars, time):
+			var lead: float = 0.0 if e == player else player.car.progress - car.progress
+			if e.driver.update(dt, cars, time, lead):
 				e.resets += 1
 				respawn(e, track.safe_s(car.s))
 			if e.finish != INF:   # cool-down lap after the flag

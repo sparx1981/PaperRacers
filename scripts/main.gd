@@ -209,8 +209,7 @@ func _on_landed(strength: float, c: Car) -> void:
 		_buzz(k)
 
 
-func _on_splashed(entry: Dictionary, at: Vector3, strength: float) -> void:
-	_fx.burst(at, strength, "water")
+func _on_splashed(entry: Dictionary, _at: Vector3, _strength: float) -> void:
 	_mark_prev.erase(entry.car)
 	if entry == race.player:
 		_sfx.play("splash", 0.0)

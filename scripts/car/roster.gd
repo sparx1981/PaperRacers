@@ -80,5 +80,16 @@ static func rivals_of(id: String, count: int) -> Array:
 	return others.slice(0, count)
 
 
+## How a car drives here: Paper Rally's figures, except at the fast end, which was too quick for these
+## bends. Anything above TOP_KNEE keeps its order but gains far less, and the concepts pull away less hard.
+const TOP_KNEE := 1.0
+const TOP_SQUEEZE := 0.18
+
+
 static func handling(id: String) -> Dictionary:
-	return by_id(id).duplicate()
+	var car: Dictionary = by_id(id).duplicate()
+	if float(car.top) > 1.2:   # the concepts
+		car["accel"] = 1.15 + (float(car.accel) - 1.15) * 0.3
+	if float(car.top) > TOP_KNEE:
+		car["top"] = TOP_KNEE + (float(car.top) - TOP_KNEE) * TOP_SQUEEZE
+	return car

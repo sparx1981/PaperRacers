@@ -28,7 +28,9 @@ var era: Dictionary
 var gear := 1
 var rpm := 900.0
 var _ratio := 1.0
-var tilt := 0.0          # nose-down, listing angle while sinking or hanging
+var boost := 1.0         # a rival's catch-up: a little more power and speed
+var tilt := 0.0          # nose-down angle while falling, sinking or hanging
+var roll := 0.0          # and sideways
 var track: Track
 var pos := Vector2.ZERO
 var h := 0.0
@@ -99,6 +101,7 @@ func place(at_s: float, at_lat := 0.0) -> void:
 	airborne = false
 	slip = 0.0
 	tilt = 0.0
+	roll = 0.0
 	sync_visual(0.0)
 
 
@@ -115,7 +118,7 @@ func speed() -> float:
 
 
 func top_speed() -> float:
-	return TOP * float(stats["top"])
+	return TOP * float(stats["top"]) * boost
 
 
 func step(dt: float) -> void:
@@ -173,7 +176,7 @@ func step(dt: float) -> void:
 	_update_gear(vl, thr)
 	_ratio = move_toward(_ratio, float(GEAR_TORQUE[gear]), dt * 2.0)
 	var torque := 0.87 + 0.21 * sin(PI * clampf((rpm - 900.0) / 6300.0, 0.0, 1.0))
-	var drive := ACC * float(stats["accel"]) * _ratio * torque * thr * clampf(1.0 - pow(maxf(vl, 0.0) / top_speed(), 2.0), 0.0, 1.0)
+	var drive := ACC * float(stats["accel"]) * boost * _ratio * torque * thr * clampf(1.0 - pow(maxf(vl, 0.0) / top_speed(), 2.0), 0.0, 1.0)
 	if brk > 0.08 and thr < 0.05 and absf(vl) < 0.65:
 		_reverse_hold += dt
 	elif brk <= 0.08 or thr >= 0.05 or vl >= 0.65:
@@ -283,7 +286,7 @@ func sync_visual(delta: float) -> void:
 	elif not track.in_gap(s + 1.5):
 		want_pitch = -atan((track.height(s + 1.5) - track.height(s - 1.5)) / 3.0) * signf(fwd().dot(track.tang[ti]))
 	_pitch = lerpf(_pitch, want_pitch, clampf(delta * 8.0, 0.0, 1.0))
-	rotation = Vector3(_pitch + tilt, h, tilt * 0.7)
+	rotation = Vector3(_pitch + tilt, h, roll)
 	_roll = lerpf(_roll, clampf(yaw_rate * v_long * 0.0025, -0.07, 0.07), clampf(delta * 8.0, 0.0, 1.0))
 	if _body:
 		_body.rotation.z = _roll

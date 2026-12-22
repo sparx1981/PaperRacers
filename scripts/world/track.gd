@@ -270,6 +270,36 @@ func pos_at(s: float, lat := 0.0) -> Vector2:
 
 
 ## Signed turn per metre around index i (+ = turning left).
+## The racing line: how far off the centre to be at each point of the lap, and how tightly that path bends.
+var line := PackedFloat32Array()
+var line_curve := PackedFloat32Array()
+const LINE_WIDE := 4.4
+
+
+## Pulls the path straight, point by point, while keeping it on the road: it comes out wide into a bend,
+## tight at the apex and wide again.
+func build_line() -> void:
+	if not line.is_empty():
+		return
+	var n := pts.size()
+	line.resize(n)
+	for reach: int in [24, 12, 6, 3]:
+		for pass_no in 60:
+			for i in n:
+				var a := posmod(i - reach, n)
+				var b := (i + reach) % n
+				var mid := (pts[a] + nrm[a] * line[a] + pts[b] + nrm[b] * line[b]) * 0.5
+				line[i] = clampf((mid - pts[i]).dot(nrm[i]), -LINE_WIDE, LINE_WIDE)
+	line_curve.resize(n)
+	for i in n:
+		var a := posmod(i - 5, n)
+		var b := (i + 5) % n
+		var here := pts[i] + nrm[i] * line[i]
+		var before := here - (pts[a] + nrm[a] * line[a])
+		var after := pts[b] + nrm[b] * line[b] - here
+		line_curve[i] = before.angle_to(after) / maxf((before.length() + after.length()) * 0.5, 0.1)
+
+
 func curvature(i: int) -> float:
 	var a := tang[posmod(i - 4, pts.size())]
 	var b := tang[posmod(i + 4, pts.size())]

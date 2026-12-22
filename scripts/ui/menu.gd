@@ -232,8 +232,8 @@ func car_select() -> void:
 		desc.text = "%s  -  %s drive\n%s" % [c["class"], {"rwd": "Rear", "fwd": "Front", "awd": "Four-wheel"}[c["drive"]], c["desc"]]
 		for k in bars.keys():
 			# Scaled between the weakest and strongest car in the garage.
-			var values := cars.map(func(other): return float(other[k]))
-			bars[k].value = 0.08 + 0.92 * inverse_lerp(values.min(), values.max(), float(c[k]))
+			var values := cars.map(func(other): return float(Roster.handling(other.id)[k]))
+			bars[k].value = 0.08 + 0.92 * inverse_lerp(values.min(), values.max(), float(Roster.handling(car_id)[k]))
 			bars[k].queue_redraw()
 		preview.show_car(c)
 	var step := func(dir: int):
