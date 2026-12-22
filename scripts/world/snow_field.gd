@@ -1,8 +1,8 @@
 class_name SnowField
 extends SubViewport
-## Where wheels have been through the snow, painted once into a map of the whole circuit that the ground
-## reads. It is never cleared during a race, so the grooves build up. Red is the groove, green the snow
-## pushed out to its sides.
+## Where wheels have been through the snow, or through the earth beside the road, painted once into a map
+## of the whole circuit that the ground reads. It is never cleared during a race, so the grooves build up.
+## Red is the groove, green what is pushed out to its sides.
 
 var _rect := Rect2()
 var _scale := 1.0

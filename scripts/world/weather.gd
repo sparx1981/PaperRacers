@@ -124,7 +124,8 @@ func apply(weather_kind: String, at_night: bool, quality: String) -> void:
 	_share("w_night", 1.0 if night else 0.0)
 	_share("w_wet", 1.0 if kind == "rain" else 0.0)
 	_share("w_snow", 1.0 if kind == "snow" else 0.0)
-	var detail := 0 if quality == "low" or kind != "snow" else (1 if quality == "medium" else 2)
+	# Snow takes wheel tracks everywhere; in other weather only the soft ground beside the road does.
+	var detail := 0 if quality == "low" else (1 if quality == "medium" else 2)
 	var pixels := 2048 if detail == 2 else 1024
 	if detail > 0:
 		if _field.get_child_count() == 0:
@@ -143,6 +144,8 @@ func apply(weather_kind: String, at_night: bool, quality: String) -> void:
 		var tint := Color("#d9dcd8") if not night else Color("#4a557c")
 		(mist.material_override as ShaderMaterial).set_shader_parameter("ink", Color(tint, 0.46 - 0.2 * i))
 	_lamp_node.visible = night
+	_world.env.adjustment_enabled = quality != "low"
+	_world.env.adjustment_color_correction = Mood.table(kind, night) if quality != "low" else null
 	new_race()
 
 
@@ -204,9 +207,9 @@ func update(delta: float, entries: Array, cam: RaceCamera, player: Car, quiet: b
 			_spray(c, moving)
 		if kind == "rain":
 			_puddle_splash(c, moving, c == player)
-		if kind == "snow" and _quality != "low":
+		if _quality != "low":
 			_grooves(c, not c.airborne and not e.has("rescue"))
-	if kind == "snow" and _quality != "low":
+	if _quality != "low":
 		_field.flush()
 
 
@@ -219,6 +222,11 @@ func _grooves(c: Car, down: bool) -> void:
 		var side := -1.0 if w == 0 else 1.0
 		var p := c.pos - c.fwd() * (c.half_len - 0.6) + c.right_axis() * side * c.half_wid * 0.8
 		var prev = _wheels[c][w]
+		# Out of the snow, tarmac and bridges take no mark.
+		var out := absf(c.lat + (p - c.pos).dot(_track.nrm[c.ti]))
+		if kind != "snow" and out < Track.WIDTH * 0.5 + 0.1:
+			_wheels[c][w] = null
+			continue
 		if not down or (prev != null and p.distance_to(prev) > 6.0):
 			_wheels[c][w] = null
 		elif prev == null:
@@ -284,6 +292,9 @@ func _headlights(entries: Array) -> void:
 			v = Vector4(at.x, at.y, f.x, f.y)
 			if not _lamp_quads.has(c):
 				_lamp_quads[c] = _car_lamps(c)
+			if not c.lost.is_empty():
+				for k in 4:
+					_lamp_quads[c][k].visible = not c.lost.has(["head-1", "head1", "tail-1", "tail1"][k])
 		_share("w_head%d" % i, v)
 
 

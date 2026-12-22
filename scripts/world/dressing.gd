@@ -128,7 +128,7 @@ func _patches() -> void:
 		_poly(b, ring.map(func(q): return q + Vector2(0.28, 0.34)), lift - 0.0045, col.darkened(0.3))
 		_poly(b, ring, lift, col)
 		placed += 1
-	_add(b, _paper, false)
+	_add(b, (_root as World).card_ground if _root is World else _paper, false)
 
 
 ## Fallen leaves and grass blades, batched by square so only those in view are drawn.

@@ -16,6 +16,7 @@ uniform float relief_k = 0.7;
 uniform float relief_scale = 0.3;
 uniform float wear = 0.0;       // 1 on tarmac
 uniform float patchy = 0.0;     // grass: drifts of drier and greener colour
+uniform vec3 rut : source_color = vec3(0.25, 0.16, 0.10);   // the earth a wheel turns up
 uniform vec3 snow_tint = vec3(0.84, 0.88, 0.96);
 uniform vec3 sky_tint : source_color = vec3(0.55, 0.65, 0.8);
 
@@ -59,16 +60,24 @@ void fragment() {
 		// Snow lies over everything; the road keeps a little of its grey showing through.
 		c = mix(snow_tint * (1.0 + d * 0.18), c, 0.04 + wear * 0.12);
 		bumps *= 0.35;
-		if (w_groove.x > 0.5) {
-			vec2 uv = w_uv(wpos);
-			vec2 g = min(texture(w_grooves, uv).rg, vec2(1.0));
+	}
+	if (w_groove.x > 0.5 && (w_snow > 0.5 || wear < 0.5)) {
+		// Wheel tracks: cut into the snow everywhere, and into the earth, gravel and grass beside the road.
+		vec2 uv = w_uv(wpos);
+		vec2 g = min(texture(w_grooves, uv).rg, vec2(1.0));
+		if (w_snow > 0.5) {
 			c *= mix(vec3(1.0), mix(vec3(0.62, 0.7, 0.86), vec3(0.42, 0.45, 0.54), wear), g.r);
 			c = mix(c, vec3(0.97, 0.98, 1.0), g.g * (1.0 - g.r) * 0.75);
-			if (w_groove.x > 1.5) {
-				float hx = w_snow_height(uv + vec2(w_groove.y, 0.0)) - w_snow_height(uv - vec2(w_groove.y, 0.0));
-				float hz = w_snow_height(uv + vec2(0.0, w_groove.y)) - w_snow_height(uv - vec2(0.0, w_groove.y));
-				lift -= vec3(hx, 0.0, hz) * 1.1;
-			}
+		} else {
+			g = min(g * vec2(2.3, 1.5), vec2(1.0));   // earth gives way at the first pass; snow packs down
+			c = mix(c, rut * (1.0 + d), g.r * 0.85);
+			c = mix(c, rut * 1.9 * (1.0 + d), g.g * (1.0 - g.r) * 0.6);
+			glow += sky_tint * g.r * g.r * w_wet * 0.10 * (1.0 - w_night * 0.8);   // water lies in them
+		}
+		if (w_groove.x > 1.5) {
+			float hx = w_snow_height(uv + vec2(w_groove.y, 0.0)) - w_snow_height(uv - vec2(w_groove.y, 0.0));
+			float hz = w_snow_height(uv + vec2(0.0, w_groove.y)) - w_snow_height(uv - vec2(0.0, w_groove.y));
+			lift -= vec3(hx, 0.0, hz) * 1.1;
 		}
 	}
 	float puddle = 0.0;

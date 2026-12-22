@@ -20,6 +20,9 @@ var _paper: ShaderMaterial
 var _plants: ShaderMaterial   # the paper material, swaying in the wind
 var _scene: ShaderMaterial    # the paper material for the world, which snow settles on (cars stay clean)
 var _weather: Weather
+var _world: World
+var _lights: CarLights
+var _life: RoadLife
 var weather := "clear"
 var night := false
 var _lake: Lake
@@ -80,6 +83,7 @@ func _ready() -> void:
 	_load_settings()
 	var world := World.new()
 	add_child(world)
+	_world = world
 	world.build(track, _scene)
 	world.materials.append(_plants)
 	world.materials.append(_paper)
@@ -95,6 +99,10 @@ func _ready() -> void:
 	_weather.setup(track, _lake, world, _sfx)
 	_fx = ImpactFx.new()
 	add_child(_fx)
+	_lights = CarLights.new()
+	add_child(_lights)
+	_life = RoadLife.new()
+	add_child(_life)
 	cam = RaceCamera.new()
 	add_child(cam)
 	cam.current = true
@@ -144,6 +152,9 @@ func _clear_race() -> void:
 		scenery.reset()
 	scenery.bouncy = popup == "bouncy"
 	_props.reset()
+	_world.armco.reset()
+	_lights.new_race()
+	_life.new_race()
 	_mark_prev.clear()
 	for i in MARK_MAX:
 		_marks.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))
@@ -209,6 +220,11 @@ func _on_hit(at: Vector2, strength: float, c: Car) -> void:
 		return
 	if strength > 2.5:
 		_fx.burst(Vector3(at.x, c.y + 0.6, at.y), strength)
+		var near := track.index_at(c.s)
+		var way := signf(c.lat)
+		var edge: float = Track.WIDTH * 0.5 + track.extra[0 if way >= 0.0 else 1][near]
+		if track.kind[0 if way >= 0.0 else 1][near] == Track.ARMCO and absf(c.lat + (at - c.pos).dot(track.nrm[near])) > edge - 0.6:
+			_world.armco.bend(at, c.y, track.nrm[near] * way, strength)
 	if strength > 4.0:
 		c.add_damage(at, strength)
 		var i := track.index_at(c.s)
@@ -240,7 +256,8 @@ func _on_landed(strength: float, c: Car) -> void:
 		_buzz(k)
 
 
-func _on_splashed(entry: Dictionary, _at: Vector3, _strength: float) -> void:
+func _on_splashed(entry: Dictionary, at: Vector3, strength: float) -> void:
+	_life.splash(at, strength)
 	_mark_prev.erase(entry.car)
 	if entry == race.player:
 		_sfx.play("splash", 0.0)
@@ -251,7 +268,7 @@ func _on_splashed(entry: Dictionary, _at: Vector3, _strength: float) -> void:
 func _on_thumped(entry: Dictionary, at: Vector3, strength: float) -> void:
 	_fx.burst(at, strength)
 	_mark_prev.erase(entry.car)
-	entry.car.add_damage(entry.car.pos + entry.car.fwd() * entry.car.half_len, 9.0)
+	entry.car.add_damage(entry.car.pos + entry.car.fwd() * entry.car.half_len, 10.0)
 	if entry == race.player:
 		_sfx.impact(0.9, true)
 		cam.kick(0.9)
@@ -448,6 +465,8 @@ func _process(delta: float) -> void:
 			e.car.sync_visual(delta)
 		cam.follow(car, delta)
 		scenery.update(cam, delta)
+		_lights.update(delta, race.entries, cam, track, weather, night, car if car_sound == "rally" and mode != "title" else null)
+		_life.update(delta, race.entries, car, cam, _lake, weather, night, quality)
 		_update_effects(delta)
 		_update_ghost()
 	_weather.update(delta, race.entries, cam, car, mode == "title", paused)
@@ -614,13 +633,20 @@ func _update_effects(delta: float) -> void:
 	for e: Dictionary in race.entries:
 		var c: Car = e.car
 		var sliding := not c.airborne and c.speed() > 6.0 and (c.slip > 0.16 or c.rear_lock > 0.5) and race.started()
+		var off := absf(c.lat) > Track.WIDTH * 0.5 + 0.3
+		var dusty := off and not c.airborne and c.speed() > 5.0 and weather != "snow" and not e.has("rescue")
+		if c.smoking > 0.0 and randf() < delta * 16.0 * c.smoking:
+			var grey := (0.16 if night else 0.32) + randf() * 0.12
+			_puff(c.position + Vector3(c.fwd().x, 0, c.fwd().y) * c.half_len * 0.6 + Vector3(randf_range(-0.3, 0.3), 1.0, randf_range(-0.3, 0.3)), Color(grey, grey, grey * 1.04, 0.6), 1.0, 2.6)
 		if not _mark_prev.has(c):
 			_mark_prev[c] = [null, null]
 		for w in 2:
 			var side := -1.0 if w == 0 else 1.0
 			var p2 := c.pos - c.fwd() * (c.half_len - 0.6) + c.right_axis() * side * c.half_wid * 0.8
 			var p := Vector3(p2.x, c.y + 0.09, p2.y)
-			if not sliding:
+			if dusty and randf() < delta * (12.0 + c.speed()):
+				_puff(p + Vector3(randf_range(-0.4, 0.4), 0.2, randf_range(-0.4, 0.4)), _dust(c), 0.9, 1.3)
+			if not sliding or (off and weather != "snow" and quality != "low"):   # off the road wheels dig ruts instead
 				_mark_prev[c][w] = null
 				continue
 			var prev = _mark_prev[c][w]
@@ -633,8 +659,9 @@ func _update_effects(delta: float) -> void:
 				_mark_i = (_mark_i + 1) % MARK_MAX
 				_mark_prev[c][w] = p
 			if randf() < delta * 18.0:
-				_smoke_data[_smoke_i] = {"p": p + Vector3(randf_range(-0.3, 0.3), 0.3, randf_range(-0.3, 0.3)), "age": 0.0}
-				_smoke_i = (_smoke_i + 1) % SMOKE_MAX
+				var shade := 0.42 if night else 1.0
+				if weather != "rain":
+					_puff(p + Vector3(randf_range(-0.3, 0.3), 0.3, randf_range(-0.3, 0.3)), Color(0.93 * shade, 0.91 * shade, 0.88 * shade, 0.5), 1.0, 0.8)
 	for i in SMOKE_MAX:
 		var d = _smoke_data[i]
 		if d == null:
@@ -645,9 +672,23 @@ func _update_effects(delta: float) -> void:
 			_smoke.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))
 			continue
 		var k: float = d.age / 1.3
-		_smoke.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * (0.6 + k * 2.2)), d.p + Vector3.UP * k * 0.8))
-		var shade := (0.42 if night else 1.0) * (0.0 if weather == "rain" else 1.0)
-		_smoke.set_instance_color(i, Color(0.93 * shade, 0.91 * shade, 0.88 * shade, 0.5 * (1.0 - k) * (0.0 if weather == "rain" else 1.0)))
+		_smoke.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * (0.6 + k * 2.2) * d.size), d.p + Vector3.UP * k * d.rise))
+		_smoke.set_instance_color(i, Color(d.c, d.c.a * (1.0 - k)))
+
+
+func _puff(at: Vector3, colour: Color, size: float, rise: float) -> void:
+	_smoke_data[_smoke_i] = {"p": at, "age": 0.0, "c": colour, "size": size, "rise": rise}
+	_smoke_i = (_smoke_i + 1) % SMOKE_MAX
+
+
+## Pale off the gravel, browner off the grass, and dark mud in the rain.
+func _dust(c: Car) -> Color:
+	var gravel: bool = absf(c.lat) < Track.WIDTH * 0.5 + track.extra[0 if c.lat >= 0.0 else 1][c.ti]
+	var col := Color("#cdb491") if gravel else Color("#a58a60")
+	if weather == "rain":
+		col = Color("#5b4633")
+	var shade := 0.42 if night else 1.0
+	return Color(col.r * shade, col.g * shade, col.b * shade, 0.55)
 
 
 func _loop(path: String) -> AudioStreamPlayer:
@@ -668,6 +709,7 @@ func _audio() -> void:
 	_skid = _loop("res://audio/gravel_scrub.wav")
 	_rally = RallyEngine.new()
 	add_child(_rally)
+	_rally.popped.connect(func(): _lights.flame(car))
 
 
 func _update_audio(delta: float) -> void:

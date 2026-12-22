@@ -173,7 +173,7 @@ func title() -> void:
 func settings() -> void:
 	var page := _page("Settings", title)
 	var content: VBoxContainer = page[0]
-	var sub := PaperTheme.strip("Graphics: scenery, rain and snow", 24)
+	var sub := PaperTheme.strip("Graphics: scenery, weather and effects", 24)
 	sub.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	content.add_child(sub)
 	var row := HBoxContainer.new()

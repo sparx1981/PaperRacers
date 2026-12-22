@@ -1,5 +1,6 @@
 class_name RallyEngine
 extends Node
+signal popped
 ## The "Rally" car sounds (a test, chosen in Settings): engine loops on and off the throttle at five engine
 ## speeds, blended and pitched to the car's revs, with turbo flutter, exhaust pops and tyre scrub.
 ## Rendered from Trollvei 84 by @matthewabides, CC BY 4.0: see audio/rally/CREDITS.md.
@@ -84,6 +85,8 @@ func update(car: Car, delta: float) -> void:
 			p.volume_db = _later[k][2]
 			p.pitch_scale = _later[k][3]
 			p.play()
+			if _later[k][1] != _flutter:
+				popped.emit()
 			_later.remove_at(k)
 	_cut = maxf(0.0, _cut - delta)
 	var level := LOUD * (0.3 if _cut > 0.0 else 1.0)

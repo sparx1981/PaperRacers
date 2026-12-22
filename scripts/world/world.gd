@@ -13,6 +13,8 @@ var wintry: Array = []      # the card ones that snow settles on
 var _tarmac: ShaderMaterial
 var _gravel: ShaderMaterial
 var _grass: ShaderMaterial
+var card_ground: ShaderMaterial   # the torn patches of coloured ground
+var armco := Armco.new()
 
 
 ## One of the textured surfaces: which relief and grain, how strong, and tarmac wear or grass patches.
@@ -36,8 +38,9 @@ func build(trk: Track, paper: ShaderMaterial) -> void:
 	materials.append(mat)
 	wintry.append(mat)
 	_tarmac = _surface("subcraft_fine_tarmac", "surf_road", Vector4(0, 1, 0, 0), {"grain": 0.75, "relief_k": 0.7, "wear": 1.0, "snow_tint": Color(0.5, 0.56, 0.68)})
-	_gravel = _surface("subcraft_fine_gravel", "surf_road", Vector4(1, 0, 0, 0), {"grain": 0.55, "relief_k": 1.0, "relief_scale": 0.26, "snow_tint": Color(0.68, 0.72, 0.82)})
+	_gravel = _surface("subcraft_fine_gravel", "surf_road", Vector4(1, 0, 0, 0), {"grain": 0.55, "relief_k": 1.0, "relief_scale": 0.26, "rut": Color("#43332a"), "snow_tint": Color(0.68, 0.72, 0.82)})
 	_grass = _surface("relief_dirt", "surf_ground", Vector4(1, 0, 0, 0), {"grain": 0.7, "relief_k": 0.5, "relief_scale": 0.21, "patchy": 0.8})
+	card_ground = _surface("relief_dirt", "surf_ground", Vector4(1, 0, 0, 0), {"grain": 0.35, "relief_k": 0.3, "relief_scale": 0.21})
 	_light()
 	_ground()
 	Dressing.new().build(self, track, mat, Lake.new(track))
@@ -150,7 +153,7 @@ func _road() -> void:
 			var inward := Vector3(track.nrm[i].x, 0, track.nrm[i].y) * -side
 			var a := _v(i, side * e0, h0)
 			var c := _v(j, side * e1, h1)
-			_barrier(wall, type, i, a, c, inward, mid)
+			_barrier(armco.at(si, mid) if type == Track.ARMCO else wall, type, i, a, c, inward, mid)
 			# Below a raised road: a grass bank where there is room, a card face where there is not.
 			var bank: float = track.slope[si][i]
 			var o0 := _v(i, side * (e0 + 0.45), h0)
@@ -192,6 +195,8 @@ func _road() -> void:
 	materials.append(barrier)
 	wintry.append(barrier)
 	_add(wall, true, barrier)
+	add_child(armco)
+	armco.finish(barrier)
 
 
 ## One half-metre of barrier from a to c.

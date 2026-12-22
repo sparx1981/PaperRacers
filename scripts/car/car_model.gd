@@ -392,8 +392,8 @@ static func _assemble(car: Dictionary, number: int, mat: Material, keep_detail: 
 	var cab_f: float = P["cab_f"]
 	var cab_r: float = P["cab_r"]
 	var b := PaperKit.Builder.new(number * 13 + 1)
-	# Parts that can be torn off in a crash are separate meshes: front and rear bumper, left and right mirror.
-	var det := {"bf": PaperKit.Builder.new(61), "br": PaperKit.Builder.new(62), "ml": PaperKit.Builder.new(63), "mr": PaperKit.Builder.new(64)}
+	# Parts that can be torn off in a crash are separate meshes: front and rear bumper, left and right mirror, spoiler.
+	var det := {"bf": PaperKit.Builder.new(61), "br": PaperKit.Builder.new(62), "ml": PaperKit.Builder.new(63), "mr": PaperKit.Builder.new(64), "sp": PaperKit.Builder.new(65)}
 	var flaps: Array = []   # wing flaps: {"pos": hinge, "builder": mesh builder}, each becomes a pivoting MeshInstance3D
 	var I := Transform3D()
 	var y0 := ride
@@ -660,7 +660,7 @@ static func _assemble(car: Dictionary, number: int, mat: Material, keep_detail: 
 		b.card(PaperKit.circle(0.077, 0, 0, 10), exhaust, Color("#8e8980"), {"thick": 0.20, "lip": 0.0})
 		b.card(PaperKit.circle(0.052, 0, 0, 10), exhaust.translated_local(Vector3(0, 0, 0.102)), ink, {"thick": 0.004, "edge": 0.0, "lip": 0.0})
 		# Wings and spoilers.
-		_wing(b, P, L, W, top_y, cab_h, cab_r, acc, ink, flaps)
+		_wing(det["sp"], P, L, W, top_y, cab_h, cab_r, acc, ink, flaps)
 		# Rally lamp pod.
 		if P.get("pod", false):
 			var pod_z := L * 0.5 - 0.42
@@ -700,6 +700,7 @@ static func _assemble(car: Dictionary, number: int, mat: Material, keep_detail: 
 	# sets the narrowing on each side; paint, lamp lenses and trim follow the same fold.
 	var taper := _body_taper(style)
 	_fold_overhang(b, L, taper)
+	_fold_overhang(det["sp"], L, taper)
 	var print_mesh := livery_mesh(car, number)
 	if print_mesh.get_surface_count() > 0:
 		b.add_mesh(print_mesh, Transform3D())
@@ -734,11 +735,13 @@ static func _assemble(car: Dictionary, number: int, mat: Material, keep_detail: 
 		dn.material_override = mat
 		body.add_child(dn)
 		detach[key] = dn
+	var seen := mi   # the shell drawn at racing distance
 	if lod_enabled and not keep_detail:
 		var body_lod := _lod_node(mi.mesh as ArrayMesh, mat)
 		if body_lod != null:
 			mi.visibility_range_end = LOD_DISTANCE
 			_match_bounds(mi, body_lod)
+			seen = body_lod
 			body.add_child(body_lod)   # after the full mesh and detachables: the game reads body.get_child(0) as the shell
 	var flap_nodes: Array = []
 	for f in flaps:
@@ -747,7 +750,10 @@ static func _assemble(car: Dictionary, number: int, mat: Material, keep_detail: 
 		fmi.mesh = (f["builder"] as PaperKit.Builder).mesh(true)
 		fmi.material_override = mat
 		fmi.position = f["pos"]
-		body.add_child(fmi)
+		if detach.has("sp"):   # they go with the wing when it is torn off
+			detach["sp"].add_child(fmi)
+		else:
+			body.add_child(fmi)
 		flap_nodes.append(fmi)
 	var gold: bool = car.get("gold_wheels", false)
 	var wheel_mesh := _wheel_mesh(Color("#d9b24a") if gold else acc, wr, float(P.get("ww", 0.42 if style in ["buggy", "truck", "suv"] else 0.3)), style)
@@ -793,7 +799,7 @@ static func _assemble(car: Dictionary, number: int, mat: Material, keep_detail: 
 	if style in ["buggy", "scorpion", "sandrail"]:
 		head = Vector3(0.0, y0 + 1.0, 0.0)
 	return {"root": root, "body": body, "wheels": wheels, "length": L, "width": W, "wheel_r": wr, "head": head,
-		"lamp": Vector3(0, y0 + float(P["nose"]) * 0.7, L * 0.5 + 0.1), "exhaust": Vector3(-W * 0.29, y0 + 0.03, -L * 0.5 - 0.12), "style": style, "beam_mounts": beams, "rear_lenses": rear_lenses, "detach": detach, "glazing": panes, "flaps": flap_nodes, "fans": Concepts.fan_rotors(body, style, mat)}
+		"lamp": Vector3(0, y0 + float(P["nose"]) * 0.7, L * 0.5 + 0.1), "exhaust": Vector3(-W * 0.29, y0 + 0.03, -L * 0.5 - 0.12), "style": style, "beam_mounts": beams, "rear_lenses": rear_lenses, "detach": detach, "seen": seen, "glazing": panes, "flaps": flap_nodes, "fans": Concepts.fan_rotors(body, style, mat)}
 
 
 static var _glass: ShaderMaterial

@@ -6,6 +6,9 @@ uniform vec3 horizon : source_color = vec3(0.7,0.8,0.9);
 uniform vec3 zenith : source_color = vec3(0.35,0.55,0.8);
 uniform float demister = 1.0;                // 0 hides the rear-window lines
 
+uniform float crack = 0.0;                   // how far cracks reach from crack_at, in metres (0 = whole)
+uniform vec3 crack_at = vec3(0.0);
+
 varying vec3 obj_p;
 varying vec3 obj_n;
 
@@ -31,5 +34,18 @@ void fragment() {
 	float d = lines * rear * inside * demister * (1.0 - smoothstep(0.12, 0.42, fwidth(obj_p.y) * 24.0));
 	ALBEDO = mix(ALBEDO, vec3(0.03, 0.03, 0.035), d);
 	alpha = max(alpha, d * 0.48);
+	if (crack > 0.0) {
+		vec3 q = obj_p - crack_at;
+		vec3 t = normalize(cross(obj_n, vec3(0.05, 1.0, 0.2)));
+		float r = length(q);
+		float a = atan(dot(q, cross(obj_n, t)), dot(q, t)) * 1.75 + 0.12 * sin(r * 11.0);
+		float spoke = (0.5 - abs(fract(a) - 0.5)) * r / 1.75;
+		float web = abs(fract(r * 4.2 + fract(sin(floor(a) * 12.9898) * 43758.5)) - 0.5) / 4.2;
+		float k = max(1.0 - smoothstep(0.010, 0.026, spoke), (1.0 - smoothstep(0.008, 0.02, web)) * 0.75);
+		k = max(k, 1.0 - smoothstep(0.05, 0.14, r)) * (1.0 - smoothstep(crack * 0.6, crack, r));
+		ALBEDO = mix(ALBEDO, vec3(0.95, 0.97, 1.0), k);
+		EMISSION += vec3(0.25) * k;
+		alpha = max(alpha, k * 0.95);
+	}
 	ALPHA = clamp(alpha, 0.0, 0.95);
 }
