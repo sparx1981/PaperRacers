@@ -6,7 +6,7 @@ extends Node
 ## Android what happened. The result can be copied from the screen.
 
 const FILE := "user://boot.cfg"
-const VERSION := "0.8.4 test"
+const VERSION := "0.8.5 test"
 const SHADERS := ["res://shaders/paper.gdshader", "res://shaders/surface.gdshader", "res://shaders/water.gdshader"]
 const INCLUDE := '#include "res://shaders/weather.gdshaderinc"'
 const FLAGS := ["NIGHT", "WATER_FX", "LAMPS", "HEADLIGHTS", "CARD_TRACKS", "SNOW", "TRACKS", "WET", "REFLECTIONS"]
@@ -399,7 +399,10 @@ func report_text() -> String:
 func _report() -> void:
 	var full := report_text()
 	var shown := full.split("\n")
-	_label.text = "FINISHED. Tap COPY REPORT, then paste it into the chat.\n" + "\n".join(shown.slice(0, 5))
+	var headline := "FINISHED. Tap COPY REPORT, then paste it into the chat."
+	if _failed.is_empty() and not _together_failed:
+		headline = "EVERYTHING WORKS. Screenshot this, tap HIDE, then try a snow race at night."
+	_label.text = headline + "\n" + "\n".join(shown.slice(0, 5))
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 24)
