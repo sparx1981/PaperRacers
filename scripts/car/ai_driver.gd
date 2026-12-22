@@ -56,9 +56,9 @@ func update(dt: float, others: Array, t: float) -> bool:
 	for jump: Dictionary in track.jumps:
 		var to_lip: float = -track.past_lip(car.s, jump)
 		if to_lip > -4.0 and to_lip < 45.0:
-			target = maxf(target, 25.0)
+			target = maxf(target, 28.0)
 			# A computer car too slow to clear the gap (after a shunt, or on Easy) gets a push on the run-up.
-			if to_lip > 0.0 and to_lip < 24.0 and sp < 23.0 and not car.frozen:
+			if to_lip > 0.0 and to_lip < 32.0 and sp < 26.0 and not car.frozen:
 				car.vel += car.fwd() * 22.0 * dt
 	car.throttle = 1.0 if sp < target else 0.0
 	car.brake = clampf((sp - target - 1.0) / 4.0, 0.0, 1.0)

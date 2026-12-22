@@ -6,7 +6,7 @@ extends RefCounted
 
 const STEP := 0.5
 const WIDTH := 12.0
-const RUNOFF := 6.0         # extra metres of grass or gravel beside an open section
+const RUNOFF := 8.0         # extra metres of grass or gravel beside an open section
 
 enum { WALL, ARMCO, TYRES, OPEN, RAIL }
 
@@ -18,21 +18,21 @@ const VERTS := [
 ]
 ## Height keys [x, z, metres], in lap order.
 const ELEV := [
-	[14, 0, 0.0], [80, 50, 0.0], [118, 80, 0.5], [130, 104, 3.2], [100, 112, 4.0], [62, 112, 4.0], [42, 112, 2.4],
+	[14, 0, 0.0], [80, 50, 0.0], [118, 80, 0.5], [130, 104, 3.2], [100, 112, 4.0], [66, 112, 4.0], [38, 112, 2.2],
 	[10, 112, 1.6], [-36, 128, 0.0], [-18, 142, 0.0], [12, 142, 3.4], [32, 142, 3.4], [52, 132, 0.0],
 	[4, 68, 0.0], [-14, 55, 0.2], [-40, 34, 2.4], [-40, 16, 2.4], [-24, 0, 0.0],
 ]
 ## Jump gaps: take-off point, gap length, ramp height and length, and whether water lies below.
 const JUMP_DEFS := [
-	{"at": [82, 0], "gap": 18.0, "ramp_h": 3.0, "ramp_len": 15.0, "water": true},
-	{"at": [61.5, 112], "gap": 19.0, "ramp_h": 1.7, "ramp_len": 12.0, "water": false},
+	{"at": [82, 0], "gap": 25.0, "ramp_h": 4.6, "ramp_len": 19.0, "water": true},
+	{"at": [65, 112], "gap": 26.0, "ramp_h": 3.0, "ramp_len": 16.0, "water": false},
 ]
 ## [x, z, left side, right side]: each holds until the next one.
 const BARRIERS := [
-	[14, 0, ARMCO, ARMCO], [118, 0, TYRES, ARMCO], [145, 20, OPEN, WALL], [135, 60, WALL, OPEN], [100, 48, TYRES, TYRES],
-	[80, 40, WALL, WALL], [92, 80, OPEN, ARMCO], [130, 96, ARMCO, ARMCO], [40, 112, ARMCO, WALL], [-36, 124, TYRES, OPEN],
-	[0, 142, ARMCO, ARMCO], [52, 130, ARMCO, ARMCO], [52, 100, OPEN, OPEN], [34, 84, WALL, TYRES], [0, 72, OPEN, OPEN],
-	[-26, 50, RAIL, RAIL], [-40, 12, TYRES, ARMCO],
+	[14, 0, ARMCO, OPEN], [118, 0, TYRES, OPEN], [145, 20, OPEN, OPEN], [135, 60, OPEN, OPEN], [100, 48, TYRES, TYRES],
+	[80, 40, OPEN, OPEN], [92, 80, OPEN, OPEN], [130, 96, ARMCO, ARMCO], [40, 112, ARMCO, OPEN], [-36, 124, OPEN, OPEN],
+	[0, 142, ARMCO, ARMCO], [52, 130, ARMCO, ARMCO], [52, 100, OPEN, OPEN], [34, 84, OPEN, OPEN], [0, 72, OPEN, OPEN],
+	[-26, 50, RAIL, RAIL], [-40, 12, OPEN, OPEN], [-24, 0, TYRES, OPEN],
 ]
 
 const START_S := 18.0
@@ -160,7 +160,7 @@ func _sides() -> void:
 			for st: Array in starts:
 				if v >= st[0]:
 					t = st[1 + side]
-			types.append(t)
+			types.append(ARMCO if t == OPEN and elev[i] >= 0.3 else t)
 			var room := _room(i, out)
 			var e := RUNOFF if t == OPEN and elev[i] < 0.3 else 0.0
 			# Never wider than the inside of the bend or the gap to another part of the track.

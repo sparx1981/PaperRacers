@@ -191,8 +191,8 @@ func _place(v: Dictionary, mat: Material, p: Vector2, yaw: float, size: float, f
 ## Hand-placed landmarks: cabins by the water, tents and a crowd by the start, flags on the jump.
 func _set_pieces(track: Track, mat: Material, lake: Lake, pal: Dictionary, rng: RandomNumberGenerator) -> void:
 	# Generated landmarks: [kind, place, turn, length in metres, how far it is sunk]
-	for m: Array in [["cabin", Vector2(20, 66), 2.4, 8.5, 0.0], ["cabin", Vector2(12, -18), 0.2, 8.0, 0.0], ["cabin", Vector2(-64, 112), 1.0, 9.0, 0.0], ["cabin", Vector2(162, 140), -2.2, 8.0, 0.0],
-			["rocks", Vector2(66, 24), 0.4, 6.5, 0.3], ["rocks", Vector2(20, 26), 2.1, 4.5, 0.3], ["rocks", Vector2(30, 68), 4.0, 5.0, 0.3], ["rocks", Vector2(-26, 14), 1.0, 6.0, 0.3],
+	for m: Array in [["cabin", Vector2(22, 61), 2.4, 8.5, 0.0], ["cabin", Vector2(12, -18), 0.2, 8.0, 0.0], ["cabin", Vector2(-64, 112), 1.0, 9.0, 0.0], ["cabin", Vector2(162, 140), -2.2, 8.0, 0.0],
+			["rocks", Vector2(66, 24), 0.4, 6.5, 0.3], ["rocks", Vector2(20, 26), 2.1, 4.5, 0.3], ["rocks", Vector2(34, 65), 4.0, 5.0, 0.3], ["rocks", Vector2(-18, 23), 1.0, 6.0, 0.3],
 			["rocks", Vector2(108, -16), 5.0, 5.5, 0.3], ["rocks", Vector2(45, 160), 0.0, 6.0, 0.3], ["rocks", Vector2(-20, -20), 1.7, 8.0, 0.3], ["rocks", Vector2(172, 70), 0.9, 8.0, 0.3], ["rocks", Vector2(120, 140), 2.2, 9.0, 0.3], ["rocks", Vector2(-58, 60), 4.4, 7.0, 0.3], ["rocks", Vector2(110, 40), 3.3, 4.5, 0.3],
 			["jetty", Vector2(38, 20), PI * 0.5, 10.0, 0.25], ["jetty", Vector2(184, 6), PI * 0.5, 11.0, 0.25]]:
 		var at: Vector2 = m[1]

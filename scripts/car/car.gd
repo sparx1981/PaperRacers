@@ -126,7 +126,7 @@ func step(dt: float) -> void:
 		var predicted := y + vy * dt - 0.5 * GRAVITY * dt * dt
 		if gh < predicted - 0.03 and vy > 0.5:
 			airborne = true
-			vy = minf(vy, 8.5) - GRAVITY * dt
+			vy = minf(vy, 11.0) - GRAVITY * dt
 			y += vy * dt
 		else:
 			vy = clampf(ground_vy, -12.0, 12.0)

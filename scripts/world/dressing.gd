@@ -98,6 +98,7 @@ func _patches() -> void:
 	var cols := [Color("#7f9a3a"), Color("#93a445"), Color("#b39a3e"), Color("#c4883a"), Color("#6f8c35"), Color("#a9652f")]
 	var placed := 0
 	var guard := 0
+	var laid: Array = []   # [centre, reach, layer]
 	var area := _track.bounds.grow(95.0)
 	while placed < 1100 and guard < 9000:
 		guard += 1
@@ -110,8 +111,19 @@ func _patches() -> void:
 		for k in seg:
 			ring.append(p + Vector2.from_angle(TAU * k / seg) * r * rng.randf_range(0.65, 1.15))
 		var col: Color = cols[rng.randi() % cols.size()]
-		var lift := -0.0395 + placed * 0.000012
-		_poly(b, ring.map(func(q): return q + Vector2(0.28, 0.34)), lift - 0.000005, col.darkened(0.3))
+		var reach := r * 1.15 + 0.45
+		var used := {}
+		for other: Array in laid:
+			if p.distance_to(other[0]) < reach + float(other[1]):
+				used[other[2]] = true
+		var layer := 0
+		while used.has(layer):
+			layer += 1
+		if layer > 7:
+			continue
+		laid.append([p, reach, layer])
+		var lift := -0.105 + layer * 0.009
+		_poly(b, ring.map(func(q): return q + Vector2(0.28, 0.34)), lift - 0.0045, col.darkened(0.3))
 		_poly(b, ring, lift, col)
 		placed += 1
 	_add(b, _paper, false)

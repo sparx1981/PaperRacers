@@ -13,7 +13,7 @@ var focus := Vector2.ZERO
 
 func _ready() -> void:
 	fov = 32.0
-	near = 1.0
+	near = 5.0   # nothing comes closer than this; a far-out near plane keeps flat layers from flickering
 	far = 600.0
 
 
@@ -35,7 +35,7 @@ func follow(car: Car, dt: float) -> void:
 	focus = focus.lerp(lead, 1.0 - exp(-6.0 * dt)) if dt > 0.0 else lead
 	var fw := Vector3(sin(yaw), 0, cos(yaw))
 	var d: float = DISTANCES[zoom]
-	var target := Vector3(focus.x, car.y * 0.6, focus.y) + fw * d * 0.07   # car sits a little below centre
+	var target := Vector3(focus.x, car.y * 0.85, focus.y) + fw * d * 0.07   # car sits a little below centre
 	var pitch := deg_to_rad(PITCH)
 	position = target - fw * cos(pitch) * d + Vector3.UP * sin(pitch) * d
 	look_at(target, Vector3.UP)

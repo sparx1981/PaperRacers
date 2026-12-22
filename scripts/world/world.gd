@@ -4,6 +4,7 @@ extends Node3D
 
 var track: Track
 var mat: ShaderMaterial
+var _bales: Array = []
 
 
 func build(trk: Track, paper: ShaderMaterial) -> void:
@@ -23,6 +24,8 @@ func _light() -> void:
 	sun.light_energy = 0.95
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 170.0
+	sun.shadow_bias = 0.12
+	sun.shadow_normal_bias = 2.0
 	add_child(sun)
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
@@ -67,7 +70,7 @@ func _ground() -> void:
 		for gz in int(area.size.y / cell) + 1:
 			var p := area.position + Vector2(gx, gz) * cell
 			var q := p + Vector2(cell, cell)
-			b.quad4(Vector3(p.x, -0.04, p.y), Vector3(q.x, -0.04, p.y), Vector3(q.x, -0.04, q.y), Vector3(p.x, -0.04, q.y), Vector3.UP,
+			b.quad4(Vector3(p.x, -0.12, p.y), Vector3(q.x, -0.12, p.y), Vector3(q.x, -0.12, q.y), Vector3(p.x, -0.12, q.y), Vector3.UP,
 				tone.call(p), tone.call(Vector2(q.x, p.y)), tone.call(q), tone.call(Vector2(p.x, q.y)))
 	_add(b, false)
 
@@ -111,7 +114,8 @@ func _road() -> void:
 			_flat(road, _v(i, side * (half - 0.9), h0 + 0.03), _v(j, side * (half - 0.9), h1 + 0.03), _v(j, side * half, h1 + 0.05), _v(i, side * half, h0 + 0.05), kerb)
 			if e0 > half + 0.15:   # run-off: trodden earth and gravel
 				var dirt := Color("#a9824f") if (int(mid / 2.5) + si) % 2 == 0 else Color("#9a7647")
-				_flat(road, _v(i, side * half, h0), _v(j, side * half, h1), _v(j, side * e1, h1), _v(i, side * e0, h0), dirt)
+				var sink := 0.012 - 0.01 * float(i) / n
+				_flat(road, _v(i, side * half, h0 - sink), _v(j, side * half, h1 - sink), _v(j, side * e1, h1 - sink), _v(i, side * e0, h0 - sink), dirt)
 			var inward := Vector3(track.nrm[i].x, 0, track.nrm[i].y) * -side
 			var a := _v(i, side * e0, h0)
 			var c := _v(j, side * e1, h1)
@@ -126,11 +130,11 @@ func _road() -> void:
 					wall.box(Vector3(o0.x, h0 * 0.5 - 0.3, o0.z), Vector3(0.45, h0, 0.45), Transform3D(), Color("#5a3b28"))
 			elif h0 > 0.08:
 				if bank > 0.3:
-					var f0 := _v(i, side * (e0 + 0.45 + bank), -0.04)
-					var f1 := _v(j, side * (e1 + 0.45 + track.slope[si][j]), -0.04)
+					var f0 := _v(i, side * (e0 + 0.45 + bank), -0.12)
+					var f1 := _v(j, side * (e1 + 0.45 + track.slope[si][j]), -0.12)
 					_flat(road, o0, o1, f1, f0, Color("#7d8f38") if int(mid / 5.0) % 2 == 0 else Color("#8a9540"))
 				else:
-					wall.quad(Vector3(o0.x, -0.05, o0.z), Vector3(o1.x, -0.05, o1.z), o1, o0, -inward, PaperKit.lin(Color("#77706a")))
+					wall.quad(Vector3(o0.x, -0.13, o0.z), Vector3(o1.x, -0.13, o1.z), o1, o0, -inward, PaperKit.lin(Color("#77706a")))
 	# End faces of the road slabs at each jump.
 	for jump: Dictionary in track.jumps:
 		for s: float in [jump.lip - 0.05, jump.lip + jump.gap + 0.3]:
@@ -172,10 +176,13 @@ func _barrier(b: PaperKit.Builder, type: int, i: int, a: Vector3, c: Vector3, in
 					_drum(b, p + up * (tier * 0.34), 0.66, 0.32, top if tier == 2 else Color("#2b2829"))
 				_drum(b, p + up * 1.02, 0.28, 0.02, Color("#17161a"))
 		Track.OPEN:   # straw bales mark how far you can stray
-			if i % 6 == 0:
+			# Spaced by real distance, so they do not heap up round the inside of a bend.
+			var at := a + out
+			if not _bales.any(func(q): return at.distance_squared_to(q) < 6.5):
+				_bales.append(at)
 				var along := (c - a).normalized()
 				var xf := Transform3D(Basis(Vector3.UP, atan2(along.x, along.z)), a + out)
-				b.box(Vector3(0, 0.36, 0), Vector3(0.85, 0.72, 2.1), xf, Color("#d9b552") if (i / 6) % 2 == 0 else Color("#c9a043"))
+				b.box(Vector3(0, 0.36, 0), Vector3(0.85, 0.72, 2.1), xf, Color("#d9b552") if _bales.size() % 2 == 0 else Color("#c9a043"))
 				b.box(Vector3(0, 0.37, 0), Vector3(0.89, 0.74, 0.16), xf, Color("#8a5a3b"))
 		Track.RAIL:   # timber bridge rail
 			for y: float in [0.55, 0.95]:
