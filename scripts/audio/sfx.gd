@@ -15,7 +15,8 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_srng.seed = 11
 	_streams = {"impact": preload("res://audio/impact.ogg"), "land": preload("res://audio/land.ogg"),
-		"click": preload("res://audio/toggle.ogg"), "thud": _wav(_make_thud(), false), "crunch": _wav(_make_crunch(), false)}
+		"click": preload("res://audio/toggle.ogg"), "thud": _wav(_make_thud(), false), "crunch": _wav(_make_crunch(), false),
+		"splash": _wav(_make_splash(1.1, 1.6), false)}
 	for i in 8:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
@@ -113,4 +114,18 @@ func _make_thud() -> PackedFloat32Array:
 	for i in n:
 		var t := float(i) / RATE
 		out[i] += sin(TAU * (75.0 - t * 80.0) * t) * exp(-t * 14.0) * 0.9
+	return _norm(out, 0.9)
+
+
+func _make_splash(dur: float, size: float) -> PackedFloat32Array:
+	var n := int(RATE * dur)
+	var out := _noise_band(n, 120.0, 1800.0 * size, func(t): return exp(-t * 6.0 / size) * minf(1.0, t * 80.0))
+	# Droplets falling back: short pitched blips.
+	for k in int(26 * size):
+		var at := _srng.randi_range(int(RATE * 0.08), n - 900)
+		var f := _srng.randf_range(700.0, 2200.0)
+		var g := _srng.randf_range(0.1, 0.3)
+		for i in 700:
+			var tt := float(i) / RATE
+			out[at + i] += sin(TAU * f * (1.0 + tt * 6.0) * tt) * g * exp(-tt * 70.0)
 	return _norm(out, 0.9)

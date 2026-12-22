@@ -86,7 +86,6 @@ func _ready() -> void:
 	_effects()
 	_ui()
 	_audio()
-	ghost.load_best()
 	_show_title()
 
 
@@ -149,13 +148,15 @@ func _new_race(kind: String, level: String, laps: int) -> void:
 		race.setup(track, _paper, level, laps, Race.FIELD, _auto)
 	else:
 		race.setup(track, _paper, level, 0, 1, _auto)
-		ghost.restart()
+		ghost.load_best(car_id)
 		_ghost_car = _make_ghost()
 	car = race.player.car
 	_wire_cars()
 	race.player_finished.connect(_show_results)
 	race.lap_done.connect(_on_lap)
 	race.respawned.connect(_on_respawn)
+	race.splashed.connect(_on_splashed)
+	race.thumped.connect(_on_thumped)
 	cam.snap(car)
 	_steer = 0.0
 	menu.visible = false
@@ -206,6 +207,25 @@ func _on_landed(strength: float, c: Car) -> void:
 		_sfx.land(k)
 		cam.kick(k * 0.7)
 		_buzz(k)
+
+
+func _on_splashed(entry: Dictionary, at: Vector3, strength: float) -> void:
+	_fx.burst(at, strength, "water")
+	_mark_prev.erase(entry.car)
+	if entry == race.player:
+		_sfx.play("splash", 0.0)
+		cam.kick(0.6)
+		_buzz(0.8)
+
+
+func _on_thumped(entry: Dictionary, at: Vector3, strength: float) -> void:
+	_fx.burst(at, strength)
+	_mark_prev.erase(entry.car)
+	entry.car.add_damage(entry.car.pos + entry.car.fwd() * entry.car.half_len, 9.0)
+	if entry == race.player:
+		_sfx.impact(0.9, true)
+		cam.kick(0.9)
+		_buzz(0.9)
 
 
 func _buzz(k: float) -> void:
@@ -591,9 +611,7 @@ func _audio() -> void:
 func _update_audio() -> void:
 	var quiet := get_tree().paused or mode == "title"
 	# Pitch rises through five gears.
-	var frac := clampf(car.speed() / car.top_speed(), 0.0, 1.0) * 5.0
-	var in_gear := frac - floorf(minf(frac, 4.999))
-	_engine.pitch_scale = 0.6 + in_gear * 0.55 + frac * 0.07
+	_engine.pitch_scale = 0.45 + car.rpm / 6900.0 * 0.85 + car.gear * 0.03
 	_engine.volume_db = -60.0 if quiet else linear_to_db(0.22 + car.throttle * 0.25)
 	var skid := clampf((car.slip - 0.12) * 2.5, 0.0, 1.0) * (0.0 if car.airborne or quiet else 1.0)
 	_skid.volume_db = linear_to_db(maxf(skid * 0.5, 0.001))

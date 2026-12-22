@@ -8,8 +8,12 @@ signal struck(at: Vector2, strength: float)
 signal scraped(strength: float)
 signal fell
 
-const TOP := 30.0
-const ACC := 15.0
+## Paper Rally's ratios between cars, scaled so the Comet is exactly as quick as it was in earlier builds.
+const TOP := 30.0 * 0.95 / 0.88
+const RALLY_SCALE := TOP / 33.0            # our metres a second for each of Paper Rally's gear speeds
+const ACC := 14.5 * 1.1 * TOP / (33.0 * 1.1)
+const GEAR_TORQUE := [1.0, 1.0, 0.88, 0.77, 0.69, 0.62]
+const GEARS := [0.0, 8.0, 14.0, 20.0, 26.0, 31.0]
 const MU := 17.0
 const BRAKE := 28.0
 const HANDBRAKE_DRAG := 3.6
@@ -20,6 +24,11 @@ const DISPLAY_KPH := 4.6
 const PACE := 1.3
 
 var stats: Dictionary
+var era: Dictionary
+var gear := 1
+var rpm := 900.0
+var _ratio := 1.0
+var tilt := 0.0          # nose-down, listing angle while sinking or hanging
 var track: Track
 var pos := Vector2.ZERO
 var h := 0.0
@@ -62,6 +71,7 @@ var _roll := 0.0
 
 func setup(car_stats: Dictionary, trk: Track, mat: Material) -> void:
 	stats = car_stats
+	era = CarEraProfile.for_stats(stats)
 	track = trk
 	var m := CarModel.build(stats, hash(stats.id) % 90 + 1, mat)
 	add_child(m["root"])
@@ -88,6 +98,7 @@ func place(at_s: float, at_lat := 0.0) -> void:
 	_prev_gh = y
 	airborne = false
 	slip = 0.0
+	tilt = 0.0
 	sync_visual(0.0)
 
 
@@ -155,9 +166,14 @@ func step(dt: float) -> void:
 	var front_w := clampf(0.53 - _accel * 0.44 / (9.81 * 2.6), 0.28, 0.76)
 	# Off the tarmac onto an open run-off: less grip and a steady drag.
 	var off_road := 1.0 if absf(lat) > Track.WIDTH * 0.5 + 0.4 and not airborne else 0.0
-	var cap := Vector2(front_w, 1.0 - front_w) * MU * float(stats["grip"]) * grounded * (1.0 - 0.35 * off_road * (1.0 - 0.7 * float(stats["offroad"])))
+	# Tyres by era, as in Paper Rally: later cars grip harder and gain downforce with speed.
+	var tyres := float(era.grip_peak) / float(CarEraProfile.CLASSIC.grip_peak) * (1.0 + float(era.aero) * clampf(pow(absf(vl) / top_speed(), 2.0), 0.0, 1.2))
+	var cap := Vector2(front_w, 1.0 - front_w) * MU * float(stats["grip"]) * tyres * grounded * (1.0 - 0.35 * off_road * (1.0 - 0.7 * float(stats["offroad"])))
 	var split: float = {"fwd": 1.0, "rwd": 0.0, "awd": float(stats["front_split"])}[stats["drive"]]
-	var drive := ACC * float(stats["accel"]) * thr * clampf(1.0 - pow(maxf(vl, 0.0) / top_speed(), 2.0), 0.0, 1.0)
+	_update_gear(vl, thr)
+	_ratio = move_toward(_ratio, float(GEAR_TORQUE[gear]), dt * 2.0)
+	var torque := 0.87 + 0.21 * sin(PI * clampf((rpm - 900.0) / 6300.0, 0.0, 1.0))
+	var drive := ACC * float(stats["accel"]) * _ratio * torque * thr * clampf(1.0 - pow(maxf(vl, 0.0) / top_speed(), 2.0), 0.0, 1.0)
 	if brk > 0.08 and thr < 0.05 and absf(vl) < 0.65:
 		_reverse_hold += dt
 	elif brk <= 0.08 or thr >= 0.05 or vl >= 0.65:
@@ -221,6 +237,20 @@ func step(dt: float) -> void:
 	_walls()
 
 
+func _update_gear(vl: float, thr: float) -> void:
+	var v := absf(vl)
+	var scale := RALLY_SCALE * float(stats["top"])
+	var g := 1
+	for i in range(1, GEARS.size()):
+		if v >= GEARS[i] * scale * (0.90 if gear > i else 1.0):
+			g = i + 1
+	gear = clampi(g, 1, 5)
+	var lo: float = GEARS[gear - 1] * scale
+	var hi: float = (GEARS[gear] if gear < GEARS.size() else GEARS[-1] + 6.0) * scale
+	var target := 900.0 + thr * 5500.0 if frozen else 1100.0 + clampf((v - lo) / maxf(hi - lo, 1.0), 0.0, 1.0) * 5800.0
+	rpm = lerpf(rpm, target, 0.2)
+
+
 func _walls() -> void:
 	var hit := track.project(pos, ti)
 	var i: int = hit[0]
@@ -253,7 +283,7 @@ func sync_visual(delta: float) -> void:
 	elif not track.in_gap(s + 1.5):
 		want_pitch = -atan((track.height(s + 1.5) - track.height(s - 1.5)) / 3.0) * signf(fwd().dot(track.tang[ti]))
 	_pitch = lerpf(_pitch, want_pitch, clampf(delta * 8.0, 0.0, 1.0))
-	rotation = Vector3(_pitch, h, 0.0)
+	rotation = Vector3(_pitch + tilt, h, tilt * 0.7)
 	_roll = lerpf(_roll, clampf(yaw_rate * v_long * 0.0025, -0.07, 0.07), clampf(delta * 8.0, 0.0, 1.0))
 	if _body:
 		_body.rotation.z = _roll

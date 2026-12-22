@@ -52,4 +52,4 @@ func follow(car: Car, dt: float) -> void:
 
 
 func kick(k: float) -> void:
-	_shake = maxf(_shake, k * 0.9)
+	_shake = maxf(_shake, k * 0.3)

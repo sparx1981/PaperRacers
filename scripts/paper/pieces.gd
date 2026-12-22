@@ -935,3 +935,46 @@ static func bird_wing() -> ArrayMesh:
 	var w := PackedVector2Array([Vector2(0, 0.2), Vector2(0.9, -0.05), Vector2(0.75, -0.2), Vector2(0, -0.2)])
 	b.card(w, lay, Color("#efe3c8"), {"thick": 0.02, "edge": 0.025})
 	return b.mesh()
+
+
+
+## The same mesh without its small triangles (windows, trim, chimney pots): same silhouette, same colours.
+## Lit panes (vertex alpha below 0.5) are always kept. Returns the original when nothing would be dropped.
+static func area_lod(m: Mesh, min_area: float) -> Mesh:
+	if m == null or m.get_surface_count() == 0:
+		return m
+	var a: Array = m.surface_get_arrays(0)
+	var pv: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var idx = a[Mesh.ARRAY_INDEX]
+	var order := PackedInt32Array()
+	if idx != null and (idx as PackedInt32Array).size() > 0:
+		order = idx
+	else:
+		order.resize(pv.size())
+		for i in pv.size():
+			order[i] = i
+	var pc = a[Mesh.ARRAY_COLOR]
+	var keep := PackedInt32Array()
+	for t in range(0, order.size(), 3):
+		var i0 := order[t]
+		var area_sq := (pv[order[t + 1]] - pv[i0]).cross(pv[order[t + 2]] - pv[i0]).length_squared()
+		if area_sq >= 4.0 * min_area * min_area or (pc != null and (pc as PackedColorArray)[i0].a < 0.5):
+			keep.append(order[t])
+			keep.append(order[t + 1])
+			keep.append(order[t + 2])
+	if keep.size() >= order.size() or keep.is_empty():
+		return m
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	for slot in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]:
+		var src = a[slot]
+		if src == null or src.is_empty():
+			continue
+		var dst = src.duplicate()
+		dst.resize(keep.size())
+		for k in keep.size():
+			dst[k] = src[keep[k]]
+		out[slot] = dst
+	var res := ArrayMesh.new()
+	res.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
+	return res

@@ -70,7 +70,7 @@ func _page(title_text: String, back_to: Callable) -> Array:
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(shade)
 	var v := _margin()
-	var head := PaperTheme.tag(title_text, 34)
+	var head := PaperTheme.plate(title_text, 34)
 	head.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	v.add_child(head)
 	var content := VBoxContainer.new()
@@ -88,13 +88,14 @@ func _page(title_text: String, back_to: Callable) -> Array:
 	return [content, bar]
 
 
-func _button(text: String, cb: Callable, min_w := 0.0, on := false) -> Button:
-	var b := Button.new()
-	b.text = text
+## Paper Rally's buttons: cream card, or the red folded one for a screen's main action.
+func _button(text: String, cb: Callable, min_w := 0.0, on := false, primary := false) -> Button:
+	var b := PaperButton.new()
+	b.text = text.to_upper()
+	b.primary = primary
+	b.active = on
+	b.focus_mode = Control.FOCUS_ALL
 	b.custom_minimum_size = Vector2(min_w, 60)
-	if on:
-		b.add_theme_stylebox_override("normal", PaperTheme.box(PaperTheme.CREAM_DOWN, PaperTheme.ACCENT, 4))
-		b.add_theme_stylebox_override("hover", PaperTheme.box(PaperTheme.CREAM_DOWN, PaperTheme.ACCENT, 4))
 	b.pressed.connect(func():
 		if sfx:
 			sfx.play("click", -6.0)
@@ -119,34 +120,54 @@ func _pop_in(node: Control, delay: float) -> void:
 
 func title() -> void:
 	_clear()
-	var v := _margin(48, 32)
+	var v := _margin(48, 28)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	var items: Array = [PaperTheme.tag("PAPER RACERS", 64), PaperTheme.tag("a cut-and-fold racing game", 22)]
+	var logo := PaperTheme.plate("PAPER RACERS", 66)
+	logo.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	v.add_child(logo)
+	var sub := PaperTheme.strip("A cut-and-fold racing game", 22)
+	sub.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	v.add_child(sub)
 	var gap := Control.new()
-	gap.custom_minimum_size.y = 14
-	items.append(gap)
-	var race := _button("Race", func():
-		mode = "race"
-		car_select(), 360)
-	items.append(race)
-	items.append(_button("Time Trial", func():
-		mode = "trial"
-		car_select(), 360))
-	items.append(_button("Settings", settings, 360))
-	items.append(_button("Quit", func(): get_tree().quit(), 360))
-	for i in items.size():
-		var c: Control = items[i]
-		c.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		v.add_child(c)
-		if c != gap:
-			_pop_in(c, 0.04 * i)
-	race.grab_focus.call_deferred()
+	gap.custom_minimum_size.y = 10
+	v.add_child(gap)
+	var tray := PanelContainer.new()
+	tray.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	tray.add_theme_stylebox_override("panel", PaperBox.make(Color("#4a3b2c"), Color("#2c2018"), {"radius": 8.0, "shadow": 1.2, "light": 0.5, "margins": Vector4(8, 8, 8, 8)}))
+	v.add_child(tray)
+	var tv := VBoxContainer.new()
+	tv.add_theme_constant_override("separation", 6)
+	tray.add_child(tv)
+	var ribbon := PaperBox.make(PaperCraft.RED, PaperCraft.RED_DARK, {"radius": 6.0, "fold": 16.0, "flap": Color("#f08a74"), "shadow": 0.5, "light": 0.8})
+	var plain := PaperTheme.card(PaperTheme.CREAM, PaperTheme.EDGE, 3, 1)
+	var first: Button = null
+	for item: Array in [["Race", func():
+			mode = "race"
+			car_select()], ["Time Trial", func():
+			mode = "trial"
+			car_select()], ["Settings", settings], ["Quit", func(): get_tree().quit()]]:
+		var b := _button(item[0], item[1], 360)
+		b.custom_minimum_size.y = 62
+		b.add_theme_stylebox_override("normal", plain)
+		for state in ["pressed", "hover", "hover_pressed", "focus"]:
+			b.add_theme_stylebox_override(state, ribbon)
+		for colour in ["font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+			b.add_theme_color_override(colour, Color("#f7f0e0"))
+		b.add_theme_color_override("font_color", PaperTheme.INK)
+		b.add_theme_font_size_override("font_size", 30)
+		tv.add_child(b)
+		if first == null:
+			first = b
+	_pop_in(logo, 0.0)
+	_pop_in(sub, 0.06)
+	_pop_in(tray, 0.12)
+	first.grab_focus.call_deferred()
 
 
 func settings() -> void:
 	var page := _page("Settings", title)
 	var content: VBoxContainer = page[0]
-	var sub := PaperTheme.tag("Scenery: how much pops up", 24)
+	var sub := PaperTheme.strip("Scenery: how much pops up", 24)
 	sub.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	content.add_child(sub)
 	var row := HBoxContainer.new()
@@ -173,37 +194,46 @@ func car_select() -> void:
 	preview.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	row.add_child(preview)
-	var info := PanelContainer.new()
-	info.custom_minimum_size.x = 470
+	var info := PaperSheet.new(8)
+	info.deco = PaperSheet.Deco.CLIP
+	info.stack = false
+	info.custom_minimum_size.x = 500
 	row.add_child(info)
 	var iv := VBoxContainer.new()
 	iv.add_theme_constant_override("separation", 4)
 	info.add_child(iv)
 	var name_l := Label.new()
-	name_l.add_theme_font_size_override("font_size", 32)
-	iv.add_child(name_l)
+	name_l.add_theme_font_override("font", PaperCraft.font("cond", 900))
+	name_l.add_theme_font_size_override("font_size", 34)
+	var name_wrap := PanelContainer.new()
+	name_wrap.add_theme_stylebox_override("panel", PaperBox.make(PaperTheme.CREAM, PaperTheme.EDGE, {"radius": 3.0, "shadow": 0.5, "margins": Vector4(16, 2, 16, 4)}))
+	name_wrap.add_child(name_l)
+	iv.add_child(name_wrap)
 	var desc := Label.new()
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.add_theme_font_size_override("font_size", 18)
-	desc.custom_minimum_size = Vector2(430, 92)
+	desc.add_theme_font_size_override("font_size", 17)
+	desc.custom_minimum_size = Vector2(430, 70)
 	iv.add_child(desc)
 	var bars := {}
 	for stat in [["Top speed", "top"], ["Acceleration", "accel"], ["Grip", "grip"], ["Handling", "steer"], ["Off road", "offroad"]]:
 		var l := Label.new()
-		l.text = stat[0]
-		l.add_theme_font_size_override("font_size", 16)
+		l.text = String(stat[0]).to_upper()
+		l.add_theme_font_override("font", PaperCraft.font("cond", 800))
+		l.add_theme_font_size_override("font_size", 15)
 		iv.add_child(l)
 		var sb := StatBar.new()
-		sb.custom_minimum_size = Vector2(430, 14)
+		sb.custom_minimum_size = Vector2(430, 12)
 		iv.add_child(sb)
 		bars[stat[1]] = sb
 	var cars := Roster.cars()
 	var refresh := func():
 		var c := Roster.by_id(car_id)
-		name_l.text = c["name"]
+		name_l.text = String(c["name"]).to_upper()
 		desc.text = "%s  -  %s drive\n%s" % [c["class"], {"rwd": "Rear", "fwd": "Front", "awd": "Four-wheel"}[c["drive"]], c["desc"]]
 		for k in bars.keys():
-			bars[k].value = clampf((float(c[k]) - 0.8) / 0.38 if k != "offroad" else float(c[k]), 0.05, 1.0)
+			# Scaled between the weakest and strongest car in the garage.
+			var values := cars.map(func(other): return float(other[k]))
+			bars[k].value = 0.08 + 0.92 * inverse_lerp(values.min(), values.max(), float(c[k]))
 			bars[k].queue_redraw()
 		preview.show_car(c)
 	var step := func(dir: int):
@@ -220,7 +250,7 @@ func car_select() -> void:
 		if mode == "race":
 			race_setup()
 		else:
-			start.emit(mode, level, laps), 220)
+			start.emit(mode, level, laps), 220, false, true)
 	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nav.add_child(go)
 	refresh.call()
@@ -230,7 +260,7 @@ func car_select() -> void:
 func race_setup() -> void:
 	var page := _page("Race", car_select)
 	var content: VBoxContainer = page[0]
-	var sub := PaperTheme.tag("Choose your rivals", 22)
+	var sub := PaperTheme.strip("Choose your rivals", 22)
 	sub.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	content.add_child(sub)
 	var row := HBoxContainer.new()
@@ -268,7 +298,7 @@ func race_setup() -> void:
 		lap_row.add_child(_button("%d lap%s" % [n, "" if n == 1 else "s"], func():
 			laps = n
 			race_setup(), 170, n == laps))
-	var go := _button("Start", func(): start.emit(mode, level, laps), 240)
+	var go := _button("Start", func(): start.emit(mode, level, laps), 260, false, true)
 	page[1].add_child(go)
 	go.grab_focus.call_deferred()
 
@@ -277,7 +307,7 @@ func _card() -> VBoxContainer:
 	var centre := CenterContainer.new()
 	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(centre)
-	var panel := PanelContainer.new()
+	var panel := PaperSheet.new(18)
 	centre.add_child(panel)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12)
@@ -289,7 +319,8 @@ func _card() -> VBoxContainer:
 func _heading(v: VBoxContainer, text: String) -> void:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_size_override("font_size", 44)
+	l.add_theme_font_override("font", PaperCraft.font("cond", 900))
+	l.add_theme_font_size_override("font_size", 46)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(l)
 
@@ -299,7 +330,7 @@ func pause() -> void:
 	_back = func(): resume.emit()
 	var v := _card()
 	_heading(v, "Paused")
-	var on := _button("Carry on", func(): resume.emit(), 320)
+	var on := _button("Carry on", func(): resume.emit(), 320, false, true)
 	v.add_child(on)
 	v.add_child(_button("Start again", func(): restart.emit(), 320))
 	v.add_child(_button("Main menu", func(): quit_to_title.emit(), 320))
@@ -323,7 +354,7 @@ func results(heading: String, lines: Array) -> void:
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 14)
 	v.add_child(buttons)
-	var again := _button("Race again", func(): restart.emit(), 240)
+	var again := _button("Race again", func(): restart.emit(), 260, false, true)
 	buttons.add_child(again)
 	buttons.add_child(_button("Main menu", func(): quit_to_title.emit(), 240))
 	again.grab_focus.call_deferred()

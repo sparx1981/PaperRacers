@@ -2,18 +2,23 @@ class_name Ghost
 extends RefCounted
 ## Time trial: records the current lap and replays the best one as a see-through car. Kept on disk.
 
-const PATH := "user://timetrial_lake3.dat"
 const RATE := 1.0 / 30.0
 
 var best_time := INF
 var best: Array = []          # [x, y, z, heading] every RATE seconds
 var _now: Array = []
+var _path := ""
 
 
-func load_best() -> void:
-	if not FileAccess.file_exists(PATH):
+## Each car keeps its own best lap.
+func load_best(car_id: String) -> void:
+	_path = "user://timetrial_lake4_%s.dat" % car_id
+	best_time = INF
+	best = []
+	_now = []
+	if not FileAccess.file_exists(_path):
 		return
-	var f := FileAccess.open(PATH, FileAccess.READ)
+	var f := FileAccess.open(_path, FileAccess.READ)
 	var data = f.get_var()
 	if data is Dictionary:
 		best_time = data.time
@@ -29,7 +34,7 @@ func finish_lap(time: float) -> void:
 	if time < best_time:
 		best_time = time
 		best = _now
-		var f := FileAccess.open(PATH, FileAccess.WRITE)
+		var f := FileAccess.open(_path, FileAccess.WRITE)
 		if f:
 			f.store_var({"time": best_time, "frames": best})
 	_now = []

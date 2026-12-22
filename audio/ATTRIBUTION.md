@@ -7,3 +7,5 @@ Copied from Paper Rally; both are edits of CC0 recordings.
 
 
 `impact.ogg`, `land.ogg` and `toggle.ogg` are by Kenney (CC0, see KENNEY_LICENSE.txt), by way of Paper Rally.
+
+Fonts in `assets/fonts` (Caveat, Roboto, Roboto Condensed, Saira Stencil One) are under the SIL Open Font License, see the OFL files beside them.

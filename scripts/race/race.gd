@@ -5,14 +5,14 @@ extends Node3D
 signal lap_done(entry: Dictionary, time: float)
 signal player_finished
 signal respawned(entry: Dictionary)
+signal splashed(entry: Dictionary, at: Vector3, strength: float)
+signal thumped(entry: Dictionary, at: Vector3, strength: float)
 
 const LINE_S := 21.5          # the chequered line
 const FIELD := 8
 const COUNTDOWN := 3.0
-## Rival paint: roster ids used for looks only; every car has the same engine and tyres.
-const LOOKS := ["pip", "stiletto", "tempest", "nimbus", "vortex", "mule", "verbena"]
-
 var track: Track
+var _mat: Material
 var entries: Array = []       # {car, driver (AIDriver or null), name, laps, lap_start, best, finish, falls, resets}
 var player: Dictionary
 var laps_total := 3           # 0 = time trial: laps for ever
@@ -23,19 +23,20 @@ var player_car := "comet"
 
 func setup(trk: Track, mat: Material, level_id: String, laps: int, field: int, auto_player := false) -> void:
 	track = trk
+	_mat = mat
 	laps_total = laps
-	# Rivals all drive like the Comet, so each level is as hard whichever car you pick.
-	var base := Roster.handling("comet")
-	var looks := LOOKS.filter(func(id): return id != player_car)
+	# Rivals are the cars nearest yours in pace and drive like yours, so each level is as hard in any car.
+	var base := Roster.handling(player_car)
+	var looks := Roster.rivals_of(player_car, FIELD - 1)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	for i in field:
 		# The player starts at the back of the grid.
 		var is_player := i == field - 1
-		var stats := Roster.handling(player_car) if is_player else base.duplicate()
+		var stats := base.duplicate()
 		var display := "You"
 		if not is_player:
-			var look := Roster.by_id(looks[i % looks.size()])
+			var look: Dictionary = looks[i % looks.size()]
 			for k in ["style", "body", "accent", "stripe", "id"]:
 				stats[k] = look[k]
 			display = look.name
@@ -67,14 +68,35 @@ func started() -> bool:
 
 func _on_fell(entry: Dictionary) -> void:
 	entry.falls += 1
-	respawn(entry, track.safe_s(entry.car.s))
+	var car: Car = entry.car
+	var water := false
+	for jump: Dictionary in track.jumps:
+		var d: float = track.past_lip(car.s, jump)
+		if d > -1.0 and d < jump.gap + 1.0:
+			water = jump.water
+	var rescue := Rescue.new()
+	add_child(rescue)
+	rescue.setup(car, water, track.safe_s(car.s), _mat)
+	rescue.splashed.connect(func(at, k): splashed.emit(entry, at, k))
+	rescue.thumped.connect(func(at, k): thumped.emit(entry, at, k))
+	rescue.done.connect(_on_rescued.bind(entry, rescue))
+	entry["rescue"] = rescue
 
 
-func respawn(entry: Dictionary, at_s: float) -> void:
+func _on_rescued(entry: Dictionary, rescue: Rescue) -> void:
+	entry.erase("rescue")
+	rescue.queue_free()
+	respawn(entry, rescue.to_s, true)
+
+
+func respawn(entry: Dictionary, at_s: float, set_down := false) -> void:
+	if entry.has("rescue"):
+		return
 	var car: Car = entry.car
 	car.progress += wrapf(at_s - car.s, -track.length * 0.5, track.length * 0.5)
 	car.place(at_s)
-	respawned.emit(entry)
+	if not set_down:
+		respawned.emit(entry)
 
 
 func step(dt: float) -> void:
@@ -86,6 +108,9 @@ func step(dt: float) -> void:
 	var cars := entries.map(func(e): return e.car)
 	for e: Dictionary in entries:
 		var car: Car = e.car
+		if e.has("rescue"):
+			e.rescue.step(dt)
+			continue
 		if e.driver != null:
 			if e.driver.update(dt, cars, time):
 				e.resets += 1
@@ -96,7 +121,8 @@ func step(dt: float) -> void:
 	_contacts()
 	if props:
 		for e: Dictionary in entries:
-			props.collide(e.car)
+			if not e.has("rescue"):
+				props.collide(e.car)
 		props.step(dt)
 	for e: Dictionary in entries:
 		if time < 0.0 or e.finish != INF:
@@ -123,7 +149,7 @@ func _contacts() -> void:
 			for j in range(i + 1, entries.size()):
 				var b: Car = entries[j].car
 				var reach := a.half_len + b.half_len + 1.0
-				if a.pos.distance_squared_to(b.pos) > reach * reach or absf(a.y - b.y) > 1.4:
+				if entries[i].has("rescue") or entries[j].has("rescue") or a.pos.distance_squared_to(b.pos) > reach * reach or absf(a.y - b.y) > 1.4:
 					continue
 				var push := _overlap(a, b)
 				var deep := push.length()
