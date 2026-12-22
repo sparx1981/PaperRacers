@@ -55,7 +55,7 @@ void fragment() {
 	float bumps = relief_k * near;
 	vec3 lift = vec3(0.0);
 	vec3 glow = vec3(0.0);
-#ifndef NO_SURFACE_FX
+#ifndef NO_SNOW
 	if (w_snow > 0.5) {
 		// Snow lies over everything; the road keeps a little of its grey showing through.
 		c = mix(snow_tint * (1.0 + d * 0.18), c, 0.04 + wear * 0.12);
@@ -76,7 +76,7 @@ void fragment() {
 	}
 #endif
 	float puddle = 0.0;
-#ifndef NO_SURFACE_FX
+#ifndef NO_WET
 	if (w_wet > 0.5) {
 		c *= 0.76 - wear * 0.12;
 		if (wear > 0.0) {   // puddles stand on the tarmac only
@@ -121,9 +121,11 @@ void fragment() {
 	ALBEDO = pow(max(c, vec3(0.0)), vec3(0.58));   // as paper.gdshader: this renderer shows colour darker than printed
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
+#ifndef NO_NIGHT
 	if (w_night > 0.001) {
 		glow += ALBEDO * night_light(wpos) * w_night;
 	}
+#endif
 	EMISSION = glow;
 }
 

@@ -38,11 +38,15 @@ void fragment() {
 	// Sunlight sparkling.
 	float g = glint(p + vec2(TIME * 0.5, 0.0), 2.4, 3.1) + glint(p * 1.3 + vec2(7.0, TIME * 0.7), 1.9, 4.3);
 	c = mix(c, vec3(1.0, 0.98, 0.88), clamp(g, 0.0, 1.0));
+#ifndef NO_WATER_FX
 	c = mix(c, c * vec3(0.8, 0.92, 1.05) + vec3(0.07), w_snow * 0.6);
 	c *= 1.0 - w_wet * 0.22;
-#ifndef NO_LAMPS
 	if (w_night > 0.001) {
-		c = mix(c, c * vec3(0.26, 0.32, 0.55) + texture(w_lamps, w_uv(wp)).rgb * 0.3, w_night);
+		vec3 lamp = vec3(0.0);
+#ifndef NO_LAMPS
+		lamp = texture(w_lamps, w_uv(wp)).rgb * 0.3;
+#endif
+		c = mix(c, c * vec3(0.26, 0.32, 0.55) + lamp, w_night);
 	}
 #endif
 	ALBEDO = c;

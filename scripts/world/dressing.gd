@@ -85,7 +85,7 @@ func _water() -> void:
 	if _root is World:
 		(_root as World).materials.append(wm)   # the weather hands it the lamp map
 	_add(shore, _paper, false)
-	_add(water, _paper if Boot.off.has("water") else wm, false)
+	_add(water, wm, false)
 
 
 func _dry(p: Vector2, margin: float) -> bool:

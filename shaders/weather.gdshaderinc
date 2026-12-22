@@ -33,19 +33,20 @@ float w_beam(vec4 h, vec2 p) {
 }
 
 // Light added after dark: the lamps' pools and every car's headlights. Multiply by the surface colour.
+// The NO_ names in these shaders are only defined by the test start-up (scripts/boot.gd).
 vec3 night_light(vec3 wp) {
-#ifdef NO_LAMPS
-	return vec3(0.0);
-#else
-	vec2 p = wp.xz;
-	float b = 0.0;
+	vec3 lit = vec3(0.0);
+#ifndef NO_LAMPS
+	lit += texture(w_lamps, w_uv(wp)).rgb * 2.2;
+#endif
 #ifndef NO_HEADLIGHTS
-	b = w_beam(w_head0, p) + w_beam(w_head1, p) + w_beam(w_head2, p) + w_beam(w_head3, p)
+	vec2 p = wp.xz;
+	float b = w_beam(w_head0, p) + w_beam(w_head1, p) + w_beam(w_head2, p) + w_beam(w_head3, p)
 		+ w_beam(w_head4, p) + w_beam(w_head5, p) + w_beam(w_head6, p) + w_beam(w_head7, p);
+	lit += vec3(1.0, 0.9, 0.68) * min(b, 1.25) * 1.1;
 #endif
 	// Snow throws back far more than tarmac or leaves, so it needs far less light.
-	return (texture(w_lamps, w_uv(wp)).rgb * 2.2 + vec3(1.0, 0.9, 0.68) * min(b, 1.25) * 1.1) * (1.0 - w_snow * 0.62);
-#endif
+	return lit * (1.0 - w_snow * 0.62);
 }
 
 // Height of the snow: below nothing where a wheel has cut it, above where it has been pushed aside.

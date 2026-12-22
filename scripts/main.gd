@@ -20,6 +20,7 @@ var _paper: ShaderMaterial
 var _plants: ShaderMaterial   # the paper material, swaying in the wind
 var _scene: ShaderMaterial    # the paper material for the world, which snow settles on (cars stay clean)
 var _weather: Weather
+var _world: World
 var weather := "clear"
 var night := false
 var _lake: Lake
@@ -86,13 +87,12 @@ func _ready() -> void:
 	cam.look_at(Vector3(track.pts[0].x, 0.0, track.pts[0].y))
 	await Boot.step("track, ground and water")
 	var world := World.new()
+	_world = world
 	add_child(world)
 	world.build(track, _scene)
 	world.materials.append(_plants)
 	world.materials.append(_paper)
 	world.wintry.append(_plants)
-	if Boot.off.has("shadows"):
-		world.sun.shadow_enabled = false
 	await Boot.step("bales and tyres")
 	_props = Props.new()
 	add_child(_props)
@@ -118,23 +118,7 @@ func _ready() -> void:
 	_show_title()
 	set_process(true)
 	set_physics_process(true)
-	await _warm_up()
 	Boot.started()
-
-
-## Test builds only: draw each kind of weather once during start-up, so a fault in one shows at once.
-func _warm_up() -> void:
-	if not Boot.active() or Boot.off.has("weather"):
-		return
-	menu.visible = false
-	for w: Array in [["rain", true], ["snow", true], ["fog", false]]:
-		await Boot.step("%s%s" % [w[0], " at night" if w[1] else ""])
-		_set_weather(w[0], w[1])
-		if w[0] == "snow":
-			_weather.try_tracks(car.pos)
-	await Boot.step("back to a clear day")
-	_set_weather("clear", false)
-	menu.visible = true
 
 
 func _inputs() -> void:
@@ -158,10 +142,6 @@ func _inputs() -> void:
 		InputMap.action_add_event(m[0], e)
 
 
-func _scenery_quality() -> String:
-	return "low" if Boot.off.has("scenery") else quality
-
-
 func _clear_race() -> void:
 	if race:
 		race.queue_free()
@@ -170,13 +150,13 @@ func _clear_race() -> void:
 		_ghost_car.queue_free()
 		_ghost_car = null
 	# The scenery is built once and folded flat again for each race.
-	if scenery and scenery.quality != _scenery_quality():
+	if scenery and scenery.quality != quality:
 		scenery.queue_free()
 		scenery = null
 	if scenery == null:
 		scenery = Scenery.new()
 		add_child(scenery)
-		scenery.build(track, _plants, _scenery_quality(), _lake)
+		scenery.build(track, _plants, quality, _lake)
 	else:
 		scenery.reset()
 	_props.reset()
