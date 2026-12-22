@@ -7,7 +7,7 @@ const LENGTH := 12.0
 const MOST := 0.75       # metres a rail may be pushed out in all
 
 var _builders := {}      # [side, number] -> PaperKit.Builder
-var _parts: Array = []   # {node, plain (its mesh as built), box, arrays (once bent)}
+var _parts: Array = []   # {node, plain (its mesh as built), box, first (its points as built), arrays (once bent)}
 
 
 ## The builder that the stretch of rail at lap distance s belongs to.
@@ -24,7 +24,7 @@ func finish(mat: Material) -> void:
 		node.mesh = b.mesh()
 		node.material_override = mat
 		add_child(node)
-		_parts.append({"node": node, "plain": node.mesh, "box": node.mesh.get_aabb(), "arrays": []})
+		_parts.append({"node": node, "plain": node.mesh, "box": node.mesh.get_aabb(), "first": node.mesh.surface_get_arrays(0), "arrays": []})
 	_builders.clear()
 
 
@@ -46,9 +46,9 @@ func bend(where: Vector2, y: float, outward: Vector2, strength: float) -> void:
 
 
 func _buckle(p: Dictionary, hit: Vector3, out: Vector3, depth: float, reach: float) -> void:
-	var plain: PackedVector3Array = (p.plain as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var plain: PackedVector3Array = p.first[Mesh.ARRAY_VERTEX]
 	if p.arrays.is_empty():
-		p.arrays = (p.plain as ArrayMesh).surface_get_arrays(0)
+		p.arrays = p.first.duplicate()
 	var vs: PackedVector3Array = p.arrays[Mesh.ARRAY_VERTEX]
 	var ns: PackedVector3Array = p.arrays[Mesh.ARRAY_NORMAL]
 	var cs: PackedColorArray = p.arrays[Mesh.ARRAY_COLOR]

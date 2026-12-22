@@ -6,6 +6,12 @@ extends RefCounted
 ##   jumps     take-off point, gap, ramp height and length, water below, and how far down the bottom is
 ##   barriers  [x, z, left side, right side]: each holds until the next one
 ##   ice       [x, z, side offset, half length, half width]: slippery patches on the road
+##   card      [[x, z], [x, z]]: from and to, where the road stands on a structure of folded card
+##   mesas     [x, z, radius, height]: flat-topped rocks
+##   flats     [x, z, radius]: level sand, kept clear of rocks
+##   walls     [[x, z], [x, z]]: from and to, where a high card wall stands on the left of the road, for graffiti
+##   chalk     [x, z, picture, size]: graffiti on the road, by its place on the graffiti sheet
+##   surface   "dirt" for a road that slides, throws up dust and takes ruts
 
 const W := Track.WALL
 const A := Track.ARMCO
@@ -14,6 +20,7 @@ const O := Track.OPEN
 const R := Track.RAIL
 const S := Track.BANK
 const D := Track.DROP
+const F := Track.FENCE
 
 const LIST := {
 	"lake": {
@@ -68,6 +75,37 @@ const LIST := {
 		],
 		"tunnel": [[146, 108], [98, 108]],
 		"cabins": [[27, -17], [66, -17], [84, -18], [96, -16.5], [118, -17], [18, 17], [34, 18], [68, 17], [82, 18], [30, -30], [72, -32], [102, -31], [4, -19]],
+	},
+	# A figure of eight in the desert: under the card ramps, round behind the mesas, over them, up on to the
+	# plateau, across the canyon and down through the rock arch.
+	"canyon": {
+		"name": "Red Canyon", "blurb": "Dusty bends, a jump over the track, a leap over the canyon and a rock arch.", "weather": "clear", "theme": "canyon", "surface": "dirt",
+		"verts": [
+			[160, 0, 17], [160, 46, 17], [62, 46, 15], [62, 137, 18], [118, 154, 40], [192, 132, 20], [190, 92, 19],
+			[-10, 92, 17], [-10, 180, 19], [-88, 180, 19], [-72, 68, 34], [-94, 22, 20], [-84, 0, 15],
+		],
+		"elev": [
+			[14, 0, 0.0], [138, 46, 0.0], [128, 46, 1.9], [118, 46, 0.2], [108, 46, 1.9], [97, 46, 0.0], [62, 112, 0.0], [84, 144, 1.8], [118, 152, 3.0], [152, 144, 1.6], [188, 124, 0.0], [160, 92, 0.0], [118, 92, 3.7], [78, 92, 3.7], [48, 92, 3.2],
+			[36, 92, 3.0], [6, 92, 0.0], [-10, 114, 0.5], [-10, 121, 1.3], [-10, 145, 7.0], [-10, 158, 7.2], [-46, 180, 7.4], [-85, 158, 7.6], [-81, 128, 7.6], [-76, 98, 7.0], [-73, 78, 6.0], [-86, 40, 1.2], [-92, 14, 0.0],
+		],
+		"jumps": [
+			{"at": [75, 92], "gap": 26.0, "ramp_h": 3.7, "ramp_len": 17.0, "water": false, "floor": 0.03},
+			{"at": [-80.6, 128], "gap": 26.0, "ramp_h": 3.4, "ramp_len": 17.0, "water": false, "floor": -5.0, "gorge": true, "reach": [200, 44]},
+		],
+		"barriers": [
+			[-66, 0, F, O], [2, 0, A, A], [82, 0, F, O], [122, 0, T, O], [150, 0, T, O], [160, 34, F, O], [146, 46, F, O], [128, 46, O, O], [84, 46, O, F], [70, 46, O, T],
+			[62, 64, F, F], [62, 112, O, F], [62, 126, O, T], [86, 145, F, O], [112, 152, O, F], [150, 145, O, O], [172, 138, O, T], [186, 92, O, F], [150, 92, F, F],
+			[4, 92, O, F], [0, 92, O, T], [-10, 116, F, O], [-10, 148, F, F], [-10, 166, T, F], [-30, 180, F, O], [-64, 180, T, O], [-87, 164, T, F],
+			[-78, 104, D, F], [-74, 82, F, D], [-76, 62, F, O], [-88, 36, O, F], [-93, 18, O, T], [-80, 0, T, O],
+		],
+		"ice": [],
+		"card": [[148, 92], [8, 92]],
+		"mesas": [[-108, 58, 15, 14], [-50, 44, 13, 12], [110, 72, 11, 7], [126, 122, 12, 10], [20, 128, 17, 13], [-44, 130, 13, 12], [20, 58, 13, 9], [-28, 46, 14, 11], [214, 60, 20, 16], [214, 150, 22, 18], [90, 190, 26, 15], [30, 168, 14, 10]],
+		"flats": [[20, -14, 13], [37, -14, 13], [53, -14, 13], [30, 14, 12], [34, 82, 10]],
+		"arch": [-80, 52],
+		"walls": [[[152, 0], [160, 34]], [[-10, 118], [-10, 158]]],
+		"chalk": [[60, 0, 0, 9], [135, 92, 0, 9], [109, 92, 2, 8], [88, 46, 3, 8], [-10, 104, 11, 8], [-82, 152, 0, 9], [-86, 38, 1, 8]],
+		"cabins": [[24, -16], [44, -16], [30, 15]],
 	},
 }
 

@@ -3,7 +3,6 @@ extends Node3D
 ## What makes the snowy pass a mountain: folded hills, the frozen gorge, ice on the road, a tunnel whose
 ## roof folds open round the player's car, and a ski lift up from the village.
 
-const CHUNK := 16          # squares of land in each batch
 const LID := 5.0           # metres of tunnel under each folding roof panel
 const ROOF := 5.4
 const LIFT_FROM := Vector2(50, -15)
@@ -44,30 +43,14 @@ func _mesh(b: PaperKit.Builder, mat: Material, shadows := true, parent: Node = s
 	return m
 
 
-## One flat-shaded fold per triangle, so the hills look creased out of card. Alpha is how bright its snow is.
+## Alpha is how bright a fold's snow is.
 func _land() -> void:
-	var t := _track.terrain
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3
 	var rock := [Color("#6d6f7a"), Color("#7d7c84"), Color("#5d6270")]
-	for cj in range(0, t.nz, CHUNK):
-		for ci in range(0, t.nx, CHUNK):
-			var b := PaperKit.Builder.new(1)
-			for j in range(cj, mini(cj + CHUNK, t.nz)):
-				for i in range(ci, mini(ci + CHUNK, t.nx)):
-					var c: Array = []
-					for q: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
-						var p := t.area.position + Vector2(i + q.x, j + q.y) * Terrain.CELL
-						c.append(Vector3(p.x, t.heights[(j + q.y) * (t.nx + 1) + i + q.x], p.y))
-					var folds := [[0, 1, 2], [0, 2, 3]] if (i + j) % 2 == 0 else [[0, 1, 3], [1, 2, 3]]
-					for f: Array in folds:
-						var n: Vector3 = (c[f[1]] - c[f[0]]).cross(c[f[2]] - c[f[0]]).normalized()
-						if n.y < 0.0:
-							n = -n
-						var lit := clampf(n.dot(Vector3(-0.44, 0.77, -0.46)) + 0.18, 0.0, 1.0)   # folds facing away from the sun are deeper blue
-						var col := PaperKit.lin(rock[rng.randi() % 3], lerpf(0.72, 1.0, lit) * rng.randf_range(0.94, 1.0))
-						b.tri3(c[f[0]], c[f[1]], c[f[2]], n, col, col, col)
-			_mesh(b, _world.snowfield, false)
+	_track.terrain.build_mesh(self, _world.snowfield, func(_at: Vector3, n: Vector3) -> Color:
+		var lit := clampf(n.dot(Vector3(-0.44, 0.77, -0.46)) + 0.18, 0.0, 1.0)   # folds facing away from the sun are deeper blue
+		return PaperKit.lin(rock[rng.randi() % 3], lerpf(0.72, 1.0, lit) * rng.randf_range(0.94, 1.0)))
 
 
 func _patches() -> void:

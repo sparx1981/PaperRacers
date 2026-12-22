@@ -68,6 +68,8 @@ var _reverse_hold := 0.0
 var _prev_gh := 0.0
 var _body: Node3D
 var _model: Dictionary
+var _shell_arrays: Array = []     # the bodywork as it now is. Kept here, because fetching it back from the graphics
+var _glass_arrays: Array = []     # chip in the middle of a race stalls phones and some of their drivers fall over
 var _pristine_shell := PackedVector3Array()
 var _pristine_glass := PackedVector3Array()
 var _crack := 0.0
@@ -93,6 +95,9 @@ func setup(car_stats: Dictionary, trk: Track, mat: Material) -> void:
 	_model = m
 	_wheels = m["wheels"]
 	_wheel_r = m["wheel_r"]
+	_shell_arrays = (_model.get("seen", _body.get_child(0)) as MeshInstance3D).mesh.surface_get_arrays(0)
+	if _model.glazing:
+		_glass_arrays = (_model.glazing as MeshInstance3D).mesh.surface_get_arrays(0)
 	half_len = float(m["length"]) * 0.5
 	half_wid = float(m["width"]) * 0.5
 	place(Track.START_S)
@@ -350,7 +355,7 @@ func add_damage(at: Vector2, strength: float) -> void:
 	_break(side_hit, x, z, strength)
 	if _damage_count >= 24:
 		return
-	var arrays := shell.mesh.surface_get_arrays(0)
+	var arrays := _shell_arrays
 	var before: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var vertices := before.duplicate()
 	if _pristine_shell.is_empty():
@@ -371,7 +376,7 @@ func add_damage(at: Vector2, strength: float) -> void:
 	# Keep the thin panes seated in the folded window seals after a side impact.
 	var panes := _model.glazing as MeshInstance3D
 	if panes:
-		var glass_arrays := panes.mesh.surface_get_arrays(0)
+		var glass_arrays := _glass_arrays
 		var points: PackedVector3Array = glass_arrays[Mesh.ARRAY_VERTEX]
 		if _pristine_glass.is_empty():
 			_pristine_glass = points.duplicate()
@@ -443,7 +448,7 @@ func _crack_glass(from: Vector3) -> void:
 	_crack = 0.75 if first else 1.7
 	if first:
 		panes.material_override = panes.material_override.duplicate()   # every car shares one glass until then
-		var points: PackedVector3Array = panes.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var points: PackedVector3Array = _glass_arrays[Mesh.ARRAY_VERTEX]
 		var near := Vector3.INF
 		for p in points:
 			if p.distance_squared_to(from) < near.distance_squared_to(from):

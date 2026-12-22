@@ -17,10 +17,15 @@ var heights := PackedFloat32Array()
 var _track: Track
 var _noise := FastNoiseLite.new()
 var _ridges := FastNoiseLite.new()
+var _desert := false
+var _low := LOW
 
 
 func _init(track: Track) -> void:
 	_track = track
+	_desert = track.def.theme == "canyon"
+	if _desert:
+		_low = 0.2
 	_noise.seed = 14
 	_noise.frequency = 0.021
 	_ridges.seed = 5
@@ -38,11 +43,34 @@ func _init(track: Track) -> void:
 
 ## The land before the road was built: a village floor in front, the mountain behind.
 func _wild(p: Vector2) -> float:
+	if _desert:
+		return _mesas(p)
 	var k := smoothstep(4.0, 170.0, p.y)
 	var front := smoothstep(-35.0, -120.0, p.y) * 13.0
 	var sides := smoothstep(200.0, 290.0, p.x) * 12.0 + smoothstep(-85.0, -165.0, p.x) * 12.0
 	var peaks := maxf(_noise.get_noise_2d(p.x, p.y), -0.1) * lerpf(5.0, 34.0, smoothstep(120.0, 230.0, p.y))
 	return k * 18.0 + front + sides * (0.4 + 0.6 * k) + peaks + _ridges.get_noise_2d(p.x, p.y) * (0.5 + 3.0 * k)
+
+
+## Sand with flat-topped rocks standing on it, and cliffs all round the edge of the map.
+func _mesas(p: Vector2) -> float:
+	var h := 0.35 + _noise.get_noise_2d(p.x * 1.6, p.y * 1.6) * 1.1
+	var rag := _ridges.get_noise_2d(p.x, p.y)
+	for m: Array in _track.def.mesas:
+		var away := p.distance_to(Vector2(m[0], m[1])) - float(m[2]) * (1.0 + rag * 0.55)
+		if away < 9.0:
+			h = maxf(h, float(m[3]) * (1.0 - smoothstep(0.0, 8.0, away)))
+	var out := maxf(maxf(_track.bounds.position.x - p.x, p.x - _track.bounds.end.x), maxf(_track.bounds.position.y - p.y, p.y - _track.bounds.end.y))
+	h = maxf(h, smoothstep(16.0, 42.0, out + rag * 22.0) * (20.0 + rag * 12.0))
+	for f: Array in _track.def.flats:
+		h = lerpf(0.2, h, smoothstep(float(f[2]), float(f[2]) + 7.0, p.distance_to(Vector2(f[0], f[1]))))
+	return h
+
+
+## Rock wears into ledges.
+func _ledges(h: float) -> float:
+	var k := maxf(h, 0.0) / 3.3
+	return h if h < 1.0 else (floorf(k) + smoothstep(0.5, 1.0, k - floorf(k))) * 3.3
 
 
 func _shape(p: Vector2) -> float:
@@ -61,7 +89,8 @@ func _shape(p: Vector2) -> float:
 				var deep := _track.in_tunnel(i * step, -2.0)
 				var wide: float = Track.WIDTH * 0.5 + _track.extra[side][i] + (1.2 if deep else 3.6)
 				var away := maxf(off.length() - wide, 0.0)
-				var h: float = _track.elev[i] - LOW
+				var card := _track.on_card(i * step)
+				var h: float = (_track.elev[i] if not card else 0.0) - _low
 				hi = minf(hi, h + away * (2.4 if deep else UP))
 				if absf(off.dot(_track.tang[i])) > 3.0:   # only the road directly alongside holds the land up
 					continue
@@ -73,6 +102,8 @@ func _shape(p: Vector2) -> float:
 				else:
 					lo = maxf(lo, h - away * (1.1 if _track.elev[i] > 6.0 else DOWN))
 	var h := minf(maxf(wild, lo), hi)
+	if _desert and h > lo + 0.3:
+		h = maxf(_ledges(h), minf(lo, h))
 	for j: Dictionary in _track.jumps:
 		if j.get("gorge", false):
 			h = minf(h, _gorge(p, j))
@@ -91,9 +122,41 @@ func _gorge(p: Vector2, j: Dictionary) -> float:
 	var rag := _ridges.get_noise_2d(p.y * 1.7, 9.0) * 5.0 * smoothstep(8.0, 18.0, absf(z))
 	var half: float = j.gap * 0.5 - 0.6 + rag
 	var out := maxf(x - half, 0.0)
-	if z < -17.0:       # the closed end
-		out = maxf(out, -17.0 - z)
-	return float(j.floor) + out * 5.0 if out > 0.0 else float(j.floor) - 0.05
+	var reach: Array = j.get("reach", [17, 9999])
+	out = maxf(out, maxf(-float(reach[0]) - z, z - float(reach[1])))    # the closed ends
+	if out <= 0.0:
+		return float(j.floor) - 0.05
+	return float(j.floor) + (out * 5.0 if not _desert else _ledges(out * lerpf(5.0, 2.0, smoothstep(9.0, 24.0, absf(z)))))
+
+
+func in_gorge(p: Vector2, margin := 1.5) -> bool:
+	return _track.jumps.any(func(j): return j.get("gorge", false) and _gorge(p, j) < float(j.floor) + 0.5 + margin * 5.0)
+
+
+## Draws the land, one flat fold to a triangle, in batches. `paint` is given the middle of a fold and its
+## normal and returns its colour.
+func build_mesh(parent: Node3D, mat: Material, paint: Callable) -> void:
+	const CHUNK := 16
+	for cj in range(0, nz, CHUNK):
+		for ci in range(0, nx, CHUNK):
+			var b := PaperKit.Builder.new(1)
+			for j in range(cj, mini(cj + CHUNK, nz)):
+				for i in range(ci, mini(ci + CHUNK, nx)):
+					var c: Array = []
+					for q: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+						var p := area.position + Vector2(i + q.x, j + q.y) * CELL
+						c.append(Vector3(p.x, heights[(j + q.y) * (nx + 1) + i + q.x], p.y))
+					for f: Array in ([[0, 1, 2], [0, 2, 3]] if (i + j) % 2 == 0 else [[0, 1, 3], [1, 2, 3]]):
+						var n: Vector3 = (c[f[1]] - c[f[0]]).cross(c[f[2]] - c[f[0]]).normalized()
+						if n.y < 0.0:
+							n = -n
+						var col: Color = paint.call((c[f[0]] + c[f[1]] + c[f[2]]) / 3.0, n)
+						b.tri3(c[f[0]], c[f[1]], c[f[2]], n, col, col, col)
+			var node := MeshInstance3D.new()
+			node.mesh = b.mesh()
+			node.material_override = mat
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			parent.add_child(node)
 
 
 ## Height at p, on the same two triangles per square that are drawn.

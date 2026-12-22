@@ -134,9 +134,24 @@ Circuits are data in `scripts/world/tracks.gd`; hills come from `terrain.gd` and
 
 Next, the tracks, each with its own weather:
 
+- Red Canyon: **built in 0.13.0**. A dirt figure of eight in bright sun: a double hump, a card ramp that jumps the track over
+  itself, a steep climb to a plateau, a leap over a dry canyon, a rock arch, grandstands and pits. Chalk graffiti on the road
+  and on card walls (`tools/graffiti.py`).
 - Snowy mountain pass: **built in 0.12.0**. Hairpins up from a ski village, a tunnel whose roof folds open round the car,
   a gorge jump, a high timber bridge and a sweeping descent, with ice patches and a few open edges. It is always snowy underfoot.
 - Foggy forest: mist, tall trees, log jumps, a river crossing
 - Rainy harbour at night: wet quays, lamps, cranes, containers, jumps between quays
 - Canyon at dusk: red rock, gorge jumps, dust
 
+## From the second set of reference pictures
+
+Seen: steep drops beside rock faces, stacked levels, ramps, double hills, trees hanging over the road, tyre walls winding
+through grass, chalk graffiti on ramps and retaining walls, kerbs that run right round a bend.
+- In Red Canyon: graffiti, the double hump, the steep climb, stacked road.
+- For the next levels: steeper drops, more humps, and trees over the road (they must thin out or fold away when a car is
+  underneath, so the player is never lost from view).
+
+## When the game stops by itself
+
+`scripts/black_box.gd` notes what the game is doing in `user://last_run.txt`. If the last run did not end properly, the next
+launch shows those notes and the reason Android gives. Nothing leaves the phone.

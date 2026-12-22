@@ -26,6 +26,12 @@ const SNOWY := [
 	{"tall": ["fir1", "fir2"], "low": ["drift0", "drift1", "crag1", "drift2"], "open": -0.15},
 	{"tall": ["fir0", "fir2", "birch3"], "low": ["crag2", "crag0", "drift1", "crag1"], "open": 0.1},
 ]
+## And for the desert: cacti and boulders, well spread out.
+const DESERT := [
+	{"tall": ["cactus0", "cactus1", "cactus2"], "low": ["agave0", "stone0", "pear0", "agave1", "stone2"], "open": 0.05},
+	{"tall": ["cactus1", "stone1"], "low": ["stone0", "stone2", "agave1", "stone1", "agave1"], "open": 0.2},
+	{"tall": ["cactus2", "cactus0", "cactus1"], "low": ["pear0", "pear1", "agave0", "agave2", "stone2"], "open": -0.1},
+]
 var quality := ""
 var total := 0
 
@@ -55,13 +61,16 @@ var _level := 0.0            # height of the ground in view
 func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 	quality = quality_id
 	_track = track
-	var biomes: Array = SNOWY if track.terrain else BIOMES
-	var spacing: float = SPACING[quality]
+	var desert: bool = track.def.theme == "canyon"
+	var biomes: Array = DESERT if desert else (SNOWY if track.terrain else BIOMES)
+	var spacing: float = SPACING[quality] * (1.35 if desert else 1.0)
 	PaperKit.lean = true
 	var lib := _library()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2026
-	if track.terrain:
+	if desert:
+		_desert(track, mat, _palette(3), rng)
+	elif track.terrain:
 		_village(track, mat, _palette(3), rng)
 	else:
 		_set_pieces(track, mat, lake, _palette(3), rng)
@@ -87,7 +96,7 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 			var wet := lake.field(p)
 			if wet > -0.2 or _keep_clear.any(func(c): return p.distance_to(c[0]) < c[1]):
 				continue
-			if track.terrain and (track.terrain.normal(p).y < 0.66 or _in_gorge(p)):
+			if track.terrain and (track.terrain.normal(p).y < (0.66 if not desert else 0.9) or _in_gorge(p)):
 				continue
 			# Each square of ground has its own character, so the lap passes through different places.
 			var chunk := Vector2i((p / CHUNK).floor())
@@ -124,7 +133,7 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 			var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(p.x, _floor(p, 0.4), p.y))
 			var shadow := -1
 			if name not in ["flowers", "heather", "reedgrass", "tuft0", "tuft1"]:
-				shadow = _blob(chunk, p, (2.0 if big else 0.8) * size)
+				shadow = _blob(chunk, p, ((2.0 if big else 0.8) if not desert else (1.15 if big else 0.55)) * size)
 			batches[key].append([xf, shadow])
 		x += spacing
 	for key: Array in batches:
@@ -145,7 +154,7 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 	var dark := StandardMaterial3D.new()
 	dark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	dark.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	dark.albedo_color = Color(0.2, 0.12, 0.04, 0.28) if track.terrain == null else Color(0.16, 0.24, 0.5, 0.17)
+	dark.albedo_color = Color(0.2, 0.12, 0.04, 0.28) if track.terrain == null or desert else Color(0.16, 0.24, 0.5, 0.17)
 	dark.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var disc := PaperKit.Builder.new(8)
 	for k in 7:
@@ -210,13 +219,17 @@ func _library() -> Dictionary:
 		if spec[1] == "pine_snow":   # a third of the triangles, and no difference to be seen from up here
 			lib[spec[0]] = Pieces.area_lod(lib[spec[0]], 0.005)
 	for k in 3:
+		lib["cactus%d" % k] = Canyon.saguaro(700 + k)
+		lib["pear%d" % k] = Canyon.pear(710 + k)
+		lib["agave%d" % k] = Canyon.agave(720 + k, k == 1)
+		lib["stone%d" % k] = _lump(730 + k, [1.1, 1.9, 0.6][k], [1.0, 1.7, 0.5][k], true, [Color("#bd9a78"), Color("#ab8562"), Color("#c9a988")], [Color("#a07654"), Color("#ab8160"), Color("#8f6546")])
 		lib["drift%d" % k] = _lump(500 + k, [1.5, 2.1, 1.1][k], [0.7, 0.8, 0.95][k], false)
 		lib["crag%d" % k] = _lump(510 + k, [1.0, 1.5, 0.75][k], [1.5, 1.9, 1.0][k], true)
 	return lib
 
 
 ## A folded-paper lump: a snowdrift, or a boulder with snow lying on it.
-func _lump(seed_v: int, r: float, h: float, stone: bool) -> Mesh:
+func _lump(seed_v: int, r: float, h: float, stone: bool, snow := [Color("#eef3fb"), Color("#d6e1f0"), Color("#e4ecf7")], rock := [Color("#6d6f7a"), Color("#85868f"), Color("#5a5e6b")]) -> Mesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_v
 	var b := PaperKit.Builder.new(seed_v)
@@ -229,8 +242,6 @@ func _lump(seed_v: int, r: float, h: float, stone: bool) -> Mesh:
 			var out: float = r * level[0] * rng.randf_range(0.8, 1.15)
 			ring.append(Vector3(cos(a) * out, h * level[1] * rng.randf_range(0.85, 1.1) - 0.1, sin(a) * out * 0.8))
 		rings.append(ring)
-	var snow := [Color("#eef3fb"), Color("#d6e1f0"), Color("#e4ecf7")]
-	var rock := [Color("#6d6f7a"), Color("#85868f"), Color("#5a5e6b")]
 	var tip := Vector3(0, h * 1.04, 0)
 	for k in sides:
 		var n := (k + 1) % sides
@@ -302,7 +313,7 @@ func _set_pieces(track: Track, mat: Material, lake: Lake, pal: Dictionary, rng: 
 		["house", Vector2(-66, 140), 1.6], ["barn", Vector2(-72, 160), 0.4], ["tent", Vector2(30, 176), 0.3], ["tent", Vector2(40, 180), -0.4], ["tent", Vector2(21, 182), 0.9],
 		["board", Vector2(46, -11), 0.0], ["board", Vector2(128, -11), 0.0], ["board", Vector2(156, 44), -PI * 0.5], ["board", Vector2(96, 126), PI], ["lamp", Vector2(8, -9), 0.0], ["lamp", Vector2(34, -9), 0.0]]
 	for k in 8:
-		spots.append(["spectators", Vector2(16 + k * 3.4, -8.6), PI])
+		spots.append(["spectators", Vector2(16 + k * 3.4, -8.6), 0.0])
 	for jump: Dictionary in track.jumps:
 		for k in 4:
 			var i := track.index_at(jump.lip - 9.0 + k * 11.0)
@@ -326,7 +337,7 @@ func _floor(p: Vector2, r: float) -> float:
 
 
 func _in_gorge(p: Vector2) -> bool:
-	return _track.jumps.any(func(j): return j.get("gorge", false) and absf(p.x - _track.pos_at(j.lip + j.gap * 0.5).x) < j.gap * 0.5 + 1.5 and p.y > j.at[1] - 24.0)
+	return _track.terrain != null and _track.terrain.in_gorge(p)
 
 
 ## Would a tall tree here stand between the camera and a car on the road beside it?
@@ -355,9 +366,9 @@ func _village(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGen
 	var spots := [["tent", Vector2(39, -12.5), 0.2], ["tent", Vector2(106, -12.5), -0.2], ["crates", Vector2(74, -11.5), 0.6], ["crates", Vector2(36, 11), 1.6],
 		["board", Vector2(88, -10.5), 0.0], ["board", Vector2(128, -10.5), 0.0], ["board", Vector2(-20, 118.5), PI], ["warn", Vector2(-30, 141.5), PI], ["warn", Vector2(-24, 162), 0.0]]
 	for k in 12:
-		spots.append(["spectators", Vector2(14 + k * 3.3, -9.4 if k % 5 != 4 else -11.0), PI])
+		spots.append(["spectators", Vector2(14 + k * 3.3, -9.4 if k % 5 != 4 else -11.0), 0.0])
 	for k in 5:
-		spots.append(["spectators", Vector2(20 + k * 3.6, 9.6), 0.0])
+		spots.append(["spectators", Vector2(20 + k * 3.6, 9.6), PI])
 	for k in 9:
 		spots.append(["flag", Vector2(12 + k * 12.0, -8.9), 0.0])
 	for jump: Dictionary in track.jumps:
@@ -370,6 +381,60 @@ func _village(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGen
 		if track.clearance(p) < Track.WIDTH * 0.5 + 1.4 or _in_gorge(p):
 			continue
 		_place(_variant(spot[0], pal, rng.randi() % 1000), mat, p, spot[2], 1.0, 0.5)
+
+
+## The desert circuit: stands and pits by the start, chevrons round the bends, flags at the jumps, and the arch.
+func _desert(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGenerator) -> void:
+	var put := func(mesh: Mesh, p: Vector2, yaw: float, flap: float, clear: float) -> void:
+		_place({"mesh": mesh}, mat, p, yaw, 1.0, flap)
+		_keep_clear.append([p, clear])
+	for k in 3:
+		put.call(Canyon.grandstand(800 + k), Vector2(20 + k * 16.5, -9.8), 0.0, 0.75, 8.0)
+	put.call(Canyon.grandstand(806, 10.0), Vector2(34, 82), 0.0, 0.75, 7.0)
+	put.call(Canyon.pits(810), Vector2(30, 12.4), PI, 0.7, 9.5)
+	var over: Array = track.def.arch
+	var i := track.nearest(Vector2(over[0], over[1]))
+	var gate := MeshInstance3D.new()
+	gate.mesh = Canyon.arch(Track.WIDTH + 5.0)
+	gate.material_override = mat
+	gate.position = Vector3(track.pts[i].x, track.elev[i] - 0.3, track.pts[i].y)
+	gate.rotation.y = atan2(-track.tang[i].x, -track.tang[i].y)    # faces the cars, and folds up from the road beyond
+	gate.visible = false
+	add_child(gate)
+	_add_piece({"node": gate, "up": false, "pos": track.pts[i], "y": gate.position.y, "size": 0.9})
+	_keep_clear.append([track.pts[i], 14.0])
+	var spots := [["tent", Vector2(47, 13), PI], ["tent", Vector2(54, 13.5), PI + 0.3], ["crates", Vector2(42, 10.5), 0.6], ["crates", Vector2(12, 11), 1.6], ["net_shed", Vector2(64, 14), PI],
+		["board", Vector2(72, -10.5), 0.0], ["board", Vector2(100, -10.5), 0.0], ["board", Vector2(-40, -10.5), 0.0], ["board", Vector2(130, 101), PI], ["warn", Vector2(100, 101.5), PI * 0.5], ["warn", Vector2(-92, 146), PI]]
+	for k in 9:
+		spots.append(["flag", Vector2(8 + k * 8.0, -8.0), 0.0])
+	for k in 5:
+		spots.append(["spectators", Vector2(72 + k * 4.0, -9.0), 0.0])
+		spots.append(["spectators", Vector2(140 + k * 4.0, -10.5), 0.0])
+	for jump: Dictionary in track.jumps:
+		for k in 4:
+			var at := track.index_at(jump.lip - 13.0 + k * (jump.gap + 26.0) / 3.0)
+			for side: float in [-1.0, 1.0]:
+				spots.append(["flag", track.pts[at] + track.nrm[at] * side * 9.2, 0.0 if side > 0.0 else PI])
+	for spot: Array in spots:
+		var p: Vector2 = spot[1]
+		if track.clearance(p) < Track.WIDTH * 0.5 + 1.4 or _in_gorge(p):
+			continue
+		_place(_variant(spot[0], pal, rng.randi() % 1000), mat, p, spot[2], 1.0, 0.5)
+	# Chevron boards round the outside of the tight bends, square to the cars coming at them.
+	var boards := {1.0: Pieces.chevron(1.0), -1.0: Pieces.chevron(-1.0)}
+	var last := -99
+	for at in track.pts.size():
+		var bend := track.curvature(at)
+		if absf(bend) < 0.035 or at - last < 17 or track.on_card(at * track.length / track.pts.size()):
+			continue
+		var out := -1.0 if bend > 0.0 else 1.0       # the outside, as a sign of lat
+		var p: Vector2 = track.pts[at] + track.nrm[at] * out * (Track.WIDTH * 0.5 + track.extra[0 if out > 0.0 else 1][at] + 2.6)
+		if track.clearance(p) < Track.WIDTH * 0.5 + 1.6 or _in_gorge(p):
+			continue
+		var face := (-track.tang[at] - track.nrm[at] * out * 0.8).normalized()
+		_place({"mesh": boards[out]}, mat, p, atan2(face.x, face.y), 1.15, 0.45)
+		_keep_clear.append([p, 2.4])
+		last = at
 
 
 ## Unfold what has come onto the screen, fold what has been left, and move the paper.

@@ -14,7 +14,7 @@ func _ready() -> void:
 			var cp := CPUParticles3D.new()
 			cp.one_shot = true
 			cp.emitting = false
-			cp.amount = 14
+			cp.amount = 18
 			cp.lifetime = 0.8
 			cp.explosiveness = 0.95
 			cp.direction = Vector3.UP
@@ -51,5 +51,5 @@ func burst(at: Vector3, strength: float, kind := "paper") -> void:
 	var e: CPUParticles3D = _pools[kind][_next[kind]]
 	_next[kind] = (_next[kind] + 1) % 4
 	e.global_position = at
-	e.amount = clampi(int(strength * 1.5), 6, 24)
+	e.scale_amount_max = clampf(strength / 9.0, 0.7, 1.25)   # changing how many there are would rebuild the batch each hit
 	e.restart()

@@ -8,7 +8,7 @@ const STEP := 0.5
 const WIDTH := 12.0
 const RUNOFF := 8.0         # extra metres of grass or gravel beside an open section
 
-enum { WALL, ARMCO, TYRES, OPEN, RAIL, BANK, DROP }   # BANK: ploughed snow. DROP: nothing at all, mind the edge
+enum { WALL, ARMCO, TYRES, OPEN, RAIL, BANK, DROP, FENCE }   # BANK: ploughed snow. DROP: nothing at all, mind the edge
 
 const START_S := 18.0
 
@@ -16,6 +16,8 @@ var id := ""
 var def: Dictionary
 var terrain: Terrain         # the hills, or null where the land is flat
 var tunnel := Vector2(-1, -1)  # lap distances of its two mouths
+var dirt := false            # the road itself is loose: it slides, dusts and ruts
+var card := Vector2(-1, -1)  # lap distances between which the road stands on folded card, not on the land
 var ice: Array = []         # {s, lat, len, wid}
 var ice_at := PackedFloat32Array()   # grip a driver should count on at each point, 1 off the ice
 var pts := PackedVector2Array()
@@ -49,6 +51,9 @@ func _init(track_id := "lake") -> void:
 		var d := j.duplicate()
 		d.lip = _nearest_s(Vector2(j.at[0], j.at[1]))
 		jumps.append(d)
+	dirt = def.get("surface", "") == "dirt"
+	if def.has("card"):
+		card = Vector2(_nearest_s(Vector2(def.card[0][0], def.card[0][1])), _nearest_s(Vector2(def.card[1][0], def.card[1][1])))
 	_heights()
 	_sides()
 	if def.has("tunnel"):
@@ -61,7 +66,7 @@ func _init(track_id := "lake") -> void:
 		for i in pts.size():
 			if absf(wrapf(i * length / pts.size() - patch.s, -length * 0.5, length * 0.5)) < patch.len + 3.0:
 				ice_at[i] = 0.78
-	if def.theme == "mountain":
+	if def.theme != "lake":
 		terrain = Terrain.new(self)
 
 
@@ -157,16 +162,17 @@ func _sides() -> void:
 			for st: Array in starts:
 				if v >= st[0]:
 					t = st[1 + side]
-			types.append(ARMCO if t == OPEN and elev[i] >= 0.3 else t)
+			var low: bool = elev[i] < 0.3 or def.theme == "canyon"    # beside a hill road there is nothing to run off on to
+			types.append(ARMCO if t == OPEN and not low else t)
 			var room := _room(i, out)
-			var e := RUNOFF if t == OPEN and elev[i] < 0.3 else (1.4 if t == BANK else (0.7 if t == DROP else 0.0))
+			var e := RUNOFF if t == OPEN and low else (1.4 if t == BANK else (0.7 if t == DROP else 0.0))
 			# Never wider than the inside of the bend or the gap to another part of the track.
 			var k := curvature(i) * out
 			if k > 0.001:
 				e = minf(e, maxf(0.0, 1.0 / k - WIDTH * 0.5 - 1.0))
 			want.append(minf(e, maxf(0.0, room - 1.5)))
 			give.append(clampf(room - 2.0 - want[i], 0.0, 3.0) if want[i] > 2.0 else 0.0)
-			bank.append(clampf(minf(elev[i] * 1.4, room - 1.0), 0.0, 8.0) if t != RAIL and def.theme != "mountain" else 0.0)
+			bank.append(clampf(minf(elev[i] * 1.4, room - 1.0), 0.0, 8.0) if t != RAIL and def.theme == "lake" else 0.0)
 		# Taper the ends of run-off areas so the barrier closes in gently.
 		var eased := PackedFloat32Array()
 		var reach := int(9.0 / STEP)
@@ -262,6 +268,10 @@ func on_ice(at_s: float, at_lat: float) -> bool:
 		if d.length_squared() < 1.0:
 			return true
 	return false
+
+
+func on_card(s: float) -> bool:
+	return card.x >= 0.0 and s > card.x and s < card.y
 
 
 func in_tunnel(s: float, margin := 0.0) -> bool:

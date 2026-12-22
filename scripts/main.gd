@@ -38,7 +38,9 @@ var _sfx: Sfx
 var _hud_box: PanelContainer
 var _banner_box: PanelContainer
 var _ghost_car: Node3D
-var _marker: MeshInstance3D
+var minimap := true
+var _map: MiniMap
+var _box: BlackBox
 var _hud: Label
 var _info: Label
 var _banner: Label
@@ -102,6 +104,10 @@ func _ready() -> void:
 	_ui()
 	_audio()
 	_show_title(not _auto)
+	_box = BlackBox.new()
+	add_child(_box)
+	if _box.report != "" and not _auto:
+		menu.stopped(_box.report)
 
 
 ## Everything that belongs to one circuit.
@@ -140,6 +146,7 @@ func set_track(id: String) -> void:
 	scenery = null
 	track_id = id
 	_build_world()
+	_map.show_track(track)
 	_save_settings()
 
 
@@ -231,6 +238,7 @@ func _new_race(kind: String, level: String, laps: int) -> void:
 	race.splashed.connect(_on_splashed)
 	race.thumped.connect(_on_thumped)
 	cam.snap(car)
+	_note("%s %s %d laps, %s%s, %s, scenery %s, sound %s" % [track.id, kind, laps, weather, " night" if night else "", car_id, quality, car_sound])
 	_steer = 0.0
 	menu.visible = false
 	touch.release_all()
@@ -344,6 +352,7 @@ func _load_settings() -> void:
 		quality = cfg.get_value("graphics", "scenery", quality)
 		popup = cfg.get_value("graphics", "popup", popup)
 		car_sound = cfg.get_value("sound", "car", car_sound)
+		minimap = cfg.get_value("graphics", "map", minimap)
 		car_id = cfg.get_value("player", "car", car_id)
 		track_id = cfg.get_value("player", "track", track_id)
 	if not Scenery.SPACING.has(quality):
@@ -380,17 +389,31 @@ func _set_car_sound(which: String) -> void:
 	menu.settings()
 
 
+func _set_map(on: bool) -> void:
+	minimap = on
+	_save_settings()
+	menu.minimap = on
+	menu.settings()
+
+
 func _save_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("graphics", "scenery", quality)
 	cfg.set_value("graphics", "popup", popup)
+	cfg.set_value("graphics", "map", minimap)
 	cfg.set_value("sound", "car", car_sound)
 	cfg.set_value("player", "car", car_id)
 	cfg.set_value("player", "track", track_id)
 	cfg.save("user://settings.cfg")
 
 
+func _note(what: String) -> void:
+	if _box:
+		_box.note(what)
+
+
 func _show_title(first := false) -> void:
+	_note("title page")
 	get_tree().paused = false
 	_clear_race()
 	mode = "title"
@@ -424,6 +447,7 @@ func _resume() -> void:
 
 
 func _show_results() -> void:
+	_note("you finished: results page")
 	touch.release_all()
 	touch.visible = false
 	var rows: Array = []
@@ -433,9 +457,12 @@ func _show_results() -> void:
 		rows.append(["%d." % (i + 1), e.name, _clock(e.finish) if e.finish != INF else "still racing"])
 	var place := race.position_of(race.player)
 	menu.results("You won!" if place == 1 else "You finished %s" % _ordinal(place), rows, place - 1)
+	_note("results page is up")
 
 
 func _on_lap(entry: Dictionary, time: float) -> void:
+	if entry.finish == INF and mode == "race":
+		_note("%s lap %d at %.0f s" % [entry.name, entry.laps, race.time])
 	if mode == "trial" and entry == race.player:
 		var record := time < ghost.best_time
 		ghost.finish_lap(time)
@@ -545,8 +572,9 @@ func _update_ghost() -> void:
 
 func _update_hud() -> void:
 	_info.text = "%d fps" % Engine.get_frames_per_second()
-	_marker.visible = mode == "race"
-	_marker.position = car.position + Vector3.UP * 3.2
+	_map.visible = minimap and mode != "title" and not menu.visible
+	if _map.visible:
+		_map.show_cars(race)
 	if mode == "title":
 		_hud.text = ""
 		_banner.text = ""
@@ -610,12 +638,17 @@ func _ui() -> void:
 	_banner_box.theme = PaperTheme.get_theme()
 	middle.add_child(_banner_box)
 	_banner = _banner_box.get_child(0)
+	_map = MiniMap.new()
+	_map.position = Vector2(20, 148)
+	layer.add_child(_map)
+	_map.show_track(track)
 	touch = TouchPad.new()
 	layer.add_child(touch)
 	menu = Menu.new()
 	menu.quality = quality
 	menu.popup = popup
 	menu.car_sound = car_sound
+	menu.minimap = minimap
 	menu.car_id = car_id
 	menu.track_id = track.id
 	menu.weather = track.def.weather
@@ -626,23 +659,11 @@ func _ui() -> void:
 	menu.quality_changed.connect(_set_quality)
 	menu.popup_changed.connect(_set_popup)
 	menu.car_sound_changed.connect(_set_car_sound)
+	menu.map_changed.connect(_set_map)
 	menu.start.connect(_start_race)
 	menu.resume.connect(_resume)
 	menu.restart.connect(func(): _new_race(mode, menu.level, menu.laps))
 	menu.quit_to_title.connect(_show_title)
-	# A small arrow that marks the player's car in the pack.
-	var arrow := CylinderMesh.new()
-	arrow.top_radius = 0.7
-	arrow.bottom_radius = 0.0
-	arrow.height = 1.0
-	arrow.radial_segments = 3
-	var am := StandardMaterial3D.new()
-	am.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	am.albedo_color = Color("#ffd23c")
-	arrow.material = am
-	_marker = MeshInstance3D.new()
-	_marker.mesh = arrow
-	add_child(_marker)
 
 
 func _effects() -> void:
@@ -691,7 +712,9 @@ func _update_effects(delta: float) -> void:
 		var c: Car = e.car
 		var sliding := not c.airborne and c.speed() > 6.0 and (c.slip > 0.16 or c.rear_lock > 0.5) and race.started()
 		var off := absf(c.lat) > Track.WIDTH * 0.5 + 0.3
-		var dusty := off and not c.airborne and c.speed() > 5.0 and not _weather.snowy and not e.has("rescue")
+		var dusty := (off or track.dirt) and not c.airborne and c.speed() > 5.0 and not _weather.snowy and not e.has("rescue") and not (track.dirt and not off and weather == "rain")
+		# On a dirt road everyone trails dust, thickest when sliding and thin for cars far from the player.
+		var dust := 1.0 if off or not track.dirt else (0.30 + clampf(c.slip * 2.0, 0.0, 0.7)) * (1.0 if c == car else 0.6)
 		if c.smoking > 0.0 and randf() < delta * 16.0 * c.smoking:
 			var grey := (0.16 if night else 0.32) + randf() * 0.12
 			_puff(c.position + Vector3(c.fwd().x, 0, c.fwd().y) * c.half_len * 0.6 + Vector3(randf_range(-0.3, 0.3), 1.0, randf_range(-0.3, 0.3)), Color(grey, grey, grey * 1.04, 0.6), 1.0, 2.6)
@@ -701,9 +724,9 @@ func _update_effects(delta: float) -> void:
 			var side := -1.0 if w == 0 else 1.0
 			var p2 := c.pos - c.fwd() * (c.half_len - 0.6) + c.right_axis() * side * c.half_wid * 0.8
 			var p := Vector3(p2.x, c.y + 0.09, p2.y)
-			if dusty and randf() < delta * (12.0 + c.speed()):
+			if dusty and randf() < delta * (12.0 + c.speed()) * dust:
 				_puff(p + Vector3(randf_range(-0.4, 0.4), 0.2, randf_range(-0.4, 0.4)), _dust(c), 0.9, 1.3)
-			if not sliding or (off and not _weather.snowy and quality != "low"):   # off the road wheels dig ruts instead
+			if not sliding or (track.dirt and quality != "low") or (off and not _weather.snowy and quality != "low"):   # off the road wheels dig ruts instead
 				_mark_prev[c][w] = null
 				continue
 			var prev = _mark_prev[c][w]
@@ -742,6 +765,8 @@ func _puff(at: Vector3, colour: Color, size: float, rise: float) -> void:
 func _dust(c: Car) -> Color:
 	var gravel: bool = absf(c.lat) < Track.WIDTH * 0.5 + track.extra[0 if c.lat >= 0.0 else 1][c.ti]
 	var col := Color("#cdb491") if gravel else Color("#a58a60")
+	if track.dirt:
+		col = Color("#e3c79c")
 	if weather == "rain":
 		col = Color("#5b4633")
 	var shade := 0.42 if night else 1.0

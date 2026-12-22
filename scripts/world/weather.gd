@@ -17,6 +17,7 @@ const SKIES := {   # sun colour and strength, sky light and strength, background
 	"snow": [Color("#fff0e0"), 0.48, Color("#c2d2f2"), 0.34, Color("#c4d6e6"), Color("#7d8ec0")],
 	"night": [Color("#8ea6ff"), 0.3, Color("#5a6ec0"), 0.5, Color("#161d38"), Color("#2e386c")],
 }
+const DIRT := 0.86     # grip on a dirt road, next to tarmac
 const MAP_PIXELS := 512
 const DROPS := {"low": 500, "medium": 900, "high": 1400}
 
@@ -95,14 +96,20 @@ func apply(weather_kind: String, at_night: bool, quality: String) -> void:
 	kind = weather_kind if KINDS.has(weather_kind) else "clear"
 	night = at_night
 	_quality = quality
-	snowy = kind == "snow" or _track.terrain != null
-	grip = minf(KINDS[kind].grip, KINDS["snow"].grip) if snowy else KINDS[kind].grip
+	snowy = kind == "snow" or _track.def.theme == "mountain"
+	grip = minf(KINDS[kind].grip, KINDS["snow"].grip) if snowy else KINDS[kind].grip * (DIRT if _track.dirt else 1.0)
 	var sky: Array = (SKIES["night"] if night else SKIES[kind]).duplicate()
 	if snowy and kind != "snow" and not night:   # bright enough already with snow to throw the light back
 		sky[1] *= 0.68
 		sky[2] = Color("#c6d6f4")
 		sky[3] *= 0.85
 		sky[5] = Color("#7387c4")
+	if _track.dirt and kind == "clear" and not night:   # the sand is warm already, so the sun is whiter and softer
+		sky[0] = Color("#fff0dc")
+		sky[1] = 0.80
+		sky[2] = Color("#f3ecec")
+		sky[3] = 0.36
+		sky[5] = Color("#8a5a48")
 	if night and snowy:   # snow doubles the blue, so it is greyed a little
 		sky[1] = 0.26
 		sky[2] = Color("#6e7cae")
@@ -212,7 +219,7 @@ func update(delta: float, entries: Array, cam: RaceCamera, player: Car, quiet: b
 		var moving := not c.airborne and not e.has("rescue") and c.speed() > 6.0
 		if (kind == "rain" and not snowy) or (snowy and _quality == "high"):
 			_spray(c, moving)
-		if kind == "rain" and not snowy:
+		if kind == "rain" and not snowy and not _track.dirt:
 			_puddle_splash(c, moving, c == player)
 		if _quality != "low":
 			_grooves(c, not c.airborne and not e.has("rescue"))
@@ -231,7 +238,7 @@ func _grooves(c: Car, down: bool) -> void:
 		var prev = _wheels[c][w]
 		# Out of the snow, tarmac and bridges take no mark.
 		var out := absf(c.lat + (p - c.pos).dot(_track.nrm[c.ti]))
-		if (not snowy and out < Track.WIDTH * 0.5 + 0.1) or (_track.terrain and _bare(c, out)):
+		if (not snowy and not _track.dirt and out < Track.WIDTH * 0.5 + 0.1) or (_track.terrain and _bare(c, out)):
 			_wheels[c][w] = null
 			continue
 		if not down or (prev != null and p.distance_to(prev) > 6.0):
@@ -245,7 +252,7 @@ func _grooves(c: Car, down: bool) -> void:
 
 ## On the mountain: the bridge, the tunnel floor and the ice hold no tracks.
 func _bare(c: Car, out: float) -> bool:
-	return _track.kind[0][c.ti] == Track.RAIL or _track.in_tunnel(c.s) or (out < Track.WIDTH * 0.5 and _track.on_ice(c.s, c.lat))
+	return _track.kind[0][c.ti] == Track.RAIL or _track.in_tunnel(c.s) or _track.on_card(c.s) or (out < Track.WIDTH * 0.5 and _track.on_ice(c.s, c.lat))
 
 
 func _spray(c: Car, moving: bool) -> void:

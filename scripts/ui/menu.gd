@@ -11,6 +11,7 @@ signal quit_to_title
 signal quality_changed(quality: String)
 signal popup_changed(style: String)
 signal car_sound_changed(which: String)
+signal map_changed(on: bool)
 signal car_changed(id: String)
 
 var mode := "race"
@@ -19,6 +20,7 @@ var laps := 3
 var quality := "high"
 var popup := "normal"
 var car_sound := "original"
+var minimap := true
 var track_id := "lake"
 var weather := "clear"   # the track's own to begin with
 var night := false
@@ -332,6 +334,7 @@ func settings() -> void:
 		quality = o
 		quality_changed.emit(o))
 	_choice(v, "Pop-up scenery", "How the paper springs up", [["normal", "Normal"], ["bouncy", "Big bouncy"]], popup, func(o): popup_changed.emit(o))
+	_choice(v, "Mini map", "The whole track and every car on it", [[false, "Off"], [true, "On"]], minimap, func(o): map_changed.emit(o))
 	_choice(v, "Car sounds", "Rally: from Trollvei 84 by @matthewabides, CC BY 4.0", [["original", "Original"], ["rally", "Rally (test)"]], car_sound, func(o): car_sound_changed.emit(o))
 
 
@@ -594,6 +597,17 @@ func pause() -> void:
 
 
 ## `mine` is the player's own line.
+## After the game stopped by itself: what it was doing, to be sent on as a picture of the screen.
+func stopped(report: String) -> void:
+	_page("The game stopped last time", title)
+	var v := _board(1260)
+	var words := _text("Please send a picture of this page. It says what went wrong.", 24, 800)
+	v.add_child(words)
+	var small := _text(report, 17)
+	small.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(small)
+
+
 func results(heading: String, lines: Array, mine := -1) -> void:
 	_clear()
 	_page_now = ""
@@ -745,9 +759,9 @@ class TrackCard:
 		draw_style_box(TornBox.make("paper", {"cut": 6.0}), pad)
 		var scale := minf(pad.size.x - 28.0, 200.0) / box.size.x
 		scale = minf(scale, (pad.size.y - 28.0) / box.size.y)
-		for i in pts.size():   # north up, as driven: x to the right, z up the page
+		for i in pts.size():   # seen from above, so a right turn is a right turn
 			var q := (pts[i] - box.get_center()) * scale
-			pts[i] = pad.get_center() + Vector2(q.x, -q.y)
+			pts[i] = pad.get_center() + q
 		draw_polyline(pts, PaperCraft.INK, 7.0, true)
 		draw_polyline(pts, TornBox.KERB, 3.5, true)
 		draw_circle(pts[0], 5.0, PaperCraft.INK)
