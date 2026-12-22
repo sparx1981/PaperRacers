@@ -146,6 +146,32 @@ Next, the tracks, each with its own weather:
   (`hollows`) and the air between them is clear. Its scenery is in `forest.gd`.
 - Rainy harbour at night: wet quays, lamps, cranes, containers, jumps between quays
 
+## The level queue: about twenty in all
+
+Asked for on 22 December 2026. "Asked" levels come from the project owner; "idea" levels are suggestions, not yet agreed.
+
+| # | Level | Weather | What makes it different | From |
+|---|---|---|---|---|
+| 1-4 | Autumn Lake, Snowy Pass, Red Canyon, Foggy Forest | clear, snow, clear, fog | Built | asked |
+| 5 | Rainy Harbour | rain, night | Cobbles, piers, a cargo ship to drive over, a moving crane, container stacks | asked, being built |
+| 6 | City Run | clear, dusk | Starts out of town, through the suburbs into tall city streets, and out again | asked |
+| 7 | Stadium | clear, night lights | A tight arena track like Paper Rally's stadium stages: crowds, ramps, crossovers | asked |
+| 8 | Beach Side | clear | Sand, a promenade, shallows to splash through, a pier | asked |
+| 9 | Hill Climb | fog at the top | Hairpins all the way up, a summit, one long way down | asked |
+| 10 | Greek Cliffs | clear | White village, blue domes, narrow lanes, sheer drops to the sea | asked |
+| 11 | French Lakes | clear | Lakeside roads, stone bridges, vineyards, poplar avenues, a chateau | asked |
+| 12 | Mud Bowl | rain | A second stadium: all mud, deep ruts, table-top jumps | idea |
+| 13 | Jungle Temple | rain | Rope bridges, a waterfall to drive behind, ruins | idea |
+| 14 | Volcano | clear, glowing dusk | Lava rivers to jump, black rock, falling ash | idea |
+| 15 | Blossom Valley | clear | Cherry trees, red gates, paper lanterns, arched bridges | idea |
+| 16 | Night Funfair | night | A roller-coaster crossover, a big wheel, coloured lights | idea |
+| 17 | Quarry | fog | Terraces, conveyor belts, huge trucks, blasting | idea |
+| 18 | Old Airfield | rain | Wide and fast, hangars, jumping a parked plane | idea |
+| 19 | Northern Lights | snow, night | A frozen lake: ice nearly everywhere | idea |
+| 20 | The Desk | clear | The finale: a giant craft table, with rulers for ramps, books, scissors and glue | idea |
+
+With this many the track page needs groups or pages, and levels could be won one after another (to be agreed).
+
 ## From the second set of reference pictures
 
 Seen: steep drops beside rock faces, stacked levels, ramps, double hills, trees hanging over the road, tyre walls winding
