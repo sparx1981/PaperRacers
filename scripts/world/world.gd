@@ -17,6 +17,8 @@ var _grass: ShaderMaterial
 
 ## One of the textured surfaces: which relief and grain, how strong, and tarmac wear or grass patches.
 func _surface(relief: String, grain: String, channel: Vector4, values: Dictionary) -> ShaderMaterial:
+	if Boot.off.has("surfaces"):
+		return mat
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/surface.gdshader")
 	m.set_shader_parameter("leak", mat.get_shader_parameter("leak"))

@@ -70,35 +70,55 @@ func _ready() -> void:
 	if test_level != "":
 		_race_test(test_level)
 		return
+	# Nothing runs until everything is built: start-up is spread over several frames.
+	set_process(false)
+	set_physics_process(false)
 	_plants = _paper.duplicate()
 	_plants.set_shader_parameter("sway", 0.7)
 	_scene = _paper.duplicate()
 	_lake = Lake.new(track)
 	_load_settings()
+	cam = RaceCamera.new()
+	add_child(cam)
+	cam.current = true
+	# Look at the start line, so each part is really drawn as it arrives.
+	cam.position = Vector3(track.pts[0].x, 60.0, track.pts[0].y + 40.0)
+	cam.look_at(Vector3(track.pts[0].x, 0.0, track.pts[0].y))
+	await Boot.step("track, ground and water")
 	var world := World.new()
 	add_child(world)
 	world.build(track, _scene)
 	world.materials.append(_plants)
 	world.materials.append(_paper)
 	world.wintry.append(_plants)
+	if Boot.off.has("shadows"):
+		world.sun.shadow_enabled = false
+	await Boot.step("bales and tyres")
 	_props = Props.new()
 	add_child(_props)
 	_props.build(world.bales, world.tyres, _scene)
 	_props.knocked.connect(_on_knocked)
+	await Boot.step("sounds")
 	_sfx = Sfx.new()
 	add_child(_sfx)
+	await Boot.step("weather")
 	_weather = Weather.new()
 	add_child(_weather)
 	_weather.setup(track, _lake, world, _sfx)
+	await Boot.step("effects and menus")
 	_fx = ImpactFx.new()
 	add_child(_fx)
-	cam = RaceCamera.new()
-	add_child(cam)
-	cam.current = true
 	_effects()
 	_ui()
+	menu.visible = false
 	_audio()
+	await Boot.step("trees and scenery")
+	_clear_race()
+	await Boot.step("cars")
 	_show_title()
+	set_process(true)
+	set_physics_process(true)
+	Boot.started()
 
 
 func _inputs() -> void:
@@ -122,6 +142,10 @@ func _inputs() -> void:
 		InputMap.action_add_event(m[0], e)
 
 
+func _scenery_quality() -> String:
+	return "low" if Boot.off.has("scenery") else quality
+
+
 func _clear_race() -> void:
 	if race:
 		race.queue_free()
@@ -130,13 +154,13 @@ func _clear_race() -> void:
 		_ghost_car.queue_free()
 		_ghost_car = null
 	# The scenery is built once and folded flat again for each race.
-	if scenery and scenery.quality != quality:
+	if scenery and scenery.quality != _scenery_quality():
 		scenery.queue_free()
 		scenery = null
 	if scenery == null:
 		scenery = Scenery.new()
 		add_child(scenery)
-		scenery.build(track, _plants, quality, _lake)
+		scenery.build(track, _plants, _scenery_quality(), _lake)
 	else:
 		scenery.reset()
 	_props.reset()

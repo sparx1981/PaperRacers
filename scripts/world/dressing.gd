@@ -83,7 +83,7 @@ func _water() -> void:
 	var wm := ShaderMaterial.new()
 	wm.shader = preload("res://shaders/water.gdshader")
 	_add(shore, _paper, false)
-	_add(water, wm, false)
+	_add(water, _paper if Boot.off.has("water") else wm, false)
 
 
 func _dry(p: Vector2, margin: float) -> bool:
