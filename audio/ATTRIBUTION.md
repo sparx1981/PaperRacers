@@ -11,3 +11,6 @@ Copied from Paper Rally; both are edits of CC0 recordings.
 Fonts in `assets/fonts` (Caveat, Roboto, Roboto Condensed, Saira Stencil One) are under the SIL Open Font License, see the OFL files beside them.
 
 Road, gravel and ground textures in `assets/textures` come from Paper Rally (the fine tarmac and gravel relief maps were made with SubCraft).
+
+## Rally car sounds (audio/rally)
+Rendered from Trollvei 84 by @matthewabides, https://github.com/matthewthedude/rallybench. CC BY 4.0. See audio/rally/CREDITS.md.

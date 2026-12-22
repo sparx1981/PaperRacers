@@ -24,6 +24,8 @@ var weather := "clear"
 var night := false
 var _lake: Lake
 var quality := "high"
+var car_sound := "original"   # or "rally": the test sounds
+var _rally: RallyEngine
 var popup := "normal"   # how the scenery unfolds: "normal" or "bouncy"
 var car_id := "comet"
 var _props: Props
@@ -280,6 +282,7 @@ func _load_settings() -> void:
 	if cfg.load("user://settings.cfg") == OK:
 		quality = cfg.get_value("graphics", "scenery", quality)
 		popup = cfg.get_value("graphics", "popup", popup)
+		car_sound = cfg.get_value("sound", "car", car_sound)
 		car_id = cfg.get_value("player", "car", car_id)
 	if not Scenery.SPACING.has(quality):
 		quality = "high"
@@ -308,10 +311,18 @@ func _set_popup(style: String) -> void:
 	menu.settings()
 
 
+func _set_car_sound(which: String) -> void:
+	car_sound = which
+	_save_settings()
+	menu.car_sound = which
+	menu.settings()
+
+
 func _save_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("graphics", "scenery", quality)
 	cfg.set_value("graphics", "popup", popup)
+	cfg.set_value("sound", "car", car_sound)
 	cfg.set_value("player", "car", car_id)
 	cfg.save("user://settings.cfg")
 
@@ -440,7 +451,7 @@ func _process(delta: float) -> void:
 		_update_effects(delta)
 		_update_ghost()
 	_weather.update(delta, race.entries, cam, car, mode == "title", paused)
-	_update_audio()
+	_update_audio(delta)
 	_update_hud()
 	_hud_box.visible = _hud.text != ""
 	_banner_box.visible = _banner.text != ""
@@ -530,6 +541,7 @@ func _ui() -> void:
 	menu = Menu.new()
 	menu.quality = quality
 	menu.popup = popup
+	menu.car_sound = car_sound
 	menu.car_id = car_id
 	menu.mat = _paper
 	menu.sfx = _sfx
@@ -537,6 +549,7 @@ func _ui() -> void:
 	menu.car_changed.connect(_set_car)
 	menu.quality_changed.connect(_set_quality)
 	menu.popup_changed.connect(_set_popup)
+	menu.car_sound_changed.connect(_set_car_sound)
 	menu.start.connect(func(kind, level, laps): _new_race(kind, level, laps))
 	menu.resume.connect(_resume)
 	menu.restart.connect(func(): _new_race(mode, menu.level, menu.laps))
@@ -653,10 +666,21 @@ func _loop(path: String) -> AudioStreamPlayer:
 func _audio() -> void:
 	_engine = _loop("res://audio/compact_power_2.wav")
 	_skid = _loop("res://audio/gravel_scrub.wav")
+	_rally = RallyEngine.new()
+	add_child(_rally)
 
 
-func _update_audio() -> void:
+func _update_audio(delta: float) -> void:
 	var quiet := get_tree().paused or mode == "title"
+	if car_sound == "rally":
+		_engine.volume_db = -80.0
+		_skid.volume_db = -80.0
+		if quiet:
+			_rally.silence()
+		else:
+			_rally.update(car, delta)
+		return
+	_rally.silence()
 	# Pitch rises through five gears.
 	_engine.pitch_scale = 0.45 + car.rpm / 6900.0 * 0.85 + car.gear * 0.03
 	_engine.volume_db = -60.0 if quiet else linear_to_db(0.22 + car.throttle * 0.25)
