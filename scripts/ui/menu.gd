@@ -1,6 +1,8 @@
 class_name Menu
 extends Control
-## Paper Rally's menus: cream card pages over the live race. Works by touch, mouse, keys and controller.
+## The menus, in torn paper on cardboard like the title picture. Works by touch, mouse, keys and controller.
+
+const EDGE := 34.0    # from the sides of the screen
 
 signal start(mode: String, level: String, laps: int)
 signal resume
@@ -27,6 +29,9 @@ var sfx: Sfx
 var _back := Callable()
 var showing_art := false    # the title picture covers the screen, so the race behind need not be drawn
 var _waiting := false       # for the first tap
+var _page_now := ""
+var _fresh := true          # this page has just been opened, rather than drawn again after a choice
+var _touched := ""          # the line of choices last used, so keys and controllers carry on from there
 
 
 func _ready() -> void:
@@ -40,6 +45,16 @@ func back() -> bool:
 		return false
 	_back.call()
 	return true
+
+
+## The outline round the chosen button is only wanted by people without a finger on the screen.
+func _input(event: InputEvent) -> void:
+	var keys := event is InputEventKey or event is InputEventJoypadButton
+	if visible and keys != TornBox.show_ring and (keys or event is InputEventMouseButton or event is InputEventScreenTouch):
+		TornBox.show_ring = keys
+		var held := get_viewport().gui_get_focus_owner()
+		if held:
+			held.queue_redraw()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -61,61 +76,186 @@ func _clear() -> void:
 	visible = true
 
 
-func _margin(sides := 40, ends := 24) -> VBoxContainer:
-	var mc := MarginContainer.new()
-	mc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for side in ["left", "right"]:
-		mc.add_theme_constant_override("margin_" + side, sides)
-	for side in ["top", "bottom"]:
-		mc.add_theme_constant_override("margin_" + side, ends)
-	add_child(mc)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 14)
-	mc.add_child(v)
-	return v
+## The picture behind a page. `garage` has the cardboard ramp for the chosen car to stand on.
+func _backdrop(garage := false) -> void:
+	showing_art = true
+	var pic := TextureRect.new()
+	pic.texture = load("res://assets/ui/garage.jpg" if garage else "res://assets/ui/desk.jpg")
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if garage:   # placed with the car in car_select()
+		pic.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	add_child(pic)
 
 
-## A headed page with a Back button along the bottom. Returns the middle and the bottom bar.
-func _page(title_text: String, back_to: Callable) -> Array:
-	_clear()
-	_back = back_to
+func _shade() -> void:
 	var shade := ColorRect.new()
-	shade.color = Color(0.23, 0.13, 0.05, 0.18)
+	shade.color = Color(0.23, 0.13, 0.05, 0.3)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(shade)
-	var v := _margin()
-	var head := PaperTheme.plate(title_text, 34)
-	head.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	v.add_child(head)
-	var content := VBoxContainer.new()
-	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	content.add_theme_constant_override("separation", 14)
-	v.add_child(content)
-	var bar := HBoxContainer.new()
-	bar.add_theme_constant_override("separation", 16)
-	v.add_child(bar)
-	if back_to.is_valid():
-		bar.add_child(_button("Back", back_to, 180))
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bar.add_child(spacer)
-	return [content, bar]
 
 
-## Paper Rally's buttons: cream card, or the red folded one for a screen's main action.
+func _big(text: String, font_size: int, colour := Color("#2c231f")) -> Label:
+	var l := Label.new()
+	l.text = text.to_upper()
+	l.add_theme_font_override("font", PaperCraft.font("big"))
+	l.add_theme_font_size_override("font_size", font_size)
+	l.add_theme_color_override("font_color", colour)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+func _text(text: String, font_size: int, weight := 500) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_override("font", PaperCraft.font("cond", weight))
+	l.add_theme_font_size_override("font_size", font_size)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+## A page heading on torn paper, a little crooked, with an optional small tag hanging off it.
+func _heading(text: String, note := "") -> void:
+	var plate := PanelContainer.new()
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.add_theme_stylebox_override("panel", TornBox.make("paper", {"card": true, "cut": 14.0, "margins": Vector4(30, 11, 34, 13)}))
+	plate.add_child(_big(text, 46))
+	plate.position = Vector2(EDGE, 24)
+	plate.rotation = -0.028
+	add_child(plate)
+	if note != "":
+		var tag := PanelContainer.new()
+		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tag.add_theme_stylebox_override("panel", TornBox.make("paper", {"cut": 6.0, "margins": Vector4(22, 3, 22, 5)}))
+		tag.add_child(_text(note.to_upper(), 21, 800))
+		tag.rotation = -0.028
+		add_child(tag)
+		tag.position = Vector2(EDGE + plate.get_combined_minimum_size().x - tag.get_combined_minimum_size().x * 0.75, 92)
+
+
+## A headed page with a Back button in the bottom corner.
+func _page(title_text: String, back_to: Callable, note := "", garage := false) -> void:
+	_fresh = title_text + note != _page_now
+	_page_now = title_text + note
+	if _fresh:
+		_touched = ""
+	_clear()
+	_back = back_to
+	_backdrop(garage)
+	_heading(title_text, note)
+	_corner(_button("Back", back_to, 150), false)
+
+
+## Put a button in the bottom left or bottom right corner.
+func _corner(b: Control, right: bool) -> void:
+	add_child(b)
+	var wide := b.custom_minimum_size
+	b.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT if right else Control.PRESET_BOTTOM_LEFT)
+	b.offset_left = -EDGE - wide.x if right else EDGE
+	b.offset_right = -EDGE if right else EDGE + wide.x
+	b.offset_top = -30 - wide.y
+	b.offset_bottom = -30
+
+
+## The big red button that moves on.
+func _go(text: String, cb: Callable, wide := 386) -> Button:
+	var b := _button(text, cb, wide, false, true)
+	b.custom_minimum_size.y = 84
+	b.add_theme_font_override("font", PaperCraft.font("big"))
+	b.add_theme_font_size_override("font_size", 38)
+	_corner(b, true)
+	if _touched == "":
+		b.grab_focus.call_deferred()
+	return b
+
+
+## Torn paper; red with a turned-up corner when it is chosen or is the main thing to press.
 func _button(text: String, cb: Callable, min_w := 0.0, on := false, primary := false) -> Button:
-	var b := PaperButton.new()
+	var b := Button.new()
 	b.text = text.to_upper()
-	b.primary = primary
-	b.active = on
 	b.focus_mode = Control.FOCUS_ALL
-	b.custom_minimum_size = Vector2(min_w, 60)
+	b.custom_minimum_size = Vector2(min_w, 68)
+	b.add_theme_font_override("font", PaperCraft.font("cond", 900))
+	b.add_theme_font_size_override("font_size", 25)
+	var red := on or primary
+	var look := {"card": true, "fold": red, "under": Color("#b9a080") if primary else TornBox.FACE["paper"]}
+	_dress(b, "red" if red else "paper", look)
+	if red:
+		for state in ["", "_hover", "_pressed", "_focus", "_hover_pressed"]:
+			b.add_theme_color_override("font%s_color" % state, Color("#fff6e8"))
+		b.add_theme_color_override("font_shadow_color", Color("#8d1d15"))
+		b.add_theme_constant_override("shadow_offset_x", 0)
+		b.add_theme_constant_override("shadow_offset_y", 2)
 	b.pressed.connect(func():
 		if sfx:
 			sfx.play("click", -6.0)
 		cb.call())
 	return b
+
+
+func _dress(b: Button, kind: String, look: Dictionary) -> void:
+	b.add_theme_stylebox_override("normal", TornBox.make(kind, look))
+	b.add_theme_stylebox_override("hover", TornBox.make(kind, look.merged({"light": 0.06})))
+	for state in ["pressed", "hover_pressed"]:
+		b.add_theme_stylebox_override(state, TornBox.make(kind, look.merged({"down": true})))
+	b.add_theme_stylebox_override("focus", TornBox.make(kind, {"ring": true, "cut": look.get("cut", 9.0)}))
+
+
+## Paper on a cardboard board, held in the middle of the space between the heading and the bottom buttons.
+## Returns the column to fill.
+func _board(wide: float, top := 104.0, bottom := 122.0) -> VBoxContainer:
+	var space := CenterContainer.new()
+	space.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	space.offset_top = top
+	space.offset_bottom = -bottom
+	space.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(space)
+	var board := PanelContainer.new()
+	board.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	board.custom_minimum_size.x = minf(wide, size.x - 60.0)
+	board.add_theme_stylebox_override("panel", TornBox.make("board", {"cut": 18.0, "margins": Vector4(20, 18, 20, 20)}))
+	space.add_child(board)
+	var sheet := PanelContainer.new()
+	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sheet.add_theme_stylebox_override("panel", TornBox.make("paper", {"cut": 14.0, "crease": true, "margins": Vector4(40, 26, 40, 28)}))
+	board.add_child(sheet)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 16)
+	sheet.add_child(v)
+	if _fresh:
+		_pop_in(board, 0.0)
+	return v
+
+
+## One line of a board: what it is on the left, the choices on the right. `choices` is [[value, label]...].
+func _choice(v: VBoxContainer, heading: String, note: String, choices: Array, chosen: Variant, pick: Callable, wide := 566.0) -> void:
+	if v.get_child_count() > 0:
+		v.add_child(TornBox.Strip.new(8))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 18)
+	v.add_child(row)
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	words.add_theme_constant_override("separation", 0)
+	row.add_child(words)
+	words.add_child(_big(heading, 27))
+	var small := _text(note, 18)
+	small.add_theme_color_override("font_color", Color("#5d4a3a"))
+	small.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	words.add_child(small)
+	var each := (wide - 18.0 * (choices.size() - 1)) / choices.size()
+	for o: Array in choices:
+		var b := _button(o[1], func():
+			_touched = heading
+			pick.call(o[0]), each, o[0] == chosen)
+		if o[0] == chosen and (heading == _touched or (_touched == "" and v.get_child_count() == 1)):
+			b.grab_focus.call_deferred()    # a Start button on the page takes it back
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(b)
 
 
 ## The card folds up from its bottom edge with a springy overshoot (Paper Rally's pop-up).
@@ -157,163 +297,227 @@ func _started() -> void:
 
 func title() -> void:
 	_clear()
+	_page_now = ""
+	_fresh = true
 	showing_art = true
 	add_child(TitleArt.new(false))
-	var v := _margin(48, 24)
-	v.alignment = BoxContainer.ALIGNMENT_END    # below the painted title
-	var tray := PanelContainer.new()
-	tray.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	tray.add_theme_stylebox_override("panel", PaperBox.make(Color("#4a3b2c"), Color("#2c2018"), {"radius": 8.0, "shadow": 1.2, "light": 0.5, "margins": Vector4(8, 8, 8, 8)}))
-	v.add_child(tray)
+	var tray := PanelContainer.new()    # below the painted title
+	tray.add_theme_stylebox_override("panel", TornBox.make("dark", {"cut": 12.0, "margins": Vector4(12, 12, 12, 16)}))
+	add_child(tray)
 	var tv := VBoxContainer.new()
-	tv.add_theme_constant_override("separation", 6)
+	tv.add_theme_constant_override("separation", 12)
 	tray.add_child(tv)
-	var ribbon := PaperBox.make(PaperCraft.RED, PaperCraft.RED_DARK, {"radius": 6.0, "fold": 16.0, "flap": Color("#f08a74"), "shadow": 0.5, "light": 0.8})
-	var plain := PaperTheme.card(PaperTheme.CREAM, PaperTheme.EDGE, 3, 1)
 	var first: Button = null
 	for item: Array in [["Race", func():
 			mode = "race"
 			car_select()], ["Time Trial", func():
 			mode = "trial"
 			car_select()], ["Settings", settings], ["Quit", func(): get_tree().quit()]]:
-		var b := _button(item[0], item[1], 360)
-		b.custom_minimum_size.y = 58
-		b.add_theme_stylebox_override("normal", plain)
-		for state in ["pressed", "hover", "hover_pressed", "focus"]:
-			b.add_theme_stylebox_override(state, ribbon)
-		for colour in ["font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
-			b.add_theme_color_override(colour, Color("#f7f0e0"))
-		b.add_theme_color_override("font_color", PaperTheme.INK)
-		b.add_theme_font_size_override("font_size", 30)
+		var b := _button(item[0], item[1], 350, false, first == null)
+		b.custom_minimum_size.y = 54
+		b.add_theme_font_size_override("font_size", 28)
 		tv.add_child(b)
 		if first == null:
 			first = b
+	tray.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 24)
+	tray.position.x = 48
 	_pop_in(tray, 0.05)
 	first.grab_focus.call_deferred()
 
 
 func settings() -> void:
-	var page := _page("Settings", title)
-	var content: VBoxContainer = page[0]
-	var sub := PaperTheme.strip("Graphics: scenery, weather and effects", 24)
-	sub.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	content.add_child(sub)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
-	content.add_child(row)
-	for o: Array in [["low", "Low"], ["medium", "Medium"], ["high", "High"]]:
-		var b := _button(o[1], func():
-			quality = o[0]
-			quality_changed.emit(o[0]), 200, o[0] == quality)
-		row.add_child(b)
-		if o[0] == quality:
-			b.grab_focus.call_deferred()
-	var how := PaperTheme.strip("Pop-up scenery", 24)
-	how.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	content.add_child(how)
-	var styles := HBoxContainer.new()
-	styles.add_theme_constant_override("separation", 14)
-	content.add_child(styles)
-	for o: Array in [["normal", "Normal"], ["bouncy", "Big bouncy"]]:
-		styles.add_child(_button(o[1], func(): popup_changed.emit(o[0]), 240, o[0] == popup))
-	var engines := PaperTheme.strip("Car sounds (Rally: from Trollvei 84 by @matthewabides, CC BY 4.0)", 24)
-	engines.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	content.add_child(engines)
-	var sounds := HBoxContainer.new()
-	sounds.add_theme_constant_override("separation", 14)
-	content.add_child(sounds)
-	for o: Array in [["original", "Original"], ["rally", "Rally (test)"]]:
-		sounds.add_child(_button(o[1], func(): car_sound_changed.emit(o[0]), 240, o[0] == car_sound))
+	_page("Settings", title)
+	var v := _board(1260)
+	_choice(v, "Graphics", "Scenery, weather and effects", [["low", "Low"], ["medium", "Medium"], ["high", "High"]], quality, func(o):
+		quality = o
+		quality_changed.emit(o))
+	_choice(v, "Pop-up scenery", "How the paper springs up", [["normal", "Normal"], ["bouncy", "Big bouncy"]], popup, func(o): popup_changed.emit(o))
+	_choice(v, "Car sounds", "Rally: from Trollvei 84 by @matthewabides, CC BY 4.0", [["original", "Original"], ["rally", "Rally (test)"]], car_sound, func(o): car_sound_changed.emit(o))
 
 
 func car_select() -> void:
-	var page := _page("Choose your car  -  %s" % ("Race" if mode == "race" else "Time Trial"), title)
-	var content: VBoxContainer = page[0]
-	var row := HBoxContainer.new()
-	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	row.add_theme_constant_override("separation", 20)
-	content.add_child(row)
+	_page("Choose your car", title, "Race" if mode == "race" else "Time trial", true)
+	# The car stands on the painted ramp, so both move together to stay clear of the card on the right.
+	var k := maxf(size.x / 1700.0, size.y / 720.0)
+	var room := size.x - 588.0
+	var shift := minf(0.0, room * 0.5 + 10.0 - 505.0 * k)
+	var pic: TextureRect = get_child(0)
+	pic.size = Vector2(1700, 720) * k
+	pic.position.x = shift
+	var fit := k * minf(1.0, (room - 130.0) / (620.0 * k))
+	var spot := Vector2(505.0 * k + shift, 470.0 * k)     # the middle of the ramp on the screen
+	var shadow := TextureRect.new()
+	shadow.texture = _soft_spot()
+	shadow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shadow.position = spot + Vector2(-297, -90) * fit
+	shadow.size = Vector2(610, 190) * fit
+	shadow.rotation = 0.15
+	add_child(shadow)
 	var preview := CarPreview.new()
 	preview.mat = mat
-	preview.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	row.add_child(preview)
-	var info := PaperSheet.new(8)
-	info.deco = PaperSheet.Deco.CLIP
-	info.stack = false
-	info.custom_minimum_size.x = 500
-	row.add_child(info)
-	var iv := VBoxContainer.new()
-	iv.add_theme_constant_override("separation", 4)
-	info.add_child(iv)
-	var name_l := Label.new()
-	name_l.add_theme_font_override("font", PaperCraft.font("cond", 900))
-	name_l.add_theme_font_size_override("font_size", 34)
-	var name_wrap := PanelContainer.new()
-	name_wrap.add_theme_stylebox_override("panel", PaperBox.make(PaperTheme.CREAM, PaperTheme.EDGE, {"radius": 3.0, "shadow": 0.5, "margins": Vector4(16, 2, 16, 4)}))
-	name_wrap.add_child(name_l)
-	iv.add_child(name_wrap)
-	var desc := Label.new()
+	preview.position = spot + Vector2(-519, -519) * fit
+	preview.size = Vector2(1000, 819) * fit
+	add_child(preview)
+	move_child(shadow, 1)
+	move_child(preview, 2)
+
+	var info := Control.new()
+	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	info.offset_left = -588
+	info.offset_right = -EDGE
+	info.offset_top = -334
+	info.offset_bottom = 226
+	add_child(info)
+	var board := Panel.new()
+	board.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	board.add_theme_stylebox_override("panel", TornBox.make("board", {"cut": 16.0, "tilt": 0.012}))
+	board.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	info.add_child(board)
+	var sheet := PanelContainer.new()
+	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sheet.add_theme_stylebox_override("panel", TornBox.make("paper", {"cut": 14.0, "crease": true, "tilt": -0.007, "margins": Vector4(30, 20, 30, 24)}))
+	sheet.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 20)
+	info.add_child(sheet)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	sheet.add_child(v)
+	var name_l := _big("", 52)
+	v.add_child(name_l)
+	v.add_child(TornBox.Strip.new(12))
+	var type_l := _text("", 20, 800)
+	v.add_child(type_l)
+	var desc := _text("", 20)
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.add_theme_font_size_override("font_size", 17)
-	desc.custom_minimum_size = Vector2(430, 70)
-	iv.add_child(desc)
+	desc.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	desc.custom_minimum_size.y = 80
+	desc.max_lines_visible = 3
+	v.add_child(desc)
 	var bars := {}
 	for stat in [["Top speed", "top"], ["Acceleration", "accel"], ["Grip", "grip"], ["Handling", "steer"], ["Off road", "offroad"]]:
-		var l := Label.new()
-		l.text = String(stat[0]).to_upper()
-		l.add_theme_font_override("font", PaperCraft.font("cond", 800))
-		l.add_theme_font_size_override("font_size", 15)
-		iv.add_child(l)
+		var row := HBoxContainer.new()
+		row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var l := _text(String(stat[0]).to_upper(), 19, 800)
+		l.custom_minimum_size.x = 136
+		row.add_child(l)
 		var sb := StatBar.new()
-		sb.custom_minimum_size = Vector2(430, 12)
-		iv.add_child(sb)
+		sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(sb)
+		v.add_child(row)
 		bars[stat[1]] = sb
+
 	var cars := Roster.cars()
+	var scroll := ScrollContainer.new()
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	scroll.scroll_deadzone = 14
+	scroll.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	scroll.offset_left = 204
+	scroll.offset_right = -EDGE - 386 - 20
+	scroll.offset_top = -138
+	scroll.offset_bottom = -8
+	add_child(scroll)
+	var strip := HBoxContainer.new()
+	strip.add_theme_constant_override("separation", 0)
+	scroll.add_child(strip)
+	var thumbs := []
 	var refresh := func():
 		var c := Roster.by_id(car_id)
 		name_l.text = String(c["name"]).to_upper()
-		desc.text = "%s  -  %s drive\n%s" % [c["class"], {"rwd": "Rear", "fwd": "Front", "awd": "Four-wheel"}[c["drive"]], c["desc"]]
-		for k in bars.keys():
+		var fits := 52
+		while fits > 28 and name_l.get_theme_font("font").get_string_size(name_l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fits).x > 450.0:
+			fits -= 2
+		name_l.add_theme_font_size_override("font_size", fits)
+		name_l.custom_minimum_size.y = 60
+		type_l.text = "%s   •   %s DRIVE" % [String(c["class"]).to_upper().replace("0S", "0s"), {"rwd": "REAR", "fwd": "FRONT", "awd": "FOUR-WHEEL"}[c["drive"]]]
+		desc.text = c["desc"]
+		for stat in bars.keys():
 			# Scaled between the weakest and strongest car in the garage.
-			var values := cars.map(func(other): return float(Roster.handling(other.id)[k]))
-			bars[k].value = 0.08 + 0.92 * inverse_lerp(values.min(), values.max(), float(Roster.handling(car_id)[k]))
-			bars[k].queue_redraw()
+			var values := cars.map(func(other): return float(Roster.handling(other.id)[stat]))
+			bars[stat].value = inverse_lerp(values.min(), values.max(), float(Roster.handling(car_id)[stat]))
+			bars[stat].queue_redraw()
 		preview.show_car(c)
-	var step := func(dir: int):
-		var i := cars.find(Roster.by_id(car_id))
-		car_id = cars[posmod(i + dir, cars.size())].id
+		for t: Thumb in thumbs:
+			t.choose(t.id == car_id)
+			if t.id == car_id:
+				var to := t.position.x + t.size.x * 0.5 - scroll.size.x * 0.5
+				scroll.create_tween().tween_property(scroll, "scroll_horizontal", int(maxf(to, 0.0)), 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	var pick := func(id: String):
+		if id == car_id:
+			return
+		car_id = id
 		car_changed.emit(car_id)
 		refresh.call()
-	var nav := HBoxContainer.new()
-	nav.add_theme_constant_override("separation", 12)
-	iv.add_child(nav)
-	nav.add_child(_button("<", func(): step.call(-1), 90))
-	nav.add_child(_button(">", func(): step.call(1), 90))
-	var go := _button("Select", func():
-		track_select(), 220, false, true)
-	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	nav.add_child(go)
-	refresh.call()
-	go.grab_focus.call_deferred()
+	var step := func(dir: int):
+		pick.call(cars[posmod(cars.find_custom(func(c): return c.id == car_id) + dir, cars.size())].id)
+	for i in cars.size():
+		var t := Thumb.new(cars[i], [-0.017, 0.0, 0.02, -0.012, 0.014, -0.02][i % 6])
+		var b := _button("", func(): pick.call(cars[i].id))
+		t.hold(b)
+		strip.add_child(t)
+		thumbs.append(t)
+	for dir: int in [-1, 1]:
+		var b := _button("", func(): step.call(dir), 86)
+		b.add_child(Chevron.new(dir))
+		b.position = Vector2(minf(92.0, room - 660.0 + 56.0) if dir < 0 else minf(836.0 * k, room - 96.0), size.y * 0.5 - 42)
+		b.size = Vector2(86, 84)
+		add_child(b)
+	_go("Select", track_select)
+	await get_tree().process_frame    # the row of cars has to be laid out before it can be scrolled
+	if is_instance_valid(scroll) and scroll.is_inside_tree():
+		refresh.call()
+
+
+static func _soft_spot() -> Texture2D:
+	var g := GradientTexture2D.new()
+	g.fill = GradientTexture2D.FILL_RADIAL
+	g.fill_from = Vector2(0.5, 0.5)
+	g.fill_to = Vector2(1.0, 0.5)
+	g.gradient = Gradient.new()
+	g.gradient.set_color(0, Color(0.24, 0.12, 0.03, 0.72))
+	g.gradient.set_color(1, Color(0.24, 0.12, 0.03, 0.0))
+	g.gradient.add_point(0.55, Color(0.24, 0.12, 0.03, 0.5))
+	return g
 
 
 ## One card per circuit: its picture, a map and a line about it.
 func track_select() -> void:
-	var page := _page("Choose your track", car_select)
+	_page("Choose your track", car_select, "Race" if mode == "race" else "Time trial")
+	var scroll := ScrollContainer.new()
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	scroll.scroll_deadzone = 14
+	scroll.follow_focus = true
+	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scroll.offset_top = 128
+	scroll.offset_bottom = -118
+	add_child(scroll)
+	var pad := MarginContainer.new()
+	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pad.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	pad.mouse_filter = Control.MOUSE_FILTER_PASS
+	for side in ["left", "right"]:
+		pad.add_theme_constant_override("margin_" + side, 34)
+	scroll.add_child(pad)
 	var row := HBoxContainer.new()
-	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	row.mouse_filter = Control.MOUSE_FILTER_PASS
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 36)
-	page[0].add_child(row)
+	row.add_theme_constant_override("separation", 30)
+	pad.add_child(row)
+	var n := 0
 	for id: String in Tracks.LIST:
 		var def: Dictionary = Tracks.LIST[id]
+		var on: bool = id == track_id
 		var card := _button("", func():
 			track_id = id
 			weather = def.weather
 			night = false
-			race_setup(), 0, id == track_id)
-		card.custom_minimum_size = Vector2(500, 420)
+			race_setup())
+		_dress(card, "paper", {"card": true, "cut": 14.0, "kerb": on})
+		card.mouse_filter = Control.MOUSE_FILTER_PASS
+		card.custom_minimum_size = Vector2(462, 440)
 		card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		var v := VBoxContainer.new()
 		v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 20)
@@ -324,165 +528,190 @@ func track_select() -> void:
 		pic.photo = load("res://assets/tracks/%s.jpg" % id)
 		pic.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		v.add_child(pic)
-		for line: Array in [[String(def.name).to_upper(), 36, 900], [def.blurb, 20, 500]]:
-			var l := Label.new()
-			l.text = line[0]
-			l.add_theme_font_size_override("font_size", line[1])
-			if line[2] == 900:
-				l.add_theme_font_override("font", PaperCraft.font("cond", 900))
-			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			v.add_child(l)
+		v.add_child(_big(def.name, 33, TornBox.KERB if on else Color("#2c231f")))
+		var line := _text(def.blurb, 20)
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.custom_minimum_size.y = 52
+		line.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		v.add_child(line)
 		card.add_child(v)
 		row.add_child(card)
-		if id == track_id:
+		_pop_in(card, 0.06 * n)
+		n += 1
+		if on:
 			card.grab_focus.call_deferred()
 
 
 ## Shown while another circuit is put together.
 func building(track_name: String) -> void:
 	_clear()
-	showing_art = true
-	add_child(TitleArt.new(false))
-	var v := _margin()
-	v.alignment = BoxContainer.ALIGNMENT_END
-	var note := PaperTheme.plate("Unfolding %s..." % track_name, 34)
-	note.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_page_now = ""
+	_fresh = false
+	_backdrop()
+	var v := _board(760, 0.0, 0.0)
+	var note := _big("Unfolding\n%s..." % track_name, 50)
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(TornBox.Strip.new(12))
 	v.add_child(note)
+	v.add_child(TornBox.Strip.new(12))
 
 
 func race_setup() -> void:
-	var page := _page("Race" if mode == "race" else "Time Trial", track_select)
-	var content: VBoxContainer = page[0]
-	if mode == "race":
-		var sub := PaperTheme.strip("Choose your rivals", 22)
-		sub.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		content.add_child(sub)
-		var row := HBoxContainer.new()
-		row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		row.alignment = BoxContainer.ALIGNMENT_CENTER
-		row.add_theme_constant_override("separation", 30)
-		content.add_child(row)
-		var i := 0
-		for o: Array in [["easy", "Easy", "Gentle rivals. Time to learn the jumps."], ["medium", "Medium", "A proper race. One mistake costs places."], ["hard", "Hard", "Fast and tidy. You will need every metre."]]:
-			var card := _button("", func():
-				level = o[0]
-				race_setup(), 320, o[0] == level)
-			card.custom_minimum_size = Vector2(320, 170)
-			card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			var iv := VBoxContainer.new()
-			iv.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 16)
-			iv.alignment = BoxContainer.ALIGNMENT_CENTER
-			iv.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			for line: Array in [[o[1], 46], [o[2], 21]]:
-				var l := Label.new()
-				l.text = line[0]
-				l.add_theme_font_size_override("font_size", line[1])
-				l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-				l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-				iv.add_child(l)
-			card.add_child(iv)
-			row.add_child(card)
-			i += 1
-		var lap_row := HBoxContainer.new()
-		lap_row.alignment = BoxContainer.ALIGNMENT_CENTER
-		lap_row.add_theme_constant_override("separation", 14)
-		content.add_child(lap_row)
-		for n: int in [1, 3, 5]:
-			lap_row.add_child(_button("%d lap%s" % [n, "" if n == 1 else "s"], func():
-				laps = n
-				race_setup(), 170, n == laps))
-	var sub := PaperTheme.strip("Weather  (%s is usually %s)" % [Tracks.by_id(track_id).name, String(Weather.KINDS[Tracks.by_id(track_id).weather].name).to_lower()], 22)
-	sub.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	content.add_child(sub)
-	var sky := HBoxContainer.new()
-	sky.alignment = BoxContainer.ALIGNMENT_CENTER
-	sky.add_theme_constant_override("separation", 12)
-	content.add_child(sky)
-	for k: String in Weather.KINDS:
-		sky.add_child(_button(Weather.KINDS[k].name, func():
-			weather = k
-			race_setup(), 150, k == weather))
-	var gap := Control.new()
-	gap.custom_minimum_size.x = 30
-	sky.add_child(gap)
-	for dark: bool in [false, true]:
-		sky.add_child(_button("Night" if dark else "Day", func():
-			night = dark
-			race_setup(), 150, dark == night))
-	var go := _button("Start", func(): start.emit(mode, level, laps), 260, false, true)
-	page[1].add_child(go)
-	go.grab_focus.call_deferred()
-
-
-func _card() -> VBoxContainer:
-	var centre := CenterContainer.new()
-	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(centre)
-	var panel := PaperSheet.new(18)
-	centre.add_child(panel)
-	var v := VBoxContainer.new()
+	var def := Tracks.by_id(track_id)
+	_page("Race" if mode == "race" else "Time trial", track_select, def.name)
+	var v := _board(1330, 118.0, 120.0)
 	v.add_theme_constant_override("separation", 12)
-	panel.add_child(v)
-	_pop_in(panel, 0.0)
-	return v
-
-
-func _heading(v: VBoxContainer, text: String) -> void:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_override("font", PaperCraft.font("cond", 900))
-	l.add_theme_font_size_override("font_size", 46)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(l)
+	if mode == "race":
+		_choice(v, "Rivals", {"easy": "Gentle. Time to learn the jumps.", "medium": "A proper race. One mistake costs places.", "hard": "Fast and tidy. You will need every metre."}[level],
+				[["easy", "Easy"], ["medium", "Medium"], ["hard", "Hard"]], level, func(o):
+			level = o
+			race_setup(), 660.0)
+		_choice(v, "Laps", "How long the race is", [[1, "1 lap"], [3, "3 laps"], [5, "5 laps"]], laps, func(o):
+			laps = o
+			race_setup(), 660.0)
+	_choice(v, "Weather", "Usually %s here" % String(Weather.KINDS[def.weather].name).to_lower(), Weather.KINDS.keys().map(func(k): return [k, Weather.KINDS[k].name]), weather, func(o):
+		weather = o
+		race_setup(), 660.0)
+	_choice(v, "Time of day", "Headlights come on at night", [[false, "Day"], [true, "Night"]], night, func(o):
+		night = o
+		race_setup(), 660.0)
+	_go("Start", func(): start.emit(mode, level, laps))
 
 
 func pause() -> void:
 	_clear()
+	_page_now = ""
+	_fresh = true
 	_back = func(): resume.emit()
-	var v := _card()
-	_heading(v, "Paused")
-	var on := _button("Carry on", func(): resume.emit(), 320, false, true)
+	_shade()
+	_heading("Paused")
+	var v := _board(500, 60.0, 30.0)
+	var on := _button("Carry on", func(): resume.emit(), 0, false, true)
 	v.add_child(on)
-	v.add_child(_button("Start again", func(): restart.emit(), 320))
-	v.add_child(_button("Main menu", func(): quit_to_title.emit(), 320))
+	v.add_child(_button("Start again", func(): restart.emit()))
+	v.add_child(_button("Main menu", func(): quit_to_title.emit()))
 	on.grab_focus.call_deferred()
 
 
-func results(heading: String, lines: Array) -> void:
+## `mine` is the player's own line.
+func results(heading: String, lines: Array, mine := -1) -> void:
 	_clear()
+	_page_now = ""
+	_fresh = true
 	_back = func(): quit_to_title.emit()
-	var v := _card()
-	_heading(v, heading)
-	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 40)
-	v.add_child(grid)
-	for row: Array in lines:
-		for cell in row:
-			var l := Label.new()
-			l.text = str(cell)
-			grid.add_child(l)
-	var buttons := HBoxContainer.new()
-	buttons.add_theme_constant_override("separation", 14)
-	v.add_child(buttons)
-	var again := _button("Race again", func(): restart.emit(), 260, false, true)
-	buttons.add_child(again)
-	buttons.add_child(_button("Main menu", func(): quit_to_title.emit(), 240))
-	again.grab_focus.call_deferred()
+	_shade()
+	_heading(heading)
+	var v := _board(820, 112.0, 122.0)
+	v.add_theme_constant_override("separation", 3)
+	for i in lines.size():
+		var strip := PanelContainer.new()
+		strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var flat := StyleBoxEmpty.new()
+		flat.content_margin_left = 18
+		flat.content_margin_right = 18
+		flat.content_margin_top = 3
+		flat.content_margin_bottom = 4
+		strip.add_theme_stylebox_override("panel", TornBox.make("red", {"cut": 6.0, "margins": Vector4(18, 3, 18, 4)}) if i == mine else flat)
+		var row := HBoxContainer.new()
+		strip.add_child(row)
+		for cell in 3:
+			var l := _text(str(lines[i][cell]), 25, 800 if i == mine else 600)
+			if i == mine:
+				l.add_theme_color_override("font_color", Color("#fff6e8"))
+			if cell == 0:
+				l.custom_minimum_size.x = 60
+			elif cell == 1:
+				l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(l)
+		v.add_child(strip)
+	_corner(_button("Main menu", func(): quit_to_title.emit(), 240), false)
+	_go("Race again", func(): restart.emit())
 
 
+## Twelve leaning blocks, red and white like a kerb, as far as the car scores.
 class StatBar:
 	extends Control
+	const BLOCKS := 12
 	var value := 0.5
 
+	func _init() -> void:
+		custom_minimum_size = Vector2(200, 20)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
 	func _draw() -> void:
-		draw_style_box(PaperTheme.box(Color("#e2d2b2"), PaperTheme.EDGE, 2, 5, 0), Rect2(Vector2.ZERO, size))
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = PaperTheme.ACCENT
-		sb.set_corner_radius_all(3)
-		draw_style_box(sb, Rect2(Vector2(3, 3), Vector2((size.x - 6) * value, size.y - 6)))
+		var each := (size.x - 5.0) / BLOCKS
+		var lit := 1 + roundi(value * (BLOCKS - 1))
+		for i in BLOCKS:
+			var x := i * each
+			var p := PackedVector2Array([Vector2(x + 5, 0), Vector2(x + each + 2, 0), Vector2(x + each - 3, size.y), Vector2(x, size.y)])
+			var red := i % 2 == 0
+			draw_colored_polygon(p, Color("#dccbaa") if i >= lit else (TornBox.KERB if red else Color("#fffaf0")))
+			if i >= lit or not red:
+				p.append(p[0])
+				draw_polyline(p, Color("#b89f76") if i >= lit else TornBox.KERB, 1.4, true)
+
+
+class Chevron:
+	extends Control
+	var dir := 1
+
+	func _init(way: int) -> void:
+		dir = way
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	func _draw() -> void:
+		var c := size * 0.5
+		draw_polyline(PackedVector2Array([c + Vector2(-13 * dir, -27), c + Vector2(13 * dir, 0), c + Vector2(-13 * dir, 27)]), TornBox.KERB, 16.0, true)
+
+
+## One small picture in the row of cars. The chosen one stands up on card with a kerb along its top.
+class Thumb:
+	extends Control
+	var id := ""
+	var _tilt := 0.0
+	var _name := ""
+	var _b: Button
+
+	func _init(car: Dictionary, tilt: float) -> void:
+		id = car.id
+		_tilt = tilt
+		_name = String(car.name).get_slice(" ", 0).to_upper()
+		custom_minimum_size = Vector2(150, 124)
+		mouse_filter = Control.MOUSE_FILTER_PASS
+
+	func hold(b: Button) -> void:
+		_b = b
+		b.mouse_filter = Control.MOUSE_FILTER_PASS
+		b.custom_minimum_size = Vector2.ZERO
+		b.size = Vector2(130, 88)
+		b.position = Vector2(10, 18)
+		b.pivot_offset = b.size * 0.5
+		add_child(b)
+		var pic := TextureRect.new()
+		pic.texture = load("res://assets/cars/%s.png" % id)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.position = Vector2(22, 5)
+		pic.size = Vector2(86, 56)
+		pic.self_modulate = Color(1.22, 1.22, 1.22)
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(pic)
+		var l := Label.new()
+		l.text = _name
+		l.add_theme_font_override("font", PaperCraft.font("cond", 800))
+		l.add_theme_font_size_override("font_size", 15)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.position = Vector2(0, 62)
+		l.size = Vector2(130, 20)
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(l)
+
+	func choose(on: bool) -> void:
+		for state in ["normal", "hover", "pressed", "hover_pressed"]:
+			_b.add_theme_stylebox_override(state, TornBox.make("paper", {"cut": 7.0, "card": on, "kerb": on, "down": state.ends_with("pressed") and not on}))
+		_b.scale = Vector2.ONE * (1.1 if on else 1.0)
+		_b.rotation = 0.0 if on else _tilt
 
 
 ## A photograph of a circuit with its map in the corner.
@@ -513,12 +742,12 @@ class TrackCard:
 			box = box.expand(here)
 		pts.append(pts[0])
 		var pad := Rect2(size - Vector2(178, 138), Vector2(168, 128))
-		draw_style_box(PaperTheme.box(PaperTheme.CREAM, PaperTheme.EDGE, 2, 4, 3), pad)
+		draw_style_box(TornBox.make("paper", {"cut": 6.0}), pad)
 		var scale := minf(pad.size.x - 28.0, 200.0) / box.size.x
 		scale = minf(scale, (pad.size.y - 28.0) / box.size.y)
 		for i in pts.size():   # north up, as driven: x to the right, z up the page
 			var q := (pts[i] - box.get_center()) * scale
 			pts[i] = pad.get_center() + Vector2(q.x, -q.y)
-		draw_polyline(pts, PaperTheme.INK, 7.0, true)
-		draw_polyline(pts, PaperTheme.ACCENT, 3.5, true)
-		draw_circle(pts[0], 5.0, PaperTheme.INK)
+		draw_polyline(pts, PaperCraft.INK, 7.0, true)
+		draw_polyline(pts, TornBox.KERB, 3.5, true)
+		draw_circle(pts[0], 5.0, PaperCraft.INK)

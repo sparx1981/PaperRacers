@@ -142,63 +142,18 @@ static func _knob(c: Color) -> Texture2D:
 	return ImageTexture.create_from_image(img)
 
 
-## A label on a paper tag. Large text (titles) becomes a torn-paper plate taped to cardboard, small text a
-## cream chip.
-static func tag(text: String, size := 26, bg := CREAM) -> PanelContainer:
-	if size >= 30:
-		return plate(text, size)
+## A label on torn paper. Large text is set in the title lettering and stands on card.
+static func tag(text: String, size := 26) -> PanelContainer:
+	var large := size >= 30
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", card(bg, Color("#c4aa78"), 8, 4))
+	p.add_theme_stylebox_override("panel", TornBox.make("paper", {"cut": 10.0, "card": true, "margins": Vector4(34, 8, 34, 12)} if large else {"cut": 8.0}))
 	var l := Label.new()
 	l.text = text.to_upper()
-	l.add_theme_font_override("font", PaperCraft.font("cond", 800))
+	l.add_theme_font_override("font", PaperCraft.font("big") if large else PaperCraft.font("cond", 800))
 	l.add_theme_font_size_override("font_size", size)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	p.add_child(l)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return p
-
-
-## A big heading on a torn-paper plate: heavy condensed capitals in dark ink.
-static func plate(text: String, size := 40) -> PaperPlate:
-	var p := PaperPlate.new()
-	p.seed_v = absi(text.hash()) % 100000
-	var l := Label.new()
-	l.text = text.to_upper()
-	l.add_theme_font_override("font", PaperCraft.font("cond", 800))
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", PaperCraft.INK)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p.add_child(l)
-	return p
-
-
-## A strip of masking tape with text on it. `red_first` sets the first word in red (the "SELECT" in
-## "SELECT EVENT TYPE"); `hand` uses the handwritten face for tips and co-driver notes.
-static func strip(text: String, size := 22, red_first := false, hand := false) -> PanelContainer:
-	var p := PanelContainer.new()
-	var sb := PaperBox.make(Color("#efe2bd"), Color(PaperCraft.KRAFT_LIGHT, 0.95), {"radius": 2.0, "amp": 1.6, "step": 8.0, "shadow": 0.7, "light": 0.5, "margins": Vector4(18, 6, 18, 8), "seed": absi(text.hash()) % 9000})
-	p.add_theme_stylebox_override("panel", sb)
-	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 8)
-	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p.add_child(h)
-	var words := text.split(" ", false, 1) if red_first else PackedStringArray([text])
-	for i in words.size():
-		var l := Label.new()
-		l.text = words[i].to_upper()
-		l.add_theme_font_size_override("font_size", size)
-		if hand:
-			l.add_theme_font_override("font", PaperCraft.font("hand", 600))
-			l.add_theme_font_size_override("font_size", size + 6)
-		else:
-			l.add_theme_font_override("font", PaperCraft.font("cond", 800 if red_first else 600))
-		l.add_theme_color_override("font_color", PaperCraft.RED if red_first and i == 0 else PaperCraft.INK)
-		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		h.add_child(l)
 	return p

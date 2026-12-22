@@ -432,7 +432,7 @@ func _show_results() -> void:
 		var e: Dictionary = list[i]
 		rows.append(["%d." % (i + 1), e.name, _clock(e.finish) if e.finish != INF else "still racing"])
 	var place := race.position_of(race.player)
-	menu.results("You won!" if place == 1 else "You finished %s" % _ordinal(place), rows)
+	menu.results("You won!" if place == 1 else "You finished %s" % _ordinal(place), rows, place - 1)
 
 
 func _on_lap(entry: Dictionary, time: float) -> void:

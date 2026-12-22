@@ -1,21 +1,32 @@
 class_name CarPreview
-extends SubViewportContainer
-## Paper Rally's turntable: the paper car in its own little world.
+extends TextureRect
+## The chosen paper car on its own, see-through behind, swaying gently so its sides can be seen. Whatever is
+## under this control is what the car stands on.
+
+const POSE := 0.72
 
 var mat: Material
+var still := false   # for photographs
 var _vp: SubViewport
 var _holder: Node3D
 var _t := 0.0
+var _landed := 1.0
 
 
 func _ready() -> void:
-	stretch = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	stretch_mode = TextureRect.STRETCH_SCALE
+	self_modulate = Color(1.2, 1.2, 1.2)
 	_vp = SubViewport.new()
 	_vp.own_world_3d = true
 	_vp.transparent_bg = true
 	_vp.msaa_3d = Viewport.MSAA_4X
+	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(_vp)
+	texture = _vp.get_texture()
+	resized.connect(_fit)
+	_fit()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_CLEAR_COLOR
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -35,22 +46,32 @@ func _ready() -> void:
 	cam.position = Vector3(0, 6.2, 9.8)
 	_vp.add_child(cam)
 	cam.look_at(Vector3(0, 0.6, 0))
-	var b := PaperKit.Builder.new(9)
-	b.card(PaperKit.blob(3.3, 0, 0, 7, 0.05, 3, 30, 0.85), Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(0, -0.04, 0)), Color("#d9d2b4"), {"thick": 0.06, "edge": 0.06})
-	var disc := MeshInstance3D.new()
-	disc.mesh = b.mesh()
-	disc.material_override = mat
-	_vp.add_child(disc)
 	_holder = Node3D.new()
+	_holder.rotation.y = POSE
 	_vp.add_child(_holder)
+
+
+## Drawn finer than the menu's own units, as phones show about two pixels to each.
+func _fit() -> void:
+	_vp.size = Vector2i((size * 1.6).max(Vector2(8, 8)))
+
+
+func shot() -> Image:
+	return _vp.get_texture().get_image()
 
 
 func show_car(c: Dictionary) -> void:
 	for ch in _holder.get_children():
 		ch.queue_free()
 	_holder.add_child(CarModel.build(c, hash(c.id) % 90 + 1, mat)["root"])
+	_t = 0.0
+	_landed = 0.0
 
 
 func _process(delta: float) -> void:
+	if still:
+		return
 	_t += delta
-	_holder.rotation.y = _t * 0.6
+	_landed = minf(_landed + delta * 3.2, 1.0)
+	_holder.rotation.y = POSE + sin(_t * 0.7) * 0.3
+	_holder.position.y = 0.7 * (1.0 - _landed) * (1.0 - _landed)   # set down on the ramp
