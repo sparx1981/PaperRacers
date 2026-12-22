@@ -1,7 +1,7 @@
 class_name Dressing
 extends RefCounted
-## Everything flat or fixed around the circuit: water and shoreline, layered paper ground, leaves and grass,
-## and tyre stacks on the outside of the bends. Built once into a few batched meshes.
+## The flat things around the circuit: water and shoreline, layered paper ground, leaves and grass.
+## Built once into a few batched meshes.
 
 const CELL := 1.6
 const CHUNK := 48.0
@@ -20,7 +20,6 @@ func build(root: Node3D, track: Track, paper: Material, lake: Lake) -> void:
 	_water()
 	_patches()
 	_litter()
-	_tyres()
 
 
 func _add(b: PaperKit.Builder, mat: Material, shadows: bool) -> void:
@@ -58,9 +57,10 @@ func _clip(corners: Array, values: Array, level: float) -> Array:
 func _water() -> void:
 	var shore := PaperKit.Builder.new(21)
 	var water := PaperKit.Builder.new(22)
-	var lo := Vector2(-70, -52)
-	var nx := int(245.0 / CELL)
-	var nz := int(230.0 / CELL)
+	var area := _track.bounds.grow(90.0)
+	var lo := area.position
+	var nx := int(area.size.x / CELL)
+	var nz := int(area.size.y / CELL)
 	var field: Array = []
 	for i in nx + 1:
 		var row := PackedFloat32Array()
@@ -98,9 +98,10 @@ func _patches() -> void:
 	var cols := [Color("#7f9a3a"), Color("#93a445"), Color("#b39a3e"), Color("#c4883a"), Color("#6f8c35"), Color("#a9652f")]
 	var placed := 0
 	var guard := 0
-	while placed < 520 and guard < 5000:
+	var area := _track.bounds.grow(95.0)
+	while placed < 1100 and guard < 9000:
 		guard += 1
-		var p := Vector2(rng.randf_range(-70, 172), rng.randf_range(-50, 176))
+		var p := area.position + Vector2(rng.randf(), rng.randf()) * area.size
 		var r := rng.randf_range(2.0, 5.5)
 		if not _dry(p, r * 1.15 + 0.6):
 			continue
@@ -124,9 +125,11 @@ func _litter() -> void:
 	var greens := [Color("#4f7a2c"), Color("#6c9436"), Color("#94a83c"), Color("#b58f34")]
 	var chunks := {}
 	var placed := 0
-	while placed < 16000:
-		var p := Vector2(rng.randf_range(-70, 172), rng.randf_range(-50, 176))
-		if not _dry(p, 0.8):
+	var area := _track.bounds.grow(80.0)
+	while placed < 22000:
+		var p := area.position + Vector2(rng.randf(), rng.randf()) * area.size
+		# Thinner far from the road, where it is seen less.
+		if not _dry(p, 0.8) or (_track.clearance(p) > 28.0 and rng.randf() > 0.4):
 			continue
 		placed += 1
 		var key := Vector2i(floori(p.x / CHUNK), floori(p.y / CHUNK))
@@ -151,42 +154,3 @@ func _litter() -> void:
 				b.quad(c, a, tip, tip, n, col)
 	for key in chunks:
 		_add(chunks[key], _paper, false)
-
-
-## Stacks of tyres just behind the wall on the outside of each tight bend.
-func _tyres() -> void:
-	var b := PaperKit.Builder.new(26)
-	var last := Vector2.INF
-	var s := 0.0
-	while s < _track.length:
-		var i := _track.index_at(s)
-		var k := _track.curvature(i)
-		s += 1.6
-		if absf(k) < 0.05 or _track.in_gap(s):
-			continue
-		var side := -signf(k)   # nrm points left; the outside of a left bend is on the right
-		var p: Vector2 = _track.pts[i] + _track.nrm[i] * side * (Track.WIDTH * 0.5 + 1.25)
-		if p.distance_to(last) < 1.35 or _track.clearance(p) < Track.WIDTH * 0.5 + 0.9 or _lake.field(p) > -0.5:
-			continue
-		last = p
-		var top := Color("#c4302b") if int(s / 3.2) % 2 == 0 else Color("#f4ede0")
-		for tier in 3:
-			var col: Color = top if tier == 2 else Color("#2b2829")
-			_drum(b, Vector3(p.x, _track.elev[i] * 0.0 + tier * 0.34, p.y), 0.62, 0.32, col)
-		_drum(b, Vector3(p.x, 1.02, p.y), 0.27, 0.02, Color("#17161a"))
-	_add(b, _paper, true)
-
-
-func _drum(b: PaperKit.Builder, at: Vector3, r: float, h: float, col: Color) -> void:
-	var c := PaperKit.lin(col)
-	var side := PaperKit.lin(col.darkened(0.18))
-	var seg := 9
-	var mid := at + Vector3(0, h, 0)
-	for k in seg:
-		var a := TAU * k / seg
-		var d := TAU * (k + 1) / seg
-		var pa := at + Vector3(cos(a), 0, sin(a)) * r
-		var pd := at + Vector3(cos(d), 0, sin(d)) * r
-		var up := Vector3(0, h, 0)
-		b.quad(pa, pd, pd + up, pa + up, Vector3(cos((a + d) * 0.5), 0, sin((a + d) * 0.5)), side)
-		b.quad(mid, pa + up, pd + up, pd + up, Vector3.UP, c)

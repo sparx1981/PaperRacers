@@ -2,34 +2,74 @@ class_name Track
 extends RefCounted
 ## A closed circuit built from corner points with a fillet radius at every corner, sampled every STEP
 ## metres. Coordinates are Vector2(x, z). `s` is distance round the lap, `lat` is offset along nrm (left +).
+## Jumps, hills, bridges and barriers are placed by map position and turned into lap distances.
 
 const STEP := 0.5
 const WIDTH := 12.0
+const RUNOFF := 6.0         # extra metres of grass or gravel beside an open section
 
-## Test circuit: [x, z, corner radius]. Corners come every 20 to 60 m, as in the reference videos.
+enum { WALL, ARMCO, TYRES, OPEN, RAIL }
+
+## [x, z, corner radius].
 const VERTS := [
-	[0, 0, 10], [120, 0, 10], [120, 60, 10], [100, 60, 10], [100, 25, 10], [80, 25, 10], [80, 80, 10],
-	[130, 80, 12], [130, 112, 12], [52, 112, 11], [52, 84, 11], [30, 84, 11], [30, 132, 14],
-	[-30, 132, 20], [-30, 96, 14], [0, 80, 9], [0, 60, 9], [-40, 44, 12], [-40, 0, 16],
+	[0, 0, 10], [145, 0, 10], [145, 60, 10], [100, 60, 10], [100, 25, 10], [80, 25, 10], [80, 80, 10],
+	[130, 80, 12], [130, 112, 12], [-36, 112, 12], [-36, 142, 12], [52, 142, 12], [52, 84, 11], [20, 84, 11],
+	[0, 80, 9], [0, 60, 9], [-40, 44, 12], [-40, 0, 16],
 ]
-## Height keys [fraction of lap, metres].
-const ELEV := [[0.0, 0.0], [0.40, 0.0], [0.50, 3.0], [0.58, 3.0], [0.68, 0.0], [1.0, 0.0]]
+## Height keys [x, z, metres], in lap order.
+const ELEV := [
+	[14, 0, 0.0], [80, 50, 0.0], [118, 80, 0.5], [130, 104, 3.2], [100, 112, 4.0], [62, 112, 4.0], [42, 112, 2.4],
+	[10, 112, 1.6], [-36, 128, 0.0], [-18, 142, 0.0], [12, 142, 3.4], [32, 142, 3.4], [52, 132, 0.0],
+	[4, 68, 0.0], [-14, 55, 0.2], [-40, 34, 2.4], [-40, 16, 2.4], [-24, 0, 0.0],
+]
+## Jump gaps: take-off point, gap length, ramp height and length, and whether water lies below.
+const JUMP_DEFS := [
+	{"at": [82, 0], "gap": 18.0, "ramp_h": 3.0, "ramp_len": 15.0, "water": true},
+	{"at": [61.5, 112], "gap": 19.0, "ramp_h": 1.7, "ramp_len": 12.0, "water": false},
+]
+## [x, z, left side, right side]: each holds until the next one.
+const BARRIERS := [
+	[14, 0, ARMCO, ARMCO], [118, 0, TYRES, ARMCO], [145, 20, OPEN, WALL], [135, 60, WALL, OPEN], [100, 48, TYRES, TYRES],
+	[80, 40, WALL, WALL], [92, 80, OPEN, ARMCO], [130, 96, ARMCO, ARMCO], [40, 112, ARMCO, WALL], [-36, 124, TYRES, OPEN],
+	[0, 142, ARMCO, ARMCO], [52, 130, ARMCO, ARMCO], [52, 100, OPEN, OPEN], [34, 84, WALL, TYRES], [0, 72, OPEN, OPEN],
+	[-26, 50, RAIL, RAIL], [-40, 12, TYRES, ARMCO],
+]
 
 const START_S := 18.0
-const JUMP_LIP := 72.0      # metres round the lap
-const JUMP_GAP := 12.0
-const RAMP_LEN := 9.0
-const RAMP_H := 1.6
-const WATER_Y := 0.03
 
 var pts := PackedVector2Array()
 var tang := PackedVector2Array()
 var nrm := PackedVector2Array()
 var elev := PackedFloat32Array()
 var length := 0.0
+var bounds := Rect2()
+var jumps: Array = []       # {lip, gap, ramp_h, ramp_len, water} in lap distance
+var kind := [PackedByteArray(), PackedByteArray()]        # barrier type, [left, right]
+var extra := [PackedFloat32Array(), PackedFloat32Array()] # run-off width beyond the road edge
+var slope := [PackedFloat32Array(), PackedFloat32Array()] # width of the grass bank below a raised road
+
+var _grid := {}
+const CELL := 15.0
 
 
 func _init() -> void:
+	_build_line()
+	for i in pts.size():
+		var key := Vector2i((pts[i] / CELL).floor())
+		if i % 3 == 0:
+			if not _grid.has(key):
+				_grid[key] = PackedInt32Array()
+			_grid[key].append(i)
+		bounds = bounds.expand(pts[i]) if i > 0 else Rect2(pts[0], Vector2.ZERO)
+	for j: Dictionary in JUMP_DEFS:
+		var d := j.duplicate()
+		d.lip = _nearest_s(Vector2(j.at[0], j.at[1]))
+		jumps.append(d)
+	_heights()
+	_sides()
+
+
+func _build_line() -> void:
 	var poly := PackedVector2Array()
 	var radii := PackedFloat32Array()
 	for v: Array in VERTS:
@@ -49,7 +89,6 @@ func _init() -> void:
 		var steps := maxi(int(absf(turn) * radii[i] / STEP), 2)
 		for k in steps + 1:
 			raw.append(centre + from.rotated(turn * float(k) / steps))
-	# Resample at even spacing, starting on the first straight.
 	raw.append(raw[0])
 	var total := 0.0
 	for i in raw.size() - 1:
@@ -66,7 +105,7 @@ func _init() -> void:
 			seg += 1
 		var l := raw[seg].distance_to(raw[seg + 1])
 		dense.append(raw[seg].lerp(raw[seg + 1], clampf((want - seg_start) / maxf(l, 0.001), 0.0, 1.0)))
-	# Lap distance 0 is at x = 0 on the first (bottom) straight.
+	# Lap distance 0 is at x = 12 on the first (bottom) straight.
 	var first := 0
 	var best := INF
 	for i in dense.size():
@@ -81,37 +120,121 @@ func _init() -> void:
 		var t := (pts[(i + 1) % pts.size()] - pts[(i + pts.size() - 1) % pts.size()]).normalized()
 		tang.append(t)
 		nrm.append(Vector2(t.y, -t.x))   # left of the direction of travel
-		elev.append(_key(float(i) / pts.size()))
 
 
-func _key(f: float) -> float:
-	for i in ELEV.size() - 1:
-		if f <= ELEV[i + 1][0]:
-			var k := inverse_lerp(ELEV[i][0], ELEV[i + 1][0], f)
-			return lerpf(ELEV[i][1], ELEV[i + 1][1], smoothstep(0.0, 1.0, k))
-	return ELEV[-1][1]
+func _nearest_s(p: Vector2) -> float:
+	var best := 0
+	for i in pts.size():
+		if p.distance_squared_to(pts[i]) < p.distance_squared_to(pts[best]):
+			best = i
+	return best * length / pts.size()
+
+
+func _heights() -> void:
+	var keys: Array = [[0.0, 0.0]]
+	for k: Array in ELEV:
+		keys.append([_nearest_s(Vector2(k[0], k[1])), k[2]])
+	keys.append([length, 0.0])
+	var at := 0
+	for i in pts.size():
+		var v := i * length / pts.size()
+		while at < keys.size() - 2 and v > keys[at + 1][0]:
+			at += 1
+		var f := clampf(inverse_lerp(keys[at][0], keys[at + 1][0], v), 0.0, 1.0)
+		elev.append(lerpf(keys[at][1], keys[at + 1][1], smoothstep(0.0, 1.0, f)))
+
+
+func _sides() -> void:
+	var n := pts.size()
+	var starts: Array = []
+	for b: Array in BARRIERS:
+		starts.append([_nearest_s(Vector2(b[0], b[1])), b[2], b[3]])
+	for side in 2:
+		var types := PackedByteArray()
+		var want := PackedFloat32Array()
+		var bank := PackedFloat32Array()
+		var out := 1.0 if side == 0 else -1.0
+		for i in n:
+			var v := i * length / n
+			var t: int = starts[-1][1 + side]
+			for st: Array in starts:
+				if v >= st[0]:
+					t = st[1 + side]
+			types.append(t)
+			var room := _room(i, out)
+			var e := RUNOFF if t == OPEN and elev[i] < 0.3 else 0.0
+			# Never wider than the inside of the bend or the gap to another part of the track.
+			var k := curvature(i) * out
+			if k > 0.001:
+				e = minf(e, maxf(0.0, 1.0 / k - WIDTH * 0.5 - 1.0))
+			want.append(minf(e, maxf(0.0, room - 1.5)))
+			bank.append(clampf(minf(elev[i] * 1.4, room - 1.0), 0.0, 8.0) if t != RAIL else 0.0)
+		# Taper the ends of run-off areas so the barrier closes in gently.
+		var eased := PackedFloat32Array()
+		var reach := int(9.0 / STEP)
+		for i in n:
+			var sum := 0.0
+			for k in range(-reach, reach + 1, 3):
+				sum += want[posmod(i + k, n)]
+			eased.append(minf(want[i] + 1.5, sum / (reach * 2 / 3 + 1)))
+		kind[side] = types
+		extra[side] = eased
+		slope[side] = bank
+
+
+## Free distance from the road edge to the nearest other part of the track, on one side.
+func _room(i: int, out: float) -> float:
+	var free := 0.0
+	while free < 11.0:
+		var p := pts[i] + nrm[i] * out * (WIDTH * 0.5 + free + 1.0)
+		var key := Vector2i((p / CELL).floor())
+		for dx in range(-1, 2):
+			for dz in range(-1, 2):
+				for j: int in _grid.get(key + Vector2i(dx, dz), PackedInt32Array()):
+					if absi(wrapi(j - i, -pts.size() / 2, pts.size() / 2)) > 60 and p.distance_to(pts[j]) < WIDTH * 0.5 + 0.6:
+						return free
+		free += 1.0
+	return free
 
 
 func index_at(s: float) -> int:
 	return int(floor(fposmod(s, length) / length * pts.size())) % pts.size()
 
 
+## Distance from the lip of jump `j` to s (negative before it), wrapped round the lap.
+func past_lip(s: float, j: Dictionary) -> float:
+	return wrapf(s - j.lip, -length * 0.5, length * 0.5)
+
+
 func in_gap(s: float) -> bool:
-	var v := fposmod(s, length)
-	return v > JUMP_LIP and v < JUMP_LIP + JUMP_GAP
+	for j: Dictionary in jumps:
+		var d := past_lip(s, j)
+		if d > 0.0 and d < j.gap:
+			return true
+	return false
 
 
-## Height of the driving surface at lap distance s (water level inside the jump gap).
+## Where to put a car back: never in a gap, and past it if it fell there.
+func safe_s(s: float) -> float:
+	for j: Dictionary in jumps:
+		var d := past_lip(s, j)
+		if d > -2.0 and d < j.gap + 1.0:
+			return j.lip + j.gap + 5.0
+	return s
+
+
+## Height of the driving surface at lap distance s (water level inside a jump gap).
 func height(s: float) -> float:
 	var v := fposmod(s, length)
 	if in_gap(v):
-		return WATER_Y
+		return 0.03
 	var x := v / length * pts.size()
 	var i := int(x) % pts.size()
 	var h := lerpf(elev[i], elev[(i + 1) % pts.size()], x - floorf(x))
-	if v > JUMP_LIP - RAMP_LEN and v <= JUMP_LIP:
-		var k := (v - (JUMP_LIP - RAMP_LEN)) / RAMP_LEN
-		h += RAMP_H * pow(k, 1.25)
+	for j: Dictionary in jumps:
+		var d := past_lip(v, j)
+		if d > -j.ramp_len and d <= 0.0:
+			h += j.ramp_h * pow(1.0 + d / j.ramp_len, 1.25)
 	return h
 
 
@@ -143,9 +266,20 @@ func curvature(i: int) -> float:
 	return -a.angle_to(b) / (8.0 * length / pts.size())
 
 
-## Distance from p to the nearest road centre (used to keep scenery off the road).
-func clearance(p: Vector2) -> float:
-	var best := INF
-	for i in range(0, pts.size(), 3):
-		best = minf(best, p.distance_squared_to(pts[i]))
-	return sqrt(best)
+## Distance from p to the nearest road centre, less any run-off or bank on that side (keeps scenery clear).
+## Returns 99 when nothing is within about 30 m. `under` ignores bridges, so water can run beneath them.
+func clearance(p: Vector2, under := false) -> float:
+	var best := 99.0
+	var key := Vector2i((p / CELL).floor())
+	for dx in range(-2, 3):
+		for dz in range(-2, 3):
+			var cell: PackedInt32Array = _grid.get(key + Vector2i(dx, dz), PackedInt32Array())
+			for i in cell:
+				var off := p - pts[i]
+				var side := 0 if off.dot(nrm[i]) >= 0.0 else 1
+				if under and kind[side][i] == RAIL:
+					continue
+				var d: float = off.length() - maxf(extra[side][i], slope[side][i])
+				if d < best:
+					best = d
+	return best

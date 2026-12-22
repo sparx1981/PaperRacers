@@ -61,9 +61,11 @@ func _ground() -> void:
 	var tone := func(p: Vector2) -> Color:
 		var k := clampf((noise.get_noise_2d(p.x, p.y) + 0.45) * 1.1, 0.0, 0.999) * (cols.size() - 1)
 		return PaperKit.lin((cols[int(k)] as Color).lerp(cols[int(k) + 1], k - floorf(k)))
-	for gx in range(-24, 46):
-		for gz in range(-26, 48):
-			var p := Vector2(gx, gz) * cell
+	var area := track.bounds.grow(140.0)
+	cell = 6.0
+	for gx in int(area.size.x / cell) + 1:
+		for gz in int(area.size.y / cell) + 1:
+			var p := area.position + Vector2(gx, gz) * cell
 			var q := p + Vector2(cell, cell)
 			b.quad4(Vector3(p.x, -0.04, p.y), Vector3(q.x, -0.04, p.y), Vector3(q.x, -0.04, q.y), Vector3(p.x, -0.04, q.y), Vector3.UP,
 				tone.call(p), tone.call(Vector2(q.x, p.y)), tone.call(q), tone.call(Vector2(p.x, q.y)))
@@ -91,29 +93,111 @@ func _road() -> void:
 		var h1 := h0 if track.in_gap(s1) else track.height(s1) + 0.02
 		if track.in_gap(s0):
 			h0 = h1
+		var bridge: bool = track.kind[0][i] == Track.RAIL
 		var tar := Color("#6d6b73") if int(mid / 6.0) % 2 == 0 else Color("#69676f")
+		if bridge:
+			tar = [Color("#9a6a42"), Color("#86592f"), Color("#a3754b")][int(mid / 1.0) % 3]
 		_flat(road, _v(i, -half + 0.9, h0), _v(j, -half + 0.9, h1), _v(j, half - 0.9, h1), _v(i, half - 0.9, h0), tar)
-		if mid > Track.JUMP_LIP - 2.2 and mid <= Track.JUMP_LIP:   # orange stripes at the jump lip
-			_flat(road, _v(i, -half + 0.9, h0 + 0.02), _v(j, -half + 0.9, h1 + 0.02), _v(j, half - 0.9, h1 + 0.02), _v(i, half - 0.9, h0 + 0.02), Color("#e8862c"))
+		for jump: Dictionary in track.jumps:
+			var d: float = track.past_lip(mid, jump)
+			if d > -2.4 and d <= 0.0:   # orange stripes at the lip
+				_flat(road, _v(i, -half + 0.9, h0 + 0.02), _v(j, -half + 0.9, h1 + 0.02), _v(j, half - 0.9, h1 + 0.02), _v(i, half - 0.9, h0 + 0.02), Color("#e8862c"))
 		var kerb := Color("#c4302b") if int(mid / 2.0) % 2 == 0 else Color("#f4ede0")
 		for side: float in [-1.0, 1.0]:
-			var inner := side * (half - 0.9)
-			var edge := side * half
-			var outer := side * (half + 0.45)
-			_flat(road, _v(i, inner, h0 + 0.03), _v(j, inner, h1 + 0.03), _v(j, edge, h1 + 0.05), _v(i, edge, h0 + 0.05), kerb)
-			# Low grey card wall, then the embankment down to the ground.
+			var si := 0 if side > 0.0 else 1
+			var type: int = track.kind[si][i]
+			var e0: float = half + track.extra[si][i]
+			var e1: float = half + track.extra[si][j]
+			_flat(road, _v(i, side * (half - 0.9), h0 + 0.03), _v(j, side * (half - 0.9), h1 + 0.03), _v(j, side * half, h1 + 0.05), _v(i, side * half, h0 + 0.05), kerb)
+			if e0 > half + 0.15:   # run-off: trodden earth and gravel
+				var dirt := Color("#a9824f") if (int(mid / 2.5) + si) % 2 == 0 else Color("#9a7647")
+				_flat(road, _v(i, side * half, h0), _v(j, side * half, h1), _v(j, side * e1, h1), _v(i, side * e0, h0), dirt)
 			var inward := Vector3(track.nrm[i].x, 0, track.nrm[i].y) * -side
-			wall.quad(_v(i, edge, h0), _v(j, edge, h1), _v(j, edge, h1 + 0.65), _v(i, edge, h0 + 0.65), inward, PaperKit.lin(Color("#8d8a86")))
-			_flat(wall, _v(i, edge, h0 + 0.65), _v(j, edge, h1 + 0.65), _v(j, outer, h1 + 0.65), _v(i, outer, h0 + 0.65), Color("#c9c4ba"))
-			wall.quad(_v(i, outer, -0.05), _v(j, outer, -0.05), _v(j, outer, h1 + 0.65), _v(i, outer, h0 + 0.65), -inward, PaperKit.lin(Color("#77706a")))
-	# End faces of the two road slabs at the jump.
-	for s: float in [Track.JUMP_LIP - 0.05, Track.JUMP_LIP + Track.JUMP_GAP + 0.3]:
-		var i := track.index_at(s)
-		var dir := Vector3(track.tang[i].x, 0, track.tang[i].y) * (1.0 if s <= Track.JUMP_LIP else -1.0)
-		var top := track.height(s)
-		wall.quad(_v(i, -half, -0.05), _v(i, half, -0.05), _v(i, half, top + 0.03), _v(i, -half, top + 0.03), dir, PaperKit.lin(Color("#3b3734")))
+			var a := _v(i, side * e0, h0)
+			var c := _v(j, side * e1, h1)
+			_barrier(wall, type, i, a, c, inward, mid)
+			# Below a raised road: a grass bank where there is room, a card face where there is not.
+			var bank: float = track.slope[si][i]
+			var o0 := _v(i, side * (e0 + 0.45), h0)
+			var o1 := _v(j, side * (e1 + 0.45), h1)
+			if type == Track.RAIL:
+				wall.quad(o0 - Vector3(0, 0.55, 0), o1 - Vector3(0, 0.55, 0), o1, o0, -inward, PaperKit.lin(Color("#6f4a2c")))
+				if i % 12 == 0 and h0 > 0.4:
+					wall.box(Vector3(o0.x, h0 * 0.5 - 0.3, o0.z), Vector3(0.45, h0, 0.45), Transform3D(), Color("#5a3b28"))
+			elif h0 > 0.08:
+				if bank > 0.3:
+					var f0 := _v(i, side * (e0 + 0.45 + bank), -0.04)
+					var f1 := _v(j, side * (e1 + 0.45 + track.slope[si][j]), -0.04)
+					_flat(road, o0, o1, f1, f0, Color("#7d8f38") if int(mid / 5.0) % 2 == 0 else Color("#8a9540"))
+				else:
+					wall.quad(Vector3(o0.x, -0.05, o0.z), Vector3(o1.x, -0.05, o1.z), o1, o0, -inward, PaperKit.lin(Color("#77706a")))
+	# End faces of the road slabs at each jump.
+	for jump: Dictionary in track.jumps:
+		for s: float in [jump.lip - 0.05, jump.lip + jump.gap + 0.3]:
+			var i := track.index_at(s)
+			var dir := Vector3(track.tang[i].x, 0, track.tang[i].y) * (1.0 if s <= jump.lip else -1.0)
+			var top := track.height(s)
+			var base := -0.05 if jump.water else top - 0.9
+			wall.quad(_v(i, -half, base), _v(i, half, base), _v(i, half, top + 0.03), _v(i, -half, top + 0.03), dir, PaperKit.lin(Color("#3b3734")))
+			if not jump.water:   # piers holding up the flyover
+				for side: float in [-1.0, 1.0]:
+					var p := _v(i, side * (half - 0.8), top * 0.5 - 0.3)
+					wall.box(p, Vector3(1.2, top - 0.6, 1.2), Transform3D(), Color("#8d8a86"))
 	_add(road, false)
 	_add(wall)
+
+
+## One half-metre of barrier from a to c.
+func _barrier(b: PaperKit.Builder, type: int, i: int, a: Vector3, c: Vector3, inward: Vector3, mid: float) -> void:
+	var up := Vector3.UP
+	var out := -inward * 0.45
+	match type:
+		Track.WALL:   # stacked stone card
+			var stone := Color("#9a948c") if int(mid / 2.0) % 2 == 0 else Color("#857f78")
+			b.quad(a, c, c + up * 0.75, a + up * 0.75, inward, PaperKit.lin(stone))
+			_flat(b, a + up * 0.75, c + up * 0.75, c + out + up * 0.75, a + out + up * 0.75, Color("#c9c4ba"))
+			b.quad(a + out, c + out, c + out + up * 0.75, a + out + up * 0.75, -inward, PaperKit.lin(Color("#77706a")))
+		Track.ARMCO:   # two silver rails on dark posts
+			for y: float in [0.28, 0.68]:
+				b.quad(a + up * y, c + up * y, c + up * (y + 0.24), a + up * (y + 0.24), inward, PaperKit.lin(Color("#c3cad0")))
+				_flat(b, a + up * (y + 0.24), c + up * (y + 0.24), c + out * 0.4 + up * (y + 0.24), a + out * 0.4 + up * (y + 0.24), Color("#e4e9ec"))
+			if i % 6 == 0:
+				var p := a + out * 0.5
+				b.box(p + up * 0.45, Vector3(0.18, 0.95, 0.18), Transform3D(), Color("#4a4d52"))
+		Track.TYRES:
+			if i % 3 == 0:
+				var top := Color("#c4302b") if int(mid / 4.5) % 2 == 0 else Color("#f4ede0")
+				var p := a + out * 1.3
+				for tier in 3:
+					_drum(b, p + up * (tier * 0.34), 0.66, 0.32, top if tier == 2 else Color("#2b2829"))
+				_drum(b, p + up * 1.02, 0.28, 0.02, Color("#17161a"))
+		Track.OPEN:   # straw bales mark how far you can stray
+			if i % 6 == 0:
+				var along := (c - a).normalized()
+				var xf := Transform3D(Basis(Vector3.UP, atan2(along.x, along.z)), a + out)
+				b.box(Vector3(0, 0.36, 0), Vector3(0.85, 0.72, 2.1), xf, Color("#d9b552") if (i / 6) % 2 == 0 else Color("#c9a043"))
+				b.box(Vector3(0, 0.37, 0), Vector3(0.89, 0.74, 0.16), xf, Color("#8a5a3b"))
+		Track.RAIL:   # timber bridge rail
+			for y: float in [0.55, 0.95]:
+				b.quad(a + up * y, c + up * y, c + up * (y + 0.16), a + up * (y + 0.16), inward, PaperKit.lin(Color("#8a5a3b")))
+				_flat(b, a + up * (y + 0.16), c + up * (y + 0.16), c + out * 0.4 + up * (y + 0.16), a + out * 0.4 + up * (y + 0.16), Color("#b07d4f"))
+			if i % 5 == 0:
+				b.box(a + out * 0.4 + up * 0.6, Vector3(0.3, 1.25, 0.3), Transform3D(), Color("#5a3b28"))
+
+
+func _drum(b: PaperKit.Builder, at: Vector3, r: float, h: float, col: Color) -> void:
+	var c := PaperKit.lin(col)
+	var side := PaperKit.lin(col.darkened(0.18))
+	var seg := 8
+	var mid := at + Vector3(0, h, 0)
+	var up := Vector3(0, h, 0)
+	for k in seg:
+		var a := TAU * k / seg
+		var d := TAU * (k + 1) / seg
+		var pa := at + Vector3(cos(a), 0, sin(a)) * r
+		var pd := at + Vector3(cos(d), 0, sin(d)) * r
+		b.quad(pa, pd, pd + up, pa + up, Vector3(cos((a + d) * 0.5), 0, sin((a + d) * 0.5)), side)
+		b.quad(mid, pa + up, pd + up, pd + up, Vector3.UP, c)
 
 
 func _start_line() -> void:

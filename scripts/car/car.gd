@@ -12,7 +12,7 @@ const ACC := 15.0
 const MU := 17.0
 const BRAKE := 28.0
 const HANDBRAKE_DRAG := 3.6
-const GRAVITY := 22.0
+const GRAVITY := 19.0
 const DISPLAY_KPH := 4.6
 ## How fast the car's physics runs against the clock. Raising it makes the car quicker everywhere while
 ## it keeps the same lines, drift and jump distance.
@@ -126,7 +126,7 @@ func step(dt: float) -> void:
 		var predicted := y + vy * dt - 0.5 * GRAVITY * dt * dt
 		if gh < predicted - 0.03 and vy > 0.5:
 			airborne = true
-			vy = minf(vy, 7.5) - GRAVITY * dt
+			vy = minf(vy, 8.5) - GRAVITY * dt
 			y += vy * dt
 		else:
 			vy = clampf(ground_vy, -12.0, 12.0)
@@ -146,7 +146,9 @@ func step(dt: float) -> void:
 
 	# Tyres: weight moves between axles with acceleration; each axle has one grip budget.
 	var front_w := clampf(0.53 - _accel * 0.44 / (9.81 * 2.6), 0.28, 0.76)
-	var cap := Vector2(front_w, 1.0 - front_w) * MU * float(stats["grip"]) * grounded
+	# Off the tarmac onto an open run-off: less grip and a steady drag.
+	var off_road := 1.0 if absf(lat) > Track.WIDTH * 0.5 + 0.4 and not airborne else 0.0
+	var cap := Vector2(front_w, 1.0 - front_w) * MU * float(stats["grip"]) * grounded * (1.0 - 0.35 * off_road)
 	var split: float = {"fwd": 1.0, "rwd": 0.0, "awd": float(stats["front_split"])}[stats["drive"]]
 	var drive := ACC * float(stats["accel"]) * thr * clampf(1.0 - pow(maxf(vl, 0.0) / top_speed(), 2.0), 0.0, 1.0)
 	if brk > 0.08 and thr < 0.05 and absf(vl) < 0.65:
@@ -172,7 +174,7 @@ func step(dt: float) -> void:
 		long_f += force
 		lat_cap[axle] = sqrt(maxf(0.0, limit * limit - force * force * 0.75))
 	lat_cap.y *= 1.0 - 0.85 * rear_lock
-	var a := long_f - (vl * 0.045 + signf(vl) * 0.5) * grounded
+	var a := long_f - (vl * 0.045 + signf(vl) * 0.5) * grounded - off_road * clampf(vl * 0.28, -7.0, 7.0)
 	a -= 9.0 * clampf((track.height(s + 1.0) - gh), -0.4, 0.4) * grounded * signf(f.dot(track.tang[ti])) * (0.0 if track.in_gap(s + 1.0) else 1.0)
 	_accel = lerpf(_accel, a, minf(dt * 10.0, 1.0))
 	var nvl := vl + a * dt
@@ -216,7 +218,7 @@ func _walls() -> void:
 	var hit := track.project(pos, ti)
 	var i: int = hit[0]
 	var off: float = hit[2]
-	var limit := Track.WIDTH * 0.5 - half_wid - 0.15
+	var limit: float = Track.WIDTH * 0.5 + track.extra[0 if off >= 0.0 else 1][i] - half_wid - 0.15
 	if absf(off) <= limit or track.in_gap(float(hit[1])):
 		return
 	var side := signf(off)

@@ -52,13 +52,14 @@ func update(dt: float, others: Array, t: float) -> bool:
 		var k := absf(track.curvature(track.index_at(car.s + d)))
 		if k > 0.01:
 			target = minf(target, sqrt(float(level.corner) * skill / k + 2.0 * float(level.brake) * maxf(d - 6.0, 0.0)))
-	# Keep enough speed for the jump.
-	var to_lip := wrapf(Track.JUMP_LIP - car.s, -track.length * 0.5, track.length * 0.5)
-	if to_lip > -4.0 and to_lip < 45.0:
-		target = maxf(target, 25.0)
-		# A computer car too slow to clear the gap (after a shunt, or on Easy) gets a push on the run-up.
-		if to_lip > 0.0 and to_lip < 22.0 and sp < 22.0 and not car.frozen:
-			car.vel += car.fwd() * 22.0 * dt
+	# Keep enough speed for the jumps.
+	for jump: Dictionary in track.jumps:
+		var to_lip: float = -track.past_lip(car.s, jump)
+		if to_lip > -4.0 and to_lip < 45.0:
+			target = maxf(target, 25.0)
+			# A computer car too slow to clear the gap (after a shunt, or on Easy) gets a push on the run-up.
+			if to_lip > 0.0 and to_lip < 24.0 and sp < 23.0 and not car.frozen:
+				car.vel += car.fwd() * 22.0 * dt
 	car.throttle = 1.0 if sp < target else 0.0
 	car.brake = clampf((sp - target - 1.0) / 4.0, 0.0, 1.0)
 	car.handbrake = 0.0

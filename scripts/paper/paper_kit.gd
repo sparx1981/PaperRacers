@@ -8,6 +8,9 @@ const KRAFT := Color(0.91, 0.827, 0.675)
 const CREAM := Color(0.97, 0.94, 0.87)
 const INK := Color(0.2, 0.13, 0.08)
 const FLUTE_MIN_THICK := 0.11
+## Set while building scenery seen from high up: drops the pale lips and corrugated edges, which are too small
+## to see there and are most of a tree's triangles.
+static var lean := false
 
 
 class Builder:
@@ -51,7 +54,7 @@ class Builder:
 		var minside := minf(bb.size.x, bb.size.y)
 		var t: float = opts.get("thick", 0.06)
 		var ew: float = minf(float(opts.get("edge", 0.05)), minside * 0.09)
-		var lw: float = minf(float(opts.get("lip", 0.06)), minside * 0.1)
+		var lw: float = 0.0 if PaperKit.lean else minf(float(opts.get("lip", 0.06)), minside * 0.1)
 		var var_amt: float = opts.get("tone", 0.05)
 		var tone := 1.0 + tone_rng.randf_range(-var_amt, var_amt)
 		var glow: bool = opts.get("glow", false)
@@ -106,7 +109,7 @@ class Builder:
 					var q2 := in2[idx[k + 2]]
 					tri3(xf * Vector3(q0.x, q0.y, z), xf * Vector3(q1.x, q1.y, z), xf * Vector3(q2.x, q2.y, z), fn, fc, fc, fc)
 		if opts.get("sides", true):
-			var use_flute := fluted and t >= FLUTE_MIN_THICK
+			var use_flute := fluted and t >= FLUTE_MIN_THICK and not PaperKit.lean
 			for i in cnt:
 				var j := (i + 1) % cnt
 				var e := p[j] - p[i]

@@ -65,7 +65,7 @@ func started() -> bool:
 
 func _on_fell(entry: Dictionary) -> void:
 	entry.falls += 1
-	respawn(entry, Track.JUMP_LIP + Track.JUMP_GAP + 4.0)
+	respawn(entry, track.safe_s(entry.car.s))
 
 
 func respawn(entry: Dictionary, at_s: float) -> void:
@@ -87,7 +87,7 @@ func step(dt: float) -> void:
 		if e.driver != null:
 			if e.driver.update(dt, cars, time):
 				e.resets += 1
-				respawn(e, car.s if not track.in_gap(car.s) else Track.JUMP_LIP + Track.JUMP_GAP + 4.0)
+				respawn(e, track.safe_s(car.s))
 			if e.finish != INF:   # cool-down lap after the flag
 				car.throttle = minf(car.throttle, 0.0 if car.speed() > 12.0 else 0.5)
 		car.step(dt)

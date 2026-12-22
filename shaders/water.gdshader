@@ -1,6 +1,6 @@
-// Lake and river: layered blue card with slow drifting paper glints.
+// Lake and river: layered blue card with rolling swell lines and twinkling paper glints.
 shader_type spatial;
-render_mode diffuse_lambert, specular_disabled, cull_disabled;
+render_mode unshaded, cull_disabled;
 
 varying vec3 wp;
 
@@ -12,19 +12,30 @@ float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
 }
 
-void fragment() {
-	vec3 c = COLOR.rgb;
-	// Two bands of swell.
-	c *= 1.0 + 0.05 * sin(wp.x * 0.45 + wp.z * 0.2 + TIME * 0.9) + 0.04 * sin(wp.z * 0.7 - wp.x * 0.15 - TIME * 0.6);
-	// Short pale dashes that slide along and fade in and out.
-	vec2 q = vec2(wp.x * 0.42 + TIME * 0.22, wp.z * 1.15);
-	vec2 cell = floor(q);
-	vec2 f = fract(q);
+// A four-pointed star that flares and dies, one per cell at most.
+float glint(vec2 p, float size, float rate) {
+	vec2 cell = floor(p / size);
 	float h = hash(cell);
-	float dash = step(0.80, h) * step(0.12, f.x) * step(f.x, 0.12 + 0.55 * hash(cell + 3.1)) * step(0.42, f.y) * step(f.y, 0.58);
-	float fade = 0.5 + 0.5 * sin(TIME * 1.4 + h * 40.0);
-	c = mix(c, vec3(0.86, 0.95, 0.96), dash * fade);
+	if (h < 0.55) return 0.0;
+	vec2 at = (cell + 0.25 + 0.5 * vec2(hash(cell + 1.7), hash(cell + 9.2))) * size;
+	float flare = pow(max(0.0, sin(TIME * rate * (0.6 + h) + h * 40.0)), 6.0);
+	vec2 d = abs(p - at);
+	float star = max(1.0 - (d.x * 2.0 + d.y * 11.0), 1.0 - (d.y * 2.0 + d.x * 11.0));
+	return clamp(star * 1.6, 0.0, 1.0) * flare;
+}
+
+void fragment() {
+	vec2 p = wp.xz;
+	// The surface itself heaves: two crossing swells shift the colour.
+	float a = sin(p.x * 0.55 + p.y * 0.25 + TIME * 1.7 + sin(p.y * 0.3 - TIME * 0.8) * 1.6);
+	float b = sin(p.y * 0.75 - p.x * 0.2 - TIME * 1.3 + sin(p.x * 0.34 + TIME * 0.6) * 1.8);
+	vec3 c = COLOR.rgb * (1.0 + 0.11 * a + 0.08 * b);
+	// Crests: thin pale strips of card riding the swell.
+	float crest = smoothstep(0.90, 0.99, a) * smoothstep(-0.2, 0.6, b);
+	float crest2 = smoothstep(0.93, 0.995, b) * smoothstep(0.0, 0.7, a);
+	c = mix(c, vec3(0.66, 0.90, 0.90), crest * 0.45 + crest2 * 0.3);
+	// Sunlight sparkling.
+	float g = glint(p + vec2(TIME * 0.5, 0.0), 2.4, 3.1) + glint(p * 1.3 + vec2(7.0, TIME * 0.7), 1.9, 4.3);
+	c = mix(c, vec3(1.0, 0.98, 0.88), clamp(g, 0.0, 1.0));
 	ALBEDO = c;
-	ROUGHNESS = 1.0;
-	SPECULAR = 0.0;
 }

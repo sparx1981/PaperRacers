@@ -104,11 +104,16 @@ func _clear_race() -> void:
 	if _ghost_car:
 		_ghost_car.queue_free()
 		_ghost_car = null
-	if scenery:
+	# The scenery is built once and folded flat again for each race.
+	if scenery and scenery.quality != quality:
 		scenery.queue_free()
-	scenery = Scenery.new()
-	add_child(scenery)
-	scenery.build(track, _plants, quality, _lake)
+		scenery = null
+	if scenery == null:
+		scenery = Scenery.new()
+		add_child(scenery)
+		scenery.build(track, _plants, quality, _lake)
+	else:
+		scenery.reset()
 	_mark_prev.clear()
 	for i in MARK_MAX:
 		_marks.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))
@@ -281,13 +286,13 @@ func _process(delta: float) -> void:
 		_t += delta
 		if mode != "title" and race.started():
 			if Input.is_action_just_pressed("reset") or touch.take_reset():
-				race.respawn(race.player, car.s if not track.in_gap(car.s) else Track.JUMP_LIP + Track.JUMP_GAP + 4.0)
+				race.respawn(race.player, track.safe_s(car.s))
 		if Input.is_action_just_pressed("zoom") or touch.take_zoom():
 			cam.zoom = (cam.zoom + 1) % RaceCamera.DISTANCES.size()
 		for e: Dictionary in race.entries:
 			e.car.sync_visual(delta)
 		cam.follow(car, delta)
-		scenery.update(cam.focus, 36.0 + cam.zoom * 12.0, delta)
+		scenery.update(cam.focus, 46.0 + cam.zoom * 17.0, delta)
 		_update_effects(delta)
 		_update_ghost()
 	_update_audio()
