@@ -65,6 +65,7 @@ const PARKING := {"tall": ["ash1", "oak0", "ash0"], "low": ["taxi0", "taxi1", "t
 var city: City               # where the buildings stand, in town
 var stadium: Stadium
 var beach: Beach
+var place: Place             # a level with a script of its own
 
 const CHUNK := 40.0
 ## The part of the screen (fractions, from the top left) a piece must reach to unfold, and the wider part it
@@ -98,13 +99,19 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 	var desert: bool = track.def.theme == "canyon"
 	var woods: bool = track.def.theme == "forest"
 	var docks: bool = track.def.theme == "harbour"
-	var biomes: Array = COUNTRY if city else DOCKS if docks else DESERT if desert else FOREST if woods else (SNOWY if track.terrain else BIOMES)
-	var spacing: float = SPACING[quality] * (1.7 if stadium else 1.35 if beach else 1.9 if docks else 1.25 if city else 1.35 if desert else 1.06 if woods else 1.0)
+	var biomes: Array = place.biomes() if place else COUNTRY if city else DOCKS if docks else DESERT if desert else FOREST if woods else (SNOWY if track.terrain else BIOMES)
+	var spacing: float = SPACING[quality] * (place.spacing() if place else 1.7 if stadium else 1.35 if beach else 1.9 if docks else 1.25 if city else 1.35 if desert else 1.06 if woods else 1.0)
+	if place:
+		place.scenery = self
+		place.scenery_mat = mat
 	PaperKit.lean = true
 	var lib := _library()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2026
-	if desert:
+	if place:
+		place.dress()
+		_chevrons(track, mat)
+	elif desert:
 		_desert(track, mat, _palette(3), rng)
 	elif woods:
 		_grove(track, mat, _palette(3), rng)
@@ -169,6 +176,12 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 				biome = VILLAS if Beach.lawn(p) else PROMENADE if Beach.paved(p) else SANDS
 				if biome == PROMENADE and rng.randf() > 0.3 or biome == SANDS and rng.randf() > 0.55:
 					continue
+			if place:
+				var here: Variant = place.biome_at(p)
+				if here != null:
+					if here.is_empty() or rng.randf() > here.get("share", 1.0):
+						continue
+					biome = here
 			var name := ""
 			var big := false
 			if wet > -1.8:   # the water's edge: reeds and boulders
@@ -177,7 +190,7 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 				name = ["bulrush", "bulrush", "reedgrass", "rock1"][rng.randi() % 4]
 			else:
 				var wood := noise.get_noise_2d(p.x, p.y)
-				if wood > biome.open and rng.randf() < 0.68:
+				if wood > biome.open and rng.randf() < 0.68 and not biome.tall.is_empty():
 					big = true
 					name = biome.tall[rng.randi() % biome.tall.size()]
 				else:
@@ -208,7 +221,7 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 				_keep_clear.append([p, 2.0])
 			var xf := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * size), Vector3(p.x, _floor(p, 0.4), p.y))
 			var shadow := -1
-			if name not in ["flowers", "heather", "reedgrass", "tuft0", "tuft1"]:
+			if name not in ["flowers", "heather", "reedgrass", "tuft0", "tuft1"] and not name.begins_with("flat_"):
 				shadow = _blob(chunk, p, ((2.0 if big else 0.8) if not desert else (1.15 if big else 0.55)) * size)
 			batches[key].append([xf, shadow])
 		x += spacing
@@ -230,7 +243,7 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 	var dark := StandardMaterial3D.new()
 	dark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	dark.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	dark.albedo_color = Color(0.2, 0.12, 0.04, 0.28) if track.terrain == null or desert or woods or docks or city or stadium or beach else Color(0.16, 0.24, 0.5, 0.17)
+	dark.albedo_color = Color(0.2, 0.12, 0.04, 0.28) if track.terrain == null or desert or woods or docks or city or stadium or beach or place and not track.look.get("snow", false) else Color(0.16, 0.24, 0.5, 0.17)
 	dark.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var disc := PaperKit.Builder.new(8)
 	for k in 7:
@@ -321,6 +334,8 @@ func _library() -> Dictionary:
 	if city or stadium or beach:
 		for spec: Array in [["ginkgo0", "ginkgo", 940], ["ginkgo1", "ginkgo", 941], ["vend0", "vend", 942], ["vend1", "vend", 943], ["planter", "planter", 944], ["bins", "bins", 945], ["bike", "bike", 946], ["lantern", "lantern", 947], ["stall0", "stall", 948], ["stall1", "stall", 949], ["taxi0", "taxi", 950], ["taxi1", "taxi", 951], ["taxi2", "taxi", 952]]:
 			lib[spec[0]] = Tower.clutter(spec[1], spec[2])
+	if place:
+		place.library(lib)
 	lib["shroom0"] = Forest.toadstool(850)
 	lib["shroom1"] = Forest.toadstool(851)
 	for k in 3:

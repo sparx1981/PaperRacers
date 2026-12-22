@@ -22,6 +22,9 @@ var _forest := false
 var _city := false
 var _stadium := false
 var _beach := false
+var _place: GDScript               # the level's own land, where it has a script of its own
+var _bank := DOWN
+var _sea := -INF
 var _low := LOW
 var quays: Array[Rect2] = []     # in the harbour the land is these and nothing else
 var ship := Rect2()              # and the deck of a ship
@@ -40,6 +43,12 @@ func _init(track: Track) -> void:
 	_beach = track.def.theme == "beach"
 	if _desert or _forest or _city or _stadium or _beach:
 		_low = 0.2
+	_place = Places.script_of(track.def.theme)
+	if _place:
+		_low = track.look.get("low", 0.2)
+		_bank = track.look.get("bank", DOWN)
+		_sea = track.look.get("sea", -INF)
+		_desert = track.look.get("ledges", false)
 	if track.def.has("quays"):
 		area = track.bounds.grow(EDGE)
 		for q: Array in track.def.quays:
@@ -65,6 +74,8 @@ func _init(track: Track) -> void:
 
 ## The land before the road was built: a village floor in front, the mountain behind.
 func _wild(p: Vector2) -> float:
+	if _place:
+		return _place.land(p, self)
 	if _desert:
 		return _mesas(p)
 	if _forest:
@@ -128,6 +139,20 @@ func river(p: Vector2) -> float:
 	return absf(p.x - lerpf(r[0], r[1], smoothstep(20.0, 80.0, p.y))) - float(r[2])
 
 
+## Noise for the places' own land: broad swells and small wrinkles, each about -0.6 to 0.6.
+func roll(p: Vector2) -> float:
+	return _noise.get_noise_2d(p.x, p.y)
+
+
+func fine(p: Vector2) -> float:
+	return _ridges.get_noise_2d(p.x, p.y)
+
+
+## How far p lies outside the circuit's own rectangle; less than nothing within it.
+func out(p: Vector2) -> float:
+	return maxf(maxf(_track.bounds.position.x - p.x, p.x - _track.bounds.end.x), maxf(_track.bounds.position.y - p.y, p.y - _track.bounds.end.y))
+
+
 ## Rolling woodland that climbs away from the start, to a high ridge on the left, with hills all round.
 func _knolls(p: Vector2) -> float:
 	var roll := _noise.get_noise_2d(p.x, p.y)
@@ -176,7 +201,7 @@ func _shape(p: Vector2) -> float:
 					lo = maxf(lo, h - 11.0 - away * 1.1)
 					wild = minf(wild, h - 8.0 + maxf(away - 9.0, 0.0) * 0.7)
 				else:
-					lo = maxf(lo, h - away * (1.1 if _track.elev[i] > 6.0 else DOWN))
+					lo = maxf(lo, h - away * (_bank if _place else 1.1 if _track.elev[i] > 6.0 else DOWN))
 	var h := minf(maxf(wild, lo), hi)
 	if _desert and h > lo + 0.3:
 		h = maxf(_ledges(h), minf(lo, h))
@@ -203,8 +228,13 @@ func _gorge(p: Vector2, j: Dictionary) -> float:
 	var reach: Array = j.get("reach", [17, 9999])
 	out = maxf(out, maxf(-float(reach[0]) - z, z - float(reach[1])))    # the closed ends
 	if out <= 0.0:
-		return float(j.floor) - 0.05
-	return float(j.floor) + (out * 5.0 if not _desert else _ledges(out * lerpf(5.0, 2.0, smoothstep(9.0, 24.0, absf(z)))))
+		return _bed(j) - 0.05
+	return _bed(j) + (out * 5.0 if not _desert else _ledges(out * lerpf(5.0, 2.0, smoothstep(9.0, 24.0, absf(z)))))
+
+
+## The bottom of a gorge: under the water, where there is any.
+func _bed(j: Dictionary) -> float:
+	return float(j.get("bed", j.floor))
 
 
 ## Below the road, and no place for scenery to stand.
@@ -215,7 +245,9 @@ func in_gorge(p: Vector2, margin := 1.5) -> bool:
 		return at(p) < -0.9
 	if _beach:
 		return at(p) < -2.5
-	return _track.jumps.any(func(j): return j.get("gorge", false) and _gorge(p, j) < float(j.floor) + 0.5 + margin * 5.0)
+	if _sea > -100.0 and at(p) < _sea + 0.4:
+		return true
+	return _track.jumps.any(func(j): return j.get("gorge", false) and _gorge(p, j) < _bed(j) + 0.5 + margin * 5.0)
 
 
 ## Draws the land, one flat fold to a triangle, in batches. `paint` is given the middle of a fold and its

@@ -419,6 +419,8 @@ func _land_below() -> float:
 			return j.floor
 	if water and track.def.theme == "beach":
 		return Terrain.SEA
+	if water and track.look.has("sea"):
+		return track.look.sea
 	return track.ground(car.pos) + (0.3 if not water else 0.0)
 
 

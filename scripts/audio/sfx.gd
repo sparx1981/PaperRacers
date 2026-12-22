@@ -161,6 +161,40 @@ func waves_loop() -> AudioStreamWAV:
 	return _wav(_norm(_noise_band(RATE * 5, 160.0, 1900.0, func(t): return 0.14 + 0.86 * pow(0.5 - 0.5 * cos(TAU * t / 5.0), 2.4)), 0.7), true)
 
 
+## Wind over a bare hill, looped.
+func wind_loop() -> AudioStreamWAV:
+	return _wav(_norm(_noise_band(RATE * 5, 180.0, 620.0, func(t): return 0.35 + 0.3 * sin(TAU * t * 0.4) + 0.25 * sin(TAU * t * 1.0 + 1.0) + 0.1 * sin(TAU * t * 2.6)), 0.6), true)
+
+
+## Water pouring over a ledge, looped.
+func fall_loop() -> AudioStreamWAV:
+	return _wav(_norm(_noise_band(RATE * 3, 220.0, 2600.0, func(t): return 0.86 + 0.14 * sin(TAU * t * 2.0)), 0.7), true)
+
+
+## The ground growling, looped.
+func rumble_loop() -> AudioStreamWAV:
+	return _wav(_norm(_noise_band(RATE * 4, 24.0, 130.0, func(t): return 0.6 + 0.3 * sin(TAU * t * 0.75) + 0.1 * sin(TAU * t * 3.25)), 0.9), true)
+
+
+## Birds and insects, looped: `notes` are [start, length, pitch, how far it bends, trills a second, loudness].
+func birds_loop(notes: Array, long := 6) -> AudioStreamWAV:
+	var out := _buf(RATE * long)
+	for note: Array in notes:
+		var from := int(note[0] * RATE)
+		var n := int(note[1] * RATE)
+		var turn := 0.0
+		for i in n:
+			var t := float(i) / n
+			turn += (note[2] + note[3] * t + note[3] * 0.4 * sin(TAU * note[4] * float(i) / RATE)) / RATE
+			out[(from + i) % out.size()] += sin(TAU * turn) * sin(PI * t) * (0.6 + 0.4 * sin(TAU * note[4] * float(i) / RATE)) * note[5]
+	return _wav(_norm(out, 0.5), true)
+
+
+## A heavy engine and a rattling belt, looped.
+func works_loop() -> AudioStreamWAV:
+	return _wav(_norm(_noise_band(RATE * 2, 50.0, 700.0, func(t): return 0.45 + 0.55 * pow(0.5 + 0.5 * sin(TAU * t * 6.0), 4.0)), 0.8), true)
+
+
 ## A steam organ playing a waltz of our own, looped: pipes over an oom-pah-pah.
 func organ_loop() -> AudioStreamWAV:
 	var beat := int(RATE * 0.30)

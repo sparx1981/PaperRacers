@@ -1,0 +1,370 @@
+class_name Place
+extends Node3D
+## One themed level: the shape of its land, its colours, what grows there, its landmarks and whatever moves.
+## Each level is a script of its own that fills these in. `look` and `land` are asked for while the track is
+## still being laid out, so they are static.
+##
+## look() may hold:
+##   low       how far the land lies below the road's surface
+##   bank      how steeply the land may fall away beside the road (metres down for each metre out)
+##   ledges    true where rock wears into steps
+##   sea       height of the water, where there is any
+##   snow      true where snow lies whatever the weather
+##   road, loam, under [2], ends, mud, boards [n], kerb [2], wall [3], line: colours of the road and its edges
+##   rail      "timber", "stone", "rope", "steel" or "lacquer": the sides of bridges. rail_cols [3]
+##   legs      "timber", "none", "stone" or "steel": what holds the bridges up. leg_col
+##   paving    {name: {"cols": [...], "long": metres each, "side": colour, "grip": 0 to 1}}
+##   rut, strata   the ground's own material
+##   sky       {weather: a row like Weather.SKIES}
+##   fall      what drifts down in clear weather: {"speed", "size", "sway", "ink", "share"}
+##   lamps     false where no lamp posts stand; lamp_col, lamp_glow otherwise
+##   dust, props, shade
+
+var glows: Array = []       # [Vector2, radius, Color]: light on the ground after dark
+var scenery: Scenery
+var _track: Track
+var _world: World
+var _mat: ShaderMaterial    # plain card
+var _rng := RandomNumberGenerator.new()
+var _clock := 0.0
+var _halos: MeshInstance3D
+var _halo_list: Array = []  # [place, radius, colour]
+var _sounds := {}
+var _sfx: Sfx
+
+
+static func look() -> Dictionary:
+	return {}
+
+
+## The wild land at p, before the road is laid. `t` lends its noise.
+static func land(p: Vector2, t: Terrain) -> float:
+	return t.roll(p) * 3.0
+
+
+func build(world: World, track: Track) -> void:
+	_world = world
+	_track = track
+	_mat = world.mat
+	_rng.seed = 5
+	make()
+	_light_halos()
+
+
+# --- for each level to fill in ---------------------------------------------------------------------------
+
+## The land and whatever stands there for good.
+func make() -> void:
+	pass
+
+
+## The kinds of country, chosen by region; or one for the exact spot from biome_at.
+func biomes() -> Array:
+	return Scenery.FOREST
+
+
+## A biome for this very spot, {} for bare ground, or null to go by region.
+func biome_at(_p: Vector2) -> Variant:
+	return null
+
+
+## How far apart plants stand, next to usual.
+func spacing() -> float:
+	return 1.2
+
+
+## Add this level's own plants and clutter to the library of meshes.
+func library(_lib: Dictionary) -> void:
+	pass
+
+
+## Stand up the landmarks.
+func dress() -> void:
+	pass
+
+
+func move(_delta: float, _car: Car, _entries: Array, _dark: float, _quiet: bool) -> void:
+	pass
+
+
+## [[name, stream], ...] of looped sounds; `move` sets how loud they are.
+func loops(_sfx_kit: Sfx) -> Array:
+	return []
+
+
+func new_race() -> void:
+	pass
+
+
+# --- shared --------------------------------------------------------------------------------------------------
+
+func update(delta: float, car: Car, entries: Array, dark: float, quiet: bool) -> void:
+	_clock += delta
+	move(delta, car, entries, dark, quiet)
+
+
+func sounds(sfx: Sfx) -> void:
+	_sfx = sfx
+	for spec: Array in loops(sfx):
+		var p := AudioStreamPlayer.new()
+		p.stream = spec[1]
+		p.volume_db = -80.0
+		add_child(p)
+		p.play()
+		_sounds[spec[0]] = p
+
+
+## Fade a loop by how near the car is to a place.
+func near_sound(name: String, car: Car, at: Vector2, reach: float, loud: float, quiet: bool, delta: float) -> void:
+	if not _sounds.has(name):
+		return
+	var want := -80.0 if quiet else lerpf(-60.0, loud, sqrt(clampf(1.0 - car.pos.distance_to(at) / reach, 0.0, 1.0)))
+	var p: AudioStreamPlayer = _sounds[name]
+	p.volume_db = move_toward(p.volume_db, want, delta * 60.0)
+
+
+func show_halos(on: bool) -> void:
+	if _halos:
+		_halos.visible = on
+
+
+## A soft glow that hangs in the air after dark, and lights the ground below it.
+func glow(at: Vector3, r: float, col: Color, ground := 1.6) -> void:
+	_halo_list.append([at, r, col])
+	if ground > 0.0:
+		glows.append([Vector2(at.x, at.z), r * ground, col])
+
+
+func _light_halos() -> void:
+	if _halo_list.is_empty():
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for h: Array in _halo_list:
+		var r: float = h[1]
+		st.set_color(Color(h[2], 0.15))
+		st.set_uv2(Vector2.ZERO)
+		st.set_normal(Vector3.UP)
+		var tilt := Basis(Vector3.RIGHT, -PI * 0.5)      # flat, to be seen from above
+		for c: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			st.set_uv(c * 1.7)
+			st.add_vertex(h[0] + tilt * Vector3(c.x, c.y, 0) * r)
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/halo.gdshader")
+	_world.materials.append(m)
+	_halos = MeshInstance3D.new()
+	_halos.mesh = st.commit()
+	_halos.material_override = m
+	_halos.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_halos)
+
+
+func add(b: PaperKit.Builder, mat: Material = null, shadows := true, under: Node = self) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.mesh = b.mesh()
+	m.material_override = mat if mat else _mat
+	if not shadows:
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if under:
+		under.add_child(m)
+	return m
+
+
+## The ground, in one material, painted by `paint(p: Vector2, height, normal) -> Color`.
+func ground(mat: Material, paint: Callable, soft := false) -> void:
+	_track.terrain.build_mesh(self, mat, func(at: Vector3, n: Vector3) -> Color:
+		var c: Color = paint.call(Vector2(at.x, at.z), at.y, n)
+		return PaperKit.lin(c.darkened(_rng.randf() * 0.05)), Callable(), (func(_p: Vector2) -> bool: return true) if soft else Callable())
+
+
+## Water wherever the land lies below `level`, tinted by `tint(p) -> Color`.
+func water(level: float, tint: Callable, shader := "water", within := Rect2()) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/%s.gdshader" % shader)
+	_world.materials.append(m)
+	var b := PaperKit.Builder.new(4)
+	var r := _track.terrain.area if within.size == Vector2.ZERO else within
+	var cell := 6.0
+	var x := r.position.x
+	while x < r.end.x:
+		var z := r.position.y
+		while z < r.end.y:
+			var c := [Vector2(x, z), Vector2(x + cell, z), Vector2(x + cell, z + cell), Vector2(x, z + cell)]
+			if c.any(func(q): return _track.terrain.at(q) < level + 0.25) or _track.terrain.at(Vector2(x, z) + Vector2.ONE * cell * 0.5) < level + 0.25:
+				var v := c.map(func(q): return Vector3(q.x, level, q.y))
+				b.quad4(v[0], v[1], v[2], v[3], Vector3.UP, PaperKit.lin(tint.call(c[0])), PaperKit.lin(tint.call(c[1])), PaperKit.lin(tint.call(c[2])), PaperKit.lin(tint.call(c[3])))
+			z += cell
+		x += cell
+	add(b, m, false)
+	return m
+
+
+## A point beside or on the road at lap distance s, in the world.
+func edge(s: float, lat: float, y := 0.0) -> Vector3:
+	var p := _track.pos_at(s, lat)
+	return Vector3(p.x, _track.deck(s) + y, p.y)
+
+
+## Turned to lie along the road at s: +z runs with the traffic and +x is its left.
+func along(s: float, lat := 0.0, y := 0.0) -> Transform3D:
+	var t := _track.tang[_track.index_at(s)]
+	return Transform3D(Basis(Vector3.UP, atan2(t.x, t.y)), edge(s, lat, y))
+
+
+## A drystone wall over the land from point to point: rough stones, no two courses quite level.
+func field_wall(b: PaperKit.Builder, line: Array, h := 0.9, cols := [Color("#9a9184"), Color("#857d72"), Color("#aaa193")]) -> void:
+	for k in line.size() - 1:
+		var a: Vector2 = line[k]
+		var c: Vector2 = line[k + 1]
+		var n := maxi(int(a.distance_to(c) / 1.6), 1)
+		var side := (c - a).normalized().orthogonal() * 0.28
+		for i in n:
+			var p := a.lerp(c, float(i) / n)
+			var q := a.lerp(c, float(i + 1) / n)
+			if _track.clearance((p + q) * 0.5) < Track.WIDTH * 0.5 + 1.6 or scenery_gorge((p + q) * 0.5):
+				continue
+			var y0 := _track.ground(p)
+			var y1 := _track.ground(q)
+			var t0 := y0 + h * (0.92 + 0.16 * sin(p.x * 3.1 + p.y * 2.3))
+			var t1 := y1 + h * (0.92 + 0.16 * sin(q.x * 3.1 + q.y * 2.3))
+			for s: float in [-1.0, 1.0]:
+				var o := Vector3(side.x, 0, side.y) * s
+				b.quad(Vector3(p.x, y0 - 0.4, p.y) + o, Vector3(q.x, y1 - 0.4, q.y) + o, Vector3(q.x, t1, q.y) + o, Vector3(p.x, t0, p.y) + o, o.normalized(), PaperKit.lin(cols[i % 2]))
+			var o1 := Vector3(side.x, 0, side.y) * 1.25
+			b.quad(Vector3(p.x, t0 + 0.04, p.y) - o1, Vector3(q.x, t1 + 0.04, q.y) - o1, Vector3(q.x, t1 + 0.04, q.y) + o1, Vector3(p.x, t0 + 0.04, p.y) + o1, Vector3.UP, PaperKit.lin(cols[2] if i % 3 else cols[0]))
+
+
+func scenery_gorge(p: Vector2) -> bool:
+	return _track.terrain.in_gorge(p)
+
+
+## A flat strip of water along the bottom of a gorge, between a and c, both ways as far as the land will hold it.
+func stream(a: Vector2, c: Vector2, out: Vector2, far: float, level: float, tint: Color) -> void:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/water.gdshader")
+	_world.materials.append(m)
+	var mid := (a + c) * 0.5
+	var back := 0.0
+	while back > -70.0 and absf(_track.ground(mid + out * (back - 3.0)) - level) < 0.9:
+		back -= 3.0
+	var b := PaperKit.Builder.new(6)
+	var v := [a + out * far, c + out * far, c + out * back, a + out * back].map(func(e): return Vector3(e.x, level, e.y))
+	b.quad(v[0], v[1], v[2], v[3], Vector3.UP, PaperKit.lin(tint))
+	add(b, m, false)
+
+
+## Falling water between two top points, spilling out by `throw` and down to `foot`, in its own material.
+func curtain(a: Vector3, c: Vector3, throw: Vector3, foot: float, tint := Color("#8fd6e6"), solid := 0.95) -> ShaderMaterial:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var wide := a.distance_to(c)
+	var rows := 10
+	var n := maxi(int(wide / 1.5), 1)
+	var at := func(u: float, v: float) -> Vector3:
+		var p := a.lerp(c, u)
+		var fall := p.y - foot
+		return p + throw * sqrt(v) + Vector3(0, -fall * v, 0)
+	for r in rows:
+		for k in n:
+			var u0 := float(k) / n
+			var u1 := float(k + 1) / n
+			var v0 := float(r) / rows
+			var v1 := float(r + 1) / rows
+			for q: Array in [[u0, v0], [u1, v0], [u1, v1], [u0, v0], [u1, v1], [u0, v1]]:
+				var edge_soft := 1.0 - 0.7 * pow(absf(q[0] * 2.0 - 1.0), 8.0)
+				st.set_color(Color(tint, solid * edge_soft))
+				st.set_uv(Vector2(q[0] * wide, q[1] * (a.y - foot + throw.length())))
+				st.set_normal(Vector3.UP)
+				st.add_vertex(at.call(q[0], q[1]))
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/curtain.gdshader")
+	_world.materials.append(m)
+	var node := MeshInstance3D.new()
+	node.mesh = st.commit()
+	node.material_override = m
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+	return m
+
+
+func s_near(x: float, z: float) -> float:
+	return _track._nearest_s_of(Vector2(x, z))
+
+
+# --- landmarks that pop up --------------------------------------------------------------------------------
+
+## Stand a mesh at p, unfolding with the rest. False if it would be on the road.
+func put(mesh: Mesh, p: Vector2, yaw := 0.0, clear := 3.0, flap := 0.6, size := 1.0, mat: Material = null) -> bool:
+	var need := Track.WIDTH * 0.5 + minf(clear, 6.0) * 0.75 + 0.6
+	for step in 9:      # shuffled back from the road if it stands too near
+		var i := _track.nearest(p)
+		if i < 0 or _track.clearance(p) >= need:
+			break
+		p += (p - _track.pts[i]).normalized()
+	if _track.clearance(p) < need:
+		if OS.has_feature("editor"):
+			print("%s: no room at %s" % [_track.id, p.round()])
+		return false
+	scenery._place({"mesh": mesh}, mat if mat else scenery_mat, p, yaw, size, flap)
+	scenery._keep_clear.append([p, clear])
+	return true
+
+var scenery_mat: Material
+
+
+## Stand a ready-made node (one with moving parts) at p and a height.
+func stand(node: Node3D, p: Vector2, yaw := 0.0, clear := 3.0, flap := 0.8, y: Variant = null) -> void:
+	scenery._stand(node, p, yaw, float(y) if y != null else scenery._floor(p, clear * 0.6), flap)
+	if clear > 0.0:
+		scenery._keep_clear.append([p, clear])
+
+
+func node_of(mesh: Mesh, mat: Material = null) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.mesh = mesh
+	m.material_override = mat if mat else _mat
+	return m
+
+
+## Keep plants off a patch of ground.
+func keep(p: Vector2, r: float) -> void:
+	scenery._keep_clear.append([p, r])
+
+
+## Something arched over the road at the spot nearest (x, z), facing the traffic.
+func over_road(mesh: Mesh, x: float, z: float, flap := 0.9, sink := 0.3) -> void:
+	var i := _track.nearest(Vector2(x, z))
+	var node := node_of(mesh)
+	scenery._stand(node, _track.pts[i], atan2(-_track.tang[i].x, -_track.tang[i].y), _track.elev[i] - sink, flap)
+	scenery._keep_clear.append([_track.pts[i], 12.0])
+
+
+## Beside the road at lap distance s, `off` metres beyond its edge, facing it.
+func beside(mesh: Mesh, s: float, left: bool, off: float, clear := 3.0, flap := 0.6, size := 1.0, turn := 0.0) -> bool:
+	var i := _track.index_at(s)
+	var out := _track.nrm[i] * (1.0 if left else -1.0)
+	var p: Vector2 = _track.pts[i] + out * (Track.WIDTH * 0.5 + _track.extra[0 if left else 1][i] + _track.soft[0 if left else 1][i] + off)
+	return put(mesh, p, atan2(-out.x, -out.y) + turn, clear, flap, size)
+
+
+## The usual trackside things: flags by the start and at the jumps, spectators, boards.
+func trackside(boards: Array = [], crowds: Array = []) -> void:
+	var pal := scenery._palette(3)
+	for k in 6:
+		_small(scenery._variant("flag", pal, k), Vector2(8 + k * 9.0, -8.2), 0.0)
+	for jump: Dictionary in _track.jumps:
+		for k in 4:
+			var at := _track.index_at(jump.lip - 13.0 + k * (jump.gap + 26.0) / 3.0)
+			for side: float in [-1.0, 1.0]:
+				_small(scenery._variant("flag", pal, k), _track.pts[at] + _track.nrm[at] * side * (7.6 + _track.extra[0 if side > 0.0 else 1][at]), 0.0 if side > 0.0 else PI)
+	for c: Array in crowds:       # [x, z, turn, how many, step x, step z]
+		for k in int(c[3]):
+			_small(scenery._variant("spectators", pal, 30 + k * 3), Vector2(c[0] + k * float(c[4]), c[1] + k * float(c[5])), c[2])
+	for c: Array in boards:       # [x, z, turn]
+		_small(scenery._variant("board", pal, int(absf(c[0] + c[1]))), Vector2(c[0], c[1]), c[2], 2.4)
+
+
+func _small(v: Dictionary, p: Vector2, yaw: float, clear := 1.6) -> void:
+	if _track.clearance(p) > Track.WIDTH * 0.5 + 1.0 and not scenery._in_gorge(p):
+		scenery._place(v, scenery_mat, p, yaw, 1.0, 0.5)
+		scenery._keep_clear.append([p, clear])

@@ -128,7 +128,7 @@ func _build_world() -> void:
 	_world.wintry.append(_plants)
 	_props = Props.new()
 	add_child(_props)
-	_props.build(_world.bales, _world.tyres, _world.snowmen, _scene, "crate" if _world.harbour else "chair" if _world.beach else "straw", _world.beach.huts if _world.beach else [])
+	_props.build(_world.bales, _world.tyres, _world.snowmen, _scene, "crate" if _world.harbour else "chair" if _world.beach else track.look.get("props", "straw"), _world.beach.huts if _world.beach else [])
 	_props.knocked.connect(_on_knocked)
 	_heaps = null
 	if track.def.has("heaps"):
@@ -139,7 +139,7 @@ func _build_world() -> void:
 	add_child(_weather)
 	_weather.setup(track, _lake, _world, _sfx)
 	_weather.set_glow(glow)
-	for place: Node in [_world.city, _world.stadium, _world.beach]:
+	for place: Node in [_world.city, _world.stadium, _world.beach, _world.place]:
 		if place:
 			place.sounds(_sfx)
 
@@ -213,6 +213,7 @@ func _clear_race() -> void:
 		scenery.city = _world.city
 		scenery.stadium = _world.stadium
 		scenery.beach = _world.beach
+		scenery.place = _world.place
 		scenery.prints = _world.prints
 		scenery.build(track, _plants, quality, _lake)
 	else:
@@ -226,6 +227,8 @@ func _clear_race() -> void:
 	_life.new_race()
 	if _world.stadium:
 		_world.stadium.new_race()
+	if _world.place:
+		_world.place.new_race()
 	_mark_prev.clear()
 	for i in MARK_MAX:
 		_marks.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))
@@ -631,6 +634,8 @@ func _process(delta: float) -> void:
 			_world.stadium.update(delta, car, race, mode)
 		if _world.beach:
 			_world.beach.update(delta, car, mode == "title")
+		if _world.place:
+			_world.place.update(delta, car, race.entries, _weather.dark, mode == "title")
 		var underfoot := "snow" if _weather.snowy else "sand" if _world.beach and weather == "clear" else weather   # no leaves or wet shine on the mountain
 		_lights.update(delta, race.entries, cam, track, underfoot, night, car if car_sound == "rally" and mode != "title" else null)
 		_life.update(delta, race.entries, car, cam, _lake, underfoot, night, quality)
@@ -860,7 +865,9 @@ func _puff(at: Vector3, colour: Color, size: float, rise: float) -> void:
 func _dust(c: Car) -> Color:
 	var gravel: bool = absf(c.lat) < Track.WIDTH * 0.5 + track.extra[0 if c.lat >= 0.0 else 1][c.ti]
 	var col := Color("#cdb491") if gravel else Color("#a58a60")
-	if track.dirt:
+	if track.look.has("dust"):
+		col = track.look.dust
+	elif track.dirt:
 		col = Color("#e3c79c") if _world.stadium == null else Color("#b08a60")
 	elif _world.beach:
 		col = Color("#f0dcae")

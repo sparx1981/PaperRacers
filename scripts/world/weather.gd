@@ -123,15 +123,18 @@ func apply(weather_kind: String, at_night: bool, quality: String, at_dusk := fal
 	dark = 1.0 if night else 0.0
 	_shown = -1.0
 	_quality = quality
-	snowy = kind == "snow" or _track.def.theme == "mountain"
+	snowy = kind == "snow" or _track.def.theme == "mountain" or _track.look.get("snow", false)
 	grip = minf(KINDS[kind].grip, KINDS["snow"].grip) if snowy else KINDS[kind].grip * (DIRT if _track.dirt else 1.0)
 	var sky: Array = (SKIES["night"] if night else SKIES[kind]).duplicate()
+	var own: Dictionary = _track.look.get("sky", {})
+	if own.has("night" if night else kind):
+		sky = own["night" if night else kind].duplicate()
 	if snowy and kind != "snow" and not night:   # bright enough already with snow to throw the light back
 		sky[1] *= 0.68
 		sky[2] = Color("#c6d6f4")
 		sky[3] *= 0.85
 		sky[5] = Color("#7387c4")
-	if _track.dirt and kind == "clear" and not night:   # the sand is warm already, so the sun is whiter and softer
+	if _track.dirt and kind == "clear" and not night and _track.look.is_empty():   # the sand is warm already, so the sun is whiter and softer
 		sky[0] = Color("#fff0dc")
 		sky[1] = 0.80
 		sky[2] = Color("#f3ecec")
@@ -181,7 +184,12 @@ func apply(weather_kind: String, at_night: bool, quality: String, at_dusk := fal
 	_rain.visible = kind == "rain"
 	_snow.visible = kind == "snow"
 	_dress_fall(_rain, DROPS[quality], 30.0, Vector2(4.0, 2.0), 0.0, Vector2(0.06, 1.5), true, Color(0.75, 0.83, 0.95, 0.5 if not night else 0.36))
-	_dress_fall(_snow, DROPS[quality], 3.6, Vector2(1.2, 0.5), 0.55, Vector2(0.17, 0.17), false, Color(1.0, 1.0, 1.0, 0.95 if not night else 0.75))
+	var drift: Dictionary = _track.look.get("fall", {})
+	if kind == "clear" and not snowy and not drift.is_empty():      # ash, blossom, leaves
+		_snow.visible = true
+		_dress_fall(_snow, int(DROPS[quality] * float(drift.share)), drift.speed, Vector2(1.4, 0.6), drift.sway, drift.size, false, drift.ink)
+	else:
+		_dress_fall(_snow, DROPS[quality], 3.6, Vector2(1.2, 0.5), 0.55, Vector2(0.17, 0.17), false, Color(1.0, 1.0, 1.0, 0.95 if not night else 0.75))
 	for i in _mists.size():
 		var mist: MeshInstance3D = _mists[i]
 		mist.visible = kind == "fog" and _banks.is_empty() and (i == 0 or quality != "low")
@@ -208,7 +216,7 @@ func set_glow(on: bool) -> void:
 func _lamps_lit() -> void:
 	_bulbs.visible = night
 	_lamp_halos.visible = night and glow
-	for place: Node in [_world.city, _world.stadium, _world.beach]:
+	for place: Node in [_world.city, _world.stadium, _world.beach, _world.place]:
 		if place:
 			place.show_halos(glow and dark > 0.02)
 
@@ -614,7 +622,7 @@ func _build_maps() -> void:
 	var glows := PaperKit.Builder.new(92)
 	var heads: Array = []
 	var town := _world.city != null
-	var s := 6.0 if _world.stadium == null else INF      # the arena has floodlights
+	var s := 6.0 if _world.stadium == null and _track.look.get("lamps", true) else INF      # the arena has floodlights
 	var side := 1.0
 	while s < _track.length:
 		var i := _track.index_at(s)
@@ -642,7 +650,7 @@ func _build_maps() -> void:
 	# Warm light spilling from the cabins.
 	for at: Array in _track.def.cabins:
 		_stamp(data, Vector2(at[0], at[1]), 11.0, 0, Color(1.0, 0.6, 0.25) * 0.55)
-	for place: Node in [_world.city, _world.stadium, _world.beach]:
+	for place: Node in [_world.city, _world.stadium, _world.beach, _world.place]:
 		if place:
 			for g: Array in place.glows:
 				_stamp(data, g[0], g[1], 0, (g[2] as Color) * 0.62)

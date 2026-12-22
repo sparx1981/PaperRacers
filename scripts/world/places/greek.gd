@@ -1,0 +1,431 @@
+extends Place
+## Greek Cliffs: an island of white cube houses and blue domes above a deep blue sea, with windmills, olive terraces,
+## a ruined temple on the headland and fishing boats in the harbour.
+
+const WHITE := Color("#e4dccd")
+const SHADE := Color("#d3cabb")
+const BLUE := Color("#2f6fb3")
+const SEA := -2.4
+const TEMPLE := Vector2(116, 92)
+const MILLS := [[Vector2(-22, 134), 0.4], [Vector2(8, 136), 0.1], [Vector2(36, 134), -0.3]]
+
+var _sails: Array = []
+var _dolphins: Array = []
+
+
+static func look() -> Dictionary:
+	return {"low": 0.2, "bank": 7.0, "sea": SEA, "strata": 0.9, "patchy": 0.0, "road": Color("#6a6765"), "loam": Color("#bfa783"), "under": [Color("#b7a688"), Color("#a99779")], "ends": Color("#a99779"),
+		"wall": [WHITE, SHADE, Color("#efe8da")], "rail": "stone", "rail_cols": [WHITE, SHADE, Color("#efe8da")], "legs": "stone", "edge": Color("#efe8da"), "line": Color("#efe8da"),
+		"kerb": [BLUE, Color("#efe8da")], "lamps": true, "rut": Color("#8a6f4a"), "dust": Color("#d9c7a2")}
+
+
+static func coast(p: Vector2, t: Terrain) -> float:
+	var rag := t.roll(p) * 9.0 + t.fine(p) * 4.0
+	return minf(minf(p.y + 13.0 + maxf(rag, 0.0) * 0.3, 174.0 + rag - p.y), minf(p.x + 82.0 + rag, 189.0 + rag * 0.7 - p.x))
+
+
+static func land(p: Vector2, t: Terrain) -> float:
+	var steps := [[-20.0, -0.3], [8.0, 0.0], [42.0, 3.8], [78.0, 8.0], [114.0, 12.8], [154.0, 16.4], [190.0, 17.0]]
+	var h: float = steps[-1][1]
+	for k in steps.size() - 1:
+		if p.y < steps[k + 1][0]:
+			h = lerpf(steps[k][1], steps[k + 1][1], clampf(inverse_lerp(steps[k][0], steps[k + 1][0], p.y), 0.0, 1.0))
+			break
+	h += smoothstep(26.0, 0.0, p.distance_to(TEMPLE)) * 6.0
+	h += t.roll(p) * 3.4 * smoothstep(12.0, 40.0, p.y)
+	# The olive slopes are cut into terraces.
+	if p.x > 72.0 and p.distance_to(TEMPLE) > 15.0:
+		var k := h / 2.4
+		h = (floorf(k) + smoothstep(0.62, 1.0, k - floorf(k))) * 2.4
+	if p.distance_to(TEMPLE) < 15.0:
+		h = lerpf(16.4, h, smoothstep(11.0, 15.0, p.distance_to(TEMPLE)))
+	var d := coast(p, t)
+	h = lerpf(-9.0, h, smoothstep(-3.5, 1.0, d))
+	# Stacks of rock standing out in the sea.
+	for s: Array in [[214, 40, 7, 9.0], [226, 96, 9, 13.0], [208, 150, 6, 7.0], [150, 214, 9, 10.0], [96, 226, 7, 8.0], [-20, 214, 8, 11.0], [-116, 120, 9, 9.0], [-112, 40, 6, 6.0], [30, -62, 7, 5.0], [140, -48, 8, 7.0]]:
+		h = maxf(h, float(s[3]) + t.fine(p) * 3.0 - maxf(p.distance_to(Vector2(s[0], s[1])) - float(s[2]) + t.fine(p * 1.7) * 3.0, 0.0) * 6.0)
+	return maxf(h, -9.0)
+
+
+static func village(p: Vector2) -> bool:
+	return p.x < 76.0 and p.y < 142.0 and p.y > -10.0
+
+
+func make() -> void:
+	var dry := [Color("#b9a878"), Color("#ad9c6b"), Color("#a5a064"), Color("#c3b083")]
+	var rock := [Color("#b6a285"), Color("#a99578"), Color("#c2b094")]
+	var paved := [Color("#cfc4ae"), Color("#c6baa3")]
+	ground(_world.sand(), func(p: Vector2, h: float, n: Vector3) -> Color:
+		if n.y < 0.72 or h < 0.2 and p.y > 0.0 or h < -0.6:
+			return rock[_rng.randi() % 3].lerp(Color("#7d8a74"), smoothstep(-0.6, -2.4, h) * 0.6)
+		if village(p):
+			return paved[posmod(int(floorf(p.x / 3.0)) + int(floorf(p.y / 3.0)), 2)]
+		return dry[_rng.randi() % 4])
+	water(SEA, func(p: Vector2) -> Color:
+		var d := -coast(p, _track.terrain)
+		var c := Color("#7fe0d8").lerp(Color("#3fa8d0"), smoothstep(2.0, 16.0, d))
+		return c.lerp(Color("#2f7fbf"), smoothstep(14.0, 60.0, d)))
+	var b := PaperKit.Builder.new(9)
+	_quay(b)
+	_roofs(b)
+	_temple(b)
+	add(b)
+	for mill: Array in MILLS:
+		_mill(mill[0], mill[1])
+	for k in 3:
+		var d := PaperKit.Builder.new(40 + k)
+		_dolphin(d)
+		var node := add(d)
+		_dolphins.append(node)
+
+
+## The harbour wall along the start, with steps and mooring posts.
+func _quay(b: PaperKit.Builder) -> void:
+	var x := -62.0
+	while x < 76.0:
+		var z := -11.0
+		b.box(Vector3(x + 3.0, -1.6, z - 0.7), Vector3(6.0, 3.0, 2.0), Folds.I, SHADE if int(x / 6.0) % 2 else Color("#c9bda9"), Color("#d8cdb9"))
+		b.box(Vector3(x + 3.0, -0.02, z - 1.6), Vector3(6.0, 0.24, 0.5), Folds.I, Color("#efe8da") if int(x / 6.0) % 2 else BLUE)
+		if int(x / 6.0) % 2 == 0:
+			Folds.lathe(b, Folds.at(x + 1.0, 0.0, z - 0.7), [[0.24, 0.0], [0.18, 0.5], [0.3, 0.62], [0.0, 0.7]], [Color("#4a4d52")], 8)
+		x += 6.0
+	for jx: float in [4.0, 44.0]:      # two wooden jetties
+		for k in 14:
+			b.box(Vector3(jx, -1.1, -13.4 - k * 1.0), Vector3(3.0, 0.16, 0.86), Folds.I, [Color("#a87a4c"), Color("#9a6d42"), Color("#b58656")][k % 3])
+		for k in 4:
+			for s: float in [-1.4, 1.4]:
+				Folds.bar(b, Vector3(jx + s, -5.0, -14.0 - k * 4.0), Vector3(jx + s, -0.4, -14.0 - k * 4.0), 0.16, 0.14, [Color("#7a5538")], 6)
+
+
+## The white roofs the second jump flies over.
+func _roofs(b: PaperKit.Builder) -> void:
+	var j: Dictionary = _track.jumps[1]
+	for k in 3:
+		for side in 3:
+			var p := _track.pos_at(j.lip + 4.4 + k * 6.6, -7.0 + side * 7.0)
+			var top: float = _track.deck(j.lip + j.gap) - 0.7 - 0.55 * ((k + side) % 3)
+			var xf := Folds.at(p.x, float(j.floor) - 0.5, p.y)
+			_cube(b, xf, 6.2, 6.4, top - float(j.floor) + 0.5, k * 3 + side)
+			if (k * 2 + side) % 4 == 1:
+				_dome(b, xf * Folds.at(0, top - float(j.floor) + 0.4, 0), 1.5)
+
+
+func _dome(b: PaperKit.Builder, xf: Transform3D, r: float) -> void:
+	Folds.lathe(b, xf, [[r * 1.02, 0.0], [r * 1.02, r * 0.45]], [WHITE], 12, 0.05)
+	Folds.lathe(b, xf, [[r * 1.1, r * 0.42], [r * 1.1, r * 0.55]], [Color("#efe8da")], 12, 0.0)
+	Folds.lathe(b, xf, [[r, r * 0.55], [r * 0.93, r * 0.98], [r * 0.7, r * 1.34], [r * 0.36, r * 1.56], [0.0, r * 1.62]], [BLUE, BLUE.lightened(0.07), BLUE.lightened(0.13), BLUE.lightened(0.18)], 12, 0.10)
+	b.box(Vector3(0, r * 1.62 + 0.4, 0), Vector3(0.1, 0.9, 0.1), xf, Color("#efe8da"))
+	b.box(Vector3(0, r * 1.62 + 0.55, 0), Vector3(0.44, 0.1, 0.1), xf, Color("#efe8da"))
+
+
+## One white block of a house with a parapet round its flat roof.
+func _cube(b: PaperKit.Builder, xf: Transform3D, w: float, d: float, h: float, seed_v: int) -> void:
+	var tone := [WHITE, SHADE.lightened(0.05), Color("#e8ddc8"), WHITE][seed_v % 4] as Color
+	b.box(Vector3(0, h * 0.5 - 1.5, 0), Vector3(w, h + 3.0, d), xf, tone, [Color("#d8cbb4"), Color("#cfc3ae"), Color("#c9d4d8")][seed_v % 3])
+	for f: Array in Folds.faces(w, d):
+		var e := Folds.on_wall(xf, f, 0.0, h + 0.2)
+		b.box(Vector3(0, 0, -0.16), Vector3(float(f[2]), 0.45, 0.32), e, tone.lightened(0.03))
+
+
+## A cube house: two or three blocks, blue doors and shutters, steps outside, pots of flowers and washing on the roof.
+func cube_house(seed_v: int) -> Mesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v
+	var b := PaperKit.Builder.new(seed_v)
+	var paint: Color = [BLUE, Color("#3f8fc0"), BLUE, Color("#c24f7a"), Color("#3f8a74")][seed_v % 5]
+	var h := 2.9
+	_cube(b, Folds.I, 6.4, 5.6, h, seed_v)
+	var side := 1.0 if seed_v % 2 == 0 else -1.0
+	if seed_v % 3 != 2:
+		_cube(b, Folds.at(side * 1.4, h, -0.7), 3.6, 4.0, 2.3, seed_v + 1)
+		Folds.window(b, Folds.at(side * 1.4, h + 1.2, 1.3), 0.8, 1.0, WHITE, true, paint)
+		Folds.window(b, Folds.at(side * 3.2, h + 1.2, -0.7, side * PI * 0.5), 0.8, 1.0, WHITE, true, paint)
+	else:
+		_dome(b, Folds.at(side * 1.0, h + 0.1, -0.4), 1.7)
+	Folds.door(b, Folds.at(-side * 1.5, 0.1, 2.8), 1.05, 1.9, paint, Color("#efe8da"))
+	Folds.window(b, Folds.at(side * 1.3, 1.6, 2.8), 0.95, 1.05, WHITE, true, paint)
+	for q: Array in [[3.2, PI * 0.5], [-3.2, -PI * 0.5]]:
+		Folds.window(b, Folds.at(q[0], 1.6, -0.6, q[1]), 0.8, 1.0, WHITE, true, paint)
+	Folds.window(b, Folds.at(0.6, 1.6, -2.8, PI), 0.8, 1.0, WHITE, true, paint)
+	for k in 6:      # steps up the side to the roof
+		b.box(Vector3(-side * (3.2 + 0.45), 0.25 + k * 0.46 - 0.6, 2.2 - k * 0.62), Vector3(0.9, 0.5 + k * 0.46 + 0.7, 0.64), Folds.I, SHADE, Color("#efe8da"))
+	# Bougainvillea over the door.
+	for k in 9:
+		var p := Vector3(-side * 1.5 + rng.randf_range(-1.3, 1.3), rng.randf_range(2.0, 2.9), 2.95 + rng.randf_range(0.0, 0.25))
+		var r := rng.randf_range(0.22, 0.40)
+		Folds.lathe(b, Folds.at(p.x, p.y, p.z, rng.randf() * TAU), [[r * 0.6, -r * 0.6], [r, 0.0], [0.0, r * 0.8]], [[Color("#c22e78"), Color("#d94f92"), Color("#a82468"), Color("#5f8f45")][k % 4]], 6, 0.12)
+	for k in 3:
+		_pot(b, Folds.at(-side * 0.5 + side * k * 0.9 + side * 0.4, 0.0, 3.5), [Color("#d94f4a"), Color("#e8b04a"), Color("#e2dac8")][k])
+	if seed_v % 3 == 0:      # washing
+		Folds.strut(b, Vector3(-side * 2.6, h, 2.0), Vector3(-side * 2.6, h + 1.7, 2.0), 0.08, Color("#8a5a3b"))
+		Folds.strut(b, Vector3(-side * 2.6, h, -2.2), Vector3(-side * 2.6, h + 1.7, -2.2), 0.08, Color("#8a5a3b"))
+		Folds.strut(b, Vector3(-side * 2.6, h + 1.6, 2.0), Vector3(-side * 2.6, h + 1.6, -2.2), 0.03, Color("#3a3436"))
+		for k in 5:
+			b.box(Vector3(-side * 2.6, h + 1.1, 1.6 - k * 0.78), Vector3(0.05, 0.9 - 0.15 * (k % 3), 0.6), Folds.I, [Color("#e2dac8"), Color("#c4302b"), Color("#e8b04a"), Color("#6fa8c8"), Color("#e2dac8")][k])
+	else:
+		b.box(Vector3(-side * 2.0, h + 0.5, -1.6), Vector3(0.7, 1.1, 0.7), Folds.I, WHITE)
+		Folds.lathe(b, Folds.at(-side * 2.0, h + 1.05, -1.6), [[0.45, 0.0], [0.3, 0.35], [0.0, 0.4]], [SHADE], 6)
+	return b.mesh()
+
+
+func _pot(b: PaperKit.Builder, xf: Transform3D, bloom: Color) -> void:
+	Folds.lathe(b, xf, [[0.17, 0.0], [0.28, 0.42], [0.31, 0.5], [0.0, 0.48]], [Color("#c0683e"), Color("#a85530"), Color("#5a3b28")], 8)
+	for k in 5:
+		var a := TAU * k / 5.0
+		Folds.lathe(b, xf * Folds.at(cos(a) * 0.16, 0.55, sin(a) * 0.16), [[0.1, -0.1], [0.17, 0.08], [0.0, 0.22]], [Color("#5f8f45"), bloom], 5, 0.1)
+
+
+## A round mill, thatched, with eight cloth sails that turn.
+func _mill(p: Vector2, yaw: float) -> void:
+	var g := _track.terrain.at(p)
+	var b := PaperKit.Builder.new(61)
+	var xf := Folds.at(p.x, g, p.y, yaw + PI)
+	Folds.lathe(b, xf, [[3.2, -2.0], [3.0, 1.4], [2.6, 5.6]], [SHADE, WHITE], 14, 0.05)
+	Folds.lathe(b, xf, [[3.1, 5.4], [2.4, 6.3], [1.2, 7.5], [0.0, 8.0]], [Color("#a8834f"), Color("#b99460"), Color("#c8a570")], 14, 0.10)
+	Folds.door(b, xf * Folds.at(0, 0.2, 2.95), 1.1, 1.9, BLUE, WHITE)
+	for a: float in [-0.9, 0.9, 2.4]:
+		Folds.window(b, xf * Transform3D(Basis(Vector3.UP, a), Vector3.ZERO) * Folds.at(0, 3.9, 2.72), 0.6, 0.7, WHITE, true, BLUE)
+	Folds.bar(b, xf * Vector3(0, 6.2, 1.6), xf * Vector3(0, 6.3, 3.9), 0.2, 0.17, [Color("#7a5538")], 7)
+	var i := _track.nearest(p)
+	if i < 0 or _track.clearance(p) > 10.0:
+		add(b)
+	var s := PaperKit.Builder.new(62)
+	for k in 8:
+		var turn := Transform3D(Basis(Vector3.BACK, TAU * k / 8.0), Vector3.ZERO)
+		Folds.strut(s, Vector3.ZERO, turn * Vector3(0, 4.3, 0), 0.11, Color("#8a5a3b"))
+		var c := PaperKit.lin([Color("#e8dfcc"), Color("#d8cdb8")][k % 2])
+		for f: float in [0.03, -0.03]:
+			s.tri3(turn * Vector3(0.05, 0.9, f), turn * Vector3(0.05, 4.1, f), turn * Vector3(1.75, 3.0, f - 0.25), Vector3(0, 0, signf(f)), c, c, c)
+		Folds.strut(s, turn * Vector3(0, 4.2, 0), Transform3D(Basis(Vector3.BACK, TAU * (k + 1) / 8.0), Vector3.ZERO) * Vector3(0, 4.2, 0), 0.04, Color("#3a3436"))
+	var sails := add(s)
+	sails.transform = xf * Folds.at(0, 6.3, 3.9)
+	_sails.append(sails)
+
+
+## What is left of a temple: columns round three sides, some broken, steps, and a corner of the roof.
+func _temple(b: PaperKit.Builder) -> void:
+	var stone := Color("#d6c6a4")
+	var xf := Folds.at(TEMPLE.x, _track.ground(TEMPLE) - 0.1, TEMPLE.y, 0.35)
+	for k in 3:
+		b.box(Vector3(0, 0.15 + k * 0.35 - 0.4, 0), Vector3(17.0 - k * 1.3, 1.1, 11.0 - k * 1.3), xf, stone.darkened(0.07 * (2 - k)), stone.lightened(0.04))
+	for x in 6:
+		for z: float in [-3.6, 3.6]:
+			var gone := z > 0.0 and x in [2, 3]
+			Folds.column(b, xf * Folds.at(-6.6 + x * 2.64, 0.85, z), 1.3 + 0.6 * (x % 2) if gone else 4.4, 0.42, stone, gone)
+	for z: float in [-1.2, 1.2]:
+		Folds.column(b, xf * Folds.at(-6.6, 0.85, z), 4.4, 0.42, stone)
+		Folds.column(b, xf * Folds.at(6.6, 0.85, z), 1.6, 0.42, stone, true)
+	b.box(Vector3(0, 5.75, -3.6), Vector3(14.6, 0.6, 1.2), xf, stone.lightened(0.05))
+	b.box(Vector3(-6.6, 5.75, 0), Vector3(1.2, 0.6, 8.4), xf, stone.lightened(0.05))
+	b.box(Vector3(-5.2, 5.75, 3.6), Vector3(4.0, 0.6, 1.2), xf, stone.lightened(0.05))
+	var c := PaperKit.lin(stone)
+	for x: float in [-6.0, -7.2]:      # the pediment at the standing end
+		b.tri3(xf * Vector3(x, 6.05, -4.2), xf * Vector3(x, 6.05, 4.2), xf * Vector3(x, 7.7, 0), xf.basis * Vector3(1 if x > -7.0 else -1, 0, 0), c, c, c)
+	b.quad(xf * Vector3(-7.3, 6.0, -4.4), xf * Vector3(-5.9, 6.0, -4.4), xf * Vector3(-5.9, 7.8, 0), xf * Vector3(-7.3, 7.8, 0), xf.basis * Vector3(0, 0.9, -0.4), PaperKit.lin(stone.lightened(0.08)))
+	b.quad(xf * Vector3(-7.3, 6.0, 4.4), xf * Vector3(-5.9, 6.0, 4.4), xf * Vector3(-5.9, 7.8, 0), xf * Vector3(-7.3, 7.8, 0), xf.basis * Vector3(0, 0.9, 0.4), PaperKit.lin(stone.lightened(0.08)))
+	for q: Array in [[2.0, 6.6, 0.5], [4.2, 7.4, 1.3], [9.6, 1.0, 2.2]]:      # drums fallen in the grass
+		Folds.lathe(b, xf * Transform3D(Basis(Vector3.UP, q[2]) * Basis(Vector3.RIGHT, PI * 0.5), Vector3(q[0], 0.35, q[1])), [[0.0, 0.0], [0.45, 0.0], [0.45, 1.3], [0.0, 1.31]], [stone, stone.darkened(0.08), stone], 9, 0.1)
+
+
+func _dolphin(b: PaperKit.Builder) -> void:
+	var back := Color("#5b7f99")
+	var body := [[0.0, -1.3], [0.12, -1.0], [0.3, -0.4], [0.34, 0.1], [0.24, 0.7], [0.1, 1.0], [0.05, 1.3], [0.0, 1.35]]
+	Folds.lathe(b, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO), body, [back, back.lightened(0.05)], 8, 0.2)
+	for q: Array in [[Vector3(0, 0.3, 0.1), Vector3(0, 0.75, -0.3), Vector3(0, 0.26, -0.4)], [Vector3(0, 0.02, -1.15), Vector3(0.55, 0.0, -1.6), Vector3(0, 0.0, -1.35)], [Vector3(0, 0.02, -1.15), Vector3(-0.55, 0.0, -1.6), Vector3(0, 0.0, -1.35)]]:
+		var c := PaperKit.lin(back.darkened(0.12))
+		for f: float in [-1.0, 1.0]:
+			b.tri3(q[0], q[1], q[2], (q[1] - q[0]).cross(q[2] - q[0]).normalized() * f, c, c, c)
+
+
+func biomes() -> Array:
+	return [
+		{"tall": ["olive0", "olive1", "cypress0"], "low": ["thyme0", "agave0", "stone0", "tuft1", "thyme1", "goat"], "open": 0.02},
+		{"tall": ["cypress0", "cypress1", "olive2"], "low": ["thyme1", "tuft1", "stone2", "pear0", "thyme0"], "open": -0.08},
+		{"tall": ["olive1", "olive2", "olive0"], "low": ["thyme0", "pear1", "tuft1", "stone1", "goat"], "open": -0.15},
+	]
+
+
+func biome_at(p: Vector2) -> Variant:
+	if village(p) and p.y < 128.0:
+		return {"tall": [], "low": ["urn0", "urn1", "bougain0", "table", "bougain1", "urn2", "lemon"], "open": 9.0, "share": 0.34}
+	return null
+
+
+func library(lib: Dictionary) -> void:
+	var olive := [Color("#7f9160"), Color("#93a372"), Color("#6b7d50")]
+	for k in 3:
+		lib["olive%d" % k] = Folds.cloud_tree(410 + k, 2.7 + 0.4 * k, 1.9 + 0.2 * k, olive, Color("#7a6550"), 5, 0.5)
+		var b := PaperKit.Builder.new(420 + k)
+		for q in [1, 3, 2][k]:
+			_amphora(b, Folds.at(q * 0.85 - 0.5, 0.0, 0.3 * (q % 2)), 1.0 + 0.2 * (q % 2))
+		lib["urn%d" % k] = b.mesh()
+	for k in 2:
+		lib["cypress%d" % k] = Folds.spire(430 + k, 6.4 + k, 0.85, [Color("#2f5c3a"), Color("#3b6b43"), Color("#4a7a4c")])
+		lib["thyme%d" % k] = Folds.clump(440 + k, 0.8, 0.45, [Color("#8a7ab0"), Color("#7d8f5a"), Color("#a596c4"), Color("#6f8250")] if k == 0 else [Color("#c9b84a"), Color("#7d8f5a"), Color("#8f9a58")])
+		lib["bougain%d" % k] = Folds.clump(450 + k, 1.2, 1.5, [Color("#c22e78"), Color("#d94f92"), Color("#5f8f45"), Color("#a82468")] if k == 0 else [Color("#e07a4a"), Color("#d94f4a"), Color("#5f8f45")], 8)
+	lib["lemon"] = _lemon()
+	lib["table"] = _table()
+	lib["goat"] = _goat()
+
+
+func _amphora(b: PaperKit.Builder, xf: Transform3D, k: float) -> void:
+	var clay := Color("#c0683e")
+	Folds.lathe(b, xf, [[0.16 * k, 0.0], [0.42 * k, 0.55 * k], [0.36 * k, 0.95 * k], [0.14 * k, 1.25 * k], [0.22 * k, 1.4 * k], [0.0, 1.36 * k]], [clay, clay.lightened(0.06), Color("#3a3034"), clay, Color("#8a4528")], 9)
+	for s: float in [-1.0, 1.0]:
+		Folds.strut(b, xf * Vector3(s * 0.2 * k, 1.3 * k, 0), xf * Vector3(s * 0.42 * k, 1.1 * k, 0), 0.07, clay)
+		Folds.strut(b, xf * Vector3(s * 0.42 * k, 1.1 * k, 0), xf * Vector3(s * 0.38 * k, 0.85 * k, 0), 0.07, clay)
+
+
+func _lemon() -> Mesh:
+	var b := PaperKit.Builder.new(71)
+	Folds.lathe(b, Folds.I, [[0.42, 0.0], [0.55, 0.7], [0.0, 0.66]], [Color("#c0683e"), Color("#5a3b28")], 9)
+	Folds.bar(b, Vector3(0, 0.6, 0), Vector3(0, 1.5, 0), 0.08, 0.06, [Color("#7a6550")], 5, false)
+	Folds.lathe(b, Folds.at(0, 1.4, 0), [[0.5, 0.0], [0.85, 0.5], [0.6, 1.1], [0.0, 1.4]], [Color("#3f7a3a"), Color("#4f8f45"), Color("#64a555")], 8, 0.14)
+	for k in 9:
+		var a := k * 2.4
+		b.box(Vector3(cos(a) * 0.78, 1.7 + 0.08 * k, sin(a) * 0.78), Vector3(0.18, 0.22, 0.18), Folds.I, Color("#f0c62e"))
+	return b.mesh()
+
+
+## A cafe table under a blue parasol, with rush chairs.
+func _table() -> Mesh:
+	var b := PaperKit.Builder.new(72)
+	Folds.strut(b, Vector3.ZERO, Vector3(0, 2.7, 0), 0.09, Color("#efe8da"))
+	Folds.lathe(b, Folds.at(0, 2.15, 0), [[1.7, 0.0], [0.9, 0.42], [0.0, 0.66]], [BLUE, WHITE], 8, 0.30)
+	b.box(Vector3(0, 0.78, 0), Vector3(1.2, 0.08, 1.2), Folds.I, Color("#6fa8c8"), WHITE)
+	for k in 4:
+		var xf := Folds.I * Transform3D(Basis(Vector3.UP, k * PI * 0.5), Vector3.ZERO)
+		b.box(Vector3(0, 0.45, 1.05), Vector3(0.5, 0.08, 0.5), xf, Color("#d8b25a"))
+		b.box(Vector3(0, 0.8, 1.3), Vector3(0.5, 0.75, 0.07), xf, BLUE)
+		for q: Array in [[-0.2, 0.85], [0.2, 0.85], [-0.2, 1.25], [0.2, 1.25]]:
+			b.box(Vector3(q[0], 0.2, q[1]), Vector3(0.07, 0.45, 0.07), xf, BLUE)
+	return b.mesh()
+
+
+func _goat() -> Mesh:
+	var b := PaperKit.Builder.new(73)
+	var coat := Color("#d9cdb6")
+	b.box(Vector3(0, 0.72, 0), Vector3(0.42, 0.46, 1.0), Folds.I, coat)
+	b.box(Vector3(0, 0.72, -0.2), Vector3(0.44, 0.47, 0.4), Folds.I, Color("#7a5538"))
+	for x: float in [-0.14, 0.14]:
+		for z: float in [-0.4, 0.4]:
+			b.box(Vector3(x, 0.24, z), Vector3(0.1, 0.55, 0.1), Folds.I, Color("#5a4636"))
+		Folds.strut(b, Vector3(x * 0.5, 1.28, 0.62), Vector3(x * 1.2, 1.62, 0.42), 0.07, Color("#6f6456"))
+	b.box(Vector3(0, 1.0, 0.55), Vector3(0.22, 0.5, 0.24), Folds.I, coat)
+	b.box(Vector3(0, 1.15, 0.78), Vector3(0.22, 0.24, 0.42), Folds.I, coat)
+	b.box(Vector3(0, 0.95, 0.9), Vector3(0.08, 0.2, 0.08), Folds.I, Color("#8a7a66"))
+	return b.mesh()
+
+
+func dress() -> void:
+	# The big things first, then houses wherever the lanes leave room, each facing the nearest road.
+	put(_church(), Vector2(24, 60), 0.0, 6.5, 0.85)
+	put(_church(), Vector2(-28, 60), 0.4, 6.5, 0.85, 0.85)
+	put(_taverna(), Vector2(20, 17), PI, 6.0, 0.7)
+	put(_taverna(), Vector2(62, 18), PI, 6.0, 0.7)
+	for mill: Array in MILLS:
+		keep(mill[0], 5.4)
+	keep(TEMPLE, 13.0)
+	var kinds: Array = []
+	for k in 6:
+		kinds.append(cube_house(500 + k))
+	var j: Dictionary = _track.jumps[1]
+	var hole := _track.pos_at(j.lip + j.gap * 0.5)
+	var n := 0
+	for gz in 14:
+		for gx in 20:
+			var p := Vector2(-70.0 + gx * 7.6 + 1.4 * sin(gz * 2.3), 15.0 + gz * 7.9)
+			if not village(p) or p.distance_to(hole) < 17.0 or _track.terrain.in_gorge(p) or _track.clearance(p) < Track.WIDTH * 0.5 + 4.3 or _track.clearance(p) > 21.0 or _track.terrain.normal(p).y < 0.86:
+				continue
+			if scenery._keep_clear.any(func(c): return p.distance_to(c[0]) < c[1] + 3.6):
+				continue
+			var i := _track.nearest(p)
+			var way := _track.pts[i] - p
+			put(kinds[n % 6], p, snappedf(atan2(way.x, way.y), PI * 0.5), 4.2, 0.65)
+			n += 1
+	for k in 9:
+		var at: Vector2 = [Vector2(9, -20), Vector2(-1, -25), Vector2(39, -19), Vector2(49, -26), Vector2(26, -34), Vector2(-28, -28), Vector2(84, -26), Vector2(74, 196), Vector2(204, 120)][k]
+		var berth := Node3D.new()
+		var boat := node_of(Folds.boat(80 + k, 5.0 + (k % 3), [BLUE, Color("#c4302b"), WHITE, Color("#3f8a74"), Color("#e8b04a")][k % 5], [WHITE, Color("#e8b04a"), BLUE, WHITE, BLUE][k % 5], k % 2 == 0))
+		berth.add_child(boat)
+		stand(berth, at, k * 1.1, 0.0, 0.6, SEA + 0.1)
+		scenery._afloat.append([boat, 0.0, at.x])
+	trackside([[92, -10, 0.0], [170, 18, -1.2]], [[78, -8.6, 0.0, 4, 4.0, 0.0], [-34, 9.6, PI, 4, 4.0, 0.0], [70, 142, PI, 3, -5.0, 0.0], [118, 166, 0.0, 3, 5.0, 0.0]])
+
+
+## A chapel with a blue dome, a bell arch and a cross.
+func _church() -> Mesh:
+	var b := PaperKit.Builder.new(90)
+	b.box(Vector3(0, 1.4, 0), Vector3(6.0, 5.2, 8.4), Folds.I, WHITE, SHADE)
+	b.box(Vector3(0, 1.4, 0), Vector3(9.4, 4.4, 4.0), Folds.I, WHITE, SHADE)
+	Folds.lathe(b, Folds.at(0, 0, -4.2), [[1.9, -1.0], [1.9, 3.2], [0.0, 4.2]], [WHITE, BLUE], 12)
+	_dome(b, Folds.at(0, 4.0, -0.2), 2.4)
+	for k in 8:
+		var a := TAU * k / 8.0
+		b.box(Vector3(cos(a) * 2.44, 4.55, -0.2 + sin(a) * 2.44), Vector3(0.4, 0.75, 0.4), Folds.I, Color("#4b6f86"))
+	Folds.door(b, Folds.at(0, 0.0, 4.2), 1.5, 2.4, BLUE, Color("#efe8da"))
+	Folds.window(b, Folds.at(0, 3.1, 4.2), 0.7, 0.7, Color("#efe8da"))
+	for x: float in [-1.6, 1.6]:      # the bell wall
+		b.box(Vector3(x, 5.1, 4.0), Vector3(0.7, 2.4, 0.7), Folds.I, WHITE)
+	b.box(Vector3(0, 5.1, 4.0), Vector3(0.6, 2.4, 0.7), Folds.I, WHITE)
+	b.box(Vector3(0, 6.4, 4.0), Vector3(4.1, 0.5, 0.8), Folds.I, WHITE)
+	b.box(Vector3(0, 7.0, 4.0), Vector3(1.8, 0.8, 0.7), Folds.I, WHITE)
+	b.box(Vector3(0, 7.9, 4.0), Vector3(0.14, 1.2, 0.14), Folds.I, BLUE)
+	b.box(Vector3(0, 8.05, 4.0), Vector3(0.6, 0.14, 0.14), Folds.I, BLUE)
+	for x: float in [-0.8, 0.8]:
+		Folds.lathe(b, Folds.at(x, 4.9, 4.0), [[0.36, 0.0], [0.24, 0.4], [0.0, 0.66]], [Color("#c99a3a"), Color("#dcb95a")], 8)
+	for f: Array in [[4.7, PI * 0.5], [-4.7, -PI * 0.5]]:
+		Folds.window(b, Folds.at(f[0], 1.9, 0, f[1]), 0.8, 1.5, Color("#efe8da"), true, BLUE)
+	return b.mesh()
+
+
+## A harbour taverna: a white front with a vine-covered pergola, tables and lanterns.
+func _taverna() -> Mesh:
+	var b := PaperKit.Builder.new(91)
+	_cube(b, Folds.at(0, 0, -2.4), 11.0, 4.4, 3.2, 0)
+	b.box(Vector3(0, 2.75, -0.1), Vector3(5.2, 0.62, 0.14), Folds.I, BLUE)
+	for k in 7:
+		b.box(Vector3(-1.9 + k * 0.62, 2.75, 0.0), Vector3(0.36, 0.3 - 0.06 * (k % 2), 0.05), Folds.I, Color("#efe8da"))
+	Folds.door(b, Folds.at(0, 0, -0.2), 1.2, 2.0, BLUE, Color("#efe8da"))
+	for x: float in [-3.6, 3.6]:
+		Folds.window(b, Folds.at(x, 1.5, -0.2), 1.5, 1.1, Color("#efe8da"), true, BLUE)
+	for x in 5:
+		var at := Vector3(-5.0 + x * 2.5, 0, 3.6)
+		Folds.strut(b, at, at + Vector3(0, 2.6, 0), 0.16, Color("#efe8da"))
+		Folds.strut(b, at + Vector3(0, 2.6, 0), at + Vector3(0, 2.8, -3.8), 0.12, Color("#a87a4c"))
+	for z in 5:
+		Folds.strut(b, Vector3(-5.4, 2.75, 3.6 - z * 0.9), Vector3(5.4, 2.75, 3.6 - z * 0.9), 0.08, Color("#a87a4c"))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for k in 26:      # vine leaves and grapes
+		var p := Vector3(rng.randf_range(-5.2, 5.2), 2.86, rng.randf_range(0.0, 3.7))
+		var r := rng.randf_range(0.3, 0.6)
+		Folds.lathe(b, Folds.at(p.x, p.y, p.z, rng.randf() * TAU), [[r, 0.0], [0.0, 0.2]], [[Color("#5f8f45"), Color("#4f7f3a"), Color("#7aa352"), Color("#6a4a86")][k % 4]], 6, 0.12)
+	for k in 3:
+		var x := -3.6 + k * 3.6
+		b.box(Vector3(x, 0.76, 2.0), Vector3(1.3, 0.08, 1.1), Folds.I, Color("#6fa8c8"), Color("#efe8da"))
+		b.box(Vector3(x, 0.4, 2.0), Vector3(0.14, 0.75, 0.14), Folds.I, BLUE)
+		for s: float in [-1.0, 1.0]:
+			b.box(Vector3(x + s * 1.0, 0.45, 2.0), Vector3(0.46, 0.09, 0.46), Folds.I, Color("#d8b25a"))
+			b.box(Vector3(x + s * 1.22, 0.8, 2.0), Vector3(0.07, 0.75, 0.46), Folds.I, BLUE)
+		Folds.lathe(b, Folds.at(x, 0.8, 2.0), [[0.1, 0.0], [0.13, 0.22], [0.05, 0.36], [0.0, 0.37]], [Color("#c0683e")], 6)
+	Folds.festoon(b, Vector3(-5.0, 2.6, 3.7), Vector3(5.0, 2.6, 3.7), 0.25, 8, [Color("#ffe0a0")])
+	return b.mesh()
+
+
+func loops(kit: Sfx) -> Array:
+	return [["waves", kit.waves_loop()]]
+
+
+func move(delta: float, car: Car, _entries: Array, _dark: float, quiet: bool) -> void:
+	for k in _sails.size():
+		_sails[k].rotate_object_local(Vector3.BACK, delta * (0.55 + 0.1 * k))
+	for k in _dolphins.size():      # three of them, leaping one after another across the cove and round the point
+		var t := fmod(_clock * 0.42 + k * 0.12, 4.0)
+		var base := Vector3(74, SEA, 196) if int(_clock * 0.42 / 4.0 + k * 0.03) % 2 == 0 else Vector3(206, SEA, 70)
+		var d: MeshInstance3D = _dolphins[k]
+		d.visible = t < 1.0
+		var x := (t - 0.5) * 9.0
+		d.position = base + Vector3(x, sin(PI * t) * 2.8 - 0.7, k * 2.2)
+		d.rotation = Vector3(-cos(PI * t) * 1.0, PI * 0.5, 0)
+	near_sound("waves", car, Vector2(car.pos.x, -14.0) if car.pos.y < 60.0 else Vector2(74, 176) if car.pos.x < 150.0 else Vector2(188, car.pos.y), 60.0, -15.0, quiet, delta)

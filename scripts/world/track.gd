@@ -15,6 +15,7 @@ const START_S := 18.0
 
 var id := ""
 var def: Dictionary
+var look := {}               # colours and habits of the level, where it has a script of its own: see place.gd
 var terrain: Terrain         # the hills, or null where the land is flat
 var tunnel := Vector2(-1, -1)  # lap distances of its two mouths
 var dirt := false            # the road itself is loose: it slides, dusts and ruts
@@ -44,6 +45,9 @@ const CELL := 15.0
 func _init(track_id := "lake") -> void:
 	id = track_id if Tracks.LIST.has(track_id) else "lake"
 	def = Tracks.by_id(id)
+	var place := Places.script_of(def.theme)
+	if place:
+		look = place.look()
 	_build_line()
 	for i in pts.size():
 		var key := Vector2i((pts[i] / CELL).floor())
@@ -211,7 +215,7 @@ func _sides() -> void:
 					t = st[1 + side]
 			if t == DROP and _quay_at(pts[i] + nrm[i] * out * (WIDTH * 0.5 + 1.6)):     # no fall here yet, only more quay
 				t = ARMCO
-			var low: bool = elev[i] < 0.3 or def.theme in ["canyon", "forest", "stadium", "beach"]    # beside a hill road there is nothing to run off on to
+			var low: bool = elev[i] < 0.3 or def.theme in ["canyon", "forest", "stadium", "beach"] or not look.is_empty()    # beside a hill road there is nothing to run off on to
 			types.append(ARMCO if t == OPEN and not low else t)
 			var room := _room(i, out)
 			var e := RUNOFF if t == OPEN and low else (1.4 if t == BANK else (0.7 if t == DROP else 0.0))
@@ -347,11 +351,15 @@ func paving_at(s: float) -> String:
 
 ## Grip on that surface, next to the usual one.
 func slick(s: float) -> float:
+	if look.has("paving") and look.paving.has(paving_at(s)):
+		return look.paving[paving_at(s)].get("grip", 1.0)
 	return 1.0 if paving.is_empty() else {"": 1.0, "roof": 1.0, "deck": 1.0, "cobbles": 0.92, "boards": 0.88, "tar": 1.16, "wash": 0.84}.get(paving_at(s), 0.9)
 
 
 ## Is there sea below this point?
 func over_water(p: Vector2) -> bool:
+	if look.has("sea"):
+		return terrain.at(p) < float(look.sea) - 0.4
 	return terrain != null and (terrain.at(p) < -1.5 and (not terrain.quays.is_empty() or terrain.river(p) < 1.0) or def.theme == "beach" and terrain.at(p) < -3.2)
 
 
