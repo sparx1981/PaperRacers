@@ -166,10 +166,10 @@ func _process(delta: float) -> void:
 		cam.zoom = (cam.zoom + 1) % RaceCamera.DISTANCES.size()
 	car.sync_visual(delta)
 	cam.follow(car, delta)
-	scenery.update(cam.focus, 46.0 + cam.zoom * 14.0, delta)
+	scenery.update(cam.focus, 36.0 + cam.zoom * 12.0, delta)
 	_update_effects(delta)
 	_update_audio()
-	_hud.text = "%s\nLap %d    Best %s    Last %s\n%d km/h" % [_clock(lap_time), lap + 1, _clock(best), _clock(last), roundi(car.speed() * Car.DISPLAY_KPH)]
+	_hud.text = "%s\nLap %d    Best %s    Last %s\n%d km/h" % [_clock(lap_time), lap + 1, _clock(best), _clock(last), roundi(car.speed() * Car.PACE * Car.DISPLAY_KPH)]
 	_info.text = "%d fps   %d scenery pieces" % [Engine.get_frames_per_second(), scenery.total]
 	if _shot_dir != "":
 		_shots()

@@ -14,6 +14,9 @@ const BRAKE := 28.0
 const HANDBRAKE_DRAG := 3.6
 const GRAVITY := 22.0
 const DISPLAY_KPH := 4.6
+## How fast the car's physics runs against the clock. Raising it makes the car quicker everywhere while
+## it keeps the same lines, drift and jump distance.
+const PACE := 1.3
 
 var stats: Dictionary
 var track: Track
@@ -98,6 +101,7 @@ func top_speed() -> float:
 
 
 func step(dt: float) -> void:
+	dt *= PACE
 	var old_s := s
 	var hit := track.project(pos, ti)
 	ti = hit[0]
@@ -241,7 +245,7 @@ func sync_visual(delta: float) -> void:
 	_roll = lerpf(_roll, clampf(yaw_rate * v_long * 0.0025, -0.07, 0.07), clampf(delta * 8.0, 0.0, 1.0))
 	if _body:
 		_body.rotation.z = _roll
-	_spin += v_long * delta / _wheel_r
+	_spin += v_long * PACE * delta / _wheel_r
 	for k in _wheels.size():
 		var w: Node3D = _wheels[k]
 		w.rotation.y = -steer * 0.45 if k < 2 else 0.0
