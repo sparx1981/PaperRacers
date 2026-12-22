@@ -11,8 +11,8 @@ func build(trk: Track, paper: ShaderMaterial) -> void:
 	mat = paper
 	_light()
 	_ground()
+	Dressing.new().build(self, track, mat, Lake.new(track))
 	_road()
-	_water()
 	_start_line()
 
 
@@ -57,30 +57,16 @@ func _ground() -> void:
 	noise.frequency = 0.04
 	var b := PaperKit.Builder.new(1)
 	var cell := 5.0
-	var cols := [Color("#66863a"), Color("#789343"), Color("#8c9646"), Color("#9c8842")]
+	var cols := [Color("#5f8434"), Color("#789343"), Color("#98963f"), Color("#ae8238")]
 	var tone := func(p: Vector2) -> Color:
 		var k := clampf((noise.get_noise_2d(p.x, p.y) + 0.45) * 1.1, 0.0, 0.999) * (cols.size() - 1)
 		return PaperKit.lin((cols[int(k)] as Color).lerp(cols[int(k) + 1], k - floorf(k)))
-	for gx in range(-30, 46):
+	for gx in range(-24, 46):
 		for gz in range(-26, 48):
 			var p := Vector2(gx, gz) * cell
 			var q := p + Vector2(cell, cell)
 			b.quad4(Vector3(p.x, -0.04, p.y), Vector3(q.x, -0.04, p.y), Vector3(q.x, -0.04, q.y), Vector3(p.x, -0.04, q.y), Vector3.UP,
 				tone.call(p), tone.call(Vector2(q.x, p.y)), tone.call(q), tone.call(Vector2(p.x, q.y)))
-	# Fallen leaves and grass flecks: printed flat, never animated.
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 11
-	var flecks := [Color("#c8502f"), Color("#e0902f"), Color("#e7c23c"), Color("#5f7f2f"), Color("#a9302a")]
-	var placed := 0
-	while placed < 4500:
-		var p := Vector2(rng.randf_range(-80, 170), rng.randf_range(-40, 175))
-		if track.clearance(p) < Track.WIDTH * 0.5 + 0.8:
-			continue
-		placed += 1
-		var u := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.2, 0.55)
-		var w := u.orthogonal() * 0.5
-		_flat(b, Vector3(p.x - u.x, -0.02, p.y - u.y), Vector3(p.x - w.x, -0.02, p.y - w.y), Vector3(p.x + u.x, -0.02, p.y + u.y),
-			Vector3(p.x + w.x, -0.02, p.y + w.y), flecks[rng.randi() % flecks.size()])
 	_add(b, false)
 
 
@@ -128,21 +114,6 @@ func _road() -> void:
 		wall.quad(_v(i, -half, -0.05), _v(i, half, -0.05), _v(i, half, top + 0.03), _v(i, -half, top + 0.03), dir, PaperKit.lin(Color("#3b3734")))
 	_add(road, false)
 	_add(wall)
-
-
-func _water() -> void:
-	var b := PaperKit.Builder.new(4)
-	var a := Track.JUMP_LIP - 0.2
-	var z := Track.JUMP_LIP + Track.JUMP_GAP + 0.4
-	var i := track.index_at(a)
-	var j := track.index_at(z)
-	_flat(b, _v(i, -16, Track.WATER_Y), _v(j, -16, Track.WATER_Y), _v(j, 16, Track.WATER_Y), _v(i, 16, Track.WATER_Y), Color("#3fa9b4"))
-	for k in 14:
-		var s := lerpf(a, z, fposmod(k * 0.37, 1.0))
-		var lat := -13.0 + fposmod(k * 7.3, 26.0)
-		var q := track.index_at(s)
-		_flat(b, _v(q, lat, 0.05), _v(q, lat + 2.0, 0.05), _v((q + 1) % track.pts.size(), lat + 2.0, 0.05), _v((q + 1) % track.pts.size(), lat, 0.05), Color("#d8f0ee"))
-	_add(b, false)
 
 
 func _start_line() -> void:

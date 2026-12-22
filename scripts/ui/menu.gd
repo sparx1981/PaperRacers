@@ -6,10 +6,12 @@ signal start(mode: String, level: String, laps: int)
 signal resume
 signal restart
 signal quit_to_title
+signal quality_changed(quality: String)
 
 var mode := "race"
 var level := "medium"
 var laps := 3
+var quality := "high"
 var _box: VBoxContainer
 
 
@@ -41,7 +43,7 @@ func _ready() -> void:
 	panel.add_theme_stylebox_override("panel", bg)
 	centre.add_child(panel)
 	_box = VBoxContainer.new()
-	_box.add_theme_constant_override("separation", 14)
+	_box.add_theme_constant_override("separation", 10)
 	panel.add_child(_box)
 
 
@@ -92,6 +94,15 @@ func title() -> void:
 		_row([[1, "1 lap"], [3, "3 laps"], [5, "5 laps"]], laps, func(v): laps = v)
 	else:
 		_label("Race the see-through car: it is your best lap.", 24)
+	_label("Scenery", 22)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	_box.add_child(row)
+	for o: Array in [["low", "Low"], ["medium", "Medium"], ["high", "High"]]:
+		var b := _button(o[1], row, func():
+			quality = o[0]
+			quality_changed.emit(o[0]), o[0] == quality)
+		b.custom_minimum_size.y = 48
 	_button("START", _box, func(): start.emit(mode, level, laps)).grab_focus()
 
 

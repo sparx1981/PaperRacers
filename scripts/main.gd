@@ -17,7 +17,9 @@ var menu: Menu
 var ghost := Ghost.new()
 var mode := "title"            # title, race, trial
 var _paper: ShaderMaterial
-var _scenery_built := false
+var _plants: ShaderMaterial   # the paper material, swaying in the wind
+var _lake: Lake
+var quality := "high"
 var _ghost_car: Node3D
 var _marker: MeshInstance3D
 var _hud: Label
@@ -57,6 +59,10 @@ func _ready() -> void:
 	if test_level != "":
 		_race_test(test_level)
 		return
+	_plants = _paper.duplicate()
+	_plants.set_shader_parameter("sway", 0.7)
+	_lake = Lake.new(track)
+	_load_settings()
 	var world := World.new()
 	add_child(world)
 	world.build(track, _paper)
@@ -102,7 +108,7 @@ func _clear_race() -> void:
 		scenery.queue_free()
 	scenery = Scenery.new()
 	add_child(scenery)
-	scenery.build(track, _paper, 5.2)
+	scenery.build(track, _plants, quality, _lake)
 	_mark_prev.clear()
 	for i in MARK_MAX:
 		_marks.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))
@@ -147,6 +153,22 @@ func _make_ghost() -> Node3D:
 	add_child(m.root)
 	m.root.visible = false
 	return m.root
+
+
+func _load_settings() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load("user://settings.cfg") == OK:
+		quality = cfg.get_value("graphics", "scenery", quality)
+	if not Scenery.SPACING.has(quality):
+		quality = "high"
+
+
+func _set_quality(q: String) -> void:
+	quality = q
+	var cfg := ConfigFile.new()
+	cfg.set_value("graphics", "scenery", q)
+	cfg.save("user://settings.cfg")
+	_show_title()
 
 
 func _show_title() -> void:
@@ -344,7 +366,9 @@ func _ui() -> void:
 	touch = TouchPad.new()
 	layer.add_child(touch)
 	menu = Menu.new()
+	menu.quality = quality
 	layer.add_child(menu)
+	menu.quality_changed.connect(_set_quality)
 	menu.start.connect(func(kind, level, laps): _new_race(kind, level, laps))
 	menu.resume.connect(_resume)
 	menu.restart.connect(func(): _new_race(mode, menu.level, menu.laps))

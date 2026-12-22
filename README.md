@@ -2,7 +2,8 @@
 
 A papercraft circuit racing game for Android, made with Godot 4.4.1. See [docs/PLAN.md](docs/PLAN.md).
 
-**Now:** step 2, racing. One test circuit with a gap jump; races of 1, 3 or 5 laps against 7 computer cars
+**Now:** step 3, the look: the circuit is dressed as an autumn lake, with Low, Medium and High scenery settings.
+Racing: one circuit with a gap jump; races of 1, 3 or 5 laps against 7 computer cars
 (easy, medium, hard) and a time trial against your best lap.
 
 | Action | Touch | Keyboard | Controller |
