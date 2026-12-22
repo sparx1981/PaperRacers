@@ -1,0 +1,109 @@
+# Paper Racers: plan
+
+Status: draft. No game code yet.
+
+## The game
+
+- **Platform:** Android, Godot 4.4 (as Paper Rally).
+- **Look:** folded paper, richer than Paper Rally: bold colours, dense trees, shiny wet roads.
+- **Camera:** one view, high and tilted, following the player's car. Turning behaviour is open (see below).
+- **Modes:** lap racing against the computer, and time trial.
+- **Features:** drifting with smoke and skid marks, hills and jumps, rain, snow and night.
+- **Scope:** many tracks. Police chase is not in the first version.
+- **Reuse from Paper Rally:** cars, driving physics, computer drivers, sounds, controls, paper style.
+- **Originality:** the reference videos show another developer's game (Imphenzia's NO PLATES).
+  We take the view and style of racing as inspiration. Our name, cars, art, tracks and music are our own.
+
+## Notes from the reference videos
+
+Sizes are judged by eye from still frames of edited footage with a moving, tilted camera.
+Treat them as rough (they could be out by half). "CL" means one car length, about 4 m.
+
+### Camera
+- Tilted roughly 50 to 65 degrees down from the horizon.
+- Zoomed well out: about 25 to 40 CL (100 to 160 m) across the screen.
+  Paper Rally's Chase view shows about 14 CL.
+- In the first video the view **rotates with the car**, slowly and smoothly (about a quarter turn
+  over 7 seconds in one sequence). Other shots hold a steadier heading.
+- Height and zoom vary between shots, with some wide establishing views.
+
+### Track
+| Item | Videos | Paper Rally circuits |
+|---|---|---|
+| Road width | 3 to 4 CL (12 to 16 m) | mostly 11 to 18 m |
+| Hairpin radius (centre of road) | 2 to 2.5 CL (8 to 10 m) | tightest 13 to 25 m |
+| Sweeper radius | 5 to 8 CL (20 to 30 m) | 30 to 90 m |
+| Straights | mostly short, the longest about 20 CL (80 m) | often 150 to 450 m |
+| How often the road turns | about every 1 to 2 seconds | 5 to 11 corners in 1 to 1.5 km |
+
+- Layouts fold back on themselves: neighbouring sections share a wall.
+- Hairpins and S-bends often come in chains of three or more.
+- Several height levels, banked bends, dips and rises, bridges and over/under crossings.
+- **Paper Rally's circuits are far more open than the videos.** They would not give this style as they are.
+
+### Jumps and gaps
+- Kicker ramps with orange lip stripes and a painted arrow.
+- Gap jumps of about 3 to 6 CL (12 to 25 m), some over another part of the track, water or a drop.
+- Small crests and hops of about 1 CL of air.
+- Paper Rally already has table jumps of 22 to 26 m and one 30 m gap.
+
+### Style of racing
+- About 8 or 9 small cars, often in a tight pack with contact.
+- Loose, drifting handling with long smoke trails.
+- Skid marks build up on the road. Puddles splash and leave wheel trails.
+- Dirt and mud sections mixed with tarmac, edged with tyre stacks.
+- The coloured driving lines and name tags in the fourth video are the developer comparing
+  computer drivers, not a game feature we plan to copy.
+
+### Edges and details
+- Red and white kerbs along most of both sides, with grey walls behind.
+- Tyre stacks and wooden fences on dirt sections.
+- Chequered start line, painted road words and arrows, graffiti on walls and rock faces.
+
+### Scenery density
+- Very dense. Ground is covered in grass tufts, flowers or fallen leaves.
+- Very roughly 25 to 60 trees and large bushes on screen, in clusters with some clear ground.
+- Trees overhang the road and sometimes hide cars.
+- Rocks, cliffs and water fill much of the space between track sections.
+
+### Locations seen
+Autumn lakeside (rain and night), green cliffs with lakes, tropical beach and shallows, red rock
+canyon, snowfield, waterfall gorge, flower meadow with fences and a stream, a railway with a
+passing train, a pit lane area.
+
+## Scenery: videos against pop-up paper
+
+Paper Rally has two settings: pieces unfold as they come into view, or everything stands still and
+is drawn in batches (much cheaper). A zoomed-out camera puts far more on screen than Paper Rally
+does, so animating every piece is likely too heavy for phones. This has not been measured.
+
+Proposal, in three layers:
+1. **Ground clutter** (grass, flowers, leaves): printed or batched, never animated.
+2. **Trees, rocks, buildings, crowds:** the whole diorama pops up in a wave during the countdown,
+   then stands still and is batched.
+3. **A few hero pieces** (bridges, start gantry, signs by jumps): animate during the race.
+
+Trees near the road fade or stay short so they never hide the player's car.
+Density is a graphics setting (Low, Medium, High).
+
+## Build order
+
+| Step | Result |
+|---|---|
+| 1. Feel | One twisty test circuit with the camera, driving, drifting and a jump. Measure phone speed with dense scenery. |
+| 2. Racing | Computer rivals, laps, positions, time trial |
+| 3. Look | Richer paper style and the scenery layers on that circuit |
+| 4. Tracks | New tight circuits across the locations |
+| 5. Conditions | Rain, snow, night |
+| 6. Finish | Menus, sound, speed tuning, test app |
+
+## Assumptions
+
+8 cars per race, 3 laps by default, touch, tilt or controller steering.
+
+## Open questions
+
+1. Camera: turn slowly with the car, or keep a fixed heading?
+2. Tracks: new tight circuits, reshaped Paper Rally circuits, or Paper Rally circuits as they are?
+3. Pop-up scenery: countdown wave, unfold as you drive, or none?
+4. Whether the Android app can be built and tested in the cloud session (to check in step 1).
