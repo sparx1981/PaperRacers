@@ -110,9 +110,7 @@ func _ready() -> void:
 	_effects()
 	_ui()
 	_audio()
-	_show_title()
-	if not _auto:
-		menu.tap_screen()
+	_show_title(not _auto)
 
 
 func _inputs() -> void:
@@ -347,7 +345,7 @@ func _save_settings() -> void:
 	cfg.save("user://settings.cfg")
 
 
-func _show_title() -> void:
+func _show_title(first := false) -> void:
 	get_tree().paused = false
 	_clear_race()
 	mode = "title"
@@ -359,7 +357,10 @@ func _show_title() -> void:
 	car = race.player.car
 	cam.snap(car)
 	touch.visible = false
-	menu.title()
+	if first:
+		menu.tap_screen()
+	else:
+		menu.title()
 
 
 func _show_pause() -> void:
