@@ -2,7 +2,7 @@
 
 A papercraft circuit racing game for Android, made with Godot 4.4.1. See [docs/PLAN.md](docs/PLAN.md).
 
-**Now:** four circuits, each with its own weather: Autumn Lake, Snowy Pass, Red Canyon and Foggy Forest.
+**Now:** five circuits, each with its own weather: Autumn Lake, Snowy Pass, Red Canyon, Foggy Forest and Rainy Harbour (at night).
 Races of 1, 3 or 5 laps against 7 computer cars
 (easy, medium, hard) and a time trial against your best lap.
 

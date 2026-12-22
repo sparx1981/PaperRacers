@@ -20,6 +20,7 @@ var dirt := false            # the road itself is loose: it slides, dusts and ru
 var card := Vector2(-1, -1)  # lap distances between which the road stands on folded card, not on the land
 var mud: Array = []         # Vector2s of lap distances: loose stretches of a road that is otherwise tarmac
 var cliff := Vector2(-1, -1)  # lap distances of a rock wall on the left
+var paving: Array = []      # [what, Vector2 of lap distances]: stretches with a surface of their own
 var ice: Array = []         # {s, lat, len, wid}
 var ice_at := PackedFloat32Array()   # grip a driver should count on at each point, 1 off the ice and mud
 var pts := PackedVector2Array()
@@ -60,6 +61,8 @@ func _init(track_id := "lake") -> void:
 		cliff = _stretch(def.cliff)
 	for m: Array in def.get("mud", []):
 		mud.append(_stretch(m))
+	for p: Array in def.get("paving", []):
+		paving.append([p[0], _stretch([p[1], p[2]])])
 	_heights()
 	_sides()
 	if def.has("tunnel"):
@@ -75,6 +78,7 @@ func _init(track_id := "lake") -> void:
 	for i in pts.size():
 		if on_mud(i * length / pts.size()):
 			ice_at[i] = 0.68
+		ice_at[i] = minf(ice_at[i], slick(i * length / pts.size()))
 	if def.theme != "lake":
 		terrain = Terrain.new(self)
 
@@ -132,6 +136,11 @@ func _build_line() -> void:
 		nrm.append(Vector2(t.y, -t.x))   # left of the direction of travel
 
 
+## The same, quickly, for a point beside the road.
+func _nearest_s_of(p: Vector2) -> float:
+	return maxi(nearest(p), 0) * length / pts.size()
+
+
 func _nearest_s(p: Vector2) -> float:
 	var best := 0
 	for i in pts.size():
@@ -176,6 +185,8 @@ func _sides() -> void:
 			for st: Array in starts:
 				if v >= st[0]:
 					t = st[1 + side]
+			if t == DROP and _quay_at(pts[i] + nrm[i] * out * (WIDTH * 0.5 + 1.6)):     # no fall here yet, only more quay
+				t = ARMCO
 			var low: bool = elev[i] < 0.3 or def.theme in ["canyon", "forest"]    # beside a hill road there is nothing to run off on to
 			types.append(ARMCO if t == OPEN and not low else t)
 			var room := _room(i, out)
@@ -205,6 +216,13 @@ func _sides() -> void:
 		extra[side] = eased
 		slope[side] = bank
 		soft[side] = eased_give
+
+
+func _quay_at(p: Vector2) -> bool:
+	for q: Array in def.get("quays", []):
+		if p.x > q[0] and p.y > q[1] and p.x < q[2] and p.y < q[3]:
+			return true
+	return false
 
 
 ## Free distance from the road edge to the nearest other part of the track, on one side.
@@ -293,6 +311,24 @@ func on_mud(s: float) -> bool:
 		if s > m.x and s < m.y:
 			return true
 	return false
+
+
+## What the road is made of here, "" for its usual surface.
+func paving_at(s: float) -> String:
+	for p: Array in paving:
+		if s >= p[1].x and s < p[1].y:
+			return p[0]
+	return ""
+
+
+## Grip on that surface, next to the usual one.
+func slick(s: float) -> float:
+	return 1.0 if paving.is_empty() else {"": 1.0, "cobbles": 0.92, "boards": 0.88}.get(paving_at(s), 0.9)
+
+
+## Is there sea below this point?
+func over_water(p: Vector2) -> bool:
+	return terrain != null and not terrain.quays.is_empty() and terrain.at(p) < -1.5
 
 
 ## Does the road itself slide, throw up dirt and take ruts here?

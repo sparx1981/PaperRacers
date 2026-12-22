@@ -18,6 +18,15 @@ extends RefCounted
 ##   trunk     [[from], [to]]: a fallen tree the road runs through
 ##   canopy    [[from], [to]]: stretches where trees hang over the road
 ##   chalk     [x, z, picture, size]: graffiti on the road, by its place on the graffiti sheet
+##   night     true where the level is usually raced after dark
+##   quays     [x0, z0, x1, z1]: the land, with open sea everywhere else
+##   ship      [x0, z0, x1, z1, height]: the deck of the cargo ship the road runs along
+##   paving    [what, [from], [to]]: "cobbles", "boards", "steel" or "boxes" (over the tops of containers)
+##   sheds     [x, z, length, turn, sign]: warehouses, with a neon sign off the sign sheet or -1
+##   yards     [x0, z0, x1, z1]: where containers are stacked, wherever there is room
+##   boats     [model, x, z, turn, length]
+##   cranes    [x, z, turn]: tall ones that stand still. `gantry` is [x, z] of the one that moves over the road
+##   glows     [x, z, radius, colour]: light on the ground with no lamp post
 ##   surface   "dirt" for a road that slides, throws up dust and takes ruts
 
 const W := Track.WALL
@@ -151,6 +160,46 @@ const LIST := {
 		"flats": [[24, -17, 17], [54, -17, 14], [36, 16, 13]],
 		"chalk": [[42, 0, 0, 9], [150, 0, 11, 8], [148, 103, 2, 8], [92, 90, 3, 8], [-114, 72, 0, 9], [-60, 0, 1, 8]],
 		"cabins": [[24, -17], [52, -18], [36, 17], [-24, -17], [76, 134]],
+	},
+	# Along the quay under the crane, up the cobbled street, over the containers and through the yard, along the
+	# deck of a ship and off its bow, round the pier and over the harbour mouth.
+	"harbour": {
+		"name": "Rainy Harbour", "blurb": "Wet cobbles, a pier, a crane overhead and a leap off a cargo ship.", "weather": "rain", "night": true, "theme": "harbour",
+		"verts": [
+			[190, 0, 17], [190, 50, 16], [60, 50, 15], [60, 84, 13], [104, 84, 13], [104, 114, 13], [190, 114, 17], [190, 172, 18],
+			[-30, 172, 18], [-30, 132, 17], [-110, 132, 18], [-110, 0, 19],
+		],
+		"elev": [
+			[14, 0, 0.0], [152, 50, 0.0], [133, 50, 5.2], [114, 50, 5.2], [105, 50, 2.6], [96, 50, 2.6], [84, 50, 0.0],
+			[122, 114, 0.0], [134, 114, 2.6], [145, 114, 2.6], [158, 114, 0.0], [171, 172, 0.0], [150, 172, 4.6], [73, 172, 4.6], [50, 172, 0.0],
+			[-60, 132, 0.0], [-100, 0, 0.0],
+		],
+		"jumps": [
+			{"at": [74, 172], "gap": 28.0, "ramp_h": 2.2, "ramp_len": 14.0, "water": true, "floor": -3.0},
+			{"at": [-110, 84], "gap": 26.0, "ramp_h": 3.2, "ramp_len": 16.0, "water": true, "floor": -3.0},
+		],
+		"barriers": [
+			[14, 0, A, A], [62, 0, A, O], [96, 0, W, W], [130, 0, T, W], [186, 4, T, W], [190, 30, W, W], [152, 50, A, A], [82, 50, T, T],
+			[60, 62, W, O], [74, 84, W, T], [100, 86, T, W], [118, 114, A, A], [160, 114, T, O], [190, 136, D, A], [190, 152, T, A], [172, 172, A, A],
+			[44, 172, A, O], [-8, 172, T, T], [-30, 153, D, T], [-30, 148, D, F], [-34, 138, F, F], [-54, 132, F, D], [-76, 132, D, F], [-90, 132, A, T],
+			[-110, 113, A, A], [-110, 46, A, D], [-110, 28, T, T], [-88, 0, A, O], [-34, 0, A, A],
+		],
+		"ice": [],
+		"cabins": [],
+		"quays": [[-140, -26, 214, 22], [40, 22, 214, 134], [158, 134, 196.9, 198], [-36.9, 150, 47.5, 198], [-140, 83.5, -92, 152], [-140, 22, -103.1, 58.5]],
+		"ship": [74, 157, 152, 187, 4.4],
+		"paving": [["cobbles", [186, 4], [152, 50]], ["boxes", [152, 50], [84, 50]], ["boxes", [122, 114], [158, 114]], ["steel", [171, 172], [74, 172]], ["boards", [-30, 150], [-92, 132]]],
+		"sheds": [[16, -18, 20, 0, 0], [42, -18, 18, 0, -1], [68, -18, 20, 0, 1], [146, -18, 22, 0, 4], [174, -18, 18, 0, -1], [207, 12, 20, -90, 2], [207, 38, 20, -90, 7], [156, 27, 24, 180, 5],
+			[-20, -18, 18, 0, 3], [-52, -18, 20, 0, -1], [-130, 40, 18, 90, -1], [-126, 14, 16, 90, -1], [20, 190, 20, 180, 1], [-130, 122, 18, 90, 0], [184, 190, 18, 180, -1]],
+		"yards": [[41, 24, 182, 133], [2, 151, 46, 164], [159, 136, 182, 164], [-138, 84, -118, 110]],
+		"boats": [["trawler", 14, 26.5, 0.05, 11], ["trawler", -34, 27, 3.1, 10], ["tug", 104, 149, 0.12, 14], ["trawler", -64, 143.5, 0.1, 11], ["tug", -88, 71, 0.6, 13], ["trawler", 24, 144, 0.2, 10], ["tug", 60, 148, 2.8, 11], ["trawler", 150, -31.5, 0.04, 11], ["tug", 40, -32, 3.1, 13], ["trawler", 35.5, 60, 1.6, 10], ["trawler", 35.5, 96, 1.5, 11]],
+		"cranes": [[168, 142, -0.95], [-6, 154, 2.9], [-128, 92, -1.6], [-86, 18, 0.2], [207, 74, 1.5]],
+		"gantry": [113, 0],
+		"lighthouse": [-70, 107],
+		"glows": [[140, 50, 16, "#ffcf8a"], [116, 50, 16, "#ffcf8a"], [94, 50, 13, "#ffcf8a"], [140, 114, 17, "#ffcf8a"], [113, 0, 14, "#8a7a5a"],
+			[146, 172, 15, "#bfe0ff"], [124, 172, 17, "#ffd9a0"], [100, 172, 17, "#bfe0ff"], [80, 172, 13, "#ffb060"], [38, 172, 15, "#ffcf8a"],
+			[-31, 146, 12, "#ffbe72"], [-46, 134, 12, "#ffbe72"], [-66, 132, 12, "#ffbe72"], [-86, 132, 12, "#ffbe72"], [-110, 52, 15, "#ffcf8a"]],
+		"chalk": [],
 	},
 }
 

@@ -101,7 +101,7 @@ void fragment() {
 			for (int i = 1; i < 4; i++) {
 				mirrored += texture(w_lamps, w_uv(wpos + vec3(away.x, 0.0, away.y) * float(i) * 2.4)).rgb;
 			}
-			glow += mirrored * (0.14 + 0.55 * puddle) * (0.7 + 0.6 * t1.g) * w_night;
+			glow += mirrored * (0.14 + 0.08 * puddle * min(dot(mirrored, vec3(0.4)), 0.7)) * (0.7 + 0.6 * t1.g) * w_night;
 		}
 		if (puddle > 0.3) {   // raindrops draw widening rings, after Paper Rally
 			float rings = 0.0;

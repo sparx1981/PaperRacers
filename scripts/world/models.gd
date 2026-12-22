@@ -2,7 +2,9 @@ class_name Models
 extends RefCounted
 ## The generated landmark models, resized so each has the footprint asked for and sits on the ground.
 
-const FILES := {"cabin": preload("res://assets/models/cabin.glb"), "rocks": preload("res://assets/models/rocks.glb"), "jetty": preload("res://assets/models/jetty.glb")}
+const FILES := {"cabin": preload("res://assets/models/cabin.glb"), "rocks": preload("res://assets/models/rocks.glb"), "jetty": preload("res://assets/models/jetty.glb"),
+	"tug": preload("res://assets/models/tug.glb"), "trawler": preload("res://assets/models/trawler.glb"), "forklift": preload("res://assets/models/forklift.glb"), "lighthouse": preload("res://assets/models/lighthouse.glb")}
+const LIT := ["tug", "trawler", "forklift", "lighthouse"]      # under dock lamps, which only the paper materials can see
 
 
 ## `length` is the longest side on the ground, in metres. `sink` lowers it into the ground or water.
@@ -27,6 +29,10 @@ static func make(kind: String, length: float, sink := 0.0) -> Node3D:
 				m.roughness = 1.0
 				m.metallic = 0.0
 				m.metallic_specular = 0.0
+				if kind in LIT:
+					m.emission_enabled = true
+					m.emission_texture = m.albedo_texture
+					m.emission_energy_multiplier = 0.16
 				if kind == "rocks":   # the generated stone reads near-black from above
 					m.albedo_color = Color(2.1, 2.0, 1.85)
 	var k := length / maxf(box.size.x, box.size.z)

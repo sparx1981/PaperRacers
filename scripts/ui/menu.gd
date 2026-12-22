@@ -507,11 +507,12 @@ func track_select() -> void:
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_PASS
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 30)
+	row.add_theme_constant_override("separation", 30 if Tracks.LIST.size() < 5 else 18)
 	pad.add_child(row)
 	# As wide as lets every card be seen at once on a phone; on a squarer screen the row scrolls.
 	var count := Tracks.LIST.size()
-	var wide := clampf((get_viewport_rect().size.x - 68.0 - 30.0 * (count - 1)) / count, 345.0, 462.0)
+	var gap := 30.0 if count < 5 else 18.0
+	var wide := clampf((get_viewport_rect().size.x - 68.0 - gap * (count - 1)) / count, 270.0, 462.0)
 	var n := 0
 	for id: String in Tracks.LIST:
 		var def: Dictionary = Tracks.LIST[id]
@@ -519,7 +520,7 @@ func track_select() -> void:
 		var card := _button("", func():
 			track_id = id
 			weather = def.weather
-			night = false
+			night = def.get("night", false)
 			race_setup())
 		_dress(card, "paper", {"card": true, "cut": 14.0, "kerb": on})
 		card.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -534,10 +535,10 @@ func track_select() -> void:
 		pic.photo = load("res://assets/tracks/%s.jpg" % id)
 		pic.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		v.add_child(pic)
-		v.add_child(_big(def.name, 33 if wide > 400.0 else 29, TornBox.KERB if on else Color("#2c231f")))
+		v.add_child(_big(def.name, 33 if wide > 400.0 else 29 if wide > 320.0 else 22, TornBox.KERB if on else Color("#2c231f")))
 		var line := _text(def.blurb, 20)
 		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		line.custom_minimum_size.y = 52
+		line.custom_minimum_size.y = 52 if wide > 320.0 else 80
 		line.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 		v.add_child(line)
 		card.add_child(v)

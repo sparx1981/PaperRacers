@@ -17,6 +17,7 @@ const SKIES := {   # sun colour and strength, sky light and strength, background
 	"snow": [Color("#fff0e0"), 0.48, Color("#c2d2f2"), 0.34, Color("#c4d6e6"), Color("#7d8ec0")],
 	"night": [Color("#8ea6ff"), 0.3, Color("#5a6ec0"), 0.5, Color("#161d38"), Color("#2e386c")],
 }
+const NEON := ["#ff3c96", "#28d2ff", "#ffb028", "#ff4632", "#46ff96", "#3caaff", "#ffc83c", "#be5aff"]     # the signs on the sheet
 const DIRT := 0.86     # grip on a dirt road, next to tarmac
 const MAP_PIXELS := 512
 const DROPS := {"low": 500, "medium": 900, "high": 1400}
@@ -512,7 +513,8 @@ func _build_maps() -> void:
 		var k := 0 if side > 0.0 else 1
 		var off: float = half + _track.extra[k][i] + _track.soft[k][i] + 1.3
 		var p := _track.pts[i] + _track.nrm[i] * side * off
-		if not _track.in_gap(s) and _track.kind[k][i] != Track.RAIL and _track.kind[k][i] != Track.DROP and not _track.in_tunnel(s, 3.0) and _lake.field(p) < -0.7 and _track.clearance(p) > half + 0.6:
+		var made := _track.paving_at(s)
+		if made not in ["boards", "steel", "boxes"] and not _track.over_water(p) and not _track.in_gap(s) and _track.kind[k][i] != Track.RAIL and _track.kind[k][i] != Track.DROP and not _track.in_tunnel(s, 3.0) and _lake.field(p) < -0.7 and _track.clearance(p) > half + 0.6:
 			var base := Vector3(p.x, _track.height(s), p.y)
 			var inward := Vector3(_track.nrm[i].x, 0, _track.nrm[i].y) * -side
 			posts.box(base + Vector3(0, 2.0, 0), Vector3(0.22, 4.0, 0.22), Transform3D(), Color("#3a3532"))
@@ -524,10 +526,25 @@ func _build_maps() -> void:
 			_stamp(data, pool, 12.0, 0, Color(1.0, 0.72, 0.4) * 0.5)
 			_stamp(data, p + Vector2(inward.x, inward.z) * 1.2, 4.5, 0, Color(1.0, 0.75, 0.45) * 0.4)
 		side = -side
-		s += 24.0
+		s += 24.0 if _world.harbour == null else 19.0
 	# Warm light spilling from the cabins.
 	for at: Array in _track.def.cabins:
 		_stamp(data, Vector2(at[0], at[1]), 11.0, 0, Color(1.0, 0.6, 0.25) * 0.55)
+	for g: Array in _track.def.get("glows", []):
+		_stamp(data, Vector2(g[0], g[1]), g[2], 0, Color(g[3]) * 0.5)
+	for at: Vector2 in (Harbour.masts(_track) if _world.harbour else []):
+		posts.box(Vector3(at.x, 3.6, at.y), Vector3(0.26, 7.6, 0.26), Transform3D(), Color("#3a3f45"))
+		posts.box(Vector3(at.x, 7.4, at.y), Vector3(2.2, 0.2, 0.2), Transform3D(), Color("#3a3f45"))
+		for x: float in [-0.8, 0.8]:
+			glows.box(Vector3(at.x + x, 7.25, at.y), Vector3(0.7, 0.32, 0.6), Transform3D(), Color("#ffe6b0"))
+		_stamp(data, at, 17.0, 0, Color(1.0, 0.80, 0.52) * 0.42)
+	for boat: Array in _track.def.get("boats", []):
+		_stamp(data, Vector2(boat[1], boat[2]), 12.0, 0, Color(1.0, 0.7, 0.35) * 0.55)
+	for shed: Array in _track.def.get("sheds", []):     # a warm glow at the doors, and the colour of its sign
+		var front := Vector2(shed[0], shed[1]) + Vector2(0, 7.0).rotated(-deg_to_rad(shed[3]))
+		_stamp(data, front, 10.0, 0, Color(1.0, 0.66, 0.32) * 0.35)
+		if int(shed[4]) >= 0:
+			_stamp(data, front + Vector2(0, 2.0).rotated(-deg_to_rad(shed[3])), 11.0, 0, Color(NEON[int(shed[4])]) * 0.5)
 	# Puddles on the tarmac, away from the jumps.
 	var at_s := 40.0
 	while at_s < _track.length - 10.0:

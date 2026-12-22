@@ -238,6 +238,8 @@ func step(dt: float) -> void:
 	var iced := grounded > 0.0 and not track.ice.is_empty() and track.on_ice(s, lat)
 	if grounded > 0.0 and track.on_mud(s):
 		cap *= MUD
+	if grounded > 0.0:
+		cap *= track.slick(s)
 	if iced:   # next to nothing to steer, brake or pull away with: the car goes where it was already going
 		cap *= lerpf(0.6, ICE, smoothstep(2.0, 9.0, vel.length()))    # a stopped car can still crawl off it
 	var split: float = {"fwd": 1.0, "rwd": 0.0, "awd": float(stats["front_split"])}[stats["drive"]]
@@ -357,6 +359,13 @@ func sync_visual(delta: float) -> void:
 	elif not track.in_gap(s + 1.5):
 		want_pitch = -atan((track.height(s + 1.5) - track.height(s - 1.5)) / 3.0) * signf(fwd().dot(track.tang[ti]))
 	_pitch = lerpf(_pitch, want_pitch, clampf(delta * 8.0, 0.0, 1.0))
+	if not airborne and not track.paving.is_empty() and absf(v_long) > 4.0:   # it jiggles over cobbles and boards
+		var under := track.paving_at(s)
+		if under == "cobbles":
+			position.y += 0.035 * sin(s * 5.1) * sin(s * 2.3 + lat)
+			_pitch += 0.006 * sin(s * 4.3)
+		elif under == "boards":
+			position.y += 0.02 * sin(s * 3.1)
 	rotation = Vector3(_pitch + tilt, h, roll)
 	_roll = lerpf(_roll, clampf(yaw_rate * v_long * 0.0025, -0.07, 0.07), clampf(delta * 8.0, 0.0, 1.0))
 	if _body:

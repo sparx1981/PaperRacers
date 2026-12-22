@@ -12,17 +12,23 @@ var _grid := {}
 var _moving: Array = []
 
 
-func build(bales: Array, tyres: Array, snowmen: Array, mat: Material) -> void:
+func build(bales: Array, tyres: Array, snowmen: Array, mat: Material, crates := false) -> void:
 	var b := PaperKit.Builder.new(31)
-	_bale(b)
+	if crates:
+		_crate(b)
+	else:
+		_bale(b)
 	var homes: Array = []
 	var tints: Array = []
 	for i in bales.size():
 		var x: Transform3D = bales[i]
 		x.origin.y += 0.36
 		homes.append(x)
-		tints.append(Color("#d9b552") if i % 2 == 0 else Color("#c9a043"))
-	_pool(b.mesh(), mat, homes, tints, homes.map(func(x): return x.origin.y), "straw")
+		if crates:
+			tints.append([Color("#c99a62"), Color("#b58350"), Color("#5f8fa3")][i % 3])
+		else:
+			tints.append(Color("#d9b552") if i % 2 == 0 else Color("#c9a043"))
+	_pool(b.mesh(), mat, homes, tints, homes.map(func(x): return x.origin.y), "straw" if not crates else "crate")
 	var t := PaperKit.Builder.new(32)
 	_tyre(t, 0.66, 0.32)
 	homes = []
@@ -35,6 +41,18 @@ func build(bales: Array, tyres: Array, snowmen: Array, mat: Material) -> void:
 	_pool(t.mesh(), mat, homes, tints, floors, "tyre")
 	if not snowmen.is_empty():
 		_snowmen(snowmen, mat)
+
+
+## A fish crate: slats on a frame, open at the top, with something silver in it.
+func _crate(b: PaperKit.Builder) -> void:
+	b.box(Vector3(0, -0.1, 0), Vector3(0.8, 0.5, 1.9), Transform3D(), Color("#7c7468"))
+	for y: float in [-0.22, 0.02, 0.26]:
+		for side: float in [-1.0, 1.0]:
+			b.box(Vector3(side * 0.42, y, 0), Vector3(0.07, 0.18, 2.05), Transform3D(), Color("#ffffff"))
+			b.box(Vector3(0, y, side * 1.0), Vector3(0.84, 0.18, 0.07), Transform3D(), Color("#ece6da"))
+	for k in 7:
+		var at := Vector3(0.22 * sin(k * 2.2), 0.2, -0.78 + k * 0.26)
+		b.box(at, Vector3(0.5, 0.08, 0.16), Transform3D(Basis(Vector3.UP, sin(k * 1.7) * 0.7), Vector3.ZERO), Color("#dfe9ee") if k % 2 == 0 else Color("#b9cbd4"))
 
 
 ## A straw bale: a block bristling with stalks, pale and dark, tied with two loops of twine.

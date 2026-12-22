@@ -122,7 +122,7 @@ func _build_world() -> void:
 	_world.wintry.append(_plants)
 	_props = Props.new()
 	add_child(_props)
-	_props.build(_world.bales, _world.tyres, _world.snowmen, _scene)
+	_props.build(_world.bales, _world.tyres, _world.snowmen, _scene, _world.harbour != null)
 	_props.knocked.connect(_on_knocked)
 	_weather = Weather.new()
 	add_child(_weather)
@@ -546,6 +546,8 @@ func _process(delta: float) -> void:
 		scenery.update(cam, delta)
 		if _world.mountain:
 			_world.mountain.update(delta, car)
+		if _world.harbour:
+			_world.harbour.update(delta, car, night)
 		var underfoot := "snow" if _weather.snowy else weather   # no leaves or wet shine on the mountain
 		_lights.update(delta, race.entries, cam, track, underfoot, night, car if car_sound == "rally" and mode != "title" else null)
 		_life.update(delta, race.entries, car, cam, _lake, underfoot, night, quality)

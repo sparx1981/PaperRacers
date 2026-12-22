@@ -39,6 +39,12 @@ const FOREST := [
 	{"tall": ["ash0", "oak0", "ash1"], "low": ["bloom", "fern2", "bush5", "tuft0", "shroom1"], "open": -0.12},
 	{"tall": ["oak2", "ash0", "spruce1", "oak0"], "low": ["fern2", "cushion", "bloom", "fern0", "rock2"], "open": -0.30},
 ]
+## And the quayside: whatever has been left lying about.
+const DOCKS := [
+	{"tall": [], "low": ["barrel0", "pallet0", "ropes", "pallet1", "barrel1"], "open": 9.0},
+	{"tall": [], "low": ["pots", "ropes", "barrel2", "cones", "pallet1"], "open": 9.0},
+	{"tall": [], "low": ["pallet0", "barrel1", "cones", "pots", "tuft1"], "open": 9.0},
+]
 var quality := ""
 var total := 0
 
@@ -62,6 +68,8 @@ var _keep_clear: Array = []  # [centre, radius] around the landmarks
 var _shade := {}             # Vector2i -> [transform] of the soft shadows in that square
 var _shadows := {}           # Vector2i -> their MultiMesh
 var _track: Track
+var _afloat: Array = []      # [boat, height, phase]: they rock on the swell
+var _swell := 0.0
 var _level := 0.0            # height of the ground in view
 
 
@@ -70,8 +78,9 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 	_track = track
 	var desert: bool = track.def.theme == "canyon"
 	var woods: bool = track.def.theme == "forest"
-	var biomes: Array = DESERT if desert else FOREST if woods else (SNOWY if track.terrain else BIOMES)
-	var spacing: float = SPACING[quality] * (1.35 if desert else 1.06 if woods else 1.0)
+	var docks: bool = track.def.theme == "harbour"
+	var biomes: Array = DOCKS if docks else DESERT if desert else FOREST if woods else (SNOWY if track.terrain else BIOMES)
+	var spacing: float = SPACING[quality] * (1.9 if docks else 1.35 if desert else 1.06 if woods else 1.0)
 	PaperKit.lean = true
 	var lib := _library()
 	var rng := RandomNumberGenerator.new()
@@ -80,6 +89,8 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 		_desert(track, mat, _palette(3), rng)
 	elif woods:
 		_grove(track, mat, _palette(3), rng)
+	elif docks:
+		_quayside(track, mat, _palette(3), rng)
 	elif track.terrain:
 		_village(track, mat, _palette(3), rng)
 	else:
@@ -105,6 +116,8 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 				continue
 			var wet := lake.field(p)
 			if wet > -0.2 or _keep_clear.any(func(c): return p.distance_to(c[0]) < c[1]):
+				continue
+			if docks and track.ground(p) > 1.0:
 				continue
 			if track.terrain and (track.terrain.normal(p).y < (0.66 if not desert else 0.9) or _in_gorge(p)):
 				continue
@@ -166,7 +179,7 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 	var dark := StandardMaterial3D.new()
 	dark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	dark.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	dark.albedo_color = Color(0.2, 0.12, 0.04, 0.28) if track.terrain == null or desert or woods else Color(0.16, 0.24, 0.5, 0.17)
+	dark.albedo_color = Color(0.2, 0.12, 0.04, 0.28) if track.terrain == null or desert or woods or docks else Color(0.16, 0.24, 0.5, 0.17)
 	dark.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var disc := PaperKit.Builder.new(8)
 	for k in 7:
@@ -245,6 +258,8 @@ func _library() -> Dictionary:
 		lib[spec[0]] = Pieces.make(spec[1], spec[2], spec[3])["mesh"]
 		if spec[1] not in ["fern"]:     # the woods are thick, so the finest slivers are left out
 			lib[spec[0]] = Pieces.area_lod(lib[spec[0]], 0.014)
+	for spec: Array in [["barrel0", "barrel", 900], ["barrel1", "barrel", 901], ["barrel2", "barrel", 902], ["pallet0", "pallet", 910], ["pallet1", "pallet", 911], ["ropes", "ropes", 920], ["pots", "pots", 921], ["cones", "cones", 922]]:
+		lib[spec[0]] = Harbour.clutter(spec[1], spec[2])
 	lib["shroom0"] = Forest.toadstool(850)
 	lib["shroom1"] = Forest.toadstool(851)
 	for k in 3:
@@ -519,6 +534,117 @@ func _grove(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGener
 	_chevrons(track, mat)
 
 
+## The docks: warehouses with their neon signs, containers stacked wherever there is room, boats and cranes.
+func _quayside(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGenerator) -> void:
+	for k in track.def.sheds.size():
+		var d: Array = track.def.sheds[k]
+		var at := Vector2(d[0], d[1])
+		var turn := deg_to_rad(d[3])
+		var hall := Node3D.new()
+		var body := MeshInstance3D.new()
+		body.mesh = Harbour.shed(400 + k, d[2])
+		body.material_override = mat
+		hall.add_child(body)
+		if int(d[4]) >= 0:      # its sign stands on the roof, turned to meet the cars and leaning back to face the camera
+			var i := track.nearest(at)
+			var meet := (-track.tang[i] * 1.3 + (track.pts[i] - at).normalized()).normalized()
+			var board := Harbour.sign_board(d[4], 9.0, 4.5)
+			board.rotation_order = EULER_ORDER_YXZ
+			board.rotation = Vector3(-0.75, atan2(meet.x, meet.y) - turn, 0)
+			board.position = Vector3(0, 9.4, 0)
+			hall.add_child(board)
+		_stand(hall, at, turn, -0.2, 0.8)
+		_keep_clear.append([at, float(d[2]) * 0.5 + 0.5])
+	for side: float in [-12.5, 12.5]:
+		_keep_clear.append([Vector2(track.def.gantry[0], side), 8.0])
+	for c: Array in track.def.cranes:
+		var at := Vector2(c[0], c[1])
+		_place({"mesh": Harbour.jib(int(at.x) & 63)}, mat, at, c[2], 1.0, 0.9)
+		_keep_clear.append([at, 3.2])
+	for at: Vector2 in Harbour.masts(track):
+		_keep_clear.append([at, 1.2])
+	var taken := _keep_clear.duplicate()
+	# Containers in rows with alleys between, end to end along x, as high as they can be without hiding a car.
+	var heaps: Array = []
+	for high in 3:
+		for k in 4:
+			heaps.append(Harbour.stack(430 + high * 10 + k, high + 1))
+	for y: Array in track.def.yards:
+		var row := 0
+		var z: float = y[1] + 1.4
+		while z < y[3] - 1.2:
+			var x: float = y[0] + 6.4 + (row % 2) * 1.5
+			while x < y[2] - 6.2:
+				var at := Vector2(x, z)
+				x += Harbour.BOX.x + 0.7
+				var room := 99.0
+				for k in 5:
+					room = minf(room, track.clearance(at + Vector2((k - 2) * 3.1, 0)))
+				var inside: bool = track.terrain.at(at + Vector2(6.2, 0)) > -1.0 and track.terrain.at(at - Vector2(6.2, 0)) > -1.0
+				if room < 8.9 or not inside or rng.randf() < 0.14 or taken.any(func(c): return absf(at.x - c[0].x) < float(c[1]) + 6.2 and absf(at.y - c[0].y) < float(c[1]) + 1.3):
+					continue
+				var high := mini(rng.randi_range(1, 3), int(((room - 3.3) * 1.35) / Harbour.BOX.y))
+				_place({"mesh": heaps[(maxi(high, 1) - 1) * 4 + rng.randi() % 4]}, mat, at, 0.0 if rng.randf() < 0.5 else PI, 1.0, 0.7)
+				_keep_clear.append([at - Vector2(3.6, 0), 3.2])
+				_keep_clear.append([at + Vector2(3.6, 0), 3.2])
+			z += 3.0 if row % 3 != 2 else 7.0
+			row += 1
+	# On the ship: the bridge at the stern, and cargo down both sides of the road.
+	var deck := track.terrain.ship
+	var mid := deck.get_center().y
+	var tower := MeshInstance3D.new()
+	tower.mesh = Harbour.bridge()
+	tower.material_override = mat
+	_stand(tower, Vector2(deck.end.x - 6.0, mid + 11.0), 0.0, track.terrain.ship_y, 0.8)
+	for side: float in [-1.0, 1.0]:
+		for k in 3:
+			var x := deck.end.x - 21.0 - k * 13.0 + (13.0 if side < 0.0 else 0.0)
+			for line in 2:
+				var at := Vector2(x, mid + side * (8.9 + line * 2.7))
+				var pile := MeshInstance3D.new()
+				pile.mesh = heaps[(line if rng.randf() < 0.7 else 0) * 4 + rng.randi() % 4]
+				pile.material_override = mat
+				_stand(pile, at, 0.0, track.terrain.ship_y, 0.7)
+	for d: Array in track.def.boats:
+		var at := Vector2(d[1], d[2])
+		if track.terrain.at(at) > -1.0:
+			push_warning("boat aground: %s" % at)
+			continue
+		var berth := Node3D.new()
+		var boat := Models.make(d[0], d[4], 0.7)
+		berth.add_child(boat)
+		_stand(berth, at, d[3], Terrain.SEA, 0.6)
+		_afloat.append([boat, 0.0, at.x])
+	for f: Array in [[92, -12.5, 0.4], [30, 13.5, 2.6], [172, 27, 1.2], [168, 98, -0.7], [30, 159.5, 2.0], [-20, 13, 0.6], [150, 100, 2.2]]:
+		var at := Vector2(f[0], f[1])
+		if track.clearance(at) > Track.WIDTH * 0.5 + 2.2:
+			_stand(Models.make("forklift", 3.9), at, f[2], -0.2, 0.5)
+			_keep_clear.append([at, 2.4])
+	var spots: Array = []
+	for k in 6:
+		spots.append(["flag", Vector2(8 + k * 9.0, -8.2), 0.0])
+	for k in 9:
+		spots.append(["spectators", Vector2(6 + k * 4.0, -9.4), 0.0])
+	for jump: Dictionary in track.jumps:
+		for k in 4:
+			var at := track.index_at(jump.lip - 13.0 + k * (jump.gap + 26.0) / 3.0)
+			for side: float in [-1.0, 1.0]:
+				spots.append(["flag", track.pts[at] + track.nrm[at] * side * 7.4, 0.0 if side > 0.0 else PI])
+	for spot: Array in spots:
+		if not _in_gorge(spot[1]) and track.clearance(spot[1]) > Track.WIDTH * 0.5 + 1.1:
+			_place(_variant(spot[0], pal, rng.randi() % 1000), mat, spot[1], spot[2], 1.0, 0.5)
+	_chevrons(track, mat)
+
+
+## A ready-made landmark at a height of its own.
+func _stand(node: Node3D, at: Vector2, turn: float, y: float, flap: float) -> void:
+	node.position = Vector3(at.x, y, at.y)
+	node.rotation.y = turn
+	node.visible = false
+	add_child(node)
+	_add_piece({"node": node, "up": false, "pos": at, "y": y, "size": flap})
+
+
 ## The desert circuit: stands and pits by the start, chevrons round the bends, flags at the jumps, and the arch.
 func _desert(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGenerator) -> void:
 	var put := func(mesh: Mesh, p: Vector2, yaw: float, flap: float, clear: float) -> void:
@@ -579,6 +705,12 @@ func _chevrons(track: Track, mat: Material) -> void:
 
 ## Unfold what has come onto the screen, fold what has been left, and move the paper.
 func update(cam: Camera3D, delta: float) -> void:
+	_swell += delta
+	for boat: Array in _afloat:
+		if boat[0].get_parent().visible:
+			var t: float = _swell * 1.1 + boat[2]
+			boat[0].rotation = Vector3(0.035 * sin(t * 0.8), 0, 0.06 * sin(t))
+			boat[0].position.y = 0.12 * sin(t * 1.3)
 	_since += delta
 	if _since >= LOOK_EVERY:
 		_since = 0.0

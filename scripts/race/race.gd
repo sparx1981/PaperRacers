@@ -74,7 +74,12 @@ func _on_fell(entry: Dictionary) -> void:
 		var d: float = track.past_lip(car.s, jump)
 		if d > -1.0 and d < jump.gap + 1.0:
 			water = jump.water
+	water = water or track.over_water(car.pos)
 	var rescue := Rescue.new()
+	var out := track.nrm[car.ti] * signf(car.lat)
+	if car.over_edge and not water and track.over_water(car.pos + out * 2.0):     # tipping over the lip of a quay
+		water = true
+		rescue.push = out * 5.0
 	add_child(rescue)
 	rescue.setup(car, water, track.safe_s(car.s), _mat)
 	rescue.splashed.connect(func(at, k): splashed.emit(entry, at, k))

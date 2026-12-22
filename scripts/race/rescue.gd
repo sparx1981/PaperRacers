@@ -20,6 +20,7 @@ const HANG := 5.0       # car below the crane, metres
 var car: Car
 var water := true
 var to_s := 0.0
+var push := Vector2.ZERO    # clear of the edge it went over
 var floor_y := 0.0     # the water, or the ground it lands on
 
 var _phase := Phase.FALL
@@ -293,8 +294,10 @@ func step(dt: float) -> void:
 		Phase.FALL:
 			_vy -= Car.GRAVITY * dt
 			car.y += _vy * dt
-			car.pos += _vel * dt
-			if car.track.terrain:
+			car.pos += (_vel + push) * dt
+			if push != Vector2.ZERO:
+				floor_y = Terrain.SEA
+			elif car.track.terrain:
 				floor_y = _land_below()
 			# Nose over and roll as it drops.
 			car.tilt = minf(car.tilt + dt * 1.9, 0.75)
@@ -414,7 +417,7 @@ func _land_below() -> float:
 			var far := (car.pos - track.pos_at(j.lip)).dot(along)
 			car.pos += along * (clampf(far, 2.6, j.gap - 2.6) - far)
 			return j.floor
-	return track.ground(car.pos) + 0.3
+	return track.ground(car.pos) + (0.3 if not water else 0.0)
 
 
 func _next(phase: Phase) -> void:

@@ -144,7 +144,11 @@ Next, the tracks, each with its own weather:
   climb, a log ramp over a misty river, a hollow fallen tree that unfolds ring by ring, two humps on the ridge and a plunge
   beside a graffiti rock wall. Trees lean over the road and hide a car for a moment, as in the videos. Fog lies in the hollows
   (`hollows`) and the air between them is clear. Its scenery is in `forest.gd`.
-- Rainy harbour at night: wet quays, lamps, cranes, containers, jumps between quays
+- Rainy Harbour: **built in 0.15.0**, in the rain and at night. Tarmac, bumpy cobbles by the warehouses, a boarded pier, container
+  roofs and a ship's steel deck (`paving` in tracks.gd; cobbles and boards grip a little less). A crane carries a container over the
+  road as you drive under it, the road boards a cargo ship and leaps 28 m off its bow, and a second 26 m jump crosses the harbour
+  mouth. Quays are rectangles (`quays`) standing in the sea; four short open edges drop into it. Lamps, neon signs and boats all
+  light the wet ground through the lamp map (`glows`, `sheds`, `Harbour.masts`). `scripts/world/harbour.gd` holds what is only here.
 
 ## The level queue: about twenty in all
 
@@ -152,8 +156,7 @@ Asked for on 22 December 2026. "Asked" levels come from the project owner; "idea
 
 | # | Level | Weather | What makes it different | From |
 |---|---|---|---|---|
-| 1-4 | Autumn Lake, Snowy Pass, Red Canyon, Foggy Forest | clear, snow, clear, fog | Built | asked |
-| 5 | Rainy Harbour | rain, night | Cobbles, piers, a cargo ship to drive over, a moving crane, container stacks | asked, being built |
+| 1-5 | Autumn Lake, Snowy Pass, Red Canyon, Foggy Forest, Rainy Harbour | clear, snow, clear, fog, rain at night | Built | asked |
 | 6 | City Run | clear, dusk | Starts out of town, through the suburbs into tall city streets, and out again | asked |
 | 7 | Stadium | clear, night lights | A tight arena track like Paper Rally's stadium stages: crowds, ramps, crossovers | asked |
 | 8 | Beach Side | clear | Sand, a promenade, shallows to splash through, a pier | asked |

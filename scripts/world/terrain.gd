@@ -20,6 +20,12 @@ var _ridges := FastNoiseLite.new()
 var _desert := false
 var _forest := false
 var _low := LOW
+var quays: Array[Rect2] = []     # in the harbour the land is these and nothing else
+var ship := Rect2()              # and the deck of a ship
+var ship_y := 0.0
+
+const QUAY := -0.2
+const SEA := -3.0
 
 
 func _init(track: Track) -> void:
@@ -28,6 +34,14 @@ func _init(track: Track) -> void:
 	_forest = track.def.theme == "forest"
 	if _desert or _forest:
 		_low = 0.2
+	if track.def.has("quays"):
+		area = track.bounds.grow(EDGE)
+		for q: Array in track.def.quays:
+			quays.append(Rect2(q[0], q[1], q[2] - q[0], q[3] - q[1]))
+		var d: Array = track.def.ship
+		ship = Rect2(d[0], d[1], d[2] - d[0], d[3] - d[1])
+		ship_y = d[4]
+		return
 	_noise.seed = 14
 	_noise.frequency = 0.021
 	_ridges.seed = 5
@@ -148,7 +162,10 @@ func _gorge(p: Vector2, j: Dictionary) -> float:
 	return float(j.floor) + (out * 5.0 if not _desert else _ledges(out * lerpf(5.0, 2.0, smoothstep(9.0, 24.0, absf(z)))))
 
 
+## Below the road, and no place for scenery to stand.
 func in_gorge(p: Vector2, margin := 1.5) -> bool:
+	if not quays.is_empty():
+		return at(p) < -1.5
 	return _track.jumps.any(func(j): return j.get("gorge", false) and _gorge(p, j) < float(j.floor) + 0.5 + margin * 5.0)
 
 
@@ -180,6 +197,13 @@ func build_mesh(parent: Node3D, mat: Material, paint: Callable) -> void:
 
 ## Height at p, on the same two triangles per square that are drawn.
 func at(p: Vector2) -> float:
+	if not quays.is_empty():
+		if ship.has_point(p):
+			return ship_y
+		for q in quays:
+			if q.has_point(p):
+				return QUAY
+		return SEA
 	var q := (p - area.position) / CELL
 	var i := clampi(int(q.x), 0, nx - 1)
 	var j := clampi(int(q.y), 0, nz - 1)
@@ -195,5 +219,7 @@ func at(p: Vector2) -> float:
 
 
 func normal(p: Vector2) -> Vector3:
+	if not quays.is_empty():
+		return Vector3.UP
 	var e := 1.2
 	return Vector3(at(p - Vector2(e, 0)) - at(p + Vector2(e, 0)), 2.0 * e, at(p - Vector2(0, e)) - at(p + Vector2(0, e))).normalized()
