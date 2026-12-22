@@ -89,7 +89,6 @@ func setup(track: Track, lake: Lake, world: World, sfx: Sfx) -> void:
 	_rain_sound.volume_db = -60.0
 	add_child(_rain_sound)
 	_rain_sound.play()
-	RenderingServer.global_shader_parameter_set("w_rect", Vector4(_area.position.x, _area.position.y, 1.0 / _area.size.x, 1.0 / _area.size.y))
 
 
 ## Change the weather. `quality` decides how much falls and how the snow takes wheel tracks.
@@ -118,6 +117,9 @@ func apply(weather_kind: String, at_night: bool, quality: String) -> void:
 	for m: ShaderMaterial in _world.materials:
 		m.set_shader_parameter("leak", sky[5])
 	_share("w_lamps", _lamp_texture)
+	_share("w_rect", Vector4(_area.position.x, _area.position.y, 1.0 / _area.size.x, 1.0 / _area.size.y))
+	for i in 8:
+		_share("w_head%d" % i, Vector4.ZERO)
 	for m: ShaderMaterial in _world.wintry:
 		m.set_shader_parameter("winter", 0.92 if kind == "snow" else 0.0)
 	_world.env.fog_enabled = kind != "clear"
@@ -125,9 +127,9 @@ func apply(weather_kind: String, at_night: bool, quality: String) -> void:
 	var haze: Color = sky[4]
 	_world.env.fog_light_color = haze.lerp(Color("#e8e8e4"), 0.35) if not night else haze.lightened(0.08)
 	_world.env.fog_sky_affect = 1.0
-	RenderingServer.global_shader_parameter_set("w_night", 1.0 if night else 0.0)
-	RenderingServer.global_shader_parameter_set("w_wet", 1.0 if kind == "rain" else 0.0)
-	RenderingServer.global_shader_parameter_set("w_snow", 1.0 if kind == "snow" else 0.0)
+	_share("w_night", 1.0 if night else 0.0)
+	_share("w_wet", 1.0 if kind == "rain" else 0.0)
+	_share("w_snow", 1.0 if kind == "snow" else 0.0)
 	var detail := 0 if quality == "low" or kind != "snow" else (1 if quality == "medium" else 2)
 	var pixels := 2048 if detail == 2 else 1024
 	if detail > 0:
@@ -136,7 +138,7 @@ func apply(weather_kind: String, at_night: bool, quality: String) -> void:
 		elif _field.size.x != pixels:
 			_resize_field(pixels)
 		_share("w_grooves", _field.get_texture())
-	RenderingServer.global_shader_parameter_set("w_groove", Vector4(detail, 1.6 / pixels, _area.size.x / pixels, 0))
+	_share("w_groove", Vector4(detail, 1.6 / pixels, _area.size.x / pixels, 0))
 	_rain.visible = kind == "rain"
 	_snow.visible = kind == "snow"
 	_dress_fall(_rain, DROPS[quality], 30.0, Vector2(4.0, 2.0), 0.0, Vector2(0.06, 1.5), true, Color(0.75, 0.83, 0.95, 0.5 if not night else 0.36))
@@ -150,10 +152,10 @@ func apply(weather_kind: String, at_night: bool, quality: String) -> void:
 	new_race()
 
 
-## Give a map to every material that reads it.
-func _share(param: String, texture: Texture2D) -> void:
+## Give a weather value or map to every material that reads it.
+func _share(param: String, value: Variant) -> void:
 	for m: ShaderMaterial in _world.materials:
-		m.set_shader_parameter(param, texture)
+		m.set_shader_parameter(param, value)
 
 
 ## Test builds: cut a short track beside `at`, so the snow map is really painted during start-up.
@@ -284,16 +286,18 @@ func _puddle_splash(c: Car, moving: bool, is_player: bool) -> void:
 # --- night ---------------------------------------------------------------------------------------
 
 func _headlights(entries: Array) -> void:
+	if not night:
+		return   # they were cleared when the weather was set
 	for i in 8:
 		var v := Vector4.ZERO
-		if night and i < entries.size() and not entries[i].has("rescue"):
+		if i < entries.size() and not entries[i].has("rescue"):
 			var c: Car = entries[i].car
 			var f := c.fwd()
 			var at := c.pos + f * (c.half_len - 0.2)
 			v = Vector4(at.x, at.y, f.x, f.y)
 			if not _lamp_quads.has(c):
 				_lamp_quads[c] = _car_lamps(c)
-		RenderingServer.global_shader_parameter_set("w_head%d" % i, v)
+		_share("w_head%d" % i, v)
 
 
 func _car_lamps(c: Car) -> Array:

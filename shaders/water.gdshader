@@ -40,8 +40,10 @@ void fragment() {
 	c = mix(c, vec3(1.0, 0.98, 0.88), clamp(g, 0.0, 1.0));
 	c = mix(c, c * vec3(0.8, 0.92, 1.05) + vec3(0.07), w_snow * 0.6);
 	c *= 1.0 - w_wet * 0.22;
+#ifndef NO_LAMPS
 	if (w_night > 0.001) {
 		c = mix(c, c * vec3(0.26, 0.32, 0.55) + texture(w_lamps, w_uv(wp)).rgb * 0.3, w_night);
 	}
+#endif
 	ALBEDO = c;
 }

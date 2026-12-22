@@ -55,6 +55,7 @@ void fragment() {
 	float bumps = relief_k * near;
 	vec3 lift = vec3(0.0);
 	vec3 glow = vec3(0.0);
+#ifndef NO_SURFACE_FX
 	if (w_snow > 0.5) {
 		// Snow lies over everything; the road keeps a little of its grey showing through.
 		c = mix(snow_tint * (1.0 + d * 0.18), c, 0.04 + wear * 0.12);
@@ -73,7 +74,9 @@ void fragment() {
 		}
 #endif
 	}
+#endif
 	float puddle = 0.0;
+#ifndef NO_SURFACE_FX
 	if (w_wet > 0.5) {
 		c *= 0.76 - wear * 0.12;
 		if (wear > 0.0) {   // puddles stand on the tarmac only
@@ -111,6 +114,7 @@ void fragment() {
 		}
 #endif
 	}
+#endif
 	wn = normalize(wn + vec3((rl.r - 0.5) * 2.0, 0.0, (rl.g - 0.5) * 2.0) * bumps + lift);
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	c *= 1.0 + (rl.b - 0.5) * 0.9 * bumps;

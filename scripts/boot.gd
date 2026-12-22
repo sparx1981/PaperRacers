@@ -5,9 +5,9 @@ extends Node
 ## feature, and once it starts, a box on screen says what was off and where it stopped before.
 
 const FILE := "user://boot.cfg"
-const VERSION := "0.8.2 test"
-const DEFINES := {"reflections": "NO_REFLECTIONS", "snow tracks": "NO_TRACKS", "headlights": "NO_HEADLIGHTS"}
-const ORDER := ["reflections", "snow tracks", "headlights", "weather", "surfaces", "water", "smoothing", "shadows", "scenery"]
+const VERSION := "0.8.3 test"
+const DEFINES := {"wet and snow": "NO_SURFACE_FX", "headlights": "NO_HEADLIGHTS", "lamps": "NO_LAMPS"}
+const ORDER := ["wet and snow", "headlights", "lamps", "weather", "surfaces", "water", "smoothing", "shadows", "scenery"]
 const STUB := """
 const float w_night = 0.0;
 const float w_wet = 0.0;

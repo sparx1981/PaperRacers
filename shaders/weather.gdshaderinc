@@ -1,21 +1,21 @@
-// Rain, snow and night, shared by the card, surface and water shaders. Set by scripts/world/weather.gd.
-global uniform float w_night;
-global uniform float w_wet;
-global uniform float w_snow;
-// The two maps are given to each material by weather.gd. As project-wide (global) images they closed
-// the app at start-up on an Adreno 840 phone, so they must stay ordinary uniforms.
+// Rain, snow and night, shared by the card, surface and water shaders. scripts/world/weather.gd gives each
+// material its own copy of these. Do NOT make them `global uniform`: every build that read global uniforms
+// while colouring the ground closed at start-up on an Adreno 840 phone.
+uniform float w_night;
+uniform float w_wet;
+uniform float w_snow;
 uniform sampler2D w_lamps : hint_default_black, filter_linear, repeat_disable;     // rgb lamp light on the ground, a puddles
 uniform sampler2D w_grooves : hint_default_black, filter_linear, repeat_disable;   // r groove, g piled snow
-global uniform vec4 w_rect;     // the area both maps cover: corner x, z and 1 / size
-global uniform vec4 w_groove;   // x: 0 flat snow, 1 grooves, 2 grooves with piles. y: one texel, in map coordinates
-global uniform vec4 w_head0;    // headlights: where each starts (x, z) and where it points
-global uniform vec4 w_head1;
-global uniform vec4 w_head2;
-global uniform vec4 w_head3;
-global uniform vec4 w_head4;
-global uniform vec4 w_head5;
-global uniform vec4 w_head6;
-global uniform vec4 w_head7;
+uniform vec4 w_rect;     // the area both maps cover: corner x, z and 1 / size
+uniform vec4 w_groove;   // x: 0 flat snow, 1 grooves, 2 grooves with piles. y: one texel, in map coordinates
+uniform vec4 w_head0;    // headlights: where each starts (x, z) and where it points
+uniform vec4 w_head1;
+uniform vec4 w_head2;
+uniform vec4 w_head3;
+uniform vec4 w_head4;
+uniform vec4 w_head5;
+uniform vec4 w_head6;
+uniform vec4 w_head7;
 
 vec2 w_uv(vec3 wp) {
 	return (wp.xz - w_rect.xy) * w_rect.zw;
@@ -34,6 +34,9 @@ float w_beam(vec4 h, vec2 p) {
 
 // Light added after dark: the lamps' pools and every car's headlights. Multiply by the surface colour.
 vec3 night_light(vec3 wp) {
+#ifdef NO_LAMPS
+	return vec3(0.0);
+#else
 	vec2 p = wp.xz;
 	float b = 0.0;
 #ifndef NO_HEADLIGHTS
@@ -42,6 +45,7 @@ vec3 night_light(vec3 wp) {
 #endif
 	// Snow throws back far more than tarmac or leaves, so it needs far less light.
 	return (texture(w_lamps, w_uv(wp)).rgb * 2.2 + vec3(1.0, 0.9, 0.68) * min(b, 1.25) * 1.1) * (1.0 - w_snow * 0.62);
+#endif
 }
 
 // Height of the snow: below nothing where a wheel has cut it, above where it has been pushed aside.
