@@ -1,84 +1,85 @@
 extends Node3D
-## Step 1 test drive: one circuit, one car, laps and times. Command-line (after --):
-##   --auto         the car drives itself        --shots=DIR  save screenshots and quit
-##   --laps-test    drive two laps flat out in the simulation, print the times and quit
+## The game shell: title, the race in progress, HUD, effects and sound.
+## Command-line (after --):
+##   --race-test=LEVEL  simulate a 3-lap race with every car driven by the computer, print it, quit
+##   --shots=DIR        play through the screens, save screenshots and quit (add --level=LEVEL)
 
-const SMOKE_MAX := 160
-const MARK_MAX := 1400
+const SMOKE_MAX := 320
+const MARK_MAX := 3000
 
 var track := Track.new()
-var car: Car
+var race: Race
+var car: Car                   # the player's
 var cam: RaceCamera
 var scenery: Scenery
 var touch: TouchPad
-var auto := false
-var lap_time := 0.0
-var best := INF
-var last := INF
-var lap := 0
+var menu: Menu
+var ghost := Ghost.new()
+var mode := "title"            # title, race, trial
+var _paper: ShaderMaterial
+var _scenery_built := false
+var _ghost_car: Node3D
+var _marker: MeshInstance3D
 var _hud: Label
 var _info: Label
+var _banner: Label
 var _steer := 0.0
 var _smoke: MultiMesh
 var _smoke_data: Array = []
 var _smoke_i := 0
 var _marks: MultiMesh
 var _mark_i := 0
-var _mark_prev: Array = [null, null]
+var _mark_prev := {}
 var _engine: AudioStreamPlayer
 var _skid: AudioStreamPlayer
+var _auto := false
 var _shot_dir := ""
+var _shot_level := "medium"
 var _t := 0.0
 var _shot_i := 0
 
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	auto = args.has("--auto") or args.has("--laps-test")
+	var test_level := ""
 	for a in args:
 		if a.begins_with("--shots="):
 			_shot_dir = a.trim_prefix("--shots=")
-			auto = true
+			_auto = true
+		if a.begins_with("--level="):
+			_shot_level = a.trim_prefix("--level=")
+		if a.begins_with("--race-test="):
+			test_level = a.trim_prefix("--race-test=")
 	_inputs()
-	var paper := ShaderMaterial.new()
-	paper.shader = preload("res://shaders/paper.gdshader")
-	paper.set_shader_parameter("leak", Color("#a0602c"))
+	_paper = ShaderMaterial.new()
+	_paper.shader = preload("res://shaders/paper.gdshader")
+	_paper.set_shader_parameter("leak", Color("#a0602c"))
+	if test_level != "":
+		_race_test(test_level)
+		return
 	var world := World.new()
 	add_child(world)
-	world.build(track, paper)
-	scenery = Scenery.new()
-	add_child(scenery)
-	scenery.build(track, paper, 5.2)
-	car = Car.new()
-	add_child(car)
-	var stats: Dictionary = Roster.cars().filter(func(c): return c.id == "comet")[0].duplicate()
-	stats["drive"] = "rwd"
-	stats["top"] = 0.95
-	car.setup(stats, track, paper)
-	car.fell.connect(func(): _respawn(Track.JUMP_LIP + Track.JUMP_GAP + 4.0))
-	car.landed.connect(func(v): if v > 3.0: Input.vibrate_handheld(40))
-	car.scraped.connect(func(v): if v > 6.0: Input.vibrate_handheld(25))
+	world.build(track, _paper)
 	cam = RaceCamera.new()
 	add_child(cam)
 	cam.current = true
-	cam.snap(car)
 	_effects()
 	_ui()
 	_audio()
-	if args.has("--laps-test"):
-		_laps_test()
+	ghost.load_best()
+	_show_title()
 
 
 func _inputs() -> void:
 	var keys := {"accelerate": [KEY_W, KEY_UP], "brake": [KEY_S, KEY_DOWN], "steer_left": [KEY_A, KEY_LEFT],
-		"steer_right": [KEY_D, KEY_RIGHT], "handbrake": [KEY_SPACE], "reset": [KEY_R], "zoom": [KEY_Z]}
+		"steer_right": [KEY_D, KEY_RIGHT], "handbrake": [KEY_SPACE], "reset": [KEY_R], "zoom": [KEY_Z], "pause": [KEY_ESCAPE, KEY_P]}
 	for name in keys:
 		InputMap.add_action(name, 0.15)
 		for k in keys[name]:
 			var e := InputEventKey.new()
 			e.physical_keycode = k
 			InputMap.action_add_event(name, e)
-	var pad := {"accelerate": JOY_BUTTON_A, "brake": JOY_BUTTON_X, "handbrake": JOY_BUTTON_B, "reset": JOY_BUTTON_Y, "zoom": JOY_BUTTON_BACK}
+	var pad := {"accelerate": JOY_BUTTON_A, "brake": JOY_BUTTON_X, "handbrake": JOY_BUTTON_B, "reset": JOY_BUTTON_Y, "zoom": JOY_BUTTON_BACK, "pause": JOY_BUTTON_START}
 	for name in pad:
 		var e := InputEventJoypadButton.new()
 		e.button_index = pad[name]
@@ -90,15 +91,130 @@ func _inputs() -> void:
 		InputMap.action_add_event(m[0], e)
 
 
-func _respawn(at_s: float) -> void:
-	car.place(at_s)
+func _clear_race() -> void:
+	if race:
+		race.queue_free()
+		race = null
+	if _ghost_car:
+		_ghost_car.queue_free()
+		_ghost_car = null
+	if scenery:
+		scenery.queue_free()
+	scenery = Scenery.new()
+	add_child(scenery)
+	scenery.build(track, _paper, 5.2)
+	_mark_prev.clear()
+	for i in MARK_MAX:
+		_marks.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))
+	for i in SMOKE_MAX:
+		_smoke_data[i] = null
+		_smoke.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))
+
+
+func _new_race(kind: String, level: String, laps: int) -> void:
+	_clear_race()
+	mode = kind
+	race = Race.new()
+	race.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(race)
+	if kind == "race":
+		race.setup(track, _paper, level, laps, Race.FIELD, _auto)
+	else:
+		race.setup(track, _paper, level, 0, 1, _auto)
+		ghost.restart()
+		_ghost_car = _make_ghost()
+	car = race.player.car
+	race.player_finished.connect(_show_results)
+	race.lap_done.connect(_on_lap)
+	race.respawned.connect(_on_respawn)
 	cam.snap(car)
-	_mark_prev = [null, null]
+	_steer = 0.0
+	menu.visible = false
+	touch.release_all()
+	touch.visible = DisplayServer.is_touchscreen_available()
+	get_tree().paused = false
+
+
+func _make_ghost() -> Node3D:
+	var m := CarModel.build(car.stats, 1, _paper)
+	var see := StandardMaterial3D.new()
+	see.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	see.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	see.albedo_color = Color(0.55, 0.85, 1.0, 0.38)
+	for node in (m.root as Node3D).find_children("*", "MeshInstance3D", true, false):
+		node.material_override = see
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m.root)
+	m.root.visible = false
+	return m.root
+
+
+func _show_title() -> void:
+	get_tree().paused = false
+	_clear_race()
+	mode = "title"
+	race = Race.new()
+	add_child(race)
+	race.setup(track, _paper, "medium", 3, Race.FIELD)
+	car = race.player.car
+	cam.snap(car)
+	touch.visible = false
+	menu.title()
+
+
+func _show_pause() -> void:
+	if mode == "title" or menu.visible:
+		return
+	get_tree().paused = true
+	touch.release_all()
+	touch.visible = false
+	menu.pause()
+
+
+func _resume() -> void:
+	menu.visible = false
+	touch.visible = DisplayServer.is_touchscreen_available()
+	get_tree().paused = false
+
+
+func _show_results() -> void:
+	touch.release_all()
+	touch.visible = false
+	var rows: Array = []
+	var list := race.order()
+	for i in list.size():
+		var e: Dictionary = list[i]
+		rows.append(["%d." % (i + 1), e.name, _clock(e.finish) if e.finish != INF else "still racing"])
+	var place := race.position_of(race.player)
+	menu.results("You won!" if place == 1 else "You finished %s" % _ordinal(place), rows)
+
+
+func _on_lap(entry: Dictionary, time: float) -> void:
+	if mode == "trial" and entry == race.player:
+		var record := time < ghost.best_time
+		ghost.finish_lap(time)
+		if record:
+			_banner.text = "NEW BEST  %s" % _clock(time)
+			_banner.set_meta("until", _t + 2.5)
+
+
+func _on_respawn(entry: Dictionary) -> void:
+	_mark_prev.erase(entry.car)
+	if entry == race.player:
+		cam.snap(car)
+
+
+func _notification(what: int) -> void:
+	# Android back button, or leaving the app, pauses.
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
+		if menu:
+			if what == NOTIFICATION_WM_GO_BACK_REQUEST and mode == "title":
+				get_tree().quit()
+			_show_pause()
 
 
 func _drive(dt: float) -> void:
-	if auto:
-		autopilot(car)
+	if race.player.driver != null:
 		return
 	var s := Input.get_axis("steer_left", "steer_right")
 	var thr := Input.get_action_strength("accelerate")
@@ -121,81 +237,131 @@ func _drive(dt: float) -> void:
 	car.handbrake = hb
 
 
-## A simple driver used for testing: aim ahead along the road, slow for the sharpest bend coming up.
-func autopilot(c: Car) -> void:
-	var sp := c.speed()
-	var aim := track.pos_at(c.s + 5.0 + sp * 0.28) - c.pos
-	var err := wrapf(atan2(aim.x, aim.y) - c.h, -PI, PI)
-	c.steer = clampf(-err * 2.6, -1.0, 1.0)
-	var target := c.top_speed()
-	for d in range(2, 45, 3):
-		var k := absf(track.curvature(track.index_at(c.s + d)))
-		if k > 0.01:
-			target = minf(target, sqrt(9.5 / k + 2.0 * 12.0 * maxf(d - 6.0, 0.0)))
-	# Full speed up to the jump.
-	var to_lip := wrapf(Track.JUMP_LIP - c.s, -track.length * 0.5, track.length * 0.5)
-	if to_lip > -16.0 and to_lip < 45.0:
-		target = maxf(target, 26.0)
-	c.throttle = 1.0 if sp < target else 0.0
-	c.brake = clampf((sp - target - 1.0) / 4.0, 0.0, 1.0)
-	c.handbrake = 0.0
-
-
 func _physics_process(dt: float) -> void:
-	_drive(dt)
-	car.step(dt)
-	lap_time += dt
-	_check_lap()
-
-
-func _check_lap() -> void:
-	if car.progress >= track.length:
-		car.progress -= track.length
-		if lap > 0 or lap_time > 10.0:
-			last = lap_time
-			best = minf(best, lap_time)
-			lap += 1
-			lap_time = 0.0
+	if race == null or mode == "title" or get_tree().paused:
+		return
+	if race.player.finish != INF and race.player.driver == null:
+		car.throttle = 0.0
+		car.brake = 0.4
+		car.steer = 0.0
+	else:
+		_drive(dt)
+	race.step(dt)
 
 
 func _process(delta: float) -> void:
-	_t += delta
-	if Input.is_action_just_pressed("reset") or touch.take_reset():
-		_respawn(car.s if not track.in_gap(car.s) else Track.START_S)
-	if Input.is_action_just_pressed("zoom") or touch.take_zoom():
-		cam.zoom = (cam.zoom + 1) % RaceCamera.DISTANCES.size()
-	car.sync_visual(delta)
-	cam.follow(car, delta)
-	scenery.update(cam.focus, 36.0 + cam.zoom * 12.0, delta)
-	_update_effects(delta)
+	if race == null:
+		return
+	if Input.is_action_just_pressed("pause") or touch.take_menu():
+		_show_pause()
+	var paused := get_tree().paused
+	if not paused:
+		_t += delta
+		if mode != "title" and race.started():
+			if Input.is_action_just_pressed("reset") or touch.take_reset():
+				race.respawn(race.player, car.s if not track.in_gap(car.s) else Track.JUMP_LIP + Track.JUMP_GAP + 4.0)
+		if Input.is_action_just_pressed("zoom") or touch.take_zoom():
+			cam.zoom = (cam.zoom + 1) % RaceCamera.DISTANCES.size()
+		for e: Dictionary in race.entries:
+			e.car.sync_visual(delta)
+		cam.follow(car, delta)
+		scenery.update(cam.focus, 36.0 + cam.zoom * 12.0, delta)
+		_update_effects(delta)
+		_update_ghost()
 	_update_audio()
-	_hud.text = "%s\nLap %d    Best %s    Last %s\n%d km/h" % [_clock(lap_time), lap + 1, _clock(best), _clock(last), roundi(car.speed() * Car.PACE * Car.DISPLAY_KPH)]
-	_info.text = "%d fps   %d scenery pieces" % [Engine.get_frames_per_second(), scenery.total]
+	_update_hud()
 	if _shot_dir != "":
-		_shots()
+		_shots(delta)
+
+
+func _update_ghost() -> void:
+	if mode != "trial":
+		return
+	var lap_time := maxf(race.time - race.player.lap_start, 0.0)
+	if race.started():
+		ghost.record(car, lap_time)
+	_ghost_car.visible = race.started() and ghost.pose(_ghost_car, lap_time)
+
+
+func _update_hud() -> void:
+	_info.text = "%d fps" % Engine.get_frames_per_second()
+	_marker.visible = mode == "race"
+	_marker.position = car.position + Vector3.UP * 3.2
+	if mode == "title":
+		_hud.text = ""
+		_banner.text = ""
+		return
+	var p: Dictionary = race.player
+	var speed := roundi(car.speed() * Car.PACE * Car.DISPLAY_KPH)
+	var lap_time := maxf(race.time - p.lap_start, 0.0)
+	if mode == "race":
+		var place := race.position_of(p)
+		_hud.text = "%s of %d\nLap %d / %d    %s\n%d km/h" % [_ordinal(place), race.entries.size(), mini(p.laps + 1, race.laps_total), race.laps_total,
+			_clock(maxf(race.time if p.finish == INF else p.finish, 0.0)), speed]
+	else:
+		_hud.text = "%s\nLap %d    Best %s    Last %s\n%d km/h" % [_clock(lap_time), p.laps + 1, _clock(ghost.best_time), _clock(p.last), speed]
+	if race.time < 0.0:
+		_banner.text = str(int(ceil(-race.time)))
+	elif race.time < 0.8:
+		_banner.text = "GO!"
+	elif _t > float(_banner.get_meta("until", 0.0)):
+		_banner.text = ""
+
+
+func _ordinal(n: int) -> String:
+	return str(n) + ({1: "st", 2: "nd", 3: "rd"}.get(n, "th"))
 
 
 func _clock(t: float) -> String:
 	return "--" if t == INF else "%d:%05.2f" % [int(t / 60.0), fmod(t, 60.0)]
 
 
+func _label(layer: Node, size: int) -> Label:
+	var l := Label.new()
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", Color("#fff6e6"))
+	l.add_theme_color_override("font_outline_color", Color("#2a1c12"))
+	l.add_theme_constant_override("outline_size", maxi(8, size / 6))
+	layer.add_child(l)
+	return l
+
+
 func _ui() -> void:
 	var layer := CanvasLayer.new()
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(layer)
-	_hud = Label.new()
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_hud = _label(layer, 28)
 	_hud.position = Vector2(24, 16)
-	_info = Label.new()
-	_info.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_info.position = Vector2(540, 16)
-	for l: Label in [_hud, _info]:
-		l.add_theme_font_size_override("font_size", 28 if l == _hud else 20)
-		l.add_theme_color_override("font_color", Color("#fff6e6"))
-		l.add_theme_color_override("font_outline_color", Color("#2a1c12"))
-		l.add_theme_constant_override("outline_size", 8)
-		layer.add_child(l)
+	_info = _label(layer, 18)
+	_info.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_info.position.y = 12
+	_banner = _label(layer, 96)
+	_banner.set_anchors_and_offsets_preset(Control.PRESET_HCENTER_WIDE)
+	_banner.offset_top = -200
+	_banner.offset_bottom = -80
+	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	touch = TouchPad.new()
 	layer.add_child(touch)
-	touch.visible = DisplayServer.is_touchscreen_available()
+	menu = Menu.new()
+	layer.add_child(menu)
+	menu.start.connect(func(kind, level, laps): _new_race(kind, level, laps))
+	menu.resume.connect(_resume)
+	menu.restart.connect(func(): _new_race(mode, menu.level, menu.laps))
+	menu.quit_to_title.connect(_show_title)
+	# A small arrow that marks the player's car in the pack.
+	var arrow := CylinderMesh.new()
+	arrow.top_radius = 0.7
+	arrow.bottom_radius = 0.0
+	arrow.height = 1.0
+	arrow.radial_segments = 3
+	var am := StandardMaterial3D.new()
+	am.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	am.albedo_color = Color("#ffd23c")
+	arrow.material = am
+	_marker = MeshInstance3D.new()
+	_marker.mesh = arrow
+	add_child(_marker)
 
 
 func _effects() -> void:
@@ -239,26 +405,30 @@ func _pool(mesh: Mesh, count: int) -> MultiMesh:
 
 
 func _update_effects(delta: float) -> void:
-	var sliding := not car.airborne and car.speed() > 6.0 and (car.slip > 0.16 or car.rear_lock > 0.5)
-	for w in 2:
-		var side := -1.0 if w == 0 else 1.0
-		var p2 := car.pos - car.fwd() * (car.half_len - 0.6) + car.right_axis() * side * car.half_wid * 0.8
-		var p := Vector3(p2.x, car.y + 0.09, p2.y)
-		if sliding:
-			var prev = _mark_prev[w]
+	for e: Dictionary in race.entries:
+		var c: Car = e.car
+		var sliding := not c.airborne and c.speed() > 6.0 and (c.slip > 0.16 or c.rear_lock > 0.5) and race.started()
+		if not _mark_prev.has(c):
+			_mark_prev[c] = [null, null]
+		for w in 2:
+			var side := -1.0 if w == 0 else 1.0
+			var p2 := c.pos - c.fwd() * (c.half_len - 0.6) + c.right_axis() * side * c.half_wid * 0.8
+			var p := Vector3(p2.x, c.y + 0.09, p2.y)
+			if not sliding:
+				_mark_prev[c][w] = null
+				continue
+			var prev = _mark_prev[c][w]
 			if prev == null:
-				_mark_prev[w] = p
+				_mark_prev[c][w] = p
 			elif p.distance_to(prev) > 0.6:
 				var d: Vector3 = p - prev
 				var basis := Basis.looking_at(d.normalized(), Vector3.UP) * Basis.from_scale(Vector3(1, 1, d.length() * 1.15))
 				_marks.set_instance_transform(_mark_i, Transform3D(basis, (p + prev) * 0.5))
 				_mark_i = (_mark_i + 1) % MARK_MAX
-				_mark_prev[w] = p
-			if randf() < delta * 22.0:
+				_mark_prev[c][w] = p
+			if randf() < delta * 18.0:
 				_smoke_data[_smoke_i] = {"p": p + Vector3(randf_range(-0.3, 0.3), 0.3, randf_range(-0.3, 0.3)), "age": 0.0}
 				_smoke_i = (_smoke_i + 1) % SMOKE_MAX
-		else:
-			_mark_prev[w] = null
 	for i in SMOKE_MAX:
 		var d = _smoke_data[i]
 		if d == null:
@@ -292,40 +462,48 @@ func _audio() -> void:
 
 
 func _update_audio() -> void:
+	var quiet := get_tree().paused or mode == "title"
 	# Pitch rises through five gears.
 	var frac := clampf(car.speed() / car.top_speed(), 0.0, 1.0) * 5.0
 	var in_gear := frac - floorf(minf(frac, 4.999))
 	_engine.pitch_scale = 0.6 + in_gear * 0.55 + frac * 0.07
-	_engine.volume_db = linear_to_db(0.22 + car.throttle * 0.25)
-	var skid := clampf((car.slip - 0.12) * 2.5, 0.0, 1.0) * (0.0 if car.airborne else 1.0)
+	_engine.volume_db = -60.0 if quiet else linear_to_db(0.22 + car.throttle * 0.25)
+	var skid := clampf((car.slip - 0.12) * 2.5, 0.0, 1.0) * (0.0 if car.airborne or quiet else 1.0)
 	_skid.volume_db = linear_to_db(maxf(skid * 0.5, 0.001))
 
 
-## Runs the physics without drawing, to check the autopilot can lap and how long a lap takes.
-func _laps_test() -> void:
+## Simulates a whole race without drawing, so the levels can be compared.
+func _race_test(level: String) -> void:
+	var r := Race.new()
+	add_child(r)
+	r.setup(track, _paper, level, 3, Race.FIELD, true)
 	var dt := 1.0 / 120.0
-	var t := 0.0
-	var falls := [0]
-	car.fell.connect(func(): falls[0] += 1)
-	var air := 0
-	var top := 0.0
-	while lap < 2 and t < 240.0:
-		autopilot(car)
-		car.step(dt)
-		lap_time += dt
-		_check_lap()
-		t += dt
-		air += 1 if car.airborne else 0
-		top = maxf(top, car.speed())
-	print("length %.0f m, laps %d, best %s, top %.1f m/s, airborne %.2f s, falls %d" % [track.length, lap, _clock(best), top, air * dt, falls[0]])
-	get_tree().quit(0 if lap >= 2 and falls[0] == 0 else 1)
+	while r.time < 400.0 and r.entries.any(func(e): return e.finish == INF):
+		r.step(dt)
+	var best := INF
+	var falls := 0
+	var resets := 0
+	for e: Dictionary in r.order():
+		best = minf(best, e.best)
+		falls += e.falls
+		resets += e.resets
+		print("  %-14s finish %s  best lap %s  falls %d  resets %d" % [e.name, _clock(e.finish), _clock(e.best), e.falls, e.resets])
+	var unfinished: int = r.entries.filter(func(e): return e.finish == INF).size()
+	print("%s: best lap %s, unfinished %d, falls %d, resets %d" % [level, _clock(best), unfinished, falls, resets])
+	get_tree().quit(0 if unfinished == 0 else 1)
 
 
-func _shots() -> void:
-	var times := [1.0, 3.6, 4.4, 9.0, 16.0, 27.0]
-	if _shot_i < times.size() and _t >= times[_shot_i]:
-		get_viewport().get_texture().get_image().save_png("%s/shot%d.png" % [_shot_dir, _shot_i])
-		print("shot %d at s=%.0f fps=%d" % [_shot_i, car.s, Engine.get_frames_per_second()])
-		_shot_i += 1
-		if _shot_i == times.size():
-			get_tree().quit()
+## Screenshot tour: title, grid, early race, later race, pause.
+func _shots(delta: float) -> void:
+	_shot_i += 1
+	var want := {20: "title", 150: "grid", 330: "racing", 700: "later"}
+	if _shot_i == 30:
+		_new_race("race", _shot_level, 3)
+	if want.has(_shot_i):
+		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_shot_dir, want[_shot_i]])
+		print("shot ", want[_shot_i])
+	if _shot_i == 701:
+		_show_results()
+	if _shot_i == 710:
+		get_viewport().get_texture().get_image().save_png("%s/results.png" % _shot_dir)
+		get_tree().quit()

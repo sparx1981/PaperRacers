@@ -6,7 +6,7 @@ const PITCH := 56.0
 const DISTANCES := [50.0, 70.0, 92.0, 116.0]   # closest, close, normal, wide
 const TURN_RATE := 2.3                   # how quickly the view catches up with the car's heading
 
-var zoom := 2
+var zoom := 0
 var yaw := 0.0
 var focus := Vector2.ZERO
 

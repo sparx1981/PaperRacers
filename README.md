@@ -2,7 +2,8 @@
 
 A papercraft circuit racing game for Android, made with Godot 4.4.1. See [docs/PLAN.md](docs/PLAN.md).
 
-**Now:** step 1, the driving feel. One test circuit, one car, lap times, a gap jump and drifting.
+**Now:** step 2, racing. One test circuit with a gap jump; races of 1, 3 or 5 laps against 7 computer cars
+(easy, medium, hard) and a time trial against your best lap.
 
 | Action | Touch | Keyboard | Controller |
 |---|---|---|---|
@@ -11,11 +12,12 @@ A papercraft circuit racing game for Android, made with Godot 4.4.1. See [docs/P
 | Drift (handbrake) | DRIFT | Space | B |
 | Change zoom | VIEW | Z | Back |
 | Reset | RESET | R | Y |
+| Pause | MENU or back | Esc / P | Start |
 
 ## Develop
 
 - Run: `godot --path .`
-- Two-lap test without drawing: `godot --headless --path . -- --laps-test`
+- Simulate a race without drawing: `godot --headless --path . -- --race-test=medium` (or `easy`, `hard`)
 - Build: `godot --headless --path . --export-debug "Android" build/PaperRacers-test.apk`
 
 The car models, paper shader, scenery pieces, car list and tyre model come from

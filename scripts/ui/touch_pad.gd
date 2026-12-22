@@ -28,6 +28,7 @@ func _layout() -> void:
 		"gas": Rect2(w - b * 1.15 - m, h - b * 1.15 - m, b * 1.15, b * 1.15),
 		"brake": Rect2(w - b * 2.15 - m * 1.6, h - b * 0.85 - m, b * 0.95, b * 0.85),
 		"drift": Rect2(w - b - m * 1.1, h - b * 2.0 - m * 1.7, b * 0.9, b * 0.7),
+		"menu": Rect2(w - 370.0 * u - m, m, 110.0 * u, 64.0 * u),
 		"reset": Rect2(w - 110.0 * u - m, m, 110.0 * u, 64.0 * u),
 		"view": Rect2(w - 240.0 * u - m, m, 110.0 * u, 64.0 * u)}
 	queue_redraw()
@@ -72,13 +73,23 @@ func take_reset() -> bool:
 	return _tapped.erase("reset")
 
 
+func take_menu() -> bool:
+	return _tapped.erase("menu")
+
+
+func release_all() -> void:
+	_touches.clear()
+	_tapped.clear()
+	_refresh()
+
+
 func take_zoom() -> bool:
 	return _tapped.erase("view")
 
 
 func _draw() -> void:
 	var font := get_theme_default_font()
-	var labels := {"left": "<", "right": ">", "gas": "GAS", "brake": "BRAKE", "drift": "DRIFT", "reset": "RESET", "view": "VIEW"}
+	var labels := {"left": "<", "right": ">", "gas": "GAS", "brake": "BRAKE", "drift": "DRIFT", "reset": "RESET", "view": "VIEW", "menu": "MENU"}
 	for k in _rects:
 		var r: Rect2 = _rects[k]
 		draw_rect(r, Color(1.0, 0.96, 0.88, 0.34 if _touches.values().has(k) else 0.14))

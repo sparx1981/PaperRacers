@@ -57,7 +57,7 @@ var _roll := 0.0
 func setup(car_stats: Dictionary, trk: Track, mat: Material) -> void:
 	stats = car_stats
 	track = trk
-	var m := CarModel.build(stats, 7, mat)
+	var m := CarModel.build(stats, hash(stats.id) % 90 + 1, mat)
 	add_child(m["root"])
 	_body = m["body"]
 	_wheels = m["wheels"]
@@ -67,11 +67,11 @@ func setup(car_stats: Dictionary, trk: Track, mat: Material) -> void:
 	place(Track.START_S)
 
 
-func place(at_s: float) -> void:
+func place(at_s: float, at_lat := 0.0) -> void:
 	ti = track.index_at(at_s)
-	pos = track.pts[ti]
-	s = at_s
-	lat = 0.0
+	pos = track.pos_at(at_s, at_lat)
+	s = fposmod(at_s, track.length)
+	lat = at_lat
 	h = atan2(track.tang[ti].x, track.tang[ti].y)
 	vel = Vector2.ZERO
 	yaw_rate = 0.0
