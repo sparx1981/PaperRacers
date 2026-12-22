@@ -141,7 +141,6 @@ Next, the tracks, each with its own weather:
   a gorge jump, a high timber bridge and a sweeping descent, with ice patches and a few open edges. It is always snowy underfoot.
 - Foggy forest: mist, tall trees, log jumps, a river crossing
 - Rainy harbour at night: wet quays, lamps, cranes, containers, jumps between quays
-- Canyon at dusk: red rock, gorge jumps, dust
 
 ## From the second set of reference pictures
 
