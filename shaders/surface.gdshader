@@ -12,6 +12,8 @@ uniform sampler2D grain_tex : hint_default_white, filter_linear_mipmap_anisotrop
 uniform sampler2D decal_tex : hint_default_black, filter_linear_mipmap_anisotropic, repeat_enable;    // R cracks, G patches, B oil, A scuffs
 uniform vec4 grain_channel = vec4(0.0, 1.0, 0.0, 0.0);
 uniform float grain = 0.6;
+uniform float crisp = 1.3;
+uniform float strata = 0.0;     // bands of different stone in a cliff face
 uniform float relief_k = 0.7;
 uniform float relief_scale = 0.3;
 uniform float wear = 0.0;       // 1 on tarmac
@@ -33,6 +35,8 @@ void fragment() {
 	vec4 t2 = texture(grain_tex, p * 0.083 + vec2(0.37, 0.61));
 	vec4 broad = texture(grain_tex, p * 0.019 + vec2(0.11, 0.53));
 	float d = (dot(t1, grain_channel) - 0.5) * 0.8 + (dot(t2, grain_channel) - 0.5) * 0.45 + (broad.a - 0.5) * 0.35;
+	// The same print sharpened: what is finer than a hand's breadth is picked out, so it stays crisp on a dense screen.
+	d += dot(t2 - texture(grain_tex, p * 0.083 + vec2(0.37, 0.61), 2.6), grain_channel) * crisp;
 	c *= 1.0 + d * grain;
 	if (patchy > 0.0) {
 		float dry = smoothstep(0.45, 0.72, texture(grain_tex, p * 0.012).r * 0.5 + broad.a * 0.5);
@@ -55,6 +59,15 @@ void fragment() {
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	float bumps = relief_k * near;
 	vec3 lift = vec3(0.0);
+	if (strata > 0.0) {
+		float steep = 1.0 - smoothstep(0.62, 0.86, wn.y);
+		float bed = wpos.y * 0.62 + (broad.a - 0.5) * 1.1 + (t2.r - 0.5) * 0.25;
+		float row = floor(bed);
+		float tone = fract(sin(row * 12.9898) * 43758.5453);
+		float joint = 1.0 - smoothstep(0.0, 0.10, fract(bed));   // the shadow under each ledge
+		vec3 stone = mix(vec3(0.72, 0.62, 0.60), vec3(1.42, 1.34, 1.2), tone);
+		c *= mix(vec3(1.0), stone * (1.0 - joint * 0.5), steep * strata);
+	}
 	vec3 glow = vec3(0.0);
 	if (w_snow > 0.5) {
 		// Snow lies over everything; the road keeps a little of its grey showing through.
@@ -120,7 +133,8 @@ void fragment() {
 	wn = normalize(wn + vec3((rl.r - 0.5) * 2.0, 0.0, (rl.g - 0.5) * 2.0) * bumps + lift);
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	c *= 1.0 + (rl.b - 0.5) * 0.9 * bumps;
-	ALBEDO = pow(max(c, vec3(0.0)), vec3(0.58));   // as paper.gdshader: this renderer shows colour darker than printed
+	vec3 ink = pow(max(c, vec3(0.0)), vec3(0.58));   // as paper.gdshader: this renderer shows colour darker than printed
+	ALBEDO = ink * (1.0 - 0.17 * ink * ink);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	if (w_night > 0.001) {

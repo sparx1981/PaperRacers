@@ -22,8 +22,7 @@ func build(world: World, track: Track) -> void:
 	track.terrain.build_mesh(self, world.sand(), func(at: Vector3, n: Vector3) -> Color:
 		var wave := tone.get_noise_2d(at.x, at.z)
 		if n.y < 0.80:    # rock, in level stripes that wander a little
-			var band := posmod(int(floorf((at.y + wave * 2.0 + 30.0) / 1.5)), STRIPES.size())
-			return PaperKit.lin(Color(STRIPES[band]).darkened(rng.randf_range(0.0, 0.08)))
+			return PaperKit.lin(Color("#b0623f").lerp(Color("#c07a4c"), clampf(wave + 0.5, 0.0, 1.0)).darkened(rng.randf_range(0.0, 0.10)))      # the shader lays the bands of stone
 		if at.y < -3.0:   # the dry river bed
 			return PaperKit.lin(Color("#c9ab80").lerp(Color("#a98a66"), clampf(wave * 1.6 + 0.4, 0.0, 1.0)))
 		var top := smoothstep(2.4, 4.5, at.y - _road_near(at))

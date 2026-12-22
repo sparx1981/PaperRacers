@@ -12,23 +12,33 @@ var _grid := {}
 var _moving: Array = []
 
 
-func build(bales: Array, tyres: Array, snowmen: Array, mat: Material, crates := false) -> void:
+func build(bales: Array, tyres: Array, snowmen: Array, mat: Material, loads := "straw", huts := []) -> void:
 	var b := PaperKit.Builder.new(31)
-	if crates:
+	if loads == "crate":
 		_crate(b)
+	elif loads == "chair":
+		Seaside.deckchair(b)
 	else:
 		_bale(b)
 	var homes: Array = []
 	var tints: Array = []
 	for i in bales.size():
 		var x: Transform3D = bales[i]
+		if loads == "chair" and x.origin.y < -2.6:      # nobody sits in the sea
+			continue
 		x.origin.y += 0.36
+		if loads == "chair":      # set out facing the race, no two quite alike
+			x = Transform3D(x.basis * Basis(Vector3.UP, PI * 0.5 + 0.4 * sin(i * 2.3)), x.origin + Vector3(0, 0.02, 0))
 		homes.append(x)
-		if crates:
+		if loads == "chair":
+			tints.append(Seaside.BRIGHT[i % 6])
+		elif loads == "crate":
 			tints.append([Color("#c99a62"), Color("#b58350"), Color("#5f8fa3")][i % 3])
 		else:
 			tints.append(Color("#d9b552") if i % 2 == 0 else Color("#c9a043"))
-	_pool(b.mesh(), mat, homes, tints, homes.map(func(x): return x.origin.y), "straw" if not crates else "crate")
+	_pool(b.mesh(), mat, homes, tints, homes.map(func(x): return x.origin.y), loads)
+	if not huts.is_empty():
+		_huts(huts, mat)
 	var t := PaperKit.Builder.new(32)
 	_tyre(t, 0.66, 0.32)
 	homes = []
@@ -141,6 +151,30 @@ func _snowmen(at: Array, mat: Material) -> void:
 			piece.group = group
 
 
+## Beach huts, in bright colours: walls, roof and door, each its own batch. `at` holds [place, turn, number].
+func _huts(at: Array, mat: Material) -> void:
+	var first := _items.size()
+	var parts := Seaside.hut_parts()
+	for k in parts.size():
+		var part: Array = parts[k]
+		var homes: Array = []
+		var floors: Array = []
+		var tints: Array = []
+		for h: Array in at:
+			var turn := Basis(Vector3.UP, h[1])
+			homes.append(Transform3D(turn, h[0] + turn * Vector3(0, part[1], part[3])))
+			floors.append(h[0].y + part[2])
+			tints.append(Seaside.BRIGHT[h[2] % 6] if k == 0 else Seaside.CREAM if k == 1 else Seaside.BRIGHT[(h[2] + 2) % 6])
+		_pool(part[0], mat, homes, tints, floors, "hut")
+	for i in at.size():
+		var group: Array = []
+		for k in parts.size():
+			group.append(_items[first + k * at.size() + i])
+		for piece: Dictionary in group:
+			piece.r = 1.05
+			piece.group = group
+
+
 ## A lumpy ball folded from flat faces.
 func _ball(b: PaperKit.Builder, r: float, cols: Array, seed_v: int) -> void:
 	var rng := RandomNumberGenerator.new()
@@ -237,7 +271,7 @@ func collide(car: Car) -> void:
 				var speed := car.speed()
 				if speed < 2.0:
 					continue
-				if item.what == "snow" and not item.hit:
+				if item.what in ["snow", "hut"] and not item.hit:
 					_burst(item, car, rel, speed)
 					continue
 				_launch(item, car.vel * 0.75 + rel.normalized() * speed * 0.3, speed)

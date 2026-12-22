@@ -67,7 +67,8 @@ void fragment() {
 		c = mix(c, glass, pane);
 		shine = (lit * on * mix(0.72, 0.95, shop) + glass * gold * 0.5) * pane;
 	}
-	ALBEDO = pow(max(c, vec3(0.0)), vec3(0.58));
+	vec3 ink = pow(max(c, vec3(0.0)), vec3(0.58));
+	ALBEDO = ink * (1.0 - 0.17 * ink * ink);   // as paper.gdshader
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	if (w_night > 0.001) {     // the light of the street reaches a little way up the walls

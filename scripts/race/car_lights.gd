@@ -96,7 +96,7 @@ func _car(c: Car, track: Track, lamps: bool, night: bool, kind: String, cam: Rac
 	var body := c.global_transform
 	var toward := cam.global_basis.z * 0.35     # lifted clear of the bodywork
 	var brake: float = _brake[c]
-	var ground := Vector3(c.position.x, track.height(c.s) + 0.10, c.position.z)
+	var ground := Vector3(c.position.x, track.height(c.s) + track.lean(c.ti, c.lat) + 0.10, c.position.z)
 	var grounded := not c.airborne
 	var flat := Basis(Vector3.UP, c.h)
 	var f := Vector3(sin(c.h), 0, cos(c.h))
@@ -138,13 +138,13 @@ static func c_side(c: Car) -> Vector3:
 
 ## Dark and full-size on the road; in the air it stays on the ground below, smaller and fainter, to land by.
 func _patch(c: Car, track: Track, i: int, night: bool, kind: String) -> void:
-	var under := track.height(c.s) if c.airborne else c.y
+	var under := (track.height(c.s) if c.airborne else c.y) + track.lean(c.ti, c.lat)
 	var up := maxf(c.position.y - 0.05 - under, 0.0)
 	var size := lerpf(1.0, 0.62, clampf(up / 6.0, 0.0, 1.0))
 	var dark := lerpf(0.72, 0.42, clampf(up / 6.0, 0.0, 1.0)) * (0.8 if night or kind == "fog" else 1.0)
 	if c.position.y < under - 0.3:
 		dark = 0.0
 	var lean := c.rotation.x if up < 0.1 else 0.0
-	var basis := Basis(Vector3.UP, c.h) * Basis(Vector3.RIGHT, lean) * Basis.from_scale(Vector3((c.half_wid + 0.55) * size, 1.0, (c.half_len + 0.55) * size))
+	var basis := Basis(Vector3.UP, c.h) * Basis(Vector3.RIGHT, lean) * Basis(Vector3.BACK, c.fwd().dot(track.tang[c.ti]) * atan(track.tilt[c.ti])) * Basis.from_scale(Vector3((c.half_wid + 0.55) * size, 1.0, (c.half_len + 0.55) * size))
 	_patches.set_instance_transform(i, Transform3D(basis, Vector3(c.position.x, under + 0.085, c.position.z)))
 	_patches.set_instance_color(i, Color(0.07, 0.05, 0.09, dark))

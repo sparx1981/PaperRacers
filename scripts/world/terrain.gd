@@ -20,6 +20,8 @@ var _ridges := FastNoiseLite.new()
 var _desert := false
 var _forest := false
 var _city := false
+var _stadium := false
+var _beach := false
 var _low := LOW
 var quays: Array[Rect2] = []     # in the harbour the land is these and nothing else
 var ship := Rect2()              # and the deck of a ship
@@ -34,7 +36,9 @@ func _init(track: Track) -> void:
 	_desert = track.def.theme == "canyon"
 	_forest = track.def.theme == "forest"
 	_city = track.def.theme == "city"
-	if _desert or _forest or _city:
+	_stadium = track.def.theme == "stadium"
+	_beach = track.def.theme == "beach"
+	if _desert or _forest or _city or _stadium or _beach:
 		_low = 0.2
 	if track.def.has("quays"):
 		area = track.bounds.grow(EDGE)
@@ -67,6 +71,10 @@ func _wild(p: Vector2) -> float:
 		return _knolls(p)
 	if _city:
 		return _plain(p)
+	if _stadium:
+		return _arena(p)
+	if _beach:
+		return _shore(p)
 	var k := smoothstep(4.0, 170.0, p.y)
 	var front := smoothstep(-35.0, -120.0, p.y) * 13.0
 	var sides := smoothstep(200.0, 290.0, p.x) * 12.0 + smoothstep(-85.0, -165.0, p.x) * 12.0
@@ -95,6 +103,21 @@ func _plain(p: Vector2) -> float:
 	var out := maxf(_track.bounds.position.x - p.x, maxf(_track.bounds.position.y - p.y, p.y - _track.bounds.end.y + 40.0))
 	var roll := _noise.get_noise_2d(p.x, p.y)
 	return -0.2 + fields * (0.5 + roll * 2.4 + smoothstep(8.0, 70.0, out + roll * 18.0) * (9.0 + roll * 14.0))
+
+
+## Flat, with low hills beyond the car parks.
+func _arena(p: Vector2) -> float:
+	var out := maxf(maxf(_track.bounds.position.x - p.x, p.x - _track.bounds.end.x), maxf(_track.bounds.position.y - p.y, p.y - _track.bounds.end.y))
+	return -0.2 + smoothstep(62.0, 100.0, out + _noise.get_noise_2d(p.x, p.y) * 14.0) * (7.0 + _noise.get_noise_2d(p.x, p.y) * 8.0)
+
+
+## Green hills behind the town, the promenade, then sand sloping down into the sea.
+func _shore(p: Vector2) -> float:
+	var roll := _noise.get_noise_2d(p.x, p.y)
+	var h := lerpf(-0.2, -3.4, smoothstep(58.0, 108.0 + roll * 14.0, p.y))
+	h -= smoothstep(112.0, 150.0, p.y) * 2.4
+	h += smoothstep(22.0, 34.0, p.y) * smoothstep(84.0, 62.0, p.y) * maxf(roll + 0.12, 0.0) * 3.4      # dunes
+	return h + smoothstep(-48.0, -96.0, p.y + roll * 14.0) * (11.0 + roll * 14.0)
 
 
 ## How far p is from the river's edge; less than nothing in the water. Far away where there is no river.
@@ -190,13 +213,15 @@ func in_gorge(p: Vector2, margin := 1.5) -> bool:
 		return at(p) < -1.5
 	if _city:
 		return at(p) < -0.9
+	if _beach:
+		return at(p) < -2.5
 	return _track.jumps.any(func(j): return j.get("gorge", false) and _gorge(p, j) < float(j.floor) + 0.5 + margin * 5.0)
 
 
 ## Draws the land, one flat fold to a triangle, in batches. `paint` is given the middle of a fold and its
 ## normal and returns its colour.
 ## With `only`, just the folds whose middle it picks.
-func build_mesh(parent: Node3D, mat: Material, paint: Callable, only := Callable()) -> void:
+func build_mesh(parent: Node3D, mat: Material, paint: Callable, only := Callable(), soft := Callable()) -> void:
 	const CHUNK := 16
 	for cj in range(0, nz, CHUNK):
 		for ci in range(0, nx, CHUNK):
@@ -215,7 +240,11 @@ func build_mesh(parent: Node3D, mat: Material, paint: Callable, only := Callable
 						var n: Vector3 = (c[f[1]] - c[f[0]]).cross(c[f[2]] - c[f[0]]).normalized()
 						if n.y < 0.0:
 							n = -n
-						var col: Color = paint.call((c[f[0]] + c[f[1]] + c[f[2]]) / 3.0, n)
+						var at: Vector3 = (c[f[0]] + c[f[1]] + c[f[2]]) / 3.0
+						if soft.is_valid() and soft.call(Vector2(at.x, at.z)):      # colour that runs smoothly from corner to corner
+							b.tri3(c[f[0]], c[f[1]], c[f[2]], n, paint.call(c[f[0]], n), paint.call(c[f[1]], n), paint.call(c[f[2]], n))
+							continue
+						var col: Color = paint.call(at, n)
 						b.tri3(c[f[0]], c[f[1]], c[f[2]], n, col, col, col)
 			if b.v.is_empty():
 				continue

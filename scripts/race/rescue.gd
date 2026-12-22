@@ -417,6 +417,8 @@ func _land_below() -> float:
 			var far := (car.pos - track.pos_at(j.lip)).dot(along)
 			car.pos += along * (clampf(far, 2.6, j.gap - 2.6) - far)
 			return j.floor
+	if water and track.def.theme == "beach":
+		return Terrain.SEA
 	return track.ground(car.pos) + (0.3 if not water else 0.0)
 
 

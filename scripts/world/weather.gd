@@ -58,6 +58,7 @@ var _thick := 0.0             # how deep in one of them the view is, 0 to 1
 var _field: SnowField
 var _sprays := {}             # car -> CPUParticles3D
 var _splashes: Array[CPUParticles3D] = []
+var _wades := {}
 var _splash_i := 0
 var _wet_cars := {}           # car -> the puddle it is in
 var _wheels := {}             # car -> where its wheels last cut
@@ -207,15 +208,16 @@ func set_glow(on: bool) -> void:
 func _lamps_lit() -> void:
 	_bulbs.visible = night
 	_lamp_halos.visible = night and glow
-	if _world.city:
-		_world.city.show_halos(glow and dark > 0.02)
+	for place: Node in [_world.city, _world.stadium, _world.beach]:
+		if place:
+			place.show_halos(glow and dark > 0.02)
 
 
 ## How far the light has gone, 0 at sunset to 1 at night. `now` jumps there instead of easing.
 func darken(want: float, delta: float, now := false) -> void:
 	if not dusk:
 		return
-	dark = clampf(want, 0.0, 1.0) if now else move_toward(dark, clampf(want, 0.0, 1.0), delta * 0.05)
+	dark = clampf(want, 0.0, 1.0) if now else move_toward(dark, clampf(want, 0.0, 1.0), delta * 0.08)
 	if absf(dark - _shown) < 0.004 and _shown >= 0.0:
 		return
 	_shown = dark
@@ -309,8 +311,11 @@ func update(delta: float, entries: Array, cam: RaceCamera, player: Car, quiet: b
 	for e: Dictionary in entries:
 		var c: Car = e.car
 		var moving := not c.airborne and not e.has("rescue") and c.speed() > 6.0
-		if (kind == "rain" and not snowy) or (snowy and _quality == "high"):
-			_spray(c, moving)
+		var wading := _track.paving_at(c.s) == "wash" and not snowy
+		if (kind == "rain" and not snowy) or (snowy and _quality == "high") or wading or (_world.beach and _sprays.has(c)):
+			_spray(c, moving and (kind != "clear" and kind != "fog" or wading))
+		if wading and moving:
+			_wade(c, delta, c == player)
 		if kind == "rain" and not snowy and not _track.dirt:
 			_puddle_splash(c, moving, c == player)
 		if _quality != "low":
@@ -346,6 +351,8 @@ func _grooves(c: Car, down: bool) -> void:
 func _bare(c: Car, out: float) -> bool:
 	if _world.city and City.urban(c.pos) and not City.suburb(c.pos):
 		return true
+	if out < Track.WIDTH * 0.5 and _track.paving_at(c.s) == "tar":
+		return true
 	return _track.kind[0][c.ti] == Track.RAIL or _track.in_tunnel(c.s) or _track.on_card(c.s) or (out < Track.WIDTH * 0.5 and _track.on_ice(c.s, c.lat))
 
 
@@ -370,6 +377,20 @@ func _spray(c: Car, moving: bool) -> void:
 	spray.position = c.position - Vector3(sin(c.h), -0.3, cos(c.h)) * Vector3(c.half_len, 1.0, c.half_len)
 	spray.rotation.y = c.h
 	spray.emitting = moving
+
+
+## Sheets of water thrown up again and again as a car runs through the edge of the sea.
+func _wade(c: Car, delta: float, is_player: bool) -> void:
+	_wades[c] = float(_wades.get(c, 0.0)) - delta * c.speed()
+	if _wades[c] > 0.0:
+		return
+	_wades[c] = _rng.randf_range(5.0, 9.0) * (1.0 if is_player else 2.4)
+	var p := _splashes[_splash_i]
+	_splash_i = (_splash_i + 1) % _splashes.size()
+	p.position = c.position + Vector3(0, 0.15, 0)
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 1.2
+	p.restart()
 
 
 func _puddle_splash(c: Car, moving: bool, is_player: bool) -> void:
@@ -454,7 +475,7 @@ func _lightning(delta: float) -> void:
 
 # --- building ------------------------------------------------------------------------------------
 
-func _unshaded(col: Color) -> StandardMaterial3D:
+static func _unshaded(col: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.albedo_color = col
@@ -463,6 +484,12 @@ func _unshaded(col: Color) -> StandardMaterial3D:
 
 ## A soft round puff of spray or snow.
 func _puffs(amount: int, size: float, life: float) -> CPUParticles3D:
+	var p := puff_kit(amount, size, life)
+	add_child(p)
+	return p
+
+
+static func puff_kit(amount: int, size: float, life: float) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.emitting = false
 	p.amount = amount
@@ -490,7 +517,6 @@ func _puffs(amount: int, size: float, life: float) -> CPUParticles3D:
 	p.mesh = q
 	p.scale_amount_min = 0.5
 	p.scale_amount_max = 1.4
-	add_child(p)
 	return p
 
 
@@ -588,7 +614,7 @@ func _build_maps() -> void:
 	var glows := PaperKit.Builder.new(92)
 	var heads: Array = []
 	var town := _world.city != null
-	var s := 6.0
+	var s := 6.0 if _world.stadium == null else INF      # the arena has floodlights
 	var side := 1.0
 	while s < _track.length:
 		var i := _track.index_at(s)
@@ -616,9 +642,10 @@ func _build_maps() -> void:
 	# Warm light spilling from the cabins.
 	for at: Array in _track.def.cabins:
 		_stamp(data, Vector2(at[0], at[1]), 11.0, 0, Color(1.0, 0.6, 0.25) * 0.55)
-	if town:
-		for g: Array in _world.city.glows:
-			_stamp(data, g[0], g[1], 0, (g[2] as Color) * 0.62)
+	for place: Node in [_world.city, _world.stadium, _world.beach]:
+		if place:
+			for g: Array in place.glows:
+				_stamp(data, g[0], g[1], 0, (g[2] as Color) * 0.62)
 	for g: Array in _track.def.get("glows", []):
 		_stamp(data, Vector2(g[0], g[1]), g[2], 0, Color(g[3]) * 0.5)
 	for at: Vector2 in (Harbour.masts(_track) if _world.harbour else []):

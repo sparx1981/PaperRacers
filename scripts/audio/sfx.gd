@@ -17,6 +17,8 @@ func _ready() -> void:
 	_streams = {"impact": preload("res://audio/impact.ogg"), "land": preload("res://audio/land.ogg"),
 		"click": preload("res://audio/toggle.ogg"), "thud": _wav(_make_thud(), false), "crunch": _wav(_make_crunch(), false),
 		"splash": _wav(_make_splash(1.1, 1.6), false),
+		"boom": _wav(_make_boom(), false), "whoosh": _wav(_norm(_noise_band(int(RATE * 0.9), 90.0, 1100.0, func(t): return minf(1.0, t * 14.0) * exp(-t * 4.2)), 0.85), false),
+		"rustle": _wav(_make_rustle(), false),
 		"thunder": _wav(_make_thunder(), false)}
 	for i in 8:
 		var p := AudioStreamPlayer.new()
@@ -147,6 +149,64 @@ func rotor_loop() -> AudioStreamWAV:
 ## Steel wheels over rail joints, looped.
 func train_loop() -> AudioStreamWAV:
 	return _wav(_norm(_noise_band(RATE * 2, 60.0, 900.0, func(t): return 0.4 + 0.6 * pow(maxf(sin(TAU * t * 2.0), sin(TAU * (t + 0.09) * 2.0)), 10.0)), 0.8), true)
+
+
+## Thousands of people, too far off to make out one, looped: the two ends meet at the same loudness.
+func crowd_loop() -> AudioStreamWAV:
+	return _wav(_norm(_noise_band(RATE * 4, 330.0, 1250.0, func(t): return 0.62 + 0.2 * sin(TAU * t * 0.5) + 0.12 * sin(TAU * t * 1.75) + 0.06 * sin(TAU * t * 5.25)), 0.8), true)
+
+
+## Waves drawing up the sand and back, looped.
+func waves_loop() -> AudioStreamWAV:
+	return _wav(_norm(_noise_band(RATE * 5, 160.0, 1900.0, func(t): return 0.14 + 0.86 * pow(0.5 - 0.5 * cos(TAU * t / 5.0), 2.4)), 0.7), true)
+
+
+## A steam organ playing a waltz of our own, looped: pipes over an oom-pah-pah.
+func organ_loop() -> AudioStreamWAV:
+	var beat := int(RATE * 0.30)
+	var tune := [67, 71, 74, 79, 0, 78, 76, 0, 72, 76, 0, 0, 66, 69, 74, 78, 0, 76, 74, 0, 71, 67, 0, 0]
+	var chords := [[43, 59, 62], [43, 59, 62], [48, 60, 64], [48, 60, 64], [50, 60, 66], [50, 60, 66], [43, 59, 62], [43, 59, 62]]
+	var out := _buf(beat * tune.size())
+	var pipe := func(start: int, long: int, note: int, loud: float) -> void:
+		var f := 440.0 * pow(2.0, (note - 69) / 12.0)
+		for i in mini(long, out.size() - start):
+			var t := float(i) / RATE
+			var env := minf(1.0, t * 40.0) * minf(1.0, float(long - i) / (RATE * 0.05))
+			out[start + i] += (sin(TAU * f * t) + 0.42 * sin(TAU * f * 2.0 * t) + 0.24 * sin(TAU * f * 3.0 * t) + 0.12 * sin(TAU * f * 5.0 * t)) * env * loud * (1.0 + 0.1 * sin(TAU * 6.0 * t))
+	for k in tune.size():
+		if tune[k] > 0:
+			var held := 1
+			while k + held < tune.size() and tune[k + held] == 0 and held < 3:
+				held += 1
+			pipe.call(k * beat, int(beat * held * 0.92), tune[k], 0.5)
+		var chord: Array = chords[k / 3]
+		if k % 3 == 0:
+			pipe.call(k * beat, int(beat * 0.8), chord[0], 0.42)
+		else:
+			for q in 2:
+				pipe.call(k * beat, int(beat * 0.45), chord[q + 1], 0.2)
+	return _wav(_norm(out, 0.7), true)
+
+
+## A firework: a thump, and the crackle after it.
+## A car through a heap of dry leaves: a rush of air full of little crackles.
+func _make_rustle() -> PackedFloat32Array:
+	var n := int(RATE * 0.75)
+	var out := _noise_band(n, 1400.0, 6500.0, func(t): return minf(1.0, t * 30.0) * exp(-t * 5.5) * 0.5)
+	for k in 90:
+		_add_click(out, int(n * 0.85 * pow(_rng.randf(), 1.6)), _rng.randi_range(40, 220), _rng.randf_range(0.1, 0.6), _rng.randf_range(0.5, 0.95))
+	return _norm(out, 0.8)
+
+
+func _make_boom() -> PackedFloat32Array:
+	var n := int(RATE * 1.5)
+	var out := _noise_band(n, 45.0, 420.0, func(t): return exp(-t * 7.5))
+	for i in n:
+		var t := float(i) / RATE
+		out[i] = out[i] * 1.4 + sin(TAU * (62.0 - t * 22.0) * t) * exp(-t * 9.0) * 0.5
+	for k in 70:
+		_add_click(out, int(RATE * (0.28 + pow(_srng.randf(), 1.4) * 1.0)), _srng.randi_range(30, 110), _srng.randf_range(0.10, 0.42), 0.6)
+	return _norm(out, 0.9)
 
 
 ## A crack, then a long low roll.

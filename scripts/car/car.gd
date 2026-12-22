@@ -14,7 +14,7 @@ const RALLY_SCALE := TOP / 33.0            # our metres a second for each of Pap
 const ACC := 14.5 * 1.1 * TOP / (33.0 * 1.1)
 const GEAR_TORQUE := [1.0, 1.0, 0.88, 0.77, 0.69, 0.62]
 const GEARS := [0.0, 8.0, 14.0, 20.0, 26.0, 31.0]
-const MUD := 0.66        # share of it left in mud
+
 const CREST_LOOK := 0.12  # seconds ahead a car looks to see whether it is leaving the ground
 const ICE := 0.2         # share of the tyres' grip left on an ice patch
 const MU := 17.0
@@ -237,9 +237,9 @@ func step(dt: float) -> void:
 	var cap := Vector2(front_w, 1.0 - front_w) * MU * float(stats["grip"]) * tyres * grounded * surface_grip * (1.0 - 0.35 * off_road * (1.0 - 0.7 * float(stats["offroad"])))
 	var iced := grounded > 0.0 and not track.ice.is_empty() and track.on_ice(s, lat)
 	if grounded > 0.0 and track.on_mud(s):
-		cap *= MUD
+		cap *= track.mud_grip()
 	if grounded > 0.0:
-		cap *= track.slick(s)
+		cap *= track.slick(s) * (1.0 + absf(track.tilt[ti]) * Track.LEAN_GRIP)
 	if iced:   # next to nothing to steer, brake or pull away with: the car goes where it was already going
 		cap *= lerpf(0.6, ICE, smoothstep(2.0, 9.0, vel.length()))    # a stopped car can still crawl off it
 	var split: float = {"fwd": 1.0, "rwd": 0.0, "awd": float(stats["front_split"])}[stats["drive"]]
@@ -352,7 +352,7 @@ func _walls() -> void:
 
 func sync_visual(delta: float) -> void:
 	_update_parts(delta)
-	position = Vector3(pos.x, y + 0.05, pos.y)
+	position = Vector3(pos.x, y + 0.05 + track.lean(ti, lat), pos.y)
 	var want_pitch := 0.0
 	if airborne:
 		want_pitch = clampf(-vy * 0.03, -0.25, 0.25)
@@ -366,7 +366,8 @@ func sync_visual(delta: float) -> void:
 			_pitch += 0.006 * sin(s * 4.3)
 		elif under == "boards":
 			position.y += 0.02 * sin(s * 3.1)
-	rotation = Vector3(_pitch + tilt, h, roll)
+	var side := fwd().dot(track.tang[ti]) * atan(track.tilt[ti])     # leaning with a banked road
+	rotation = Vector3(_pitch + tilt, h, roll + side)
 	_roll = lerpf(_roll, clampf(yaw_rate * v_long * 0.0025, -0.07, 0.07), clampf(delta * 8.0, 0.0, 1.0))
 	if _body:
 		_body.rotation.z = _roll
@@ -557,6 +558,11 @@ func _throw_part(part: MeshInstance3D, side_hit: bool, way: float) -> void:
 		"turn": Vector3(randf_range(-9, 9), randf_range(-5, 5), randf_range(-9, 9))})
 
 
+## Height of the road's surface, or of the air at the car's own height, beside or under it: banked roads slope.
+func level_at(p: Vector2) -> float:
+	return y + track.lean(ti, lat + (p - pos).dot(track.nrm[ti]))
+
+
 func _update_parts(delta: float) -> void:
 	for i in range(_parts.size() - 1, -1, -1):
 		var pt: Dictionary = _parts[i]
@@ -571,7 +577,7 @@ func _update_parts(delta: float) -> void:
 		pt.ti = hit[0]
 		var side := 0 if hit[2] >= 0.0 else 1
 		var on_deck: bool = absf(hit[2]) < Track.WIDTH * 0.5 + track.extra[side][hit[0]] + 0.45
-		var under := (track.height(hit[1]) if on_deck else track.ground(Vector2(at.x, at.z)) - 0.08) + 0.05 + float(pt.thick)
+		var under := (track.height(hit[1]) + track.lean(hit[0], hit[2]) if on_deck else track.ground(Vector2(at.x, at.z)) - 0.08) + 0.05 + float(pt.thick)
 		if track.in_gap(hit[1]) and on_deck:
 			under = track.ground(Vector2(at.x, at.z)) if track.terrain else -4.0   # down the gap
 		if at.y < under and v.y < 0.0:

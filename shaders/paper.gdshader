@@ -129,7 +129,8 @@ void fragment() {
 	if (OUTPUT_IS_SRGB && UV2.x > 0.5) {
 		c = mix(c, sqrt(max(c, vec3(0.0))), 0.83);
 	}
-	ALBEDO = pow(max(c, vec3(0.0)), vec3(0.58));   // Paper Racers: this renderer shows colour darker than printed
+	vec3 ink = pow(max(c, vec3(0.0)), vec3(0.58));   // Paper Racers: this renderer shows colour darker than printed
+	ALBEDO = ink * (1.0 - 0.17 * ink * ink);         // and the palest card is held back, so its folds still show
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	float g = 1.0 - COLOR.a;

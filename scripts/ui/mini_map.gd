@@ -1,6 +1,6 @@
 class_name MiniMap
 extends Control
-## The whole circuit on a scrap of torn paper, with a dot for every car. Seen from above, so a right turn on
+## The whole circuit drawn straight on to the picture, with a dot for every car. Seen from above, so a right turn on
 ## the road is a right turn on the map.
 
 const BOX := Vector2(214, 158)
@@ -51,15 +51,13 @@ func show_cars(race: Race) -> void:
 
 
 func _draw() -> void:
-	draw_style_box(TornBox.make("paper", {"cut": 6.0}), Rect2(Vector2.ZERO, BOX))
-	draw_polyline(_line, PaperCraft.INK, 8.0, true)
-	draw_polyline(_line, Color("#b9a68c"), 4.5, true)
+	draw_polyline(_line, Color(PaperCraft.INK, 0.75), 10.0, true)
+	draw_polyline(_line, Color("#fbf3e2"), 5.0, true)
 	for g: Array in _gaps:
-		draw_line(g[0], g[1], Color("#efe3cb"), 9.0)
-		draw_line(g[0], g[1], TornBox.KERB, 2.0)
+		draw_line(g[0], g[1], TornBox.KERB, 5.0, true)
 
 
-## Drawn on its own, so moving the dots does not draw the paper and the road again.
+## Drawn on its own, so moving the dots does not draw the road again.
 class Dots:
 	extends Control
 	var at := PackedVector2Array()

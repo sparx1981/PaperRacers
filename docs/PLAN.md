@@ -167,8 +167,8 @@ Asked for on 22 December 2026. "Asked" levels come from the project owner; "idea
 | # | Level | Weather | What makes it different | From |
 |---|---|---|---|---|
 | 1-6 | Autumn Lake, Snowy Pass, Red Canyon, Foggy Forest, Rainy Harbour, City Run | clear, snow, clear, fog, rain at night, sunset into night | Built | asked |
-| 7 | Stadium | clear, night lights | A tight arena track like Paper Rally's stadium stages: crowds, ramps, crossovers | asked |
-| 8 | Beach Side | clear | Sand, a promenade, shallows to splash through, a pier | asked |
+| 7 | Stadium | sunset into night | Built: Thunder Stadium. Jump over parked cars, crossover jump, banked corner, moving crowd, fireworks | asked |
+| 8 | Beach Side | clear | Built: pier jump, shallows, dunes, promenade, funfair | asked |
 | 9 | Hill Climb | fog at the top | Hairpins all the way up, a summit, one long way down | asked |
 | 10 | Greek Cliffs | clear | White village, blue domes, narrow lanes, sheer drops to the sea | asked |
 | 11 | French Lakes | clear | Lakeside roads, stone bridges, vineyards, poplar avenues, a chateau | asked |

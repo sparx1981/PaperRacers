@@ -31,6 +31,9 @@ extends RefCounted
 ##   river     [x, x further on, half width]: where a river crosses the map, from the first straight to the far side
 ##   metro     z of the railway on stilts. `police` is [x, z, x, z]: from and to, the side street they come down
 ##   surface   "dirt" for a road that slides, throws up dust and takes ruts
+##   banked    [[from], [to], slope] each: a bend tilted like a bowl, its outside this many metres higher for every metre across.
+##             Less than 0 where the road bends left. Paving "tar" is tarmac on a dirt track, "wash" sand under the sea's edge
+##   mud_grip  how much grip is left on the "mud" stretches, which are sand at the beach
 
 const W := Track.WALL
 const A := Track.ARMCO
@@ -64,6 +67,7 @@ const LIST := {
 			[0, 142, A, A], [52, 130, A, A], [52, 100, O, O], [34, 84, O, O], [0, 72, O, O],
 			[-26, 50, R, R], [-40, 12, O, O], [-24, 0, T, O],
 		],
+		"heaps": [[128, 2.5, 1.9], [150, -3.0, 2.2], [188, 1.5, 1.7], [222, 3.5, 2.0], [262, -2.5, 2.3], [300, 2.0, 1.8], [338, -3.5, 2.1], [352, 0.5, 1.5], [394, 3.0, 2.2], [520, -2.0, 2.2], [556, 2.8, 1.9], [598, -3.0, 2.0], [612, 1.0, 1.6], [655, 2.2, 2.3], [700, -2.8, 2.0], [748, 3.0, 1.8], [790, -1.5, 2.3], [836, 2.5, 2.0], [872, -3.0, 1.8]],      # raked-up leaves: distance round, how far left, how wide
 		"ice": [],
 		"cabins": [[22, 61], [12, -18], [-64, 112], [162, 140]],
 	},
@@ -234,6 +238,62 @@ const LIST := {
 		"metro": 62,
 		"police": [214, -44, 214, 27],
 		"chalk": [],
+	},
+	# Past the main stand, flat out round the bowl, under the flyover and over a row of parked cars, up the card ramp to
+	# leap the track itself with the big screen dead ahead, then the back straight and the whoops.
+	"stadium": {
+		"name": "Thunder Stadium", "blurb": "A banked bowl, a leap over parked cars and another over the track.", "weather": "clear", "night": true, "theme": "stadium", "surface": "dirt",
+		"verts": [
+			[172, 0, 50], [172, 100, 50], [-40, 100, 30], [-40, 36, 30], [70, 36, 14], [70, 158, 15],
+			[20, 158, 13], [20, 132, 13], [-28, 132, 13], [-28, 158, 13], [-74, 158, 17], [-74, 0, 17],
+		],
+		"elev": [
+			[14, 0, 0.0], [6, 36, 0.0], [48, 36, 3.4], [70, 54, 3.4], [70, 116, 3.4], [70, 140, 0.0],
+			[-74, 138, 0.0], [-74, 128, 1.8], [-74, 118, 0.1], [-74, 108, 1.9], [-74, 98, 0.1], [-74, 88, 1.8], [-74, 77, 0.0], [-60, 0, 0.0],
+		],
+		"jumps": [
+			{"at": [36, 100], "gap": 21.0, "ramp_h": 3.2, "ramp_len": 16.0, "water": false, "floor": 0.03},
+			{"at": [70, 87], "gap": 26.0, "ramp_h": 3.6, "ramp_len": 15.0, "water": false, "floor": 0.03},
+		],
+		"barriers": [
+			[-60, 0, W, O], [2, 0, W, A], [60, 0, W, O], [118, 0, W, F], [172, 50, W, F], [128, 100, F, O], [84, 100, F, F], [60, 100, A, A], [8, 100, O, O], [-12, 100, T, O],
+			[-12, 36, O, O], [8, 36, F, F], [70, 138, T, F], [50, 158, O, O], [30, 158, T, T], [4, 132, F, O], [-26, 138, T, T], [-46, 158, W, O],
+			[-62, 158, T, O], [-74, 138, F, F], [-74, 58, O, O], [-74, 20, T, O],
+		],
+		"ice": [],
+		"cabins": [],
+		"card": [[8, 36], [70, 140]],
+		"banked": [[[116, 0], [116, 100], 0.42]],
+		"paving": [["tar", [-56, 0], [11.6, 0]], ["tar", [12, 0], [118, 0]]],
+		"mud": [[[-14, 100], [-14, 36]], [[-20, 132], [-46, 158]]],
+		"mud_grip": 0.80,
+		"glows": [],
+		"chalk": [[58, 0, 0, 9], [96, 100, 2, 8], [-74, 40, 11, 8], [44, 158, 3, 8]],
+	},
+	# Along the promenade, down to the sand and over the dunes, out along the fairground pier and off the end of it to
+	# the breakwater, then back through the edge of the waves.
+	"beach": {
+		"name": "Beach Side", "blurb": "Dunes, a funfair on the pier, a leap over the sea and a splash through the waves.", "weather": "clear", "theme": "beach",
+		"verts": [
+			[64, 0, 26], [88, -20, 26], [234, -20, 18], [234, 54, 18], [128, 54, 16], [128, 192, 15], [0, 192, 17], [0, 98, 16], [-104, 98, 18], [-104, 0, 18],
+		],
+		"elev": [
+			[14, 0, 0.0], [234, 20, 0.0], [214, 54, 0.0], [204, 54, 1.9], [194, 54, 0.1], [184, 54, 2.0], [174, 54, 0.1], [164, 54, 1.9], [153, 54, 0.0], [128, 74, 0.0],
+			[128, 90, 0.7], [0, 170, 0.7], [0, 118, -2.9], [-90, 98, -2.92], [-104, 84, -2.6], [-104, 40, 0.0],
+		],
+		"jumps": [
+			{"at": [71, 192], "gap": 26.0, "ramp_h": 3.2, "ramp_len": 16.0, "water": true, "floor": -3.0},
+		],
+		"barriers": [
+			[-84, 0, A, O], [-6, 0, A, A], [52, 0, A, O], [92, -20, A, O], [206, -20, T, O], [234, 4, T, O], [222, 54, O, O], [150, 54, O, T], [128, 72, F, O],
+			[128, 84, R, R], [44, 192, A, A], [22, 192, T, A], [0, 170, A, D], [0, 152, A, A], [0, 118, O, T], [-18, 98, O, O], [-82, 98, T, O], [-104, 78, O, O], [-104, 22, T, O],
+		],
+		"ice": [],
+		"cabins": [],
+		"paving": [["wash", [-12, 98], [-92, 98]]],
+		"mud": [[[234, 26], [128, 80]], [[-104, 84], [-104, 34]]],
+		"mud_grip": 0.82,
+		"chalk": [[70, -4, 2, 8], [150, -20, 0, 9], [128, 116, 11, 8]],
 	},
 }
 

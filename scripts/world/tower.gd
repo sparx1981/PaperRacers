@@ -162,6 +162,7 @@ static func make(w: float, floors: int, d: float, style: int, way: float, seed_v
 	rng.seed = seed_v * 7 + 11
 	var b := Kit.new(seed_v)
 	var g := Kit.new(seed_v)
+	var t := Neon.Tubes.new()
 	var col: Color = WALLS[style][seed_v % 4]
 	var shop := FLOOR * 1.25
 	var h := shop + (floors - 1) * FLOOR
@@ -212,8 +213,26 @@ static func make(w: float, floors: int, d: float, style: int, way: float, seed_v
 		var wide := tall * 0.25 + 0.35
 		var which := rng.randi() % 8
 		var at := Vector3(way * (x - 0.25), y + tall * 0.5, z + 0.25 + wide * 0.5)
-		b.box(at - side * 0.14, Vector3(0.2, tall + 0.1, wide + 0.1), I, Color("#26232c"))
-		b.sign(at, right, Vector3.UP, wide, tall, which, rng.randf_range(0.05, 0.7), g)
+		var dark := rng.randf_range(0.05, 0.6)
+		for e: float in [-0.36, 0.36]:          # held off the wall on two arms
+			b.box(at + Vector3(-way * 0.2, tall * e, -wide * 0.5 - 0.1), Vector3(0.12, 0.12, 0.7), I, Color("#4a4b57"))
+		var face := Transform3D(Basis(right, Vector3.UP, side), at + side * 0.13)
+		if which % 2 == 1:                      # letters bent from tube, standing off a dark board
+			var word: Array = Neon.WORDS[which / 2]
+			var cell := tall / ((word[0] as String).length() + 0.25)
+			wide = minf(wide, cell * 1.25)
+			b.box(at - side * 0.14, Vector3(0.3, tall + 0.1, wide + 0.1), I, Color("#26232c"), (word[1] as Color).darkened(0.4))
+			b.pane([at - right * wide * 0.5 - Vector3(0, tall * 0.5, 0), at + right * wide * 0.5 - Vector3(0, tall * 0.5, 0), at + right * wide * 0.5 + Vector3(0, tall * 0.5, 0), at - right * wide * 0.5 + Vector3(0, tall * 0.5, 0)], side, PaperKit.lin(Color("#17151f")), [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], Vector2.ZERO)
+			t.bend(Neon.frame(wide * 0.5 - 0.09, tall * 0.5 - 0.09), face, Vector2.ONE, 0.055, word[1], 2 if k == 0 else 0, 0.0, dark)
+			Neon.word(t, word[0], face, cell * 0.80, word[1], 1 if k != 1 else 0, dark, true)
+			var reach := Vector2(wide * 0.5 + 1.7, tall * 0.5 + 1.7)
+			g.pane([at - right * reach.x - Vector3(0, reach.y, 0) + side * -0.34, at + right * reach.x - Vector3(0, reach.y, 0) + side * -0.34, at + right * reach.x + Vector3(0, reach.y, 0) + side * -0.34, at - right * reach.x + Vector3(0, reach.y, 0) + side * -0.34], side, Color(word[1], dark),
+				[-reach, Vector2(reach.x, -reach.y), reach, Vector2(-reach.x, reach.y)], Vector2(wide, tall) * 0.5)
+			tint = word[1]
+			y += tall + 0.35
+			continue
+		b.box(at - side * 0.14, Vector3(0.36, tall + 0.1, wide + 0.1), I, Color("#e9e2d2"), (SHEET[which] as Color).darkened(0.2))
+		b.sign(at + side * 0.06, right, Vector3.UP, wide, tall, which, dark, g)
 		b.sign(at - side * 0.27, -right, Vector3.UP, wide, tall, which, 0.4, null)
 		tint = SHEET[which]
 		y += tall + 0.35
@@ -222,7 +241,7 @@ static func make(w: float, floors: int, d: float, style: int, way: float, seed_v
 		if tall > 3.2:
 			b.sign(Vector3(way * (x + 0.12), h - tall * 0.5 - 0.4, -z * 0.2), right, Vector3.UP, tall * 0.28, tall, rng.randi() % 8, rng.randf_range(0.1, 0.6), g)
 	# On the roof: a screen or a board leaning back to be seen, a water tank, vents and an aerial.
-	if floors >= 3 and rng.randf() < (0.75 if style != 0 else 0.35):
+	if floors >= 4 and style == 1 and seed_v % 3 == 0:
 		var big := minf(d * 0.98, 8.0)
 		var lean := Vector3(-way * 0.62, 0.78, 0)
 		var high := big * 0.5
@@ -252,4 +271,4 @@ static func make(w: float, floors: int, d: float, style: int, way: float, seed_v
 		b.box(Vector3(-way * x * 0.3, h + 1.6, -z * 0.5), Vector3(0.12, 3.2, 0.12), I, Color("#5b5762"))
 		b.box(Vector3(-way * x * 0.3, h + 2.5, -z * 0.5), Vector3(1.5, 0.09, 0.09), I, Color("#5b5762"))
 		b.box(Vector3(-way * x * 0.3, h + 3.25, -z * 0.5), Vector3(0.3, 0.3, 0.3), I, Color("#ff4030"), Color(-1, 0, 0), true)
-	return {"mesh": b.mesh(), "halo": g.mesh(), "tint": tint, "high": h}
+	return {"mesh": b.mesh(), "halo": g.mesh(), "tubes": t.mesh(), "tint": tint, "high": h}

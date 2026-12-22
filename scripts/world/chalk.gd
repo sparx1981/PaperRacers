@@ -19,7 +19,7 @@ func on_road(track: Track) -> void:
 			var corner := func(x: float, k: int) -> Vector3:
 				var at := posmod(i + int((k / 6.0 - 0.5) * half * 2.0 / Track.STEP), track.pts.size())
 				var p: Vector2 = track.pts[at] + right * x
-				return Vector3(p.x, track.height(at * track.length / track.pts.size()) + 0.05, p.y)
+				return Vector3(p.x, track.height(at * track.length / track.pts.size()) + track.lean(at, -x * half) + 0.05, p.y)
 			quad([corner.call(-1.0, row), corner.call(1.0, row), corner.call(1.0, row + 1), corner.call(-1.0, row + 1)], c[2], row / 6.0, (row + 1) / 6.0, Vector3.UP)
 
 
