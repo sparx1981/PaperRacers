@@ -4,18 +4,23 @@ extends Camera3D
 
 const PITCH := 56.0
 const DISTANCES := [50.0, 70.0, 92.0, 116.0]   # closest, close, normal, wide
+const FOV := 32.0
+const JUMP_CLOSER := 0.75                 # that much larger at the top of a big jump
 const TURN_RATE := 2.3                   # how quickly the view catches up with the car's heading
 
 var zoom := 0
 var yaw := 0.0
 var focus := Vector2.ZERO
+var jump_zoom := true     # close in on the car while it flies
+var closer := 1.0         # how much larger everything is drawn than usual
 var ground := 0.0       # height of the road in view, on a circuit with hills
+var _air := 0.0           # 0 on the road, 1 at the top of a big jump
 var _shake := 0.0
 var _shake_t := 0.0
 
 
 func _ready() -> void:
-	fov = 32.0
+	fov = FOV
 	near = 5.0   # nothing comes closer than this; a far-out near plane keeps flat layers from flickering
 	far = 600.0
 
@@ -23,6 +28,7 @@ func _ready() -> void:
 func snap(car: Car) -> void:
 	yaw = car.h
 	focus = car.pos
+	_air = 0.0
 	follow(car, 0.0)
 
 
@@ -43,10 +49,17 @@ func follow(car: Car, dt: float) -> void:
 		ground = lerpf(ground, road, 1.0 - exp(-5.0 * dt)) if dt > 0.0 else road
 	else:
 		ground = 0.0
-	var target := Vector3(focus.x, ground + (car.y - ground) * 0.85, focus.y) + fw * d * 0.07   # car sits a little below centre
+	# In a jump the camera stays where it was and only its lens closes in, so the car comes up toward you.
+	var up := 0.0
+	if jump_zoom and car.airborne and dt > 0.0:
+		up = clampf((car.y - car.track.deck(car.s)) / 6.0, 0.0, 1.0)
+	_air = lerpf(_air, up, 1.0 - exp(-(6.5 if up > _air else 4.0) * dt)) if dt > 0.0 else 0.0
+	closer = 1.0 + JUMP_CLOSER * _air
+	fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(FOV) * 0.5) / closer))
+	var target := Vector3(focus.x, ground + (car.y - ground) * lerpf(0.85, 0.4, _air), focus.y) + fw * d * 0.07   # car sits a little below centre
 	var pitch := deg_to_rad(PITCH)
 	position = target - fw * cos(pitch) * d + Vector3.UP * sin(pitch) * d
-	look_at(target, Vector3.UP)
+	look_at(target.lerp(Vector3(car.pos.x, car.y, car.pos.y), _air * 0.5), Vector3.UP)
 	if _shake > 0.005:
 		_shake_t += dt
 		_shake *= exp(-7.0 * dt)

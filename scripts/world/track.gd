@@ -323,12 +323,12 @@ func paving_at(s: float) -> String:
 
 ## Grip on that surface, next to the usual one.
 func slick(s: float) -> float:
-	return 1.0 if paving.is_empty() else {"": 1.0, "cobbles": 0.92, "boards": 0.88}.get(paving_at(s), 0.9)
+	return 1.0 if paving.is_empty() else {"": 1.0, "roof": 1.0, "deck": 1.0, "cobbles": 0.92, "boards": 0.88}.get(paving_at(s), 0.9)
 
 
 ## Is there sea below this point?
 func over_water(p: Vector2) -> bool:
-	return terrain != null and not terrain.quays.is_empty() and terrain.at(p) < -1.5
+	return terrain != null and terrain.at(p) < -1.5 and (not terrain.quays.is_empty() or terrain.river(p) < 1.0)
 
 
 ## Does the road itself slide, throw up dirt and take ruts here?

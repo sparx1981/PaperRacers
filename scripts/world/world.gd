@@ -22,6 +22,7 @@ var mountain: Mountain            # only on the snowy pass
 var canyon: Canyon                # only in the desert
 var forest: Forest                # only in the woods
 var harbour: Harbour              # only at the docks
+var city: City                    # only in town
 var _dirt: ShaderMaterial         # a loose road
 var _setts: ShaderMaterial        # cobbles
 
@@ -66,6 +67,10 @@ func build(trk: Track, paper: ShaderMaterial) -> void:
 		harbour = Harbour.new()
 		add_child(harbour)
 		harbour.build(self, track)
+	elif track.def.theme == "city":
+		city = City.new()
+		add_child(city)
+		city.build(self, track)
 	elif track.terrain:
 		snowfield = _surface("relief_dirt", "surf_ground", Vector4(1, 0, 0, 0), {"grain": 0.7, "relief_k": 0.7, "relief_scale": 0.21, "snow_tint": Color(0.70, 0.76, 0.88)})
 		wood = mat.duplicate()
@@ -174,7 +179,8 @@ func _road() -> void:
 	var woods: bool = track.def.theme == "forest"
 	var docks: bool = track.def.theme == "harbour"
 	var setts := PaperKit.Builder.new(8)
-	var spare: bool = track.dirt or woods or docks      # kerbs only round the bends
+	var civic: bool = track.def.theme == "city"
+	var spare: bool = track.dirt or woods or docks or civic      # kerbs only round the bends
 	var n := track.pts.size()
 	var half := Track.WIDTH * 0.5
 	var under := [Color("#6d6f7a"), Color("#7d7c84")] if not track.dirt else [Color("#b5683f"), Color("#a65b36")]
@@ -184,6 +190,8 @@ func _road() -> void:
 		under = [Color("#75695a"), Color("#685d50")]
 	if docks:
 		under = [Color("#7f7c76"), Color("#74716b")]
+	if civic:
+		under = [Color("#8f8b86"), Color("#827e7a")]
 	if spare:
 		for i in n:
 			if absf(track.curvature(i)) > 0.018:
@@ -200,11 +208,11 @@ func _road() -> void:
 		var h1 := h0 if track.in_gap(s1) else track.height(s1) + 0.02
 		if track.in_gap(s0):
 			h0 = h1
-		var bridge: bool = track.kind[0][i] == Track.RAIL
+		var bridge: bool = track.kind[0][i] == Track.RAIL and not civic
 		var deck := road if bridge else tarmac
 		var grade := 0.0
 		var tar := Color("#6b6a6e") if not spare else Color("#56555b")
-		if woods or docks:    # humps and drops are hard to read from above, so the climb is drawn lighter and the far side darker
+		if woods or docks or civic:    # humps and drops are hard to read from above, so the climb is drawn lighter and the far side darker
 			grade = clampf((h1 - h0) / (s1 - s0), -0.6, 0.6)
 			tar = tar.lightened(grade * 0.55) if grade > 0.0 else tar.darkened(-grade * 0.75)
 		var logs := track.jumps.any(func(q): return q.get("logs", false) and track.past_lip(mid, q) > -float(q.ramp_len) and track.past_lip(mid, q) <= 0.0)
@@ -224,6 +232,10 @@ func _road() -> void:
 					tar = Color("#2a2b30")
 			"steel":
 				tar = (Color("#66757c") if int(mid / 3.0) % 2 == 0 else Color("#5d6c74")).darkened(clampf(-grade, 0.0, 0.4))
+			"roof":
+				tar = (Color("#8a8480") if int(mid / 5.5) % 2 == 0 else Color("#817b78")).darkened(clampf(-grade, 0.0, 0.4) * 0.6)
+			"deck":
+				tar = tar.lightened(0.05) if fposmod(mid, 12.0) > 0.5 else Color("#2f2f35")
 		if bridge:
 			tar = [Color("#9a6a42"), Color("#86592f"), Color("#a3754b")][int(mid / 1.0) % 3]
 		var card := track.on_card(mid) or track.jumps.any(func(q): return absf(track.past_lip(mid, q) + q.ramp_len * 0.5) < q.ramp_len * 0.5) if track.dirt else false
@@ -291,7 +303,10 @@ func _road() -> void:
 			var o0 := _v(i, side * (e0 + 0.45), h0)
 			var o1 := _v(j, side * (e1 + 0.45), h1)
 			if track.on_card(mid):
-				_folded_side(wall, o0, o1, -inward, mid)
+				if not civic:
+					_folded_side(wall, o0, o1, -inward, mid)
+			elif civic and type == Track.RAIL:      # the edge of the motorway's concrete deck
+				wall.quad(o0 - Vector3(0, 1.0, 0), o1 - Vector3(0, 1.0, 0), o1, o0, -inward, PaperKit.lin(Color("#a19d98") if int(mid / 6.0) % 2 == 0 else Color("#96928e")))
 			elif made == "boards":
 				wall.quad(o0 - Vector3(0, 0.55, 0), o1 - Vector3(0, 0.55, 0), o1, o0, -inward, PaperKit.lin(Color("#6f4a2c")))
 				if i % 14 == 0:
@@ -333,6 +348,10 @@ func _road() -> void:
 			var dir := Vector3(track.tang[i].x, 0, track.tang[i].y) * (1.0 if s <= jump.lip else -1.0)
 			var top := track.height(s)
 			var base := (-0.05 if not docks else float(jump.floor) - 0.3) if jump.water else (float(jump.floor) - 0.3 if jump.get("gorge", false) or track.dirt else top - 0.9)
+			if civic and not jump.water:
+				continue      # the buildings under the road have walls of their own
+			if civic:
+				base = -3.6
 			wall.quad(_v(i, -half, base), _v(i, half, base), _v(i, half, top + 0.03), _v(i, -half, top + 0.03), dir, PaperKit.lin(Color("#3b3734") if not track.terrain else (Color("#5b5f6e") if not track.dirt else Color("#b07d4c"))))
 			if woods and jump.get("gorge", false):   # beds of rock
 				for r in 5:
@@ -430,6 +449,14 @@ func _barrier(b: PaperKit.Builder, type: int, i: int, a: Vector3, c: Vector3, in
 				_flat(b, a + up * (y + dip + 0.27), c + up * (y + dip + 0.27), c + out * 0.35 + up * (y + dip + 0.27), a + out * 0.35 + up * (y + dip + 0.27), Color("#e0bf92"))
 			if i % 6 == 0:
 				b.box(a + out * 0.4 + up * 0.55, Vector3(0.28, 1.2, 0.28), Transform3D(), Color("#7a5230"))
+		Track.RAIL when city != null:   # a concrete parapet with a painted rail
+			b.quad(a, c, c + up * 0.7, a + up * 0.7, inward, PaperKit.lin(Color("#b9b4ad") if int(mid / 4.0) % 2 == 0 else Color("#aca7a1")))
+			_flat(b, a + up * 0.7, c + up * 0.7, c + out + up * 0.7, a + out + up * 0.7, Color("#d6d1c9"))
+			b.quad(a + out - up * 0.1, c + out - up * 0.1, c + out + up * 0.7, a + out + up * 0.7, -inward, PaperKit.lin(Color("#8f8b86")))
+			b.quad(a + out * 0.4 + up * 0.92, c + out * 0.4 + up * 0.92, c + out * 0.4 + up * 1.08, a + out * 0.4 + up * 1.08, inward, PaperKit.lin(Color("#4a9aa0")))
+			_flat(b, a + out * 0.4 + up * 1.08, c + out * 0.4 + up * 1.08, c + out * 0.7 + up * 1.08, a + out * 0.7 + up * 1.08, Color("#6fb8bb"))
+			if i % 8 == 0:
+				b.box(a + out * 0.55 + up * 0.85, Vector3(0.16, 0.45, 0.16), Transform3D(), Color("#56606c"))
 		Track.RAIL:   # timber bridge rail
 			for y: float in [0.55, 0.95]:
 				b.quad(a + up * y, c + up * y, c + up * (y + 0.16), a + up * (y + 0.16), inward, PaperKit.lin(Color("#8a5a3b")))

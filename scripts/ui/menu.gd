@@ -12,6 +12,9 @@ signal quality_changed(quality: String)
 signal popup_changed(style: String)
 signal car_sound_changed(which: String)
 signal map_changed(on: bool)
+signal glow_changed(on: bool)
+signal jump_zoom_changed(on: bool)
+signal haptics_changed(on: bool, strength: float)
 signal car_changed(id: String)
 
 var mode := "race"
@@ -21,15 +24,21 @@ var quality := "high"
 var popup := "normal"
 var car_sound := "original"
 var minimap := true
+var glow := true
+var haptics := true
+var jump_zoom := true
+var haptic_strength := 0.7
 var track_id := "lake"
 var weather := "clear"   # the track's own to begin with
 var night := false
+var dusk := false       # starts at sunset and gets dark on the way
 var car_id := "comet"
 var mat: Material
 var sfx: Sfx
 
 var _back := Callable()
 var showing_art := false    # the title picture covers the screen, so the race behind need not be drawn
+var _tab := "look"          # the page of settings last open
 var _waiting := false       # for the first tap
 var _page_now := ""
 var _fresh := true          # this page has just been opened, rather than drawn again after a choice
@@ -327,15 +336,70 @@ func title() -> void:
 	first.grab_focus.call_deferred()
 
 
+## Two pages of settings: what is seen, and what is heard and felt.
 func settings() -> void:
 	_page("Settings", title)
+	for k: Array in [["feel", "Sound & feel", 0], ["look", "Picture", 1]]:
+		var tab := _button(k[1], func():
+			_tab = k[0]
+			_page_now = ""
+			settings(), 230, _tab == k[0])
+		add_child(tab)
+		tab.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		tab.offset_right = -EDGE - 248.0 * float(k[2])
+		tab.offset_left = tab.offset_right - 230.0
+		tab.offset_top = 18
+		tab.offset_bottom = 86
 	var v := _board(1260)
+	if _tab == "feel":
+		_choice(v, "Car sounds", "Rally: from Trollvei 84 by @matthewabides, CC BY 4.0", [["original", "Original"], ["rally", "Rally (test)"]], car_sound, func(o): car_sound_changed.emit(o))
+		_choice(v, "Jump zoom", "The view closes in on your car as it flies (test)", [[false, "Off"], [true, "On"]], jump_zoom, func(o): jump_zoom_changed.emit(o))
+		_choice(v, "Vibration", "The phone shakes with bumps, landings and crashes", [[false, "Off"], [true, "On"]], haptics, func(o): haptics_changed.emit(o, haptic_strength))
+		_slider(v, "Vibration strength", "Slide and let go to feel it", haptic_strength, haptics, func(k): haptics_changed.emit(haptics, k))
+		return
 	_choice(v, "Graphics", "Scenery, weather and effects", [["low", "Low"], ["medium", "Medium"], ["high", "High"]], quality, func(o):
 		quality = o
 		quality_changed.emit(o))
+	_choice(v, "Glow and lens flare", "Halos round lights. Turn off for more speed", [[false, "Off"], [true, "On"]], glow, func(o): glow_changed.emit(o))
 	_choice(v, "Pop-up scenery", "How the paper springs up", [["normal", "Normal"], ["bouncy", "Big bouncy"]], popup, func(o): popup_changed.emit(o))
 	_choice(v, "Mini map", "The whole track and every car on it", [[false, "Off"], [true, "On"]], minimap, func(o): map_changed.emit(o))
-	_choice(v, "Car sounds", "Rally: from Trollvei 84 by @matthewabides, CC BY 4.0", [["original", "Original"], ["rally", "Rally (test)"]], car_sound, func(o): car_sound_changed.emit(o))
+
+
+## A line of a board with a slider from 5 to 100 percent. `pick` is called once the finger lifts.
+func _slider(v: VBoxContainer, heading: String, note: String, value: float, on: bool, pick: Callable) -> void:
+	v.add_child(TornBox.Strip.new(8))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 18)
+	v.add_child(row)
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	words.add_theme_constant_override("separation", 0)
+	row.add_child(words)
+	words.add_child(_big(heading, 27))
+	var small := _text(note, 18)
+	small.add_theme_color_override("font_color", Color("#5d4a3a"))
+	words.add_child(small)
+	var bar := HSlider.new()
+	bar.min_value = 0.05
+	bar.max_value = 1.0
+	bar.step = 0.05
+	bar.value = value
+	bar.editable = on
+	bar.custom_minimum_size = Vector2(462, 68)
+	var figure := _text("%d%%" % roundi(value * 100.0), 27, 800)
+	figure.custom_minimum_size.x = 86
+	figure.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	figure.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.value_changed.connect(func(k: float): figure.text = "%d%%" % roundi(k * 100.0))
+	bar.drag_ended.connect(func(_changed: bool): pick.call(bar.value))
+	bar.gui_input.connect(func(e: InputEvent):       # keys and controllers do not drag
+		if e.is_action_released("ui_left") or e.is_action_released("ui_right"):
+			pick.call(bar.value))
+	row.add_child(bar)
+	row.add_child(figure)
+	if not on:
+		row.modulate = Color(1, 1, 1, 0.45)
 
 
 func car_select() -> void:
@@ -507,12 +571,11 @@ func track_select() -> void:
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_PASS
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 30 if Tracks.LIST.size() < 5 else 18)
+	row.add_theme_constant_override("separation", 20)
 	pad.add_child(row)
-	# As wide as lets every card be seen at once on a phone; on a squarer screen the row scrolls.
-	var count := Tracks.LIST.size()
-	var gap := 30.0 if count < 5 else 18.0
-	var wide := clampf((get_viewport_rect().size.x - 68.0 - gap * (count - 1)) / count, 270.0, 462.0)
+	# The row slides sideways; part of the next card always shows, so it is plain there are more.
+	var room := get_viewport_rect().size.x - 34.0
+	var wide := room / (roundf(room / 350.0) - 0.45) - 20.0
 	var n := 0
 	for id: String in Tracks.LIST:
 		var def: Dictionary = Tracks.LIST[id]
@@ -521,6 +584,7 @@ func track_select() -> void:
 			track_id = id
 			weather = def.weather
 			night = def.get("night", false)
+			dusk = def.get("dusk", false)
 			race_setup())
 		_dress(card, "paper", {"card": true, "cut": 14.0, "kerb": on})
 		card.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -543,10 +607,15 @@ func track_select() -> void:
 		v.add_child(line)
 		card.add_child(v)
 		row.add_child(card)
-		_pop_in(card, 0.06 * n)
-		n += 1
+		_pop_in(card, 0.06 * mini(n, 5))
 		if on:
 			card.grab_focus.call_deferred()
+			var middle := n * (wide + 20.0) + 34.0 - (room + 34.0 - wide) * 0.5
+			(func():
+				await get_tree().process_frame
+				if is_instance_valid(scroll):
+					scroll.scroll_horizontal = int(middle)).call_deferred()
+		n += 1
 
 
 ## Shown while another circuit is put together.
@@ -579,8 +648,12 @@ func race_setup() -> void:
 	_choice(v, "Weather", "Usually %s here" % String(Weather.KINDS[def.weather].name).to_lower(), Weather.KINDS.keys().map(func(k): return [k, Weather.KINDS[k].name]), weather, func(o):
 		weather = o
 		race_setup(), 660.0)
-	_choice(v, "Time of day", "Headlights come on at night", [[false, "Day"], [true, "Night"]], night, func(o):
-		night = o
+	var hours := [["day", "Day"], ["night", "Night"]]
+	if def.get("dusk", false):
+		hours.insert(1, ["dusk", "Sunset"])
+	_choice(v, "Time of day", "It gets dark as you race" if dusk else "Headlights come on at night", hours, "dusk" if dusk else "night" if night else "day", func(o):
+		night = o == "night"
+		dusk = o == "dusk"
 		race_setup(), 660.0)
 	_go("Start", func(): start.emit(mode, level, laps))
 

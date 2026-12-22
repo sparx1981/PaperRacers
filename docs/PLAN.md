@@ -149,6 +149,16 @@ Next, the tracks, each with its own weather:
   road as you drive under it, the road boards a cargo ship and leaps 28 m off its bow, and a second 26 m jump crosses the harbour
   mouth. Quays are rectangles (`quays`) standing in the sea; four short open edges drop into it. Lamps, neon signs and boats all
   light the wet ground through the lamp map (`glows`, `sheds`, `Harbour.masts`). `scripts/world/harbour.gd` holds what is only here.
+- City Run: **built in 0.16.0**. From fields, over an opening bridge, through a suburb and into tall neon streets, out again on a
+  raised motorway. A rooftop jump, an underpass whose roof folds open, a metro train on its viaduct, police cars waiting in a side
+  street and a helicopter with a searchlight. It starts at sunset and gets dark as the race goes on (`dusk` in tracks.gd,
+  `Weather.darken`): lamps, windows and signs come on one after another. `city.gd` lays out the town, `tower.gd` folds the buildings,
+  `city.gdshader` lights the windows and signs (drawn by `tools/neon.py`).
+  The soft light round signs and lamps is flat halos (`halo.gdshader`), not a full-screen effect, to keep the phone fast; the low sun
+  flares in the lens (`lens_flare.gd`). "Glow and lens flare" in the settings turns both off.
+
+Also in 0.16.0: settings have two pages. "Sound and feel" holds vibration on or off with a strength slider, and Jump zoom, a test
+setting that closes the camera in on the car while it is in the air. The track page slides sideways, ready for more levels.
 
 ## The level queue: about twenty in all
 
@@ -156,8 +166,7 @@ Asked for on 22 December 2026. "Asked" levels come from the project owner; "idea
 
 | # | Level | Weather | What makes it different | From |
 |---|---|---|---|---|
-| 1-5 | Autumn Lake, Snowy Pass, Red Canyon, Foggy Forest, Rainy Harbour | clear, snow, clear, fog, rain at night | Built | asked |
-| 6 | City Run | clear, dusk | Starts out of town, through the suburbs into tall city streets, and out again | asked |
+| 1-6 | Autumn Lake, Snowy Pass, Red Canyon, Foggy Forest, Rainy Harbour, City Run | clear, snow, clear, fog, rain at night, sunset into night | Built | asked |
 | 7 | Stadium | clear, night lights | A tight arena track like Paper Rally's stadium stages: crowds, ramps, crossovers | asked |
 | 8 | Beach Side | clear | Sand, a promenade, shallows to splash through, a pier | asked |
 | 9 | Hill Climb | fog at the top | Hairpins all the way up, a summit, one long way down | asked |

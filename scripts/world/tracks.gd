@@ -27,6 +27,9 @@ extends RefCounted
 ##   boats     [model, x, z, turn, length]
 ##   cranes    [x, z, turn]: tall ones that stand still. `gantry` is [x, z] of the one that moves over the road
 ##   glows     [x, z, radius, colour]: light on the ground with no lamp post
+##   dusk      true where the race starts at sunset and ends in the dark
+##   river     [x, x further on, half width]: where a river crosses the map, from the first straight to the far side
+##   metro     z of the railway on stilts. `police` is [x, z, x, z]: from and to, the side street they come down
 ##   surface   "dirt" for a road that slides, throws up dust and takes ruts
 
 const W := Track.WALL
@@ -199,6 +202,37 @@ const LIST := {
 		"glows": [[140, 50, 16, "#ffcf8a"], [116, 50, 16, "#ffcf8a"], [94, 50, 13, "#ffcf8a"], [140, 114, 17, "#ffcf8a"], [113, 0, 14, "#8a7a5a"],
 			[146, 172, 15, "#bfe0ff"], [124, 172, 17, "#ffd9a0"], [100, 172, 17, "#bfe0ff"], [80, 172, 13, "#ffb060"], [38, 172, 15, "#ffcf8a"],
 			[-31, 146, 12, "#ffbe72"], [-46, 134, 12, "#ffbe72"], [-66, 132, 12, "#ffbe72"], [-86, 132, 12, "#ffbe72"], [-110, 52, 15, "#ffcf8a"]],
+		"chalk": [],
+	},
+	# Out of the country over the opening bridge, through the suburbs and the avenue, up over the rooftops, down the
+	# neon street into the underpass, then back over it all on the raised motorway and out of town again.
+	"city": {
+		"name": "City Run", "blurb": "Chase the sunset over an opening bridge and into the neon.", "weather": "clear", "dusk": true, "theme": "city",
+		"verts": [
+			[170, 0, 16], [170, 40, 13], [250, 40, 15], [250, 84, 14], [118, 84, 14], [118, 130, 14], [262, 130, 17], [262, 176, 17],
+			[212, 176, 16], [212, 107, 15], [-50, 107, 18], [-50, 0, 18],
+		],
+		"elev": [
+			[14, 0, 0.0], [235, 84, 0.0], [212, 84, 6.5], [152, 84, 6.5], [128, 84, 0.0], [134, 130, 0.0], [158, 130, -4.2], [194, 130, -4.2],
+			[222, 130, 0.0], [262, 152, 0.0], [212, 160, 6.5], [52, 107, 6.5], [35, 107, 3.4], [25, 107, 3.4], [8, 107, 0.0], [-50, 60, 0.0],
+		],
+		"jumps": [
+			{"at": [78, 0], "gap": 26.0, "ramp_h": 3.6, "ramp_len": 17.0, "water": true, "floor": -3.0},
+			{"at": [195, 84], "gap": 22.0, "ramp_h": 2.4, "ramp_len": 13.0, "water": false, "floor": 0.03},
+		],
+		"barriers": [
+			[14, 0, F, O], [58, 0, A, A], [106, 0, O, A], [146, 0, T, W], [170, 22, W, T], [186, 40, A, O], [230, 40, T, W], [250, 56, A, A],
+			[250, 72, T, W], [235, 84, A, A], [130, 84, W, T], [118, 100, A, A], [118, 114, W, T], [134, 130, A, A], [152, 130, W, W], [198, 130, A, A],
+			[224, 130, O, A], [244, 130, T, W], [262, 150, R, R], [16, 107, F, O], [-28, 107, T, O], [-50, 86, O, F], [-50, 26, T, O], [-30, 0, A, F],
+		],
+		"ice": [],
+		"cabins": [],
+		"tunnel": [[158, 130], [194, 130]],
+		"card": [[235, 84], [128, 84]],
+		"paving": [["roof", [235, 84], [128, 84]], ["deck", [262, 150], [16, 107]]],
+		"river": [91, 73, 13],
+		"metro": 62,
+		"police": [214, -44, 214, 27],
 		"chalk": [],
 	},
 }

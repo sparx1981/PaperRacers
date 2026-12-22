@@ -45,8 +45,17 @@ const DOCKS := [
 	{"tall": [], "low": ["pots", "ropes", "barrel2", "cones", "pallet1"], "open": 9.0},
 	{"tall": [], "low": ["pallet0", "barrel1", "cones", "pots", "tuft1"], "open": 9.0},
 ]
+## In town: fields before the river, gardens, then whatever stands on a pavement.
+const COUNTRY := [
+	{"tall": ["oak0", "ash0", "oak1"], "low": ["bush5", "fern2", "tuft1", "bale", "cushion"], "open": 0.05},
+	{"tall": ["ash1", "oak2", "ash0"], "low": ["bloom", "tuft0", "bush5", "tuft1", "bale"], "open": 0.15},
+	{"tall": ["oak1", "oak0", "spruce0"], "low": ["bloom", "bush5", "rock2", "fern2", "tuft0"], "open": 0.0},
+]
+const GARDENS := {"tall": ["ash1", "oak2", "ash0"], "low": ["bloom", "bush5", "tuft0", "cushion", "bush5"], "open": 0.10}
+const STREET := {"tall": [], "low": ["ginkgo0", "vend0", "planter", "ginkgo1", "bins", "bike", "vend1", "cones", "lantern", "stall0", "taxi0", "taxi1", "stall1", "taxi2", "ginkgo0"], "open": 9.0}
 var quality := ""
 var total := 0
+var city: City               # where the buildings stand, in town
 
 const CHUNK := 40.0
 ## The part of the screen (fractions, from the top left) a piece must reach to unfold, and the wider part it
@@ -79,8 +88,8 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 	var desert: bool = track.def.theme == "canyon"
 	var woods: bool = track.def.theme == "forest"
 	var docks: bool = track.def.theme == "harbour"
-	var biomes: Array = DOCKS if docks else DESERT if desert else FOREST if woods else (SNOWY if track.terrain else BIOMES)
-	var spacing: float = SPACING[quality] * (1.9 if docks else 1.35 if desert else 1.06 if woods else 1.0)
+	var biomes: Array = COUNTRY if city else DOCKS if docks else DESERT if desert else FOREST if woods else (SNOWY if track.terrain else BIOMES)
+	var spacing: float = SPACING[quality] * (1.9 if docks else 1.25 if city else 1.35 if desert else 1.06 if woods else 1.0)
 	PaperKit.lean = true
 	var lib := _library()
 	var rng := RandomNumberGenerator.new()
@@ -91,6 +100,8 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 		_grove(track, mat, _palette(3), rng)
 	elif docks:
 		_quayside(track, mat, _palette(3), rng)
+	elif city:
+		_town(track, mat, _palette(3), rng)
 	elif track.terrain:
 		_village(track, mat, _palette(3), rng)
 	else:
@@ -119,12 +130,23 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 				continue
 			if docks and track.ground(p) > 1.0:
 				continue
+			var paved := false
+			if city:
+				if city.built(p):
+					continue
+				paved = City.urban(p) and not City.suburb(p)
+				if paved and (road > 24.0 or rng.randf() > 0.6):
+					continue
 			if track.terrain and (track.terrain.normal(p).y < (0.66 if not desert else 0.9) or _in_gorge(p)):
 				continue
 			# Each square of ground has its own character, so the lap passes through different places.
 			var chunk := Vector2i((p / CHUNK).floor())
 			var centre := (Vector2(chunk) + Vector2(0.5, 0.5)) * CHUNK
 			var biome: Dictionary = biomes[int(clampf((region.get_noise_2d(centre.x, centre.y) + 0.55) / 1.1, 0.0, 0.999) * biomes.size())]
+			if paved:
+				biome = STREET
+			elif city and City.suburb(p):
+				biome = GARDENS
 			var name := ""
 			var big := false
 			if wet > -1.8:   # the water's edge: reeds and boulders
@@ -147,7 +169,7 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 					name = biome.low[rng.randi() % biome.low.size()]
 				if road < Track.WIDTH * 0.5 + (2.6 if track.terrain else 1.8):
 					continue
-			var size := rng.randf_range(0.75, 1.2)
+			var size := rng.randf_range(0.75, 1.2) if not paved else 1.0
 			if big and road < Track.WIDTH * 0.5 + 8.0:
 				size *= 0.78
 			if woods and big:
@@ -179,7 +201,7 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 	var dark := StandardMaterial3D.new()
 	dark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	dark.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	dark.albedo_color = Color(0.2, 0.12, 0.04, 0.28) if track.terrain == null or desert or woods or docks else Color(0.16, 0.24, 0.5, 0.17)
+	dark.albedo_color = Color(0.2, 0.12, 0.04, 0.28) if track.terrain == null or desert or woods or docks or city else Color(0.16, 0.24, 0.5, 0.17)
 	dark.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var disc := PaperKit.Builder.new(8)
 	for k in 7:
@@ -260,6 +282,9 @@ func _library() -> Dictionary:
 			lib[spec[0]] = Pieces.area_lod(lib[spec[0]], 0.014)
 	for spec: Array in [["barrel0", "barrel", 900], ["barrel1", "barrel", 901], ["barrel2", "barrel", 902], ["pallet0", "pallet", 910], ["pallet1", "pallet", 911], ["ropes", "ropes", 920], ["pots", "pots", 921], ["cones", "cones", 922]]:
 		lib[spec[0]] = Harbour.clutter(spec[1], spec[2])
+	if city:
+		for spec: Array in [["ginkgo0", "ginkgo", 940], ["ginkgo1", "ginkgo", 941], ["vend0", "vend", 942], ["vend1", "vend", 943], ["planter", "planter", 944], ["bins", "bins", 945], ["bike", "bike", 946], ["lantern", "lantern", 947], ["stall0", "stall", 948], ["stall1", "stall", 949], ["taxi0", "taxi", 950], ["taxi1", "taxi", 951], ["taxi2", "taxi", 952]]:
+			lib[spec[0]] = Tower.clutter(spec[1], spec[2])
 	lib["shroom0"] = Forest.toadstool(850)
 	lib["shroom1"] = Forest.toadstool(851)
 	for k in 3:
@@ -685,6 +710,37 @@ func _desert(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGene
 	_chevrons(track, mat)
 
 
+## The city: houses and gardens first, then every tower on its lot, and a crowd at the start and the corners.
+func _town(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGenerator) -> void:
+	for lot: Dictionary in city.lots:
+		if lot.house:
+			_place(_variant("house", pal, 300 + int(lot.seed)), mat, lot.at, lot.yaw, 1.55, 0.7)
+			_keep_clear.append([lot.at, 5.2])
+		else:
+			_stand(city.raise(lot), lot.at, lot.yaw, -0.2, clampf(0.35 + float(lot.floors) * 0.09, 0.45, 1.0))
+	var d: Array = track.def.police
+	_keep_clear.append_array([[Vector2(d[0], 26), 8.0], [Vector2(d[0], 12), 7.0], [Vector2(d[0], -2), 7.0], [Vector2(184, 84), 11.0], [Vector2(184, 100), 7.0], [Vector2(184, 70), 7.0]])
+	for k in 8:
+		_keep_clear.append([Vector2(148 + k * 8.0, 130), 14.5])
+	for k in 60:      # the railway's legs
+		_keep_clear.append([Vector2(-132 + k * 8.0, float(track.def.metro)), 2.6])
+	var spots := [["barn", Vector2(-20, 62), 0.4, 1.4], ["house", Vector2(2, 58), -0.3, 1.5], ["barn", Vector2(-84, 40), 1.3, 1.4], ["house", Vector2(-82, 74), 1.7, 1.5], ["net_shed", Vector2(20, 26), 0.2, 1.2], ["house", Vector2(24, -26), 0.0, 1.5],
+		["board", Vector2(38, -10.5), 0.0, 1.0], ["board", Vector2(-20, -10.5), 0.0, 1.0], ["warn", Vector2(48, -9.6), PI * 0.5, 1.2], ["board", Vector2(4, 117.5), PI, 1.0]]
+	for k in 7:
+		spots.append(["flag", Vector2(6 + k * 7.0, -9.4), 0.0, 1.0])
+	for k in 5:
+		spots.append(["spectators", Vector2(6 + k * 5.0, 10.6), PI, 1.0])
+		spots.append(["spectators", Vector2(176 + k * 4.4, 49.0), PI, 1.0])
+		spots.append(["spectators", Vector2(224 + k * 4.0, 139.6), PI, 1.0])
+	for spot: Array in spots:
+		var p: Vector2 = spot[1]
+		if track.clearance(p) < Track.WIDTH * 0.5 + 1.4 or _in_gorge(p) or city.built(p):
+			continue
+		_place(_variant(spot[0], pal, rng.randi() % 1000), mat, p, spot[2], spot[3], 0.5)
+		_keep_clear.append([p, 2.0 * float(spot[3])])
+	_chevrons(track, mat)
+
+
 ## Chevron boards round the outside of the tight bends, square to the cars coming at them.
 func _chevrons(track: Track, mat: Material) -> void:
 	var boards := {1.0: Pieces.chevron(1.0), -1.0: Pieces.chevron(-1.0)}
@@ -762,10 +818,12 @@ func _seen(piece: Dictionary, shape: Dictionary) -> Vector2:
 ## The stretch of ground seen in a part of the screen: a trapezium, described along the camera's heading.
 func _ground_shape(cam: Camera3D, part: Rect2) -> Dictionary:
 	var screen := cam.get_viewport().get_visible_rect().size
+	var wide: float = (cam as RaceCamera).closer if cam is RaceCamera else 1.0     # nothing folds because the lens closed in
 	var at: Array = []
 	for corner: Vector2 in [Vector2(part.position.x, part.end.y), part.end, part.position, Vector2(part.end.x, part.position.y)]:
-		var from := cam.project_ray_origin(corner * screen)
-		var dir := cam.project_ray_normal(corner * screen)
+		var spot := (Vector2(0.5, 0.5) + (corner - Vector2(0.5, 0.5)) * wide) * screen
+		var from := cam.project_ray_origin(spot)
+		var dir := cam.project_ray_normal(spot)
 		var hit := from + dir * ((from.y - _level) / maxf(-dir.y, 0.05))
 		at.append(Vector2(hit.x, hit.z))
 	var near: Vector2 = (at[0] + at[1]) * 0.5

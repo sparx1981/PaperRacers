@@ -39,6 +39,10 @@ var _hud_box: PanelContainer
 var _banner_box: PanelContainer
 var _ghost_car: Node3D
 var minimap := true
+var glow := true             # halos round lights and lens flare
+var haptics := true
+var jump_zoom := true
+var haptic_strength := 0.7
 var _map: MiniMap
 var _box: BlackBox
 var _hud: Label
@@ -100,6 +104,7 @@ func _ready() -> void:
 	cam = RaceCamera.new()
 	add_child(cam)
 	cam.current = true
+	cam.jump_zoom = jump_zoom
 	_effects()
 	_ui()
 	_audio()
@@ -127,6 +132,9 @@ func _build_world() -> void:
 	_weather = Weather.new()
 	add_child(_weather)
 	_weather.setup(track, _lake, _world, _sfx)
+	_weather.set_glow(glow)
+	if _world.city:
+		_world.city.sounds(_sfx)
 
 
 ## Clear one circuit away and build another. Takes a moment, so it is done behind the title picture.
@@ -195,6 +203,7 @@ func _clear_race() -> void:
 	if scenery == null:
 		scenery = Scenery.new()
 		add_child(scenery)
+		scenery.city = _world.city
 		scenery.build(track, _plants, quality, _lake)
 	else:
 		scenery.reset()
@@ -219,7 +228,7 @@ func _new_race(kind: String, level: String, laps: int) -> void:
 	add_child(race)
 	race.player_car = car_id
 	race.props = _props
-	_set_weather(menu.weather, menu.night)
+	_set_weather(menu.weather, menu.night, menu.dusk)
 	if kind == "race":
 		race.setup(track, _paper, level, laps, Race.FIELD, _auto)
 	else:
@@ -246,15 +255,26 @@ func _new_race(kind: String, level: String, laps: int) -> void:
 	get_tree().paused = false
 
 
-func _set_weather(kind: String, at_night: bool) -> void:
+func _set_weather(kind: String, at_night: bool, at_dusk := false) -> void:
 	weather = kind
-	night = at_night
-	_weather.apply(kind, at_night, quality)
+	_weather.apply(kind, at_night, quality, at_dusk)
+	_weather.darken(0.0, 0.0, true)
+	night = _weather.night
 	# Skid marks: black on dry tarmac, faint on wet, and left to the grooves in the snow.
 	var ink := {"clear": 0.55, "fog": 0.45, "rain": 0.25, "snow": 0.3 if quality == "low" else 0.0}
 	_mark_mat.albedo_color = Color(0.3, 0.36, 0.5, ink[kind if not _weather.snowy else "snow"]) if _weather.snowy else Color(0.05, 0.04, 0.05, ink[kind])
 	# Paper scraps and smoke are unlit, so they are dimmed by hand after dark.
-	_fx.tint(0.45 if at_night else 1.0)
+	_fx.tint(0.45 if night else 1.0)
+
+
+## A race that starts at sunset ends after dark, however many laps it has.
+func _nightfall(delta: float) -> void:
+	var laps: int = race.laps_total if race.laps_total > 0 else 3
+	var gone := clampf(car.progress / (track.length * laps * 0.8), 0.0, 1.0) if mode != "title" else 0.62
+	_weather.darken(gone, delta, mode == "title")
+	if _weather.night != night:
+		night = _weather.night
+		_fx.tint(0.45 if night else 1.0)
 
 
 func _wire_cars() -> void:
@@ -328,8 +348,8 @@ func _on_thumped(entry: Dictionary, at: Vector3, strength: float) -> void:
 
 
 func _buzz(k: float) -> void:
-	if DisplayServer.is_touchscreen_available():
-		Input.vibrate_handheld(int(30 + k * 90))
+	if haptics and DisplayServer.is_touchscreen_available():
+		Input.vibrate_handheld(int(30 + k * 90), clampf(haptic_strength * (0.45 + 0.55 * k), 0.02, 1.0))
 
 
 func _make_ghost() -> Node3D:
@@ -353,6 +373,10 @@ func _load_settings() -> void:
 		popup = cfg.get_value("graphics", "popup", popup)
 		car_sound = cfg.get_value("sound", "car", car_sound)
 		minimap = cfg.get_value("graphics", "map", minimap)
+		glow = cfg.get_value("graphics", "glow", glow)
+		haptics = cfg.get_value("feel", "vibration", haptics)
+		jump_zoom = cfg.get_value("feel", "jump_zoom", jump_zoom)
+		haptic_strength = clampf(cfg.get_value("feel", "strength", haptic_strength), 0.05, 1.0)
 		car_id = cfg.get_value("player", "car", car_id)
 		track_id = cfg.get_value("player", "track", track_id)
 	if not Scenery.SPACING.has(quality):
@@ -396,11 +420,44 @@ func _set_map(on: bool) -> void:
 	menu.settings()
 
 
+func _set_glow(on: bool) -> void:
+	glow = on
+	_save_settings()
+	menu.glow = on
+	_weather.set_glow(on)
+	menu.settings()
+
+
+func _set_jump_zoom(on: bool) -> void:
+	jump_zoom = on
+	_save_settings()
+	menu.jump_zoom = on
+	cam.jump_zoom = on
+	menu.settings()
+
+
+## Turning it on, or letting go of the slider, gives a taste of it.
+func _set_haptics(on: bool, strength: float) -> void:
+	var switched := on != haptics
+	haptics = on
+	haptic_strength = strength
+	_save_settings()
+	menu.haptics = on
+	menu.haptic_strength = strength
+	_buzz(0.6)
+	if switched:
+		menu.settings()
+
+
 func _save_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("graphics", "scenery", quality)
 	cfg.set_value("graphics", "popup", popup)
 	cfg.set_value("graphics", "map", minimap)
+	cfg.set_value("graphics", "glow", glow)
+	cfg.set_value("feel", "vibration", haptics)
+	cfg.set_value("feel", "jump_zoom", jump_zoom)
+	cfg.set_value("feel", "strength", haptic_strength)
 	cfg.set_value("sound", "car", car_sound)
 	cfg.set_value("player", "car", car_id)
 	cfg.set_value("player", "track", track_id)
@@ -420,7 +477,7 @@ func _show_title(first := false) -> void:
 	race = Race.new()
 	add_child(race)
 	race.player_car = car_id
-	_set_weather(track.def.weather, false)
+	_set_weather(track.def.weather, false, track.def.get("dusk", false))
 	race.setup(track, _paper, "medium", 3, Race.FIELD)
 	car = race.player.car
 	cam.snap(car)
@@ -548,6 +605,10 @@ func _process(delta: float) -> void:
 			_world.mountain.update(delta, car)
 		if _world.harbour:
 			_world.harbour.update(delta, car, night)
+		if _weather.dusk:
+			_nightfall(delta)
+		if _world.city:
+			_world.city.update(delta, car, race.entries, _weather.dark, mode == "title")
 		var underfoot := "snow" if _weather.snowy else weather   # no leaves or wet shine on the mountain
 		_lights.update(delta, race.entries, cam, track, underfoot, night, car if car_sound == "rally" and mode != "title" else null)
 		_life.update(delta, race.entries, car, cam, _lake, underfoot, night, quality)
@@ -651,9 +712,14 @@ func _ui() -> void:
 	menu.popup = popup
 	menu.car_sound = car_sound
 	menu.minimap = minimap
+	menu.glow = glow
+	menu.haptics = haptics
+	menu.jump_zoom = jump_zoom
+	menu.haptic_strength = haptic_strength
 	menu.car_id = car_id
 	menu.track_id = track.id
 	menu.weather = track.def.weather
+	menu.dusk = track.def.get("dusk", false)
 	menu.mat = _paper
 	menu.sfx = _sfx
 	layer.add_child(menu)
@@ -662,6 +728,9 @@ func _ui() -> void:
 	menu.popup_changed.connect(_set_popup)
 	menu.car_sound_changed.connect(_set_car_sound)
 	menu.map_changed.connect(_set_map)
+	menu.glow_changed.connect(_set_glow)
+	menu.haptics_changed.connect(_set_haptics)
+	menu.jump_zoom_changed.connect(_set_jump_zoom)
 	menu.start.connect(_start_race)
 	menu.resume.connect(_resume)
 	menu.restart.connect(func(): _new_race(mode, menu.level, menu.laps))
