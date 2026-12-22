@@ -1,0 +1,41 @@
+class_name RaceCamera
+extends Camera3D
+## One high, tilted view that follows the car and turns slowly with it, as in the reference videos.
+
+const PITCH := 56.0
+const DISTANCES := [72.0, 92.0, 116.0]   # close, normal, wide
+const TURN_RATE := 1.8                   # how quickly the view catches up with the car's heading
+
+var zoom := 1
+var yaw := 0.0
+var focus := Vector2.ZERO
+
+
+func _ready() -> void:
+	fov = 32.0
+	near = 1.0
+	far = 600.0
+
+
+func snap(car: Car) -> void:
+	yaw = car.h
+	focus = car.pos
+	follow(car, 0.0)
+
+
+func follow(car: Car, dt: float) -> void:
+	# Turn toward where the car is travelling (so a drift does not swing the view).
+	var want := yaw
+	if car.speed() > 3.0 and car.v_long > 0.0:
+		want = atan2(car.vel.x, car.vel.y)
+	elif car.speed() < 0.5:
+		want = car.h
+	yaw += wrapf(want - yaw, -PI, PI) * (1.0 - exp(-TURN_RATE * dt))
+	var lead := car.pos + car.vel * 0.28
+	focus = focus.lerp(lead, 1.0 - exp(-6.0 * dt)) if dt > 0.0 else lead
+	var fw := Vector3(sin(yaw), 0, cos(yaw))
+	var d: float = DISTANCES[zoom]
+	var target := Vector3(focus.x, car.y * 0.6, focus.y) + fw * d * 0.07   # car sits a little below centre
+	var pitch := deg_to_rad(PITCH)
+	position = target - fw * cos(pitch) * d + Vector3.UP * sin(pitch) * d
+	look_at(target, Vector3.UP)

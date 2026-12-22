@@ -1,0 +1,335 @@
+// Paper card material (papercraft skill, look.md section 2 / engines.md section 2):
+// diffuse only, wrap-lit soft terminator, shadows that leak the world's colour instead of going
+// grey, a quiet two-scale fibre fixed to the surface. Vertex alpha 0 marks a lit (glowing) pane.
+shader_type spatial;
+render_mode diffuse_lambert, specular_disabled, cull_back;
+
+uniform vec3 leak : source_color = vec3(0.627, 0.376, 0.172);
+uniform float wrap = 0.3;
+uniform sampler2D fibre : hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform float fibre_amount = 0.09;
+uniform float fibre_scale = 0.55;
+uniform float glow = 0.0;
+uniform float winter = 0.0;
+uniform float car_relief = 0.0;      // cars only: upholstery weave and grain inside, tread blocks and sidewall ridges on the tyres
+uniform float building = 0.0;        // 1 on the material that houses, barns and cabins use: brick, roof tiles and plank relief apply to nothing else
+uniform float relief = 0.0;          // surface relief: roof tiles, brick courses and plank edges catch the light
+uniform vec3 roof_lin : source_color = vec3(0.45, 0.09, 0.04);
+uniform vec3 wall_lin : source_color = vec3(0.86, 0.77, 0.58);
+uniform float edge_sheen = 0.0;      // 0..1: card edges and bevels that face the light pick up a pale sheen, fading out with distance (Ultra)
+uniform float car_paint = 0.0;       // cars only: a clear-coat sheen on the paint (sky reflected at grazing angles, a tight sun glint); 0 = flat paper
+uniform float dirt : hint_range(0.0, 1.0) = 0.0;   // mud and dust thrown up onto the cars (set on the car material only)
+uniform vec3 dirt_col : source_color = vec3(0.36, 0.26, 0.17);
+uniform float stone_relief = 0.0;  // dry-stone walls and bridge stones get a real relief of rounded blocks
+uniform float wet_stone = 0.0;     // rain: stone and cobbles darken and take a sheen of sky and lamp light
+uniform float flutter = 0.0;      // cloth flags: a travelling ripple that grows away from the pole
+uniform float backlit = 0.0;                       // thin paper glows where the sun shines through it from behind
+uniform vec3 sun_to = vec3(0.3, 0.6, 0.5);          // world direction towards the sun
+uniform vec3 sun_tint : source_color = vec3(1.0, 0.72, 0.42);   // 0 = the stage's own season, 1 = settled snow on every upward-facing surface
+uniform vec3 rim_color : source_color = vec3(1.0, 0.85, 0.65);
+uniform float sway = 0.0;         // wind sway for plants (0 = rigid)
+uniform float edge_dark = 0.0;    // darkened silhouette edge for cars and big props
+uniform float cockpit_flat = 0.0;   // the cockpit interior only: soften the sun's shadow edges, which crawl and flicker on thin dial rings
+uniform float rim = 0.0;   // 1 on the car material only
+uniform vec3 glow_color : source_color = vec3(1.0, 0.77, 0.35);
+// Car glass (recognised by its printed colour) mirrors the sky, with a faint glint of the lights at night.
+uniform vec3 glass_horizon : source_color = vec3(0.86, 0.75, 0.6);
+uniform vec3 glass_zenith : source_color = vec3(0.35, 0.55, 0.78);
+uniform float glass_night = 0.0;
+const vec3 GLASS_KEY = vec3(0.102, 0.159, 0.216);
+// Timber finish: cards printed in these browns get plank seams, grain and pores (bridges, cabins, signs).
+// Idea from the 3d-wood-material skill.
+const vec3 WOOD_A = vec3(0.4342, 0.1329, 0.0497);
+const vec3 WOOD_B = vec3(0.2423, 0.0802, 0.0395);
+const vec3 WOOD_C = vec3(0.2623, 0.1384, 0.0666);
+
+global uniform vec4 car_push;   // x, z of the player's car, z = how hard it pushes the plants (0 = not at all), w = reach in metres, set from Race
+
+varying vec3 obj_pos;
+varying vec3 obj_n;
+varying vec3 wp3;
+
+void vertex() {
+	obj_pos = VERTEX;
+	obj_n = NORMAL;
+	wp3 = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	if (flutter > 0.0) {
+		vec3 fo = MODEL_MATRIX[3].xyz;
+		float fph = fo.x * 0.9 + fo.z * 0.7;
+		float away = smoothstep(0.08, 0.75, abs(VERTEX.x));
+		float gust = 0.7 + 0.3 * sin(TIME * 0.8 + fph);
+		float wave = sin(VERTEX.y * 4.2 - TIME * (6.0 + 3.0 * gust) + fph) * 0.10 + sin(VERTEX.y * 9.0 - TIME * 11.0 + fph * 2.0) * 0.035;
+		VERTEX.z += wave * away * flutter * gust;
+		VERTEX.x += (sin(TIME * 3.0 + fph) * 0.04 - 0.05) * away * flutter * (VERTEX.y / 3.0);   // the free edge streams back and bobs
+	}
+	if (sway > 0.0) {
+		// Bend grows with the square of height, phase comes from where the plant stands.
+		vec3 origin = MODEL_MATRIX[3].xyz;
+		float h = max(VERTEX.y, 0.0);
+		float ph = origin.x * 0.7 + origin.z * 0.9;
+		float gust = sin(TIME * 1.5 + ph) + 0.5 * sin(TIME * 3.1 + ph * 1.7);
+		// Gusts roll across the land: a slow wave travelling downwind sweeps every plant in turn, on top of each one's own wobble.
+		float roll = smoothstep(0.2, 1.0, sin(dot(origin.xz, vec2(0.8, 0.6)) * 0.07 - TIME * 1.3));
+		gust += roll * 1.6;
+		// The car shoulders plants aside as it passes: they lean away from it, more the higher up the plant, and spring back.
+		vec2 pd = origin.xz - car_push.xy;   // (x, z); strength is in .z, reach in .w
+		float pl = length(pd);
+		float pk = car_push.z * (1.0 - smoothstep(0.6, max(car_push.w, 1.0), pl)) * smoothstep(0.0, 0.5, pl);
+		if (pk > 0.0) {
+			vec3 wd = vec3(pd.x, 0.0, pd.y) / max(pl, 0.01) * pk * smoothstep(0.05, 1.0, h) * min(h, 1.0) * 0.6;
+			VERTEX += inverse(mat3(MODEL_MATRIX)) * wd;
+		}
+		VERTEX.x += gust * 0.011 * h * h * sway;
+		VERTEX.z += sin(TIME * 1.2 + ph * 1.3) * 0.006 * h * h * sway;
+	}
+}
+
+void fragment() {
+	vec3 c = COLOR.rgb;
+	if (fibre_amount > 0.0) {
+		vec3 an = abs(obj_n);
+		vec2 uv = (an.z > an.x && an.z > an.y) ? obj_pos.xy : ((an.x > an.y) ? obj_pos.zy : obj_pos.xz);
+		float f = texture(fibre, uv * fibre_scale).r * 0.6 + texture(fibre, uv * fibre_scale * 3.73 + vec2(0.37, 0.11)).r * 0.4;
+		c *= 1.0 + (f - 0.5) * fibre_amount * 2.0;
+	}
+	float wood = max(max(1.0 - smoothstep(0.03, 0.09, distance(COLOR.rgb, WOOD_A)), 1.0 - smoothstep(0.03, 0.09, distance(COLOR.rgb, WOOD_B))), 1.0 - smoothstep(0.03, 0.09, distance(COLOR.rgb, WOOD_C))) * step(0.5, COLOR.a);
+	if (wood > 0.0) {
+		vec3 an2 = abs(obj_n);
+		float across = (an2.y > 0.7) ? (obj_pos.x * 0.8 + obj_pos.z * 0.6) : obj_pos.y;
+		float along = (an2.y > 0.7) ? (obj_pos.z * 0.8 - obj_pos.x * 0.6) : (obj_pos.x + obj_pos.z);
+		float g1 = fract(sin(dot(floor(vec2(along * 0.35, across * 11.0)), vec2(12.9898, 78.233))) * 43758.5453);
+		float g2 = fract(sin(dot(floor(vec2(along * 1.4, across * 34.0)), vec2(39.346, 11.135))) * 24634.6345);
+		float fp = fract(across * 1.25);
+		float seam = 1.0 - smoothstep(0.0, 0.035, min(fp, 1.0 - fp));
+		float grain = (g1 - 0.5) * 0.30 + (g2 - 0.5) * 0.22;
+		float plank = floor(across * 1.25);
+		float tone = fract(sin(plank * 12.9898) * 43758.5453) - 0.5;
+		float pores = step(0.9, g2) * 0.12;
+		c *= 1.0 + wood * (grain + tone * 0.14 - pores - seam * 0.16);
+	}
+	if (dirt > 0.0 && rim > 0.5) {
+		// Mud splashed up from the wheels: heavy low down and towards the back, thinning to flecks higher up.
+		float low = 1.0 - smoothstep(0.15, 0.95, obj_pos.y);
+		float back = 0.55 + 0.45 * smoothstep(1.2, -1.8, obj_pos.z);
+		float spl = texture(fibre, obj_pos.xz * 3.1 + obj_pos.yy * 1.7).r * 0.55 + texture(fibre, obj_pos.zy * 7.3).r * 0.45;
+		float k = 0.4 + 0.6 * low * back;
+		float cover = smoothstep(0.80 - 0.80 * dirt * k, 0.92 - 0.70 * dirt * k, spl) * min(1.0, dirt * 1.5);
+		c = mix(c, dirt_col * (0.8 + 0.4 * spl), clamp(cover * (0.55 + 0.45 * low), 0.0, 0.95));
+	}
+	float stone_k = 0.0;
+	float stone_id = 0.0;
+	float stone_j = 0.0;
+	if ((wet_stone > 0.0 || stone_relief > 0.0) && COLOR.a > 0.5) {
+		// Dry-stone wall and bridge stones (printed in these greys) and nothing else.
+		vec3 sc[8] = vec3[8](vec3(0.3663, 0.3278, 0.2623), vec3(0.4735, 0.4233, 0.3325), vec3(0.2747, 0.2462, 0.1981), vec3(0.5457, 0.4969, 0.3916),
+			vec3(0.3325, 0.2918, 0.2307), vec3(0.1878, 0.1590, 0.1274), vec3(0.6514, 0.5841, 0.4678), vec3(0.4179, 0.3515, 0.2542));
+		float dmin = 1.0;
+		for (int i = 0; i < 8; i++) { dmin = min(dmin, distance(COLOR.rgb, sc[i])); }
+		float st = 1.0 - smoothstep(0.02, 0.06, dmin);
+		stone_k = st * wet_stone;
+		stone_id = st;
+		c *= 1.0 - 0.28 * stone_k;
+		if (st > 0.0 && stone_relief > 0.0) {
+			// Rounded blocks in three dimensions, so it works on a wall running in any direction: a block is a dome in the
+			// cell it fills and the joints between them are deep. Light rakes across the domes; rain collects in the joints.
+			vec3 q = wp3 * vec3(2.4, 3.6, 2.4);
+			vec3 cell = floor(q);
+			vec3 f = fract(q) - 0.5;
+			float jt = fract(sin(dot(cell, vec3(12.9, 78.2, 37.7))) * 43758.5);
+			float ed = max(max(abs(f.x), abs(f.y) * 1.1), abs(f.z));
+			float hgt = (1.0 - smoothstep(0.32, 0.5, ed)) * (0.8 + 0.2 * jt);
+			float joint = 1.0 - smoothstep(0.05, 0.4, hgt);
+			c *= (1.0 - 0.30 * joint * stone_relief) * (0.93 + 0.12 * jt);
+			float eps = 0.02;
+			vec3 q2;
+			// finite differences of the dome height along the world axes
+			float hx = (1.0 - smoothstep(0.32, 0.5, max(max(abs(fract(q.x + 0.05) - 0.5), abs(f.y) * 1.1), abs(f.z)))) - (1.0 - smoothstep(0.32, 0.5, max(max(abs(fract(q.x - 0.05) - 0.5), abs(f.y) * 1.1), abs(f.z))));
+			float hz = (1.0 - smoothstep(0.32, 0.5, max(max(abs(f.x), abs(f.y) * 1.1), abs(fract(q.z + 0.05) - 0.5)))) - (1.0 - smoothstep(0.32, 0.5, max(max(abs(f.x), abs(f.y) * 1.1), abs(fract(q.z - 0.05) - 0.5))));
+			vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+			wn = normalize(wn - vec3(hx, 0.0, hz) * 1.4 * stone_relief);
+			NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
+			stone_k = max(stone_k, 0.0);
+			stone_j = joint * wet_stone;
+		}
+	}
+	if (relief > 0.0 && building < 0.5 && COLOR.a > 0.5 && rim < 0.5) {
+		// Armco: the W-beam's corrugation. Three humps up each beam catch the light, with a darker valley between them and a
+		// little rust streaking the lower edge. Matches only the two printed rail greys.
+		float ad = min(distance(COLOR.rgb, vec3(0.4564, 0.4793, 0.4969)), distance(COLOR.rgb, vec3(0.2051, 0.2232, 0.2384)));
+		float ak = 1.0 - smoothstep(0.02, 0.05, ad);
+		if (ak > 0.0) {
+			float nf = 1.0 - smoothstep(30.0, 80.0, length(wp3 - (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz));
+			float ph = wp3.y * 52.0;
+			float ridge = sin(ph);
+			vec3 wna = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+			wna = normalize(wna + vec3(0.0, cos(ph) * 0.42, 0.0) * ak * nf * relief);
+			NORMAL = normalize((VIEW_MATRIX * vec4(wna, 0.0)).xyz);
+			c *= 1.0 + 0.10 * ridge * ak * nf;
+			float rust = smoothstep(0.55, 0.9, fract(sin(floor(wp3.x * 1.7 + wp3.z * 1.3) * 12.9898) * 43758.5)) * (1.0 - smoothstep(0.0, 0.28, fract(wp3.y * 2.2)));
+			c = mix(c, c * vec3(0.78, 0.55, 0.38), rust * ak * nf * 0.5);
+		}
+	}
+	if (car_relief > 0.0 && rim > 0.5 && COLOR.a > 0.5) {
+		float cnf = 1.0 - smoothstep(14.0, 40.0, length(wp3 - (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz));
+		float dt = distance(COLOR.rgb, vec3(0.0296, 0.0262, 0.0242));
+		float tyre_k = 1.0 - smoothstep(0.012, 0.03, dt);
+		float seat_k = 1.0 - smoothstep(0.010, 0.026, distance(COLOR.rgb, vec3(0.0273, 0.0232, 0.0212)));
+		vec3 ctilt = vec3(0.0);
+		if (tyre_k > 0.0) {
+			// Tyres, in the wheel's own coordinates (axle along x): lugs round the tread, ridges and a moulded ring on the wall.
+			float ang = atan(obj_pos.y, obj_pos.z);
+			float radial_face = 1.0 - smoothstep(0.35, 0.7, abs(obj_n.x));
+			float lug = smoothstep(0.35, 0.5, abs(sin(ang * 16.0))) ;
+			float rr = length(obj_pos.yz);
+			float ring = 0.5 + 0.5 * sin(rr * 120.0);
+			c *= mix(1.0 - 0.45 * (1.0 - lug), 0.82 + 0.3 * ring, 1.0 - radial_face) * (1.0 + 0.0 * tyre_k);
+			ctilt += vec3(0.0, 0.0, 0.0) + vec3(obj_n.x * 0.0, 0.0, 0.0);
+		}
+		if (seat_k > 0.0) {
+			// Upholstery: a woven cloth cross-hatch with a leather-style pebble over it.
+			vec3 q = obj_pos * 90.0;
+			float weave = 0.5 + 0.5 * sin(q.x + q.z) * sin(q.y + q.x * 0.5);
+			float peb = fract(sin(dot(floor(obj_pos * 38.0), vec3(12.9, 78.2, 37.7))) * 43758.5);
+			c *= (0.84 + 0.22 * weave) * (0.92 + 0.12 * peb) * (1.0 + 0.0 * cnf);
+		}
+	}
+	if (relief > 0.0 && building > 0.5 && COLOR.a > 0.5 && rim < 0.5) {
+		vec3 wnr = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		vec3 tilt = vec3(0.0);
+		float near_fade = 1.0 - smoothstep(35.0, 90.0, length(wp3 - (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz));
+		float roofk = (1.0 - smoothstep(0.05, 0.12, distance(COLOR.rgb, roof_lin))) * step(0.25, wnr.y) * step(wnr.y, 0.93);
+		if (roofk > 0.0) {
+			// Roof tiles: rows up the slope, each tile a rounded plate lapping over the one below it.
+			float rows = wp3.y * 6.0;
+			float rid = floor(rows);
+			float along = (obj_pos.x + obj_pos.z) * 4.2 + mod(rid, 2.0) * 0.5;
+			float fx = fract(along) - 0.5;
+			float fy = fract(rows);
+			float plate = (1.0 - smoothstep(0.38, 0.5, abs(fx))) * smoothstep(0.0, 0.7, fy) ;
+			float lap = smoothstep(0.0, 0.10, fy) * (1.0 - smoothstep(0.88, 1.0, fy));
+			c *= 1.0 - 0.30 * (1.0 - lap) * near_fade * roofk - 0.12 * (1.0 - plate) * near_fade * roofk;
+			c *= 1.0 + 0.10 * (fract(sin(rid * 12.9 + floor(along) * 78.2) * 43758.5) - 0.5) * near_fade * roofk;
+			tilt += vec3(0.0, 0.0, 0.0) + vec3(0.0, (fy - 0.5) * 0.9, 0.0) * roofk * near_fade;
+		}
+		float vert = 1.0 - smoothstep(0.0, 0.25, abs(wnr.y));
+		float wallk = vert * (1.0 - roofk) * (1.0 - wood);
+		if (wallk > 0.0 && stone_id < 0.5) {
+			// Brick courses on the lighter house walls.
+			float rows = wp3.y * 9.0;
+			float rid = floor(rows);
+			float u = (wp3.x + wp3.z) * 5.5 + mod(rid, 2.0) * 0.5;
+			float mortar_y = 1.0 - smoothstep(0.0, 0.10, abs(fract(rows) - 0.5) * 2.0 - 0.0) ;
+			float mortar_y2 = smoothstep(0.86, 1.0, fract(rows)) + (1.0 - smoothstep(0.0, 0.14, fract(rows)));
+			float mortar_x = smoothstep(0.90, 1.0, fract(u)) + (1.0 - smoothstep(0.0, 0.07, fract(u)));
+			float mortar = clamp(mortar_y2 + mortar_x, 0.0, 1.0);
+			vec3 wc[6] = vec3[6](vec3(0.6939, 0.2623, 0.1441), vec3(0.2122, 0.3663, 0.4621), vec3(0.7605, 0.5395, 0.1441), vec3(0.4735, 0.5841, 0.3231), vec3(0.8632, 0.7682, 0.5776), wall_lin);
+			float wdist = 1.0;
+			for (int i = 0; i < 6; i++) { wdist = min(wdist, distance(COLOR.rgb, wc[i])); }
+			float on = (1.0 - smoothstep(0.05, 0.10, wdist)) * near_fade * wallk;   // only the printed house-wall colours
+			c *= 1.0 - 0.26 * mortar * on;
+			c *= 1.0 + 0.08 * (fract(sin(rid * 7.7 + floor(u) * 91.3) * 43758.5) - 0.5) * on;
+			tilt += vec3(0.0, (mortar - 0.3) * -0.5, 0.0) * on;
+		}
+		if (wood > 0.0) {
+			// Plank edges stand proud of their neighbours: a lit lip above each seam and a shadow line below it.
+			vec3 an3 = abs(obj_n);
+			float acr = (an3.y > 0.7) ? (obj_pos.x * 0.8 + obj_pos.z * 0.6) : obj_pos.y;
+			float fp2 = fract(acr * 1.25);
+			float lip = smoothstep(0.0, 0.08, fp2) - smoothstep(0.08, 0.2, fp2);
+			float shade = smoothstep(0.92, 1.0, fp2);
+			c *= 1.0 - 0.14 * shade * wood * near_fade + 0.06 * lip * wood * near_fade;
+			tilt += vec3(0.0, (lip - shade) * 0.6, 0.0) * wood * near_fade;
+		}
+		wnr = normalize(wnr + tilt * relief);
+		NORMAL = normalize((VIEW_MATRIX * vec4(wnr, 0.0)).xyz);
+	}
+	if (edge_dark > 0.0) {
+		float fe = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
+		c *= 1.0 - fe * edge_dark;
+	}
+	if (winter > 0.0 && rim < 0.5 && COLOR.a > 0.5) {
+		vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		float lum = dot(c, vec3(0.3, 0.55, 0.15));
+		c = mix(c, vec3(lum) * vec3(0.92, 0.97, 1.05), winter * 0.30);   // foliage loses its green
+		c = mix(c, vec3(0.84, 0.88, 0.96), winter * smoothstep(0.35, 0.85, wn.y) * 0.92);
+	}
+	// The compatibility renderer lights in display space. Recover the printed paint
+	// colour from linear mesh ink so dark body creases and tyre shoulders remain legible.
+	if (OUTPUT_IS_SRGB && UV2.x > 0.5) {
+		c = mix(c, sqrt(max(c, vec3(0.0))), 0.83);
+	}
+	ALBEDO = pow(max(c, vec3(0.0)), vec3(0.58));   // Paper Racers: this renderer shows colour darker than printed
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.0;
+	float g = 1.0 - COLOR.a;
+	EMISSION = c * glow_color * g * (0.35 + glow);
+	if (backlit > 0.0 && rim < 0.5 && COLOR.a > 0.5) {
+		vec3 wnb = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		float facing_away = clamp(-dot(wnb, normalize(sun_to)), 0.0, 1.0);
+		float thin = 0.55 + 0.45 * (1.0 - length(c) * 0.5);   // lighter, thinner paper lets more through
+		EMISSION += c * sun_tint * backlit * pow(facing_away, 0.8) * thin * 0.9;
+	}
+	if (stone_k > 0.0) {
+		vec3 wv = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
+		float fw = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.4);
+		float streak = 0.5 + 0.5 * sin(obj_pos.x * 9.0 + obj_pos.z * 7.0 + obj_pos.y * 3.0);
+		EMISSION += mix(glass_horizon, glass_zenith, clamp(wv.y * 1.4, 0.0, 1.0)) * (stone_k * (0.05 + 0.40 * fw) * (0.7 + 0.3 * streak) + stone_j * 0.30 * (0.3 + fw));
+	}
+	if (edge_sheen > 0.0 && rim < 0.5) {
+		// The cut edge of a card catches the light: strongest on faces turned away from the camera (the bevels and thickness strips),
+		// only on those that face the sun, and faded out with distance so thin edges never shimmer.
+		float fr_e = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.5);
+		vec3 nw_e = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		float lit_e = smoothstep(-0.1, 0.55, dot(nw_e, normalize(sun_to)));
+		float fade_e = 1.0 - smoothstep(16.0, 55.0, length(VERTEX));
+		EMISSION += mix(vec3(1.0), sun_tint, 0.5) * fr_e * lit_e * fade_e * edge_sheen * 0.75;
+	}
+	if (car_paint > 0.0 && UV2.x > 0.5 && rim > 0.5 && COLOR.a > 0.5) {   // rim > 0.5 = the exterior car material (the cockpit copy has 0.3)
+		// Clear-coated paint: the sky shows at grazing angles and a small bright glint rides the curve facing the sun. Dark
+		// parts (tyres, trim, grilles) and mud-covered paint shine less, glass has its own pass below.
+		vec3 rw = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
+		vec3 nw = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		float fr_p = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+		float lum_p = dot(COLOR.rgb, vec3(0.3, 0.55, 0.15));
+		float glassy = 1.0 - smoothstep(0.012, 0.035, distance(COLOR.rgb, GLASS_KEY));
+		float paint = smoothstep(0.03, 0.14, lum_p) * (1.0 - glassy) * (1.0 - 0.6 * dirt);
+		vec3 sky_p = mix(glass_horizon, glass_zenith, clamp(rw.y * 1.5, 0.0, 1.0));
+		sky_p = mix(vec3(0.04, 0.04, 0.05), sky_p, smoothstep(-0.3, 0.12, rw.y));   // below the horizon it mirrors dark ground
+		float sunk = pow(max(dot(rw, normalize(sun_to)), 0.0), 36.0) * smoothstep(0.0, 0.25, dot(nw, normalize(sun_to)));
+		// A stylised environment mirror: a soft sky above the horizon line and darker ground below it, with a bright thin band at
+		// the horizon itself that slides along the bodywork as the camera or the car turns.
+		float band = exp(-pow(rw.y / 0.11, 2.0)) * 0.55;
+		float env_k = 0.13 + 0.55 * fr_p;
+		EMISSION += paint * car_paint * (sky_p * env_k + glass_horizon * band * 0.5 + sun_tint * sunk * 0.85 * (1.0 - glass_night));
+	}
+	if (rim > 0.0) {
+		float fr = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+		// The brass dial bezels are thin rings that turn edge-on to the camera as the car shakes, and the edge light made
+		// them flare and flicker in daylight. They keep only a faint, softened sheen.
+		float brass = 1.0 - smoothstep(0.05, 0.13, min(distance(COLOR.rgb, vec3(0.479, 0.287, 0.0685)), distance(COLOR.rgb, vec3(0.144, 0.078, 0.0212))));
+		float k = mix(1.0, 0.16, brass * step(0.5, COLOR.a));
+		EMISSION += rim_color * mix(fr, smoothstep(0.1, 0.9, fr), brass) * rim * 0.5 * k;
+	}
+	float pane = (1.0 - smoothstep(0.012, 0.035, distance(COLOR.rgb, GLASS_KEY))) * step(0.5, COLOR.a);
+	if (pane > 0.0) {
+		vec3 refl = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
+		float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2);
+		vec3 sky = mix(glass_horizon, glass_zenith, clamp(refl.y * 1.6, 0.0, 1.0));
+		sky = mix(vec3(0.05, 0.05, 0.06), sky, smoothstep(-0.35, 0.1, refl.y));
+		float glint = smoothstep(0.80, 0.97, sin((obj_pos.x + obj_pos.y * 1.4 + obj_pos.z * 0.6) * 7.0)) * 0.22;
+		vec3 lamps = vec3(1.0, 0.82, 0.55) * glint * (0.35 + glass_night * 1.2);
+		EMISSION += pane * (sky * (0.10 + 0.55 * fres) + lamps);
+	}
+}
+
+void light() {
+	float nl = dot(NORMAL, LIGHT);
+	float front = clamp((nl + wrap) / (1.0 + wrap), 0.0, 1.0);
+	if (LIGHT_IS_DIRECTIONAL) {
+		vec3 shadowed = mix(leak, vec3(1.0), mix(ATTENUATION, 1.0, cockpit_flat * 0.85));
+		DIFFUSE_LIGHT += front * LIGHT_COLOR * shadowed / PI;
+	} else {
+		// Headlights and lamps: plain wrap-lit falloff (their cone and shadow are in ATTENUATION).
+		DIFFUSE_LIGHT += front * LIGHT_COLOR * ATTENUATION / PI;
+	}
+}
