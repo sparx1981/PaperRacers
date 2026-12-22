@@ -10,7 +10,7 @@ const HOT := Color("#ff6a1e")
 var _bombs: Array = []       # [node, start, velocity, age, wait]
 var _smoke: CPUParticles3D
 var _steam: Array = []
-var _halo_mat: ShaderMaterial
+var _ember_mat: ShaderMaterial
 
 
 static func look() -> Dictionary:
