@@ -29,6 +29,9 @@ var _rng := RandomNumberGenerator.new()
 var _clock := 0.0
 var _halos: MeshInstance3D
 var _halo_list: Array = []  # [place, radius, colour]
+var _halos_on := false
+var _halo_mat: ShaderMaterial
+var _first := [0, 0]        # how many lights there were before the pop-ups
 var _sounds := {}
 var _sfx: Sfx
 
@@ -48,6 +51,15 @@ func build(world: World, track: Track) -> void:
 	_mat = world.mat
 	_rng.seed = 5
 	make()
+	_first = [_halo_list.size(), glows.size()]
+	_light_halos()
+
+
+## Everything that pops up, and the lights that go with it. Done again if the scenery is built anew.
+func furnish() -> void:
+	_halo_list.resize(_first[0])
+	glows.resize(_first[1])
+	dress()
 	_light_halos()
 
 
@@ -124,6 +136,7 @@ func near_sound(name: String, car: Car, at: Vector2, reach: float, loud: float, 
 
 
 func show_halos(on: bool) -> void:
+	_halos_on = on
 	if _halos:
 		_halos.visible = on
 
@@ -136,6 +149,9 @@ func glow(at: Vector3, r: float, col: Color, ground := 1.6) -> void:
 
 
 func _light_halos() -> void:
+	if _halos:
+		_halos.queue_free()
+		_halos = null
 	if _halo_list.is_empty():
 		return
 	var st := SurfaceTool.new()
@@ -149,12 +165,14 @@ func _light_halos() -> void:
 		for c: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 			st.set_uv(c * 1.7)
 			st.add_vertex(h[0] + tilt * Vector3(c.x, c.y, 0) * r)
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://shaders/halo.gdshader")
-	_world.materials.append(m)
+	if _halo_mat == null:
+		_halo_mat = ShaderMaterial.new()
+		_halo_mat.shader = preload("res://shaders/halo.gdshader")
+		_world.materials.append(_halo_mat)
 	_halos = MeshInstance3D.new()
+	_halos.visible = _halos_on
 	_halos.mesh = st.commit()
-	_halos.material_override = m
+	_halos.material_override = _halo_mat
 	_halos.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_halos)
 

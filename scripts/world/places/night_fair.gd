@@ -25,7 +25,7 @@ static func look() -> Dictionary:
 	return {"low": 0.2, "bank": 1.0, "road": Color("#5d5a66"), "loam": Color("#8f7f6a"), "under": [Color("#6a6272"), Color("#5f5868")], "ends": Color("#5f5868"),
 		"wall": [RED, CREAM, GOLD], "rail": "steel", "rail_cols": [RED, CREAM, GOLD], "legs": "timber", "leg_col": Color("#d9d0be"), "kerb": [RED, CREAM],
 		"paving": {"coaster": {"cols": [Color("#b5473c"), Color("#cfc3ad"), Color("#a83f36"), Color("#c4b8a2")], "long": 2.0, "joint": Color("#3a3440"), "card": true, "grip": 0.97}},
-		"sky": {"night": [Color("#9aa2f0"), 0.34, Color("#7a68c0"), 0.56, Color("#1c1838"), Color("#3c2f6c")]}, "props": "straw", "dust": Color("#8f8494")}
+		"sky": {"night": [Color("#b4b4ec"), 0.36, Color("#8478b4"), 0.50, Color("#1c1838"), Color("#3c2f6c")]}, "props": "straw", "dust": Color("#8f8494")}
 
 
 static func land(p: Vector2, t: Terrain) -> float:
@@ -80,7 +80,7 @@ func biome_at(p: Vector2) -> Variant:
 
 
 func spacing() -> float:
-	return 1.35
+	return 1.6
 
 
 func library(lib: Dictionary) -> void:
@@ -127,7 +127,7 @@ func dress() -> void:
 	stand(_fair.big_wheel(), Vector2(6, 34), 0.0, 9.0, 1.0)
 	stand(_fair.carousel(), Vector2(-22, 24), 0.0, 7.0, 0.8)
 	stand(_fair.swings(), Vector2(34, 24), 0.0, 7.0, 0.9)
-	for g: Array in [[Vector2(6, 34), 11.0, 14.0, Color("#ffd27a")], [Vector2(-22, 24), 4.6, 9.0, Color("#ffc25a")], [Vector2(34, 24), 7.0, 8.0, Color("#6ac8ff")], [Vector2(78, 28), 4.0, 12.0, Color("#ff6ab0")], [Vector2(118, 30), 6.0, 10.0, Color("#ffb04a")], [Vector2(4, 72), 6.0, 14.0, Color("#ff8a5a")], [Vector2(-26, 60), 8.0, 7.0, Color("#ffd27a")]]:
+	for g: Array in [[Vector2(6, 34), 11.0, 14.0, Color("#ffd27a")], [Vector2(-22, 24), 4.6, 9.0, Color("#ffc25a")], [Vector2(34, 24), 7.0, 8.0, Color("#6ac8ff")], [Vector2(78, 28), 4.0, 12.0, Color("#ff6ab0")], [Vector2(118, 30), 6.0, 10.0, Color("#ffb04a")], [Vector2(4, 72), 6.0, 14.0, Color("#ff8a5a")], [Vector2(-26, 60), 8.0, 7.0, Color("#ffd27a")], [Vector2(78, 28), 5.0, 9.0, Color("#c48aff")], [Vector2(140, 26), 6.0, 8.0, Color("#7ad8ff")], [Vector2(104, 115), 3.0, 8.0, Color("#ff9ad0")], [Vector2(66, 77), 5.0, 9.0, Color("#8aff8a")]]:
 		glow(Vector3(g[0].x, g[1], g[0].y), g[2], g[3], 1.8)
 	put(Funfair.helter_skelter(), Vector2(-26, 62), 0.0, 4.0, 0.9)
 	put(_big_top(), Vector2(4, 72), 0.0, 11.0, 0.9)

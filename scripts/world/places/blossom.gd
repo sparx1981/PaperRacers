@@ -17,16 +17,14 @@ var _lanterns: Array = []
 
 static func look() -> Dictionary:
 	return {"low": 0.2, "bank": 1.4, "sea": WATER, "patchy": 0.3, "road": Color("#66615f"), "loam": Color("#b8a88a"), "under": [Color("#8f8776"), Color("#827a6a")], "ends": Color("#827a6a"),
-		"wall": [Color("#a89f8d"), Color("#989080"), Color("#bab09c")], "rail": "lacquer", "rail_cols": [RED, Color("#a82f24"), Color("#d9a53a")], "legs": "timber", "leg_col": Color("#a82f24"), "boards": [Color("#a85a3e"), Color("#9c5238"), Color("#b36346"), Color("#94492f")],
+		"wall": [Color("#a89f8d"), Color("#989080"), Color("#bab09c")], "rail": "lacquer", "rail_cols": [RED, Color("#a82f24"), Color("#d9a53a")], "legs": "timber", "leg_col": Color("#a82f24"), "boards": [Color("#8c5044"), Color("#80463b"), Color("#96584a"), Color("#783f35")],
 		"kerb": [RED, Color("#e8dcc4")], "rut": Color("#5a4630"), "dust": Color("#d8c4b0"),
 		"sky": {"clear": [Color("#ffe6cf"), 0.92, Color("#ffe9ee"), 0.42, Color("#a8d0d8"), Color("#a8647a")]},
 		"fall": {"speed": 1.7, "size": Vector2(0.17, 0.12), "sway": 1.1, "ink": Color(0.95, 0.66, 0.76, 0.95), "share": 0.5}}
 
 
 static func brook(p: Vector2, t: Terrain) -> float:      # how far from the stream's edge
-	var x := lerpf(82.0, 4.0, smoothstep(168.0, 120.0, p.y)) if p.y > 120.0 else 4.0
-	if p.y > 150.0:
-		x = lerpf(81.5, 62.0, smoothstep(158.0, 150.0, p.y))
+	var x := 4.0 + 2.0 * sin(p.y * 0.07)
 	return absf(p.x - x) - 5.0 + t.fine(p) * 2.0
 
 
@@ -45,7 +43,7 @@ static func land(p: Vector2, t: Terrain) -> float:
 	if p.distance_to(Vector2(30, 28)) < 40.0:
 		h = lerpf(0.2, h, smoothstep(22.0, 40.0, p.distance_to(Vector2(30, 28))))
 	h = lerpf(-3.0, h, smoothstep(0.86, 1.08, ((p - POND) / Vector2(14.0, 9.0)).length() + t.fine(p) * 0.16))
-	if p.y > 58.0 and p.y < 142.0 or p.y > 150.0:
+	if p.y > 58.0:
 		h = lerpf(-3.2, h, smoothstep(-2.5, 2.0, brook(p, t)))
 	return h
 
@@ -84,8 +82,9 @@ static func _fish(b: PaperKit.Builder, a: Color, c: Color) -> void:
 ## Round the pond: raked gravel, stepping stones, a bridge like a drum and stone lanterns.
 func _garden(b: PaperKit.Builder) -> void:
 	var g := _track.ground(Vector2(34, 36))
-	for k in 9:      # raked rings in the gravel
-		Folds.lathe(b, Folds.at(34, g + 0.03 + 0.012 * (9 - k), 37), [[8.4 - k * 0.8, 0.0], [7.9 - k * 0.8, 0.05], [0.0, 0.05]], [Color("#c9bfa9") if k % 2 == 0 else Color("#aba189")], 20, 0.0)
+	Folds.lathe(b, Folds.at(34, g, 37), [[9.0, -0.3], [8.9, 0.16], [8.5, 0.16], [8.4, 0.1], [0.0, 0.1]], [Color("#7e7e7a"), Color("#8f8f8a"), Color("#7e7e7a"), Color("#b3a88f")], 28, 0.0)
+	for k in 11:      # raked rings in the gravel
+		Folds.lathe(b, Folds.at(34, g + 0.1, 37), [[8.2 - k * 0.7, 0.0], [8.02 - k * 0.7, 0.10], [7.84 - k * 0.7, 0.0]], [Color("#cfc4ab"), Color("#8d836d")], 28, 0.0)
 	for q: Array in [[33, 36.4, 1.5], [35.6, 38, 1.0], [31.4, 38.4, 0.8]]:
 		Folds.lathe(b, Folds.at(q[0], g, q[1], q[2]), [[q[2] * 0.9, 0.0], [q[2], q[2] * 0.5], [q[2] * 0.5, q[2] * 1.3], [0.0, q[2] * 1.45]], [Color("#6f6f6c"), Color("#7e7e7a"), Color("#8f9a78")], 7, 0.14)
 	for k in 14:      # the drum bridge
@@ -107,25 +106,39 @@ func _garden(b: PaperKit.Builder) -> void:
 func _rice() -> void:
 	var b := PaperKit.Builder.new(12)
 	var wet := PaperKit.Builder.new(13)
-	for area: Rect2 in [Rect2(-43, 130, 32, 26), Rect2(17, 130, 32, 26), Rect2(174, 72, 44, 96)]:
+	var banks := [Color("#8a7a52"), Color("#7d8f4c"), Color("#94835a")]
+	for area: Rect2 in [Rect2(-43, 130, 32, 27), Rect2(17, 130, 32, 27), Rect2(174, 70, 46, 98)]:
 		var z := area.position.y
-		while z < area.end.y:
+		while z < area.end.y - 4.0:
 			var x := area.position.x
-			while x < area.end.x:
-				var p := Vector2(x, z)
-				if _track.clearance(p) > Track.WIDTH * 0.5 + 4.5:
-					var y := _track.ground(p)
-					var n := 0
-					for e: Vector2 in [Vector2(1.5, 0), Vector2(-1.5, 0), Vector2(0, 1.5), Vector2(0, -1.5)]:
-						n += int(absf(_track.ground(p + e) - y) < 0.2)
-					if n == 4:
-						wet.quad(Vector3(x - 1.5, y + 0.12, z - 1.5), Vector3(x + 1.5, y + 0.12, z - 1.5), Vector3(x + 1.5, y + 0.12, z + 1.5), Vector3(x - 1.5, y + 0.12, z + 1.5), Vector3.UP, PaperKit.lin(Color("#a4d4cc")))
-						for e: Vector2 in [Vector2(-0.8, -0.7), Vector2(0.7, -0.7), Vector2(-0.8, 0.8), Vector2(0.7, 0.8)]:
-							Folds.lathe(b, Folds.at(x + e.x, y + 0.1, z + e.y, x + z), [[0.10, 0.0], [0.27, 0.42], [0.0, 0.62]], [Color("#7aa83e"), Color("#a4c85a")], 5, 0.18)
-					elif n >= 2 and int(x + z) % 2 == 0:
-						Folds.lathe(b, Folds.at(x, y, z, x), [[0.5, -0.1], [0.4, 0.3], [0.0, 0.5]], [Color("#8f7f5a"), Color("#7f9a56")], 6, 0.12)
-				x += 3.0
-			z += 3.0
+			while x < area.end.x - 4.0:
+				var size := Vector2(9.4, 7.0)
+				var c := Vector2(x + 5.0, z + 4.0)
+				x += 10.6
+				var top := -INF
+				var low := INF
+				var free := true
+				for e: Vector2 in [Vector2.ZERO, Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
+					var p := c + e * size * 0.5
+					free = free and _track.clearance(p) > Track.WIDTH * 0.5 + 5.0
+					top = maxf(top, _track.ground(p))
+					low = minf(low, _track.ground(p))
+				if not free or top - low > 3.0:
+					continue
+				var y := lerpf(low, top, 0.8)
+				for s: float in [-1.0, 1.0]:      # earth banks with a grassy top
+					b.box(Vector3(c.x, y - 1.2, c.y + s * size.y * 0.5), Vector3(size.x + 1.1, 3.6, 0.9), Folds.I, banks[0], banks[1])
+					b.box(Vector3(c.x + s * size.x * 0.5, y - 1.2, c.y), Vector3(0.9, 3.6, size.y + 0.2), Folds.I, banks[2], banks[1])
+				var h := size * 0.5 - Vector2(0.4, 0.4)
+				wet.quad(Vector3(c.x - h.x, y + 0.3, c.y - h.y), Vector3(c.x + h.x, y + 0.3, c.y - h.y), Vector3(c.x + h.x, y + 0.3, c.y + h.y), Vector3(c.x - h.x, y + 0.3, c.y + h.y), Vector3.UP, PaperKit.lin(Color("#b4ddd4")))
+				for r in 4:
+					for q in 7:
+						var at := Vector3(c.x - 3.6 + q * 1.2 + _rng.randf_range(-0.12, 0.12), y + 0.28, c.y - 2.3 + r * 1.5 + _rng.randf_range(-0.1, 0.1))
+						for l in 3:
+							var a := l * 2.1 + q
+							var ink := PaperKit.lin([Color("#7aa83e"), Color("#a4c85a"), Color("#8cb84a")][l])
+							b.tri3(at + Vector3(cos(a + 1.4), 0, sin(a + 1.4)) * 0.12, at - Vector3(cos(a + 1.4), 0, sin(a + 1.4)) * 0.12, at + Vector3(cos(a) * 0.42, 0.72, sin(a) * 0.42), Vector3.UP, ink, ink, ink)
+			z += 8.2
 	add(b, null, false)
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/water.gdshader")
@@ -217,7 +230,7 @@ func _torii(grand: bool) -> Mesh:
 		var x1 := x0 + 2.08
 		var y0 := h + 0.3 + 0.012 * x0 * x0 * 0.9
 		var y1 := h + 0.3 + 0.012 * x1 * x1 * 0.9
-		for e: Array in [[0.0, 0.45, 0.62, RED], [0.42, 0.26, 0.95, Color("#33302f")]]:
+		for e: Array in [[0.0, 0.45, 0.95, RED], [0.42, 0.26, 0.6, Color("#4a4340")]]:
 			Folds.strut(b, Vector3(x0, y0 + e[0], 0), Vector3(x1, y1 + e[0], 0), e[2], e[3])
 	if grand:      # a straw rope with paper streamers
 		for k in 12:

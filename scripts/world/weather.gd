@@ -49,6 +49,7 @@ var _lamp_halos: MultiMeshInstance3D
 var _flare: LensFlare
 var _shown := -1.0            # the darkness last given to the shaders
 var _lamp_texture: ImageTexture
+var _lamp_data := PackedByteArray()      # the same before a level's own lights are added
 var _puddles: Array = []      # [centre, radius]
 var _rain: MultiMeshInstance3D
 var _snow: MultiMeshInstance3D
@@ -613,6 +614,16 @@ func _round_sheet(r: float) -> ArrayMesh:
 	return st.commit()
 
 
+## Add the lights a level put up along with its scenery.
+func relight() -> void:
+	if _world.place == null:
+		return
+	var data := _lamp_data.duplicate()
+	for g: Array in _world.place.glows:
+		_stamp(data, g[0], g[1], 0, (g[2] as Color) * 0.62)
+	_lamp_texture.update(Image.create_from_data(MAP_PIXELS, MAP_PIXELS, false, Image.FORMAT_RGBA8, data))
+
+
 ## The lamp posts, the map of the light they throw, and where the puddles lie.
 func _build_maps() -> void:
 	var data := PackedByteArray()
@@ -650,7 +661,7 @@ func _build_maps() -> void:
 	# Warm light spilling from the cabins.
 	for at: Array in _track.def.cabins:
 		_stamp(data, Vector2(at[0], at[1]), 11.0, 0, Color(1.0, 0.6, 0.25) * 0.55)
-	for place: Node in [_world.city, _world.stadium, _world.beach, _world.place]:
+	for place: Node in [_world.city, _world.stadium, _world.beach]:
 		if place:
 			for g: Array in place.glows:
 				_stamp(data, g[0], g[1], 0, (g[2] as Color) * 0.62)
@@ -683,8 +694,8 @@ func _build_maps() -> void:
 				_stamp(data, p, r * _rng.randf_range(0.8, 1.2), 3, Color(0, 0, 0, 1.0))
 				_puddles.append([p, r * 0.7])
 		at_s += _rng.randf_range(14.0, 34.0)
-	var image := Image.create_from_data(MAP_PIXELS, MAP_PIXELS, false, Image.FORMAT_RGBA8, data)
-	_lamp_texture = ImageTexture.create_from_image(image)
+	_lamp_data = data
+	_lamp_texture = ImageTexture.create_from_image(Image.create_from_data(MAP_PIXELS, MAP_PIXELS, false, Image.FORMAT_RGBA8, data))
 	_lamp_node = MeshInstance3D.new()
 	_lamp_node.mesh = posts.mesh()
 	_lamp_node.material_override = _world.mat

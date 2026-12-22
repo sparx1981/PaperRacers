@@ -2,11 +2,13 @@ extends Place
 ## Quarry: stepped stone faces in the dust, conveyor belts carrying rock overhead, giant yellow trucks at work, a
 ## crushing plant, and a face that is blown down every half minute.
 
-const STONE := [Color("#b0a08a"), Color("#a3937d"), Color("#bcad97"), Color("#978872")]
+const STONE := [Color("#a39c92"), Color("#948d84"), Color("#b3aca0"), Color("#857e77")]
+const BEDS := [Color("#9a8f80"), Color("#b98d5c"), Color("#8b8a8c"), Color("#c0a878"), Color("#a2694a"), Color("#97938d")]      # the bands down a face
 const YELLOW := Color("#e8a828")
 const STEEL := Color("#5d6873")
 const DARK := Color("#2f2f36")
 const LAMP := Color("#ffe9b8")
+const POOL := Vector2(24, 56)
 const FACES := [Vector2(116, 196), Vector2(30, 194), Vector2(212, 70), Vector2(-76, 60), Vector2(80, -34), Vector2(60, 150)]
 
 var _belts: Array = []       # [from, to, multimesh, count, offset]
@@ -19,7 +21,7 @@ var _keeps: Array = [[Vector2(66, 34), 11.0]]
 
 
 static func look() -> Dictionary:
-	return {"low": 0.2, "bank": 3.0, "ledges": true, "strata": 0.9, "patchy": 0.1, "road": Color("#a8957a"), "loam": Color("#93816a"), "under": [Color("#8d7f6b"), Color("#81735f")], "ends": Color("#81735f"),
+	return {"low": 0.2, "bank": 3.0, "ledges": true, "strata": 0.9, "patchy": 0.1, "road": Color("#b59a76"), "loam": Color("#9c8361"), "under": [Color("#8d7f6b"), Color("#81735f")], "ends": Color("#81735f"),
 		"wall": [Color("#c9bfae"), Color("#b5aa98"), YELLOW], "kerb": [YELLOW, DARK], "legs": "timber", "leg_col": STEEL, "rut": Color("#6a5a45"), "dust": Color("#cbbb9f"), "line": Color("#e2d8c4"), "props": "straw"}
 
 
@@ -34,20 +36,23 @@ static func land(p: Vector2, t: Terrain) -> float:
 	var out: float = t.out(p) + rag
 	for k in 4:
 		h += 5.2 * smoothstep(14.0 + k * 13.0, 17.0 + k * 13.0, out)
-	return h + t.fine(p) * 0.4
+	return lerpf(-2.6, h + t.fine(p) * 0.4, smoothstep(0.72, 1.06, ((p - POOL) / Vector2(15.0, 10.0)).length() + t.fine(p) * 0.14))
 
 
 func make() -> void:
 	ground(_world.sand(), func(p: Vector2, h: float, n: Vector3) -> Color:
 		if n.y < 0.7:
-			return STONE[_rng.randi() % 4].darkened(0.04)
+			return (BEDS[posmod(int(floorf(h / 1.7)), 6)] as Color).darkened(0.05 * (_rng.randi() % 3))
 		var c: Color = STONE[_rng.randi() % 3]
+		if ((p - POOL) / Vector2(15.0, 10.0)).length() < 1.25:
+			return Color("#8f8468")
 		if _track.terrain.out(p) > 48.0 and h > 12.0:
 			return [Color("#7f8a4f"), Color("#8a945a"), Color("#747f48")][_rng.randi() % 3]
-		return c.lerp(Color("#c4a878"), 0.3 if _track.terrain.roll(p * 2.2) > 0.12 else 0.05))
+		return c.lerp(Color("#b98f5e"), smoothstep(-0.05, 0.22, _track.terrain.roll(p * 1.7)) * 0.75))
+	water(-0.9, func(_p: Vector2) -> Color: return Color("#8fe0cc"), "water", Rect2(POOL - Vector2(18, 13), Vector2(36, 26)))
 	var b := PaperKit.Builder.new(3)
 	_belt(b, Vector3(66, 1.6, 34), Vector3(66, 10.0, -30))
-	_belt(b, Vector3(58, 9.0, 30), Vector3(18, 1.8, 50))
+	_belt(b, Vector3(58, 9.0, 30), Vector3(10, 1.8, 34))
 	_belt(b, Vector3(74, 2.0, 40), Vector3(116, 9.5, 58))
 	_belt(b, Vector3(20, 17.0, 184), Vector3(20, 19.5, 146))
 	_plant(b)
@@ -195,14 +200,14 @@ static func dump_truck(seed_v: int, loaded := true) -> Mesh:
 
 func biomes() -> Array:
 	return [
-		{"tall": ["boulder2"], "low": ["scree0", "scree1", "boulder0", "tuft1", "scree2", "cone"], "open": 0.34},
+		{"tall": ["boulder2"], "low": ["scree0", "scree1", "boulder0", "tuft1", "scree2", "cone"], "open": 0.40},
 		{"tall": ["boulder2", "gorse"], "low": ["scree1", "boulder1", "gorse", "scree0", "pallet"], "open": 0.38},
 		{"tall": ["boulder1"], "low": ["scree2", "scree0", "drum", "cone", "boulder0"], "open": 0.40},
 	]
 
 
 func biome_at(p: Vector2) -> Variant:
-	return {"tall": ["birch0", "gorse", "spruce0"], "low": ["gorse", "tuft0", "scree0", "fern0"], "open": 0.0} if _track.terrain.out(p) > 50.0 else null
+	return {} if ((p - POOL) / Vector2(15.0, 10.0)).length() < 1.15 else {"tall": ["birch0", "gorse", "spruce0"], "low": ["gorse", "tuft0", "scree0", "fern0"], "open": 0.0} if _track.terrain.out(p) > 50.0 else null
 
 
 func library(lib: Dictionary) -> void:
@@ -240,9 +245,9 @@ func dress() -> void:
 	for t: Array in [[Vector2(112, 40), 1.9, 1], [Vector2(-24, 62), 0.4, 2], [Vector2(96, 112), PI * 0.5, 3], [Vector2(154, 122), 0.3, 1], [Vector2(-70, 110), 2.4, 0]]:
 		put(dump_truck(t[2]), t[0], t[1], 5.6, 0.7)
 	var MudBowl = load("res://scripts/world/places/mud_bowl.gd")
-	for t: Array in [[Vector2(28, 26), -0.8, 1.7], [Vector2(128, 26), 2.4, 1.7], [Vector2(-8, 52), 1.2, 1.5], [Vector2(56, 148), 2.8, 1.5], [Vector2(152, 150), -2.2, 1.5]]:
+	for t: Array in [[Vector2(30, 22), -0.8, 1.7], [Vector2(128, 26), 2.4, 1.7], [Vector2(-8, 52), 1.2, 1.5], [Vector2(56, 148), 2.8, 1.5], [Vector2(152, 150), -2.2, 1.5]]:
 		put(MudBowl.excavator(YELLOW if t[2] > 1.6 else Color("#d8702c"), t[2]), t[0], t[1], 5.0, 0.8)
-	for q: Array in [[Vector2(14, 36), 6.0], [Vector2(94, 26), 5.0], [Vector2(100, 58), 4.4], [Vector2(-14, 26), 4.6], [Vector2(40, 60), 5.4], [Vector2(20, 112), 3.6], [Vector2(116, 150), 4.0], [Vector2(-74, 20), 6.0]]:
+	for q: Array in [[Vector2(-12, 74), 4.6], [Vector2(94, 26), 5.0], [Vector2(128, 74), 4.4], [Vector2(-14, 26), 4.6], [Vector2(46, 76), 5.0], [Vector2(20, 112), 3.6], [Vector2(116, 150), 4.0], [Vector2(-74, 20), 6.0]]:
 		put(Folds.heap(730 + int(q[1] * 3.0), q[1], q[1] * 0.75, STONE), q[0], 0.0, q[1], 0.6)
 	for p: Vector2 in [Vector2(6, 18), Vector2(48, 18), Vector2(94, 16), Vector2(146, 22), Vector2(-28, 40), Vector2(150, 76), Vector2(24, 80), Vector2(104, 80), Vector2(168, 158), Vector2(4, 150), Vector2(90, 146), Vector2(198, 100)]:
 		put(_tower_light(), p, p.x * 0.4, 1.6, 0.7)
@@ -366,10 +371,10 @@ func move(delta: float, car: Car, _entries: Array, _dark: float, quiet: bool) ->
 			var t := fposmod(_clock * 0.055 + float(k) / mm.instance_count, 1.0)
 			mm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, k * 1.9).scaled(Vector3.ONE * (0.75 + 0.4 * absf(sin(k * 2.7)))), from.lerp(to, t) + belt[3] * 0.25))
 	for k in _trucks.size():      # round and round the quarry floor
-		var a := -_clock * 0.10 + k * TAU / 3.0
-		var at := func(u: float) -> Vector2: return Vector2(66 + cos(u) * 62.0, 42 + sin(u) * 25.0)
+		var a := -_clock * 0.22 + k * TAU / 3.0
+		var at := func(u: float) -> Vector2: return Vector2(84 + cos(u) * 24.0, 64 + sin(u) * 11.0)
 		var p: Vector2 = at.call(a)
-		var q: Vector2 = at.call(a - 0.04)
+		var q: Vector2 = at.call(a - 0.08)
 		var g := _track.ground(p)
 		var h := _track.ground(q)
 		var truck: Node3D = _trucks[k]

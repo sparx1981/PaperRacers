@@ -216,6 +216,7 @@ func _clear_race() -> void:
 		scenery.place = _world.place
 		scenery.prints = _world.prints
 		scenery.build(track, _plants, quality, _lake)
+		_weather.relight()
 	else:
 		scenery.reset()
 	scenery.bouncy = popup == "bouncy"

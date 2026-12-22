@@ -109,7 +109,7 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2026
 	if place:
-		place.dress()
+		place.furnish()
 		_chevrons(track, mat)
 	elif desert:
 		_desert(track, mat, _palette(3), rng)
