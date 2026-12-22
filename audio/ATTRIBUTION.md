@@ -4,3 +4,6 @@ Copied from Paper Rally; both are edits of CC0 recordings.
 
 - compact_power_2.wav: TheLittleCrow, https://freesound.org/people/TheLittleCrow/sounds/669618/
 - gravel_scrub.wav: UnplugTheFridge, https://freesound.org/people/UnplugTheFridge/sounds/529225/
+
+
+`impact.ogg`, `land.ogg` and `toggle.ogg` are by Kenney (CC0, see KENNEY_LICENSE.txt), by way of Paper Rally.

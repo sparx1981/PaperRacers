@@ -49,3 +49,21 @@ static func cars() -> Array:
 		for c in _cars:
 			c["gold_wheels"] = c["id"] == "nimbus"
 	return _cars
+
+
+## How a car drives. Paper Rally's figures, pulled closer together so every car can race and clear the
+## jumps. The Comet drives exactly as the car in earlier versions did.
+static func handling(id: String) -> Dictionary:
+	var car: Dictionary = by_id(id).duplicate()
+	car["top"] = 0.95 + (float(car.top) - 0.88) * 0.3
+	car["accel"] = 0.88 + (float(car.accel) - 0.88) * 0.6
+	car["grip"] = 0.95 + (float(car.grip) - 0.95) * 0.7
+	car["steer"] = 1.06 + (float(car.steer) - 1.06) * 0.5
+	return car
+
+
+static func by_id(id: String) -> Dictionary:
+	for c: Dictionary in cars():
+		if c.id == id:
+			return c
+	return cars()[2]

@@ -1,0 +1,116 @@
+class_name Sfx
+extends Node
+## Crash, landing and button sounds. The thud and crunch are synthesised, as in Paper Rally.
+
+const RATE := 22050
+
+var _streams := {}
+var _players: Array[AudioStreamPlayer] = []
+var _next := 0
+var _rng := RandomNumberGenerator.new()
+var _srng := RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_srng.seed = 11
+	_streams = {"impact": preload("res://audio/impact.ogg"), "land": preload("res://audio/land.ogg"),
+		"click": preload("res://audio/toggle.ogg"), "thud": _wav(_make_thud(), false), "crunch": _wav(_make_crunch(), false)}
+	for i in 8:
+		var p := AudioStreamPlayer.new()
+		add_child(p)
+		_players.append(p)
+
+
+func play(id: String, db := 0.0, pitch := 1.0) -> void:
+	var p := _players[_next]
+	_next = (_next + 1) % _players.size()
+	p.stream = _streams[id]
+	p.volume_db = db
+	p.pitch_scale = pitch
+	p.play()
+
+
+func impact(k: float, paper := false) -> void:
+	play("impact", linear_to_db(clampf(k, 0.15, 1.0)) - 1.0, _rng.randf_range(0.8, 1.05) - k * 0.1)
+	play("thud", linear_to_db(clampf(k, 0.15, 1.0)) - 4.0, _rng.randf_range(0.9, 1.1))
+	if paper:
+		play("crunch", linear_to_db(clampf(k, 0.2, 1.0)) - 6.0, _rng.randf_range(0.9, 1.2))
+
+
+func land(k: float) -> void:
+	play("land", linear_to_db(clampf(k, 0.2, 1.0)) + 2.0, 0.7)
+	play("thud", linear_to_db(clampf(k, 0.2, 1.0)), 0.8)
+
+
+func _wav(samples: PackedFloat32Array, loop: bool) -> AudioStreamWAV:
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = RATE
+	w.stereo = false
+	var bytes := PackedByteArray()
+	bytes.resize(samples.size() * 2)
+	for i in samples.size():
+		bytes.encode_s16(i * 2, int(clampf(samples[i], -1.0, 1.0) * 32000.0))
+	w.data = bytes
+	if loop:
+		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		w.loop_begin = 0
+		w.loop_end = samples.size()
+	return w
+
+
+func _buf(n: int) -> PackedFloat32Array:
+	var b := PackedFloat32Array()
+	b.resize(n)
+	return b
+
+
+func _norm(out: PackedFloat32Array, peak: float) -> PackedFloat32Array:
+	var m := 0.0001
+	for v in out:
+		m = maxf(m, absf(v))
+	for i in out.size():
+		out[i] = out[i] / m * peak
+	return out
+
+
+func _noise_band(n: int, lo_hz: float, hi_hz: float, env: Callable) -> PackedFloat32Array:
+	var out := _buf(n)
+	var a_hi := clampf(hi_hz / RATE * TAU, 0.0, 1.0)
+	var a_lo := clampf(lo_hz / RATE * TAU, 0.0, 1.0)
+	var l1 := 0.0
+	var l2 := 0.0
+	for i in n:
+		var x := _srng.randf() * 2.0 - 1.0
+		l1 += (x - l1) * a_hi
+		l2 += (l1 - l2) * a_lo
+		out[i] = (l1 - l2) * float(env.call(float(i) / RATE))
+	return out
+
+
+func _add_click(out: PackedFloat32Array, at: int, len: int, gain: float, bright: float) -> void:
+	var lp := 0.0
+	for i in len:
+		if at + i >= out.size():
+			return
+		var x := (_srng.randf() * 2.0 - 1.0)
+		lp += (x - lp) * bright
+		out[at + i] += (x - lp) * gain * exp(-float(i) / (len * 0.25))
+
+
+func _make_crunch() -> PackedFloat32Array:
+	var n := int(RATE * 0.3)
+	var out := _buf(n)
+	for k in 22:
+		_add_click(out, _srng.randi_range(0, int(RATE * 0.22)), _srng.randi_range(40, 160), _srng.randf_range(0.3, 1.0), 0.4)
+	return _norm(out, 0.7)
+
+
+func _make_thud() -> PackedFloat32Array:
+	var n := int(RATE * 0.3)
+	var out := _noise_band(n, 40.0, 500.0, func(t): return exp(-t * 18.0))
+	for i in n:
+		var t := float(i) / RATE
+		out[i] += sin(TAU * (75.0 - t * 80.0) * t) * exp(-t * 14.0) * 0.9
+	return _norm(out, 0.9)

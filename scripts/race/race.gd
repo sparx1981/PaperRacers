@@ -17,23 +17,25 @@ var entries: Array = []       # {car, driver (AIDriver or null), name, laps, lap
 var player: Dictionary
 var laps_total := 3           # 0 = time trial: laps for ever
 var time := -COUNTDOWN
+var props: Props
+var player_car := "comet"
 
 
 func setup(trk: Track, mat: Material, level_id: String, laps: int, field: int, auto_player := false) -> void:
 	track = trk
 	laps_total = laps
-	var base: Dictionary = Roster.cars().filter(func(c): return c.id == "comet")[0].duplicate()
-	base["drive"] = "rwd"
-	base["top"] = 0.95
+	# Rivals all drive like the Comet, so each level is as hard whichever car you pick.
+	var base := Roster.handling("comet")
+	var looks := LOOKS.filter(func(id): return id != player_car)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	for i in field:
 		# The player starts at the back of the grid.
 		var is_player := i == field - 1
-		var stats := base.duplicate()
+		var stats := Roster.handling(player_car) if is_player else base.duplicate()
 		var display := "You"
 		if not is_player:
-			var look: Dictionary = Roster.cars().filter(func(c): return c.id == LOOKS[i % LOOKS.size()])[0]
+			var look := Roster.by_id(looks[i % looks.size()])
 			for k in ["style", "body", "accent", "stripe", "id"]:
 				stats[k] = look[k]
 			display = look.name
@@ -92,6 +94,10 @@ func step(dt: float) -> void:
 				car.throttle = minf(car.throttle, 0.0 if car.speed() > 12.0 else 0.5)
 		car.step(dt)
 	_contacts()
+	if props:
+		for e: Dictionary in entries:
+			props.collide(e.car)
+		props.step(dt)
 	for e: Dictionary in entries:
 		if time < 0.0 or e.finish != INF:
 			continue
@@ -128,6 +134,10 @@ func _contacts() -> void:
 				a.pos -= n * deep * 0.5
 				b.pos += n * deep * 0.5
 				var closing := (a.vel - b.vel).dot(n)
+				if closing > 2.0:
+					var at := (a.pos + b.pos) * 0.5
+					a.struck.emit(at, closing)
+					b.struck.emit(at, closing)
 				if closing > 0.0:
 					a.vel -= n * closing * 0.6
 					b.vel += n * closing * 0.6

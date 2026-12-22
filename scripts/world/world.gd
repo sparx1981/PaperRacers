@@ -4,7 +4,8 @@ extends Node3D
 
 var track: Track
 var mat: ShaderMaterial
-var _bales: Array = []
+var bales: Array = []    # Transform3D of every straw bale
+var tyres: Array = []    # [position, colour] of every loose tyre
 
 
 func build(trk: Track, paper: ShaderMaterial) -> void:
@@ -170,20 +171,18 @@ func _barrier(b: PaperKit.Builder, type: int, i: int, a: Vector3, c: Vector3, in
 				b.box(p + up * 0.45, Vector3(0.18, 0.95, 0.18), Transform3D(), Color("#4a4d52"))
 		Track.TYRES:
 			if i % 3 == 0:
+				# The bottom tyre is part of the wall; the two on top can be knocked flying.
 				var top := Color("#c4302b") if int(mid / 4.5) % 2 == 0 else Color("#f4ede0")
 				var p := a + out * 1.3
-				for tier in 3:
-					_drum(b, p + up * (tier * 0.34), 0.66, 0.32, top if tier == 2 else Color("#2b2829"))
-				_drum(b, p + up * 1.02, 0.28, 0.02, Color("#17161a"))
-		Track.OPEN:   # straw bales mark how far you can stray
+				_drum(b, p, 0.66, 0.32, Color("#2b2829"))
+				tyres.append([p + up * 0.34, Color("#2b2829"), p.y])
+				tyres.append([p + up * 0.68, top, p.y])
+		Track.OPEN:   # straw bales mark the edge of the run-off; drive through them if you must
 			# Spaced by real distance, so they do not heap up round the inside of a bend.
 			var at := a + out
-			if not _bales.any(func(q): return at.distance_squared_to(q) < 6.5):
-				_bales.append(at)
+			if not bales.any(func(q): return at.distance_squared_to(q.origin) < 6.5):
 				var along := (c - a).normalized()
-				var xf := Transform3D(Basis(Vector3.UP, atan2(along.x, along.z)), a + out)
-				b.box(Vector3(0, 0.36, 0), Vector3(0.85, 0.72, 2.1), xf, Color("#d9b552") if _bales.size() % 2 == 0 else Color("#c9a043"))
-				b.box(Vector3(0, 0.37, 0), Vector3(0.89, 0.74, 0.16), xf, Color("#8a5a3b"))
+				bales.append(Transform3D(Basis(Vector3.UP, atan2(along.x, along.z)), at))
 		Track.RAIL:   # timber bridge rail
 			for y: float in [0.55, 0.95]:
 				b.quad(a + up * y, c + up * y, c + up * (y + 0.16), a + up * (y + 0.16), inward, PaperKit.lin(Color("#8a5a3b")))

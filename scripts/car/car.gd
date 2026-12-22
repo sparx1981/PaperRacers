@@ -4,6 +4,7 @@ extends Node3D
 ## Paper Rally's, reduced to two axles. Car forward is +Z; heading h rotates +Z toward +X.
 
 signal landed(strength: float)
+signal struck(at: Vector2, strength: float)
 signal scraped(strength: float)
 signal fell
 
@@ -47,6 +48,11 @@ var _accel := 0.0
 var _reverse_hold := 0.0
 var _prev_gh := 0.0
 var _body: Node3D
+var _model: Dictionary
+var _pristine_shell := PackedVector3Array()
+var _pristine_glass := PackedVector3Array()
+var _damage_count := 0
+var _parts: Array = []
 var _wheels: Array = []
 var _wheel_r := 0.4
 var _spin := 0.0
@@ -60,6 +66,7 @@ func setup(car_stats: Dictionary, trk: Track, mat: Material) -> void:
 	var m := CarModel.build(stats, hash(stats.id) % 90 + 1, mat)
 	add_child(m["root"])
 	_body = m["body"]
+	_model = m
 	_wheels = m["wheels"]
 	_wheel_r = m["wheel_r"]
 	half_len = float(m["length"]) * 0.5
@@ -148,7 +155,7 @@ func step(dt: float) -> void:
 	var front_w := clampf(0.53 - _accel * 0.44 / (9.81 * 2.6), 0.28, 0.76)
 	# Off the tarmac onto an open run-off: less grip and a steady drag.
 	var off_road := 1.0 if absf(lat) > Track.WIDTH * 0.5 + 0.4 and not airborne else 0.0
-	var cap := Vector2(front_w, 1.0 - front_w) * MU * float(stats["grip"]) * grounded * (1.0 - 0.35 * off_road)
+	var cap := Vector2(front_w, 1.0 - front_w) * MU * float(stats["grip"]) * grounded * (1.0 - 0.35 * off_road * (1.0 - 0.7 * float(stats["offroad"])))
 	var split: float = {"fwd": 1.0, "rwd": 0.0, "awd": float(stats["front_split"])}[stats["drive"]]
 	var drive := ACC * float(stats["accel"]) * thr * clampf(1.0 - pow(maxf(vl, 0.0) / top_speed(), 2.0), 0.0, 1.0)
 	if brk > 0.08 and thr < 0.05 and absf(vl) < 0.65:
@@ -174,7 +181,7 @@ func step(dt: float) -> void:
 		long_f += force
 		lat_cap[axle] = sqrt(maxf(0.0, limit * limit - force * force * 0.75))
 	lat_cap.y *= 1.0 - 0.85 * rear_lock
-	var a := long_f - (vl * 0.045 + signf(vl) * 0.5) * grounded - off_road * clampf(vl * 0.28, -7.0, 7.0)
+	var a := long_f - (vl * 0.045 + signf(vl) * 0.5) * grounded - off_road * (1.0 - 0.7 * float(stats["offroad"])) * clampf(vl * 0.28, -7.0, 7.0)
 	a -= 9.0 * clampf((track.height(s + 1.0) - gh), -0.4, 0.4) * grounded * signf(f.dot(track.tang[ti])) * (0.0 if track.in_gap(s + 1.0) else 1.0)
 	_accel = lerpf(_accel, a, minf(dt * 10.0, 1.0))
 	var nvl := vl + a * dt
@@ -218,7 +225,8 @@ func _walls() -> void:
 	var hit := track.project(pos, ti)
 	var i: int = hit[0]
 	var off: float = hit[2]
-	var limit: float = Track.WIDTH * 0.5 + track.extra[0 if off >= 0.0 else 1][i] - half_wid - 0.15
+	var k := 0 if off >= 0.0 else 1
+	var limit: float = Track.WIDTH * 0.5 + track.extra[k][i] + track.soft[k][i] - half_wid - 0.15
 	if absf(off) <= limit or track.in_gap(float(hit[1])):
 		return
 	var side := signf(off)
@@ -233,9 +241,11 @@ func _walls() -> void:
 		h += wrapf(atan2(along.x, along.y) - h, -PI, PI) * clampf(into * 0.04, 0.0, 0.5)
 		if into > 2.0:
 			scraped.emit(into)
+			struck.emit(pos + n * side * half_wid, into)
 
 
 func sync_visual(delta: float) -> void:
+	_update_parts(delta)
 	position = Vector3(pos.x, y + 0.05, pos.y)
 	var want_pitch := 0.0
 	if airborne:
@@ -252,3 +262,169 @@ func sync_visual(delta: float) -> void:
 		var w: Node3D = _wheels[k]
 		w.rotation.y = -steer * 0.45 if k < 2 else 0.0
 		(w.get_child(0) as Node3D).rotation.x = _spin
+
+
+## Looks only: the bodywork folds in where it was struck. Nothing about the handling changes.
+func add_damage(at: Vector2, strength: float) -> void:
+	if _body == null or strength <= 4.0 or _damage_count >= 20:
+		return
+	var shell := _body.get_child(0) as MeshInstance3D
+	var arrays := shell.mesh.surface_get_arrays(0)
+	var before: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var vertices := before.duplicate()
+	if _pristine_shell.is_empty():
+		_pristine_shell = vertices.duplicate()
+	var local := at - pos
+	var x := clampf(local.dot(right_axis()), -half_wid, half_wid)
+	var z := clampf(local.dot(fwd()), -half_len, half_len)
+	var side_hit := absf(x) / half_wid > absf(z) / half_len
+	var outward := Vector3(signf(x), 0, 0) if side_hit else Vector3(0, 0, signf(z))
+	var center := Vector3(x, _model["lamp"].y, z)
+	if side_hit:
+		center.x = outward.x * half_wid
+	else:
+		center.z = outward.z * half_len
+	var crush := clampf(strength * 0.012, 0.06, 0.24)
+	var radius := 0.75 + crush * 2.2
+	for i in vertices.size():
+		var original := _pristine_shell[i]
+		vertices[i] = _crush_point(original, vertices[i], center, outward, radius, crush)
+	# Keep the thin panes seated in the folded window seals after a side impact.
+	var panes := _model.glazing as MeshInstance3D
+	if panes:
+		var glass_arrays := panes.mesh.surface_get_arrays(0)
+		var points: PackedVector3Array = glass_arrays[Mesh.ARRAY_VERTEX]
+		if _pristine_glass.is_empty():
+			_pristine_glass = points.duplicate()
+		for i in points.size():
+			points[i] = _crush_point(_pristine_glass[i],points[i],center,outward,radius,crush)
+		glass_arrays[Mesh.ARRAY_VERTEX] = points
+		var glass_normals: PackedVector3Array = glass_arrays[Mesh.ARRAY_NORMAL]
+		for i in range(0,points.size(),3):
+			var normal := (points[i+2]-points[i]).cross(points[i+1]-points[i]).normalized()
+			if normal.length_squared()>.5:
+				glass_normals[i]=normal
+				glass_normals[i+1]=normal
+				glass_normals[i+2]=normal
+		glass_arrays[Mesh.ARRAY_NORMAL] = glass_normals
+		var glass_mesh := ArrayMesh.new()
+		glass_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,glass_arrays)
+		panes.mesh = glass_mesh
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	for i in range(0, vertices.size(), 3):
+		if vertices[i] == before[i] and vertices[i + 1] == before[i + 1] and vertices[i + 2] == before[i + 2]:
+			continue
+		var normal := (vertices[i + 2] - vertices[i]).cross(vertices[i + 1] - vertices[i]).normalized()
+		if normal.length_squared() > 0.5:
+			if normal.dot(normals[i]) < 0.0:
+				normal = -normal
+			normals[i] = normal
+			normals[i + 1] = normal
+			normals[i + 2] = normal
+			for v in range(i,i+3):
+				var shift := before[v].distance_to(vertices[v])
+				if shift > 0.035 and normals[v].dot(outward)>0.35:
+					var value := colors[v]
+					var wear := smoothstep(0.035,0.18,shift)*0.30
+					colors[v] = value.lerp(Color(0.28,0.24,0.20,value.a),wear)
+	for v in vertices.size():
+		if colors[v].a < 0.01:
+			var lo: Vector3 = _pristine_shell[v] - center
+			lo.y *= 1.55
+			if lo.length() < radius * 0.62:
+				colors[v] = Color(0.16, 0.14, 0.13, 1.0)
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	var dented := ArrayMesh.new()
+	dented.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	shell.mesh = dented
+	_damage_count += 1
+	if strength > 9.0 and _damage_count >= 3:
+		_tear_off(side_hit, x, z)
+
+
+func _crush_point(original: Vector3, current: Vector3, center: Vector3, outward: Vector3, radius: float, crush: float) -> Vector3:
+	var offset := original - center
+	offset.y *= 1.55
+	if offset.length_squared() >= radius * radius:
+		return current
+	var falloff := 1.0 - smoothstep(0.0, radius, offset.length())
+	var displacement := current - original + (-outward + Vector3.UP * 0.20) * crush * falloff
+	return original + displacement.limit_length(0.30)
+
+
+func _tear_off(side_hit: bool, x: float, z: float) -> void:
+	var det: Dictionary = _model.get("detach", {})
+	var key := ""
+	if side_hit:
+		key = "mr" if x > 0.0 else "ml"
+	else:
+		key = "bf" if z > 0.0 else "br"
+	if not det.has(key):
+		return
+	var node: MeshInstance3D = det[key]
+	if not node.visible:
+		# Already gone: the other bumper or mirror goes next.
+		key = {"bf": "br", "br": "bf", "ml": "mr", "mr": "ml"}[key]
+		if not det.has(key):
+			return
+		node = det[key]
+		if not node.visible:
+			return
+	node.visible = false
+	var out := Vector3.ZERO
+	var size := Vector3(0.9, 0.12, 0.2)
+	var col := Color("#d8d4cc")
+	if key == "ml" or key == "mr":
+		out = Vector3(right_axis().x, 0, right_axis().y) * (1.0 if key == "mr" else -1.0)
+		size = Vector3(0.18, 0.16, 0.12)
+		col = Color("#2b2b2e")
+	else:
+		out = Vector3(fwd().x, 0, fwd().y) * (1.0 if key == "bf" else -1.0)
+	var at := global_position + out * (half_len if key.begins_with("b") else half_wid) + Vector3(0, 0.45, 0)
+	_throw_part(at, out, col, size)
+
+
+func _throw_part(at_world: Vector3, outward: Vector3, colour: Color, size: Vector3) -> void:
+	if _parts.size() > 6:
+		return
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	var sm := StandardMaterial3D.new()
+	sm.albedo_color = colour
+	sm.roughness = 1.0
+	bm.material = sm
+	mi.mesh = bm
+	mi.top_level = true
+	add_child(mi)
+	mi.global_position = at_world
+	_parts.append({"node": mi, "vel": outward * 4.0 + Vector3(randf_range(-1, 1), 3.0, randf_range(-1, 1)) + Vector3(vel.x, 0, vel.y) * 0.5, "life": 5.0})
+
+
+func _update_parts(delta: float) -> void:
+	for i in range(_parts.size() - 1, -1, -1):
+		var pt: Dictionary = _parts[i]
+		pt.life = float(pt.life) - delta
+		var n: MeshInstance3D = pt.node
+		var v: Vector3 = pt.vel
+		v.y -= 22.0 * delta
+		n.global_position += v * delta
+		n.rotate_x(5.0 * delta)
+		n.rotate_z(3.0 * delta)
+		var gh := y + 0.05
+		if n.global_position.y < gh and v.y < 0.0:
+			n.global_position.y = gh
+			v.y = -v.y * 0.3
+			v.x *= 0.6
+			v.z *= 0.6
+		pt.vel = v
+		if float(pt.life) <= 0.0:
+			n.queue_free()
+			_parts.remove_at(i)
+
+
+func damage_count() -> int:
+	return _damage_count

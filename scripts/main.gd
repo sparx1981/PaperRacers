@@ -20,6 +20,12 @@ var _paper: ShaderMaterial
 var _plants: ShaderMaterial   # the paper material, swaying in the wind
 var _lake: Lake
 var quality := "high"
+var car_id := "comet"
+var _props: Props
+var _fx: ImpactFx
+var _sfx: Sfx
+var _hud_box: PanelContainer
+var _banner_box: PanelContainer
 var _ghost_car: Node3D
 var _marker: MeshInstance3D
 var _hud: Label
@@ -66,6 +72,14 @@ func _ready() -> void:
 	var world := World.new()
 	add_child(world)
 	world.build(track, _paper)
+	_props = Props.new()
+	add_child(_props)
+	_props.build(world.bales, world.tyres, _paper)
+	_props.knocked.connect(_on_knocked)
+	_sfx = Sfx.new()
+	add_child(_sfx)
+	_fx = ImpactFx.new()
+	add_child(_fx)
 	cam = RaceCamera.new()
 	add_child(cam)
 	cam.current = true
@@ -114,6 +128,7 @@ func _clear_race() -> void:
 		scenery.build(track, _plants, quality, _lake)
 	else:
 		scenery.reset()
+	_props.reset()
 	_mark_prev.clear()
 	for i in MARK_MAX:
 		_marks.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))
@@ -128,6 +143,8 @@ func _new_race(kind: String, level: String, laps: int) -> void:
 	race = Race.new()
 	race.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(race)
+	race.player_car = car_id
+	race.props = _props
 	if kind == "race":
 		race.setup(track, _paper, level, laps, Race.FIELD, _auto)
 	else:
@@ -135,6 +152,7 @@ func _new_race(kind: String, level: String, laps: int) -> void:
 		ghost.restart()
 		_ghost_car = _make_ghost()
 	car = race.player.car
+	_wire_cars()
 	race.player_finished.connect(_show_results)
 	race.lap_done.connect(_on_lap)
 	race.respawned.connect(_on_respawn)
@@ -144,6 +162,55 @@ func _new_race(kind: String, level: String, laps: int) -> void:
 	touch.release_all()
 	touch.visible = DisplayServer.is_touchscreen_available()
 	get_tree().paused = false
+
+
+func _wire_cars() -> void:
+	for e: Dictionary in race.entries:
+		var c: Car = e.car
+		c.struck.connect(_on_hit.bind(c))
+		c.landed.connect(_on_landed.bind(c))
+
+
+## A wall or another car: scraps fly, a hard hit dents the bodywork, and the player feels it.
+func _on_hit(at: Vector2, strength: float, c: Car) -> void:
+	if strength < 2.0:
+		return
+	if strength > 2.5:
+		_fx.burst(Vector3(at.x, c.y + 0.6, at.y), strength)
+	if strength > 4.0:
+		c.add_damage(at, strength)
+		var i := track.index_at(c.s)
+		var side := 0 if c.lat >= 0.0 else 1
+		if track.kind[side][i] == Track.TYRES and absf(c.lat) > Track.WIDTH * 0.5 - c.half_wid - 0.6:
+			_props.blast(at, -track.nrm[i] * signf(c.lat), strength)
+	if c != car:
+		return
+	var k := clampf(strength / 14.0, 0.15, 1.0)
+	_sfx.impact(k)
+	cam.kick(k)
+	_buzz(k)
+
+
+func _on_knocked(at: Vector3, strength: float, straw: bool) -> void:
+	_fx.burst(at + Vector3.UP * 0.3, strength, "straw" if straw else "paper")
+	if car and Vector2(at.x, at.z).distance_to(car.pos) < 6.0:
+		var k := clampf(strength / 25.0, 0.15, 0.7)
+		_sfx.impact(k, straw)
+		cam.kick(k * 0.6)
+		_buzz(k)
+
+
+func _on_landed(strength: float, c: Car) -> void:
+	if c == car and strength > 3.0:
+		var k := clampf(strength / 12.0, 0.2, 1.0)
+		_sfx.land(k)
+		cam.kick(k * 0.7)
+		_buzz(k)
+
+
+func _buzz(k: float) -> void:
+	if DisplayServer.is_touchscreen_available():
+		Input.vibrate_handheld(int(30 + k * 90))
 
 
 func _make_ghost() -> Node3D:
@@ -164,16 +231,28 @@ func _load_settings() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load("user://settings.cfg") == OK:
 		quality = cfg.get_value("graphics", "scenery", quality)
+		car_id = cfg.get_value("player", "car", car_id)
 	if not Scenery.SPACING.has(quality):
 		quality = "high"
 
 
 func _set_quality(q: String) -> void:
 	quality = q
-	var cfg := ConfigFile.new()
-	cfg.set_value("graphics", "scenery", q)
-	cfg.save("user://settings.cfg")
+	_save_settings()
 	_show_title()
+	menu.settings()
+
+
+func _set_car(id: String) -> void:
+	car_id = id
+	_save_settings()
+
+
+func _save_settings() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("graphics", "scenery", quality)
+	cfg.set_value("player", "car", car_id)
+	cfg.save("user://settings.cfg")
 
 
 func _show_title() -> void:
@@ -182,6 +261,7 @@ func _show_title() -> void:
 	mode = "title"
 	race = Race.new()
 	add_child(race)
+	race.player_car = car_id
 	race.setup(track, _paper, "medium", 3, Race.FIELD)
 	car = race.player.car
 	cam.snap(car)
@@ -235,8 +315,10 @@ func _notification(what: int) -> void:
 	# Android back button, or leaving the app, pauses.
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
 		if menu:
-			if what == NOTIFICATION_WM_GO_BACK_REQUEST and mode == "title":
-				get_tree().quit()
+			if what == NOTIFICATION_WM_GO_BACK_REQUEST and menu.visible:
+				if not menu.back():
+					get_tree().quit()
+				return
 			_show_pause()
 
 
@@ -297,6 +379,9 @@ func _process(delta: float) -> void:
 		_update_ghost()
 	_update_audio()
 	_update_hud()
+	_hud_box.visible = _hud.text != ""
+	_banner_box.visible = _banner.text != ""
+	_hud_box.reset_size()
 	if _shot_dir != "":
 		_shots(delta)
 
@@ -358,21 +443,34 @@ func _ui() -> void:
 	layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(layer)
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_hud = _label(layer, 28)
-	_hud.position = Vector2(24, 16)
+	_hud_box = PaperTheme.tag("", 26)
+	_hud_box.theme = PaperTheme.get_theme()
+	_hud_box.position = Vector2(20, 14)
+	layer.add_child(_hud_box)
+	_hud = _hud_box.get_child(0)
+	_hud.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_info = _label(layer, 18)
 	_info.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_info.position.y = 12
-	_banner = _label(layer, 96)
-	_banner.set_anchors_and_offsets_preset(Control.PRESET_HCENTER_WIDE)
-	_banner.offset_top = -200
-	_banner.offset_bottom = -80
-	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var middle := CenterContainer.new()
+	middle.set_anchors_and_offsets_preset(Control.PRESET_HCENTER_WIDE)
+	middle.offset_top = -230
+	middle.offset_bottom = -80
+	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(middle)
+	_banner_box = PaperTheme.tag("", 80)
+	_banner_box.theme = PaperTheme.get_theme()
+	middle.add_child(_banner_box)
+	_banner = _banner_box.get_child(0)
 	touch = TouchPad.new()
 	layer.add_child(touch)
 	menu = Menu.new()
 	menu.quality = quality
+	menu.car_id = car_id
+	menu.mat = _paper
+	menu.sfx = _sfx
 	layer.add_child(menu)
+	menu.car_changed.connect(_set_car)
 	menu.quality_changed.connect(_set_quality)
 	menu.start.connect(func(kind, level, laps): _new_race(kind, level, laps))
 	menu.resume.connect(_resume)

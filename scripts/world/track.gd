@@ -46,6 +46,7 @@ var bounds := Rect2()
 var jumps: Array = []       # {lip, gap, ramp_h, ramp_len, water} in lap distance
 var kind := [PackedByteArray(), PackedByteArray()]        # barrier type, [left, right]
 var extra := [PackedFloat32Array(), PackedFloat32Array()] # run-off width beyond the road edge
+var soft := [PackedFloat32Array(), PackedFloat32Array()]  # drivable grass beyond the bales
 var slope := [PackedFloat32Array(), PackedFloat32Array()] # width of the grass bank below a raised road
 
 var _grid := {}
@@ -153,6 +154,7 @@ func _sides() -> void:
 		var types := PackedByteArray()
 		var want := PackedFloat32Array()
 		var bank := PackedFloat32Array()
+		var give := PackedFloat32Array()
 		var out := 1.0 if side == 0 else -1.0
 		for i in n:
 			var v := i * length / n
@@ -168,10 +170,17 @@ func _sides() -> void:
 			if k > 0.001:
 				e = minf(e, maxf(0.0, 1.0 / k - WIDTH * 0.5 - 1.0))
 			want.append(minf(e, maxf(0.0, room - 1.5)))
+			give.append(clampf(room - 2.0 - want[i], 0.0, 3.0) if want[i] > 2.0 else 0.0)
 			bank.append(clampf(minf(elev[i] * 1.4, room - 1.0), 0.0, 8.0) if t != RAIL else 0.0)
 		# Taper the ends of run-off areas so the barrier closes in gently.
 		var eased := PackedFloat32Array()
 		var reach := int(9.0 / STEP)
+		var eased_give := PackedFloat32Array()
+		for i in n:
+			var total := 0.0
+			for k in range(-reach, reach + 1, 3):
+				total += give[posmod(i + k, n)]
+			eased_give.append(minf(give[i], total / (reach * 2 / 3 + 1)))
 		for i in n:
 			var sum := 0.0
 			for k in range(-reach, reach + 1, 3):
@@ -180,6 +189,7 @@ func _sides() -> void:
 		kind[side] = types
 		extra[side] = eased
 		slope[side] = bank
+		soft[side] = eased_give
 
 
 ## Free distance from the road edge to the nearest other part of the track, on one side.
@@ -279,7 +289,7 @@ func clearance(p: Vector2, under := false) -> float:
 				var side := 0 if off.dot(nrm[i]) >= 0.0 else 1
 				if under and kind[side][i] == RAIL:
 					continue
-				var d: float = off.length() - maxf(extra[side][i], slope[side][i])
+				var d: float = off.length() - maxf(extra[side][i] + soft[side][i], slope[side][i])
 				if d < best:
 					best = d
 	return best

@@ -2,7 +2,7 @@ class_name Ghost
 extends RefCounted
 ## Time trial: records the current lap and replays the best one as a see-through car. Kept on disk.
 
-const PATH := "user://timetrial_lake2.dat"
+const PATH := "user://timetrial_lake3.dat"
 const RATE := 1.0 / 30.0
 
 var best_time := INF
