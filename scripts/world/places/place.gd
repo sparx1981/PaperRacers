@@ -368,3 +368,66 @@ func _small(v: Dictionary, p: Vector2, yaw: float, clear := 1.6) -> void:
 	if _track.clearance(p) > Track.WIDTH * 0.5 + 1.0 and not scenery._in_gorge(p):
 		scenery._place(v, scenery_mat, p, yaw, 1.0, 0.5)
 		scenery._keep_clear.append([p, clear])
+
+
+# --- people and vehicles shared between levels --------------------------------------------------------------
+
+var _crowd: ShaderMaterial
+var _crowd_rng := RandomNumberGenerator.new()
+
+
+## The watching crowd's own material, which has them jump up as cars come by.
+func crowd() -> ShaderMaterial:
+	if not _crowd:
+		_crowd = ShaderMaterial.new()
+		_crowd.shader = preload("res://shaders/crowd.gdshader")
+		_world.materials.append(_crowd)
+	return _crowd
+
+
+## Rows of plank seats on a scaffold with people on them, their backs along z = 0 and climbing toward -z.
+func bleacher(rows: int, wide: float, seed_v: int, seat: Color, team: Color) -> Node3D:
+	_crowd_rng.seed = 700 + seed_v
+	var b := PaperKit.Builder.new(seed_v)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for r in rows:
+		var y := 0.7 + r * 0.62
+		var z := -(r + 0.5) * 0.95
+		b.box(Vector3(0, y - 0.06, z + 0.1), Vector3(wide, 0.12, 0.72), Folds.I, seat if r % 2 == 0 else seat.lightened(0.1))
+		b.box(Vector3(0, y - 0.35, z + 0.44), Vector3(wide, 0.46, 0.06), Folds.I, seat.darkened(0.25))
+		var x := -wide * 0.5 + 0.4
+		while x < wide * 0.5 - 0.2:
+			if _crowd_rng.randf() < 0.86:
+				Stadium._person(st, Vector3(x + _crowd_rng.randf_range(-0.05, 0.05), y, z), _crowd_rng, team)
+			x += 0.72
+	var deep := rows * 0.95
+	var tall := 0.7 + rows * 0.62
+	for k in 4:
+		var x := -wide * 0.5 + 0.15 + k * (wide - 0.3) / 3.0
+		b.box(Vector3(x, tall * 0.5, -deep), Vector3(0.12, tall + 1.0, 0.12), Folds.I, Color("#5d6873"))
+		Folds.strut(b, Vector3(x, 0.1, 0), Vector3(x, tall - 0.6, -deep), 0.1, Color("#5d6873"))
+	b.box(Vector3(0, tall + 0.45, -deep), Vector3(wide, 0.08, 0.08), Folds.I, Color("#c9ced2"))
+	b.box(Vector3(0, 0.45, 0.06), Vector3(wide, 0.8, 0.08), Folds.I, team)
+	b.box(Vector3(0, 0.45, 0.11), Vector3(wide, 0.12, 0.03), Folds.I, Color("#efe6d4"))
+	var node := node_of(b.mesh())
+	var people := node_of(st.commit(), crowd())
+	people.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.add_child(people)
+	return node
+
+
+## One of the printed-card vehicles and stands, with its advert.
+func kit(kind: String, seed_v: int) -> Node3D:
+	var made := ArenaKit.make(kind, seed_v)
+	var node := node_of(made["mesh"])
+	if made.get("poster"):
+		node.add_child(Neon.node(made["poster"], _world.prints))
+	return node
+
+
+## Stand a node across the road at the spot nearest (x, z).
+func across(node: Node3D, x: float, z: float, flap := 0.9, sink := 0.3) -> void:
+	var i := _track.nearest(Vector2(x, z))
+	scenery._stand(node, _track.pts[i], atan2(-_track.tang[i].x, -_track.tang[i].y), _track.elev[i] - sink, flap)
+	scenery._keep_clear.append([_track.pts[i], 11.0])

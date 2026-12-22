@@ -333,3 +333,35 @@ static func boat(seed_v: int, long: float, hull: Color, trim: Color, cabin := fa
 			strut(b, Vector3(s * wide * 0.2, 0.6, -long * 0.3), Vector3(s * wide * 0.36, 0.62, long * 0.25), 0.07, Color("#d8ae74"))
 			b.box(Vector3(s * wide * 0.37, 0.62, long * 0.3), Vector3(0.22, 0.05, 0.5), I, Color("#d8ae74"))
 	return b.mesh()
+
+
+## Long leaves arching out from the middle: ferns, bananas, palms' heads. `up` is how high they climb before they droop.
+static func fronds(b: PaperKit.Builder, xf: Transform3D, seed_v: int, n: int, long: float, wide: float, up: float, cols: Array, droop := 1.0) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v
+	for k in n:
+		var a := TAU * k / n + rng.randf_range(-0.2, 0.2)
+		var l := long * rng.randf_range(0.78, 1.1)
+		var rise := up * rng.randf_range(0.7, 1.2)
+		var way := Vector3(cos(a), 0, sin(a))
+		var side := Vector3(-sin(a), 0, cos(a))
+		var col: Color = cols[k % cols.size()]
+		var last: Array = []
+		for q in 5:
+			var t := q / 4.0
+			var w := wide * 0.5 * sin(PI * clampf(0.12 + t * 0.88, 0.0, 1.0))
+			var mid := way * l * (t * (1.0 - 0.12 * t)) + Vector3.UP * (rise * sin(PI * 0.62 * t) * 1.1 - droop * t * t * rise * 0.9)
+			var fold := Vector3.DOWN * w * 0.45
+			var row := [mid - side * w + fold, mid, mid + side * w + fold]
+			if q > 0:
+				var n0: Vector3 = (Vector3.UP - side * 0.4 - way * 0.2).normalized()
+				var n1: Vector3 = (Vector3.UP + side * 0.4 - way * 0.2).normalized()
+				b.quad(xf * last[0], xf * last[1], xf * row[1], xf * row[0], (xf.basis * n0).normalized(), PaperKit.lin(col))
+				b.quad(xf * last[1], xf * last[2], xf * row[2], xf * row[1], (xf.basis * n1).normalized(), PaperKit.lin(col.lightened(0.12)))
+			last = row
+
+
+## A rough block of cut stone, a little out of true, with a paler top.
+static func block(b: PaperKit.Builder, xf: Transform3D, size: Vector3, col: Color, seed_v := 0) -> void:
+	var tilt := Transform3D(Basis(Vector3.UP, 0.05 * sin(seed_v * 2.3)) * Basis(Vector3.BACK, 0.02 * cos(seed_v * 1.7)), Vector3.ZERO)
+	b.box(Vector3.ZERO, size, xf * tilt, col.darkened(0.06 * (seed_v % 3)), col.lightened(0.08))

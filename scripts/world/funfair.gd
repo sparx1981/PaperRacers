@@ -17,6 +17,8 @@ const PODS := 10
 const COURSE := [Vector3(144, 3.2, 177), Vector3(166, 2.8, 181), Vector3(188, 4.5, 177), Vector3(193, 10.5, 160), Vector3(189, 14.5, 142), Vector3(180, 10.0, 126), Vector3(162, 5.0, 121), Vector3(145, 7.5, 126),
 	Vector3(128, 10.6, 131), Vector3(108, 11.5, 131), Vector3(95, 8.0, 142), Vector3(94, 9.5, 158), Vector3(106, 11.2, 169), Vector3(128, 10.4, 170)]
 
+var course: Array = COURSE
+var floor_at := Callable()      # how high the ground is under the coaster's legs, where it is not the pier
 var _mat: ShaderMaterial
 var _track: Track
 var _wheel: Node3D
@@ -237,10 +239,10 @@ static func gateway() -> Mesh:
 # --- the coaster -------------------------------------------------------------------------------------------
 
 func _coaster() -> void:
-	var n := COURSE.size()
+	var n := course.size()
 	for k in n + 1:
-		var p: Vector3 = COURSE[k % n]
-		var arm: Vector3 = (COURSE[(k + 1) % n] - COURSE[(k + n - 1) % n]) / 6.0
+		var p: Vector3 = course[k % n]
+		var arm: Vector3 = (course[(k + 1) % n] - course[(k + n - 1) % n]) / 6.0
 		_curve.add_point(p, -arm, arm)
 	var long := _curve.get_baked_length()
 	var b := PaperKit.Builder.new(11)
@@ -266,7 +268,9 @@ func _coaster() -> void:
 		if k % 7 == 0:
 			var p := frame.origin
 			var floor_y := Terrain.SEA - 1.0
-			for r in Beach.DECKS:
+			if floor_at.is_valid():
+				floor_y = floor_at.call(Vector2(p.x, p.z))
+			for r in Beach.DECKS if not floor_at.is_valid() else []:
 				if (r as Rect2).has_point(Vector2(p.x, p.z)):
 					floor_y = Beach.DECK
 			if _track.clearance(Vector2(p.x, p.z), true) > Track.WIDTH * 0.5 + 1.6 and p.y - floor_y > 1.0:

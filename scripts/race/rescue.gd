@@ -132,15 +132,20 @@ func _build_crane() -> void:
 		_threads.append(m)
 
 
+## The colours of a splash: white and blue paper, unless what the level has to fall into is something else.
+func _wet(k: int) -> Color:
+	return track.look.get("splash", [Color("#f4fbf8"), Color("#a9ddda"), Color("#eaf8f6"), Color("#b9e4e0"), Color("#dff2ef"), Color("#5fb0b6")])[k]
+
+
 func _build_water() -> void:
 	var s := PaperKit.Builder.new(85)
 	# One blade of the splash: a tall folded leaf of white and pale blue paper.
-	_tri(s, Vector3(-0.32, 0, 0), Vector3(0, 0, 0.14), Vector3(0, 1.0, 0.05), Color("#f4fbf8"))
-	_tri(s, Vector3(0.32, 0, 0), Vector3(0, 0, 0.14), Vector3(0, 1.0, 0.05), Color("#a9ddda"))
+	_tri(s, Vector3(-0.32, 0, 0), Vector3(0, 0, 0.14), Vector3(0, 1.0, 0.05), _wet(0))
+	_tri(s, Vector3(0.32, 0, 0), Vector3(0, 0, 0.14), Vector3(0, 1.0, 0.05), _wet(1))
 	_spike_mesh = s.mesh()
 	var d := PaperKit.Builder.new(86)
-	_tri(d, Vector3(-0.16, 0, 0), Vector3(0.16, 0, 0), Vector3(0, 0.3, 0.04), Color("#eaf8f6"))
-	_tri(d, Vector3(-0.16, 0, 0), Vector3(0.16, 0, 0), Vector3(0, -0.16, -0.04), Color("#b9e4e0"))
+	_tri(d, Vector3(-0.16, 0, 0), Vector3(0.16, 0, 0), Vector3(0, 0.3, 0.04), _wet(2))
+	_tri(d, Vector3(-0.16, 0, 0), Vector3(0.16, 0, 0), Vector3(0, -0.16, -0.04), _wet(3))
 	_drop_mesh = d.mesh()
 
 
@@ -157,8 +162,8 @@ func _wave_mesh(seed_value: int) -> ArrayMesh:
 		var up := Vector3(0, lift, 0)
 		# A narrow unbroken ridge, pale on the outside and water blue inside, torn a little unevenly.
 		var ragged := 1.03 + (0.025 if i % 2 == 0 else 0.0)
-		b.quad(p * ragged, q * ragged, q * 0.985 + up, p * 0.985 + up, Vector3.UP, PaperKit.lin(Color("#dff2ef")))
-		b.quad(p * 0.985 + up, q * 0.985 + up, q * 0.95, p * 0.95, Vector3.UP, PaperKit.lin(Color("#5fb0b6")))
+		b.quad(p * ragged, q * ragged, q * 0.985 + up, p * 0.985 + up, Vector3.UP, PaperKit.lin(_wet(4)))
+		b.quad(p * 0.985 + up, q * 0.985 + up, q * 0.95, p * 0.95, Vector3.UP, PaperKit.lin(_wet(5)))
 	return b.mesh()
 
 
