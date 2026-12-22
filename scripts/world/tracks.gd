@@ -6,10 +6,17 @@ extends RefCounted
 ##   jumps     take-off point, gap, ramp height and length, water below, and how far down the bottom is
 ##   barriers  [x, z, left side, right side]: each holds until the next one
 ##   ice       [x, z, side offset, half length, half width]: slippery patches on the road
+##   snowmen   [x, z, side offset]: knocked to pieces by any car that touches one
+##   igloos    [x, z, radius]
 ##   card      [[x, z], [x, z]]: from and to, where the road stands on a structure of folded card
 ##   mesas     [x, z, radius, height]: flat-topped rocks
 ##   flats     [x, z, radius]: level sand, kept clear of rocks
 ##   walls     [[x, z], [x, z]]: from and to, where a high card wall stands on the left of the road, for graffiti
+##   mud       [[from], [to]]: stretches where the tarmac gives way to mud
+##   hollows   [x, z, radius]: where fog collects
+##   cliff     [[from], [to]]: a rock wall on the left of the road, with drawings on it
+##   trunk     [[from], [to]]: a fallen tree the road runs through
+##   canopy    [[from], [to]]: stretches where trees hang over the road
 ##   chalk     [x, z, picture, size]: graffiti on the road, by its place on the graffiti sheet
 ##   surface   "dirt" for a road that slides, throws up dust and takes ruts
 
@@ -70,9 +77,15 @@ const LIST := {
 			[-62, 126, A, S], [-46, 152, S, S], [32, 152, S, S], [75, 138, R, R], [75, 88, S, S], [68, 67, S, D], [48, 54, A, S], [10, 46, D, S], [-14, 50, S, S], [-48, 28, A, S], [-44, 0, S, A],
 		],
 		"ice": [
-			[162, 32, 1.5, 6.0, 2.4], [100, 57, -2.0, 7.0, 2.2], [168, 84, 2.2, 6.0, 2.2], [20, 108, -2.4, 8.0, 2.0], [-60, 134, -1.8, 7.0, 2.4],
-			[34, 47, 2.0, 8.0, 2.4], [-36, 38, -1.6, 7.0, 2.6], [90, 0, 2.6, 7.0, 2.0],
+			[162, 32, 1.2, 9.0, 3.0], [100, 57, -1.6, 10.0, 2.9], [168, 84, 1.8, 9.0, 2.9], [20, 108, -2.0, 12.0, 2.7], [-60, 134, -1.4, 10.0, 3.0],
+			[34, 47, 1.6, 12.0, 3.0], [-36, 38, -1.2, 10.0, 3.2], [90, 0, 2.2, 11.0, 2.7],
 		],
+		"snowmen": [
+			[58, 0, 6.3], [104, 0, -6.4], [132, 0, 6.2], [126, 40, -6.3], [108, 74, -6.3], [70, 108, 6.2], [2, 108, 6.3], [-40, 152, -6.4], [44, 152, 6.3],
+			[78, 98, 6.2], [2, 48, -6.4], [-30, 32, 6.2],
+			[46, 0, -9.6], [48.5, 0, -11.2], [61, 0, -10.4], [98, 0, -10.0], [101, 0, -11.6],
+		],
+		"igloos": [[53, 14, 2.9], [112, 16, 2.4], [-28, 130, 3.1]],
 		"tunnel": [[146, 108], [98, 108]],
 		"cabins": [[27, -17], [66, -17], [84, -18], [96, -16.5], [118, -17], [18, 17], [34, 18], [68, 17], [82, 18], [30, -30], [72, -32], [102, -31], [4, -19]],
 	},
@@ -106,6 +119,38 @@ const LIST := {
 		"walls": [[[152, 0], [160, 34]], [[-10, 118], [-10, 158]]],
 		"chalk": [[60, 0, 0, 9], [135, 92, 0, 9], [109, 92, 2, 8], [88, 46, 3, 8], [-10, 104, 11, 8], [-82, 152, 0, 9], [-86, 38, 1, 8]],
 		"cabins": [[24, -16], [44, -16], [30, 15]],
+	},
+	# Deep woods: three humps off the line, a climb through the mud, a log ramp over the river, a hollow tree,
+	# two more humps along the ridge and a plunge beside a rock wall back to the start.
+	"forest": {
+		"name": "Foggy Forest", "blurb": "Mud, a log ramp, a hollow tree and a plunge down the rock wall.", "weather": "fog", "theme": "forest",
+		"verts": [
+			[172, 0, 18], [172, 54, 17], [92, 50, 15], [92, 100, 16], [182, 106, 18], [182, 154, 18],
+			[-30, 154, 20], [-22, 104, 18], [-114, 110, 20], [-114, 0, 20],
+		],
+		"elev": [
+			[14, 0, 0.0], [58, 0, 0.0], [68, 0, 1.8], [78, 0, 0.1], [88, 0, 2.0], [98, 0, 0.1], [108, 0, 1.9], [119, 0, 0.0], [160, 1, 0.0],
+			[172, 28, 0.6], [140, 53, 2.2], [92, 75, 4.2], [112, 101, 4.8], [146, 103, 10.0], [182, 130, 10.0], [92, 154, 9.6], [20, 154, 9.2],
+			[-27, 130, 10.4], [-41, 105, 12.0], [-51, 106, 14.2], [-61, 106, 12.5], [-71, 107, 14.5], [-82, 108, 12.8], [-96, 109, 13.8],
+			[-114, 90, 14.6], [-114, 84, 14.4], [-114, 52, 0.8], [-114, 40, 0.0], [-94, 0, 0.0],
+		],
+		"jumps": [
+			{"at": [118, 154], "gap": 25.0, "ramp_h": 3.7, "ramp_len": 17.0, "water": true, "floor": 0.0, "gorge": true, "reach": [19, 9999], "logs": true},
+		],
+		"barriers": [
+			[14, 0, A, A], [56, 0, F, O], [126, 0, T, F], [150, 0, T, O], [172, 30, T, O], [146, 53, F, O], [116, 51, O, T], [92, 64, O, T], [92, 78, O, F],
+			[96, 97, O, T], [113, 101, F, F], [142, 103, O, F], [164, 105, T, O], [180, 142, T, O], [160, 154, F, F], [134, 154, A, A], [94, 154, O, F], [64, 154, F, F],
+			[28, 154, O, F], [6, 154, T, O], [-28, 128, F, O], [-24, 116, O, T], [-44, 106, F, O], [-92, 109, T, F], [-114, 94, A, F], [-114, 46, T, O], [-108, 6, T, O], [-84, 0, F, O], [-30, 0, A, A],
+		],
+		"ice": [],
+		"mud": [[[150, 54], [92, 84]], [[24, 154], [-25, 116]], [[-112, 14], [-50, 0]]],
+		"hollows": [[105, 154, 30], [100, 60, 30], [-12, 142, 30], [-98, 12, 32], [172, 40, 22]],
+		"cliff": [[-114, 91], [-114, 47]],
+		"trunk": [[58, 154], [32, 154]],
+		"canopy": [[[-44, 0], [-6, 0]], [[128, 0], [170, 20]], [[92, 66], [94, 92]], [[176, 112], [172, 152]], [[82, 154], [64, 154]], [[16, 154], [-20, 150]], [[-28, 124], [-36, 105]], [[-92, 108], [-110, 100]], [[-114, 38], [-114, 22]]],
+		"flats": [[24, -17, 17], [54, -17, 14], [36, 16, 13]],
+		"chalk": [[42, 0, 0, 9], [150, 0, 11, 8], [148, 103, 2, 8], [92, 90, 3, 8], [-114, 72, 0, 9], [-60, 0, 1, 8]],
+		"cabins": [[24, -17], [52, -18], [36, 17], [-24, -17], [76, 134]],
 	},
 }
 

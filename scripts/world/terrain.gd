@@ -18,13 +18,15 @@ var _track: Track
 var _noise := FastNoiseLite.new()
 var _ridges := FastNoiseLite.new()
 var _desert := false
+var _forest := false
 var _low := LOW
 
 
 func _init(track: Track) -> void:
 	_track = track
 	_desert = track.def.theme == "canyon"
-	if _desert:
+	_forest = track.def.theme == "forest"
+	if _desert or _forest:
 		_low = 0.2
 	_noise.seed = 14
 	_noise.frequency = 0.021
@@ -45,6 +47,8 @@ func _init(track: Track) -> void:
 func _wild(p: Vector2) -> float:
 	if _desert:
 		return _mesas(p)
+	if _forest:
+		return _knolls(p)
 	var k := smoothstep(4.0, 170.0, p.y)
 	var front := smoothstep(-35.0, -120.0, p.y) * 13.0
 	var sides := smoothstep(200.0, 290.0, p.x) * 12.0 + smoothstep(-85.0, -165.0, p.x) * 12.0
@@ -64,6 +68,20 @@ func _mesas(p: Vector2) -> float:
 	h = maxf(h, smoothstep(16.0, 42.0, out + rag * 22.0) * (20.0 + rag * 12.0))
 	for f: Array in _track.def.flats:
 		h = lerpf(0.2, h, smoothstep(float(f[2]), float(f[2]) + 7.0, p.distance_to(Vector2(f[0], f[1]))))
+	return h
+
+
+## Rolling woodland that climbs away from the start, to a high ridge on the left, with hills all round.
+func _knolls(p: Vector2) -> float:
+	var roll := _noise.get_noise_2d(p.x, p.y)
+	var fine := _ridges.get_noise_2d(p.x, p.y)
+	var h := 0.5 + smoothstep(25.0, 140.0, p.y) * 9.0
+	h += smoothstep(-20.0, -95.0, p.x) * smoothstep(34.0, 84.0, p.y) * 5.5 + smoothstep(-112.0, -124.0, p.x) * smoothstep(30.0, 56.0, p.y) * 4.0
+	h += roll * lerpf(3.0, 6.0, smoothstep(10.0, 70.0, p.y)) + fine * 0.9
+	var out := maxf(maxf(_track.bounds.position.x - p.x, p.x - _track.bounds.end.x), maxf(_track.bounds.position.y - p.y, p.y - _track.bounds.end.y))
+	h += smoothstep(14.0, 75.0, out + roll * 20.0) * (13.0 + roll * 14.0)
+	for f: Array in _track.def.flats:
+		h = lerpf(0.2, h, smoothstep(float(f[2]), float(f[2]) + 9.0, p.distance_to(Vector2(f[0], f[1]))))
 	return h
 
 
@@ -91,7 +109,8 @@ func _shape(p: Vector2) -> float:
 				var away := maxf(off.length() - wide, 0.0)
 				var card := _track.on_card(i * step)
 				var h: float = (_track.elev[i] if not card else 0.0) - _low
-				hi = minf(hi, h + away * (2.4 if deep else UP))
+				var sheer := side == 0 and _track.cliff.x >= 0.0 and i * step > _track.cliff.x and i * step < _track.cliff.y
+				hi = minf(hi, h + (away * (2.4 if deep else UP) if not sheer else away * 9.0))
 				if absf(off.dot(_track.tang[i])) > 3.0:   # only the road directly alongside holds the land up
 					continue
 				# Where the edge is open the land falls away below it.

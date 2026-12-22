@@ -14,6 +14,9 @@ const RALLY_SCALE := TOP / 33.0            # our metres a second for each of Pap
 const ACC := 14.5 * 1.1 * TOP / (33.0 * 1.1)
 const GEAR_TORQUE := [1.0, 1.0, 0.88, 0.77, 0.69, 0.62]
 const GEARS := [0.0, 8.0, 14.0, 20.0, 26.0, 31.0]
+const MUD := 0.66        # share of it left in mud
+const CREST_LOOK := 0.12  # seconds ahead a car looks to see whether it is leaving the ground
+const ICE := 0.2         # share of the tyres' grip left on an ice patch
 const MU := 17.0
 const BRAKE := 28.0
 const HANDBRAKE_DRAG := 3.6
@@ -149,6 +152,24 @@ func _ramp_help(dt: float) -> void:
 			vel += fwd() * minf(need, 40.0) * dt
 
 
+## Does the road fall away over a brow faster than the car would drop? Ramps have their own lip to leave from.
+func _crests() -> bool:
+	if vy < -3.0 or vel.length_squared() < 100.0:
+		return false
+	var ahead := vel.dot(track.tang[ti]) * CREST_LOOK
+	if ahead < 0.0 or absf(lat) > Track.WIDTH * 0.5 + 0.4:
+		return false
+	for jump: Dictionary in track.jumps:
+		var d := track.past_lip(s, jump)
+		if d > -float(jump.ramp_len) - ahead and d < float(jump.gap):
+			return false
+	return y + vy * CREST_LOOK - 0.5 * GRAVITY * CREST_LOOK * CREST_LOOK > track.deck(s + ahead) + 0.07
+
+
+func _slope() -> float:
+	return track.deck(s + 0.5) - track.deck(s - 0.5) if not track.in_gap(s) else 0.0
+
+
 func top_speed() -> float:
 	return TOP * float(stats["top"]) * boost
 
@@ -178,7 +199,7 @@ func step(dt: float) -> void:
 			fell.emit()
 			return
 		if y <= gh:
-			landed.emit(absf(vy))
+			landed.emit(absf(vy - _slope() * vel.dot(track.tang[ti])))     # coming down along a slope is a soft landing
 			y = gh
 			vy = 0.0
 			airborne = false
@@ -187,6 +208,9 @@ func step(dt: float) -> void:
 		if gh < predicted - 0.03 and vy > 0.5:
 			airborne = true
 			vy = minf(vy, 11.0) - GRAVITY * dt
+			y += vy * dt
+		elif _crests():
+			airborne = true
 			y += vy * dt
 		else:
 			vy = clampf(ground_vy, -12.0, 12.0)
@@ -211,8 +235,11 @@ func step(dt: float) -> void:
 	# Tyres by era, as in Paper Rally: later cars grip harder and gain downforce with speed.
 	var tyres := float(era.grip_peak) / float(CarEraProfile.CLASSIC.grip_peak) * (1.0 + float(era.aero) * clampf(pow(absf(vl) / top_speed(), 2.0), 0.0, 1.2))
 	var cap := Vector2(front_w, 1.0 - front_w) * MU * float(stats["grip"]) * tyres * grounded * surface_grip * (1.0 - 0.35 * off_road * (1.0 - 0.7 * float(stats["offroad"])))
-	if not track.ice.is_empty() and track.on_ice(s, lat):
-		cap *= 0.5
+	var iced := grounded > 0.0 and not track.ice.is_empty() and track.on_ice(s, lat)
+	if grounded > 0.0 and track.on_mud(s):
+		cap *= MUD
+	if iced:   # next to nothing to steer, brake or pull away with: the car goes where it was already going
+		cap *= lerpf(0.6, ICE, smoothstep(2.0, 9.0, vel.length()))    # a stopped car can still crawl off it
 	var split: float = {"fwd": 1.0, "rwd": 0.0, "awd": float(stats["front_split"])}[stats["drive"]]
 	_update_gear(vl, thr)
 	_ratio = move_toward(_ratio, float(GEAR_TORQUE[gear]), dt * 2.0)
@@ -271,7 +298,7 @@ func step(dt: float) -> void:
 	var rear := clampf(wish - front, -lat_cap.y, lat_cap.y)
 	var removed := (front + rear) * dt
 	vt -= removed
-	vt *= 1.0 - clampf(dt * lerpf(0.6, 0.30, hb), 0.0, 1.0) * grounded
+	vt *= 1.0 - clampf(dt * lerpf(0.6, 0.30, hb), 0.0, 1.0) * grounded * (0.2 if iced else 1.0)
 	slip = clampf(absf(vt) / maxf(absf(vl), 4.0), 0.0, 1.0)
 	vl *= 1.0 - slip * 0.35 * dt
 	vl += absf(removed) * 0.12 * signf(vl)

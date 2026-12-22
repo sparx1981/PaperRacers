@@ -2,8 +2,8 @@
 
 A papercraft circuit racing game for Android, made with Godot 4.4.1. See [docs/PLAN.md](docs/PLAN.md).
 
-**Now:** step 3, the look: the circuit is dressed as an autumn lake, with Low, Medium and High scenery settings.
-Racing: one circuit with two big jumps, a bridge, hills and places to run off the road; races of 1, 3 or 5 laps against 7 computer cars
+**Now:** four circuits, each with its own weather: Autumn Lake, Snowy Pass, Red Canyon and Foggy Forest.
+Races of 1, 3 or 5 laps against 7 computer cars
 (easy, medium, hard) and a time trial against your best lap.
 
 | Action | Touch | Keyboard | Controller |

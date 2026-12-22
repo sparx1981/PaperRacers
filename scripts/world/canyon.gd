@@ -35,18 +35,8 @@ func build(world: World, track: Track) -> void:
 
 ## Chalk drawings on the road, and on card walls beside it.
 func _graffiti(world: World) -> void:
-	var ink := SurfaceTool.new()
-	ink.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for c: Array in _track.def.chalk:
-		var i := _track.nearest(Vector2(c[0], c[1]))
-		var half := float(c[3]) * 0.5
-		var right := -_track.nrm[i] * half
-		for row in 6:     # in strips, to follow the road over humps and up ramps
-			var corner := func(x: float, k: int) -> Vector3:
-				var at := posmod(i + int((k / 6.0 - 0.5) * half * 2.0 / Track.STEP), _track.pts.size())
-				var p: Vector2 = _track.pts[at] + right * x
-				return Vector3(p.x, _track.height(at * Track.STEP) + 0.05, p.y)
-			_quad(ink, [corner.call(-1.0, row), corner.call(1.0, row), corner.call(1.0, row + 1), corner.call(-1.0, row + 1)], c[2], row / 6.0, (row + 1) / 6.0, Vector3.UP)
+	var ink := Chalk.new()
+	ink.on_road(_track)
 	var b := PaperKit.Builder.new(9)
 	_wall(b, ink, _track.def.walls[0], 0)
 	_wall(b, ink, _track.def.walls[1], 5)
@@ -54,21 +44,11 @@ func _graffiti(world: World) -> void:
 	wall.mesh = b.mesh()
 	wall.material_override = world.mat
 	add_child(wall)
-	var chalk := StandardMaterial3D.new()
-	chalk.albedo_texture = preload("res://assets/tracks/graffiti.png")
-	chalk.albedo_color = Color(0.93, 0.90, 0.84, 0.85)
-	chalk.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	chalk.roughness = 1.0
-	chalk.cull_mode = BaseMaterial3D.CULL_DISABLED
-	ink.set_material(chalk)
-	var marks := MeshInstance3D.new()
-	marks.mesh = ink.commit()
-	marks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(marks)
+	ink.finish(self)
 
 
 ## A high card wall on the left of the road, leaning back from it, with a drawing on every bay.
-func _wall(b: PaperKit.Builder, ink: SurfaceTool, ends: Array, shift: int) -> void:
+func _wall(b: PaperKit.Builder, ink: Chalk, ends: Array, shift: int) -> void:
 	var from := _track.nearest(Vector2(ends[0][0], ends[0][1]))
 	var to := _track.nearest(Vector2(ends[1][0], ends[1][1]))
 	var bay := 6.0
@@ -100,7 +80,7 @@ func _wall(b: PaperKit.Builder, ink: SurfaceTool, ends: Array, shift: int) -> vo
 		var mid := (a + c) * 0.5 + rise * 0.52 + face * 0.08
 		var up := rise.normalized() * 2.35
 		var side := along * 2.35
-		_quad(ink, [mid - side - up, mid + side - up, mid + side + up, mid - side + up], pictures[(k + shift) % pictures.size()], 0.0, 1.0, face)
+		ink.quad([mid - side - up, mid + side - up, mid + side + up, mid - side + up], pictures[(k + shift) % pictures.size()], 0.0, 1.0, face)
 	for end: int in [0, n]:
 		var a: Vector3 = foot.call(end)
 		var c: Vector3 = foot.call(end + 1)
@@ -110,16 +90,6 @@ func _wall(b: PaperKit.Builder, ink: SurfaceTool, ends: Array, shift: int) -> vo
 		var way := -level if end == 0 else level
 		b.tri3(a, a + out * 3.0, a + out * 2.6 + Vector3.UP * 5.2, way, col, col, col)
 		b.tri3(a, a + out * 2.6 + Vector3.UP * 5.2, a + out * 2.3 + Vector3.UP * 5.2, way, col, col, col)
-
-
-## One picture off the sheet, or the slice of it between two heights: bottom left, bottom right, top right, top left.
-func _quad(ink: SurfaceTool, at: Array, picture: int, low: float, high: float, normal: Vector3) -> void:
-	var cell := Vector2(picture % 4, picture / 4)
-	for k: int in [0, 2, 1, 0, 3, 2]:
-		var uv := Vector2(0.01 if k in [0, 3] else 0.99, 1.0 - lerpf(0.01, 0.99, low if k < 2 else high))
-		ink.set_uv((cell + uv) / Vector2(4, 3))
-		ink.set_normal(normal)
-		ink.add_vertex(at[k])
 
 
 func _road_near(at: Vector3) -> float:

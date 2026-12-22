@@ -139,7 +139,11 @@ Next, the tracks, each with its own weather:
   and on card walls (`tools/graffiti.py`).
 - Snowy mountain pass: **built in 0.12.0**. Hairpins up from a ski village, a tunnel whose roof folds open round the car,
   a gorge jump, a high timber bridge and a sweeping descent, with ice patches and a few open edges. It is always snowy underfoot.
-- Foggy forest: mist, tall trees, log jumps, a river crossing
+  0.14.0 made the ice far slipperier and added igloos and snowmen that burst when hit.
+- Foggy Forest: **built in 0.14.0**. Dark tarmac with three muddy stretches (`mud` in tracks.gd): three humps off the line, a steep
+  climb, a log ramp over a misty river, a hollow fallen tree that unfolds ring by ring, two humps on the ridge and a plunge
+  beside a graffiti rock wall. Trees lean over the road and hide a car for a moment, as in the videos. Fog lies in the hollows
+  (`hollows`) and the air between them is clear. Its scenery is in `forest.gd`.
 - Rainy harbour at night: wet quays, lamps, cranes, containers, jumps between quays
 
 ## From the second set of reference pictures
@@ -147,8 +151,8 @@ Next, the tracks, each with its own weather:
 Seen: steep drops beside rock faces, stacked levels, ramps, double hills, trees hanging over the road, tyre walls winding
 through grass, chalk graffiti on ramps and retaining walls, kerbs that run right round a bend.
 - In Red Canyon: graffiti, the double hump, the steep climb, stacked road.
-- For the next levels: steeper drops, more humps, and trees over the road (they must thin out or fold away when a car is
-  underneath, so the player is never lost from view).
+- In Foggy Forest: the steep drop beside a graffiti wall, double and triple humps, trees over the road, kerbs round the bends.
+- Since 0.14.0 a car leaves the ground over any brow that falls away faster than it can drop (`Car._crests`), not only at ramps.
 
 ## When the game stops by itself
 

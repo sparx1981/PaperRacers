@@ -122,7 +122,7 @@ func _build_world() -> void:
 	_world.wintry.append(_plants)
 	_props = Props.new()
 	add_child(_props)
-	_props.build(_world.bales, _world.tyres, _scene)
+	_props.build(_world.bales, _world.tyres, _world.snowmen, _scene)
 	_props.knocked.connect(_on_knocked)
 	_weather = Weather.new()
 	add_child(_weather)
@@ -291,11 +291,11 @@ func _on_hit(at: Vector2, strength: float, c: Car) -> void:
 	_buzz(k)
 
 
-func _on_knocked(at: Vector3, strength: float, straw: bool) -> void:
-	_fx.burst(at + Vector3.UP * 0.3, strength, "straw" if straw else "paper")
+func _on_knocked(at: Vector3, strength: float, what: String) -> void:
+	_fx.burst(at + Vector3.UP * 0.3, strength, {"straw": "straw", "snow": "snow"}.get(what, "paper"))
 	if car and Vector2(at.x, at.z).distance_to(car.pos) < 6.0:
 		var k := clampf(strength / 25.0, 0.15, 0.7)
-		_sfx.impact(k, straw)
+		_sfx.impact(k, what != "tyre")
 		cam.kick(k * 0.6)
 		_buzz(k)
 
@@ -304,8 +304,8 @@ func _on_landed(strength: float, c: Car) -> void:
 	if c == car and strength > 3.0:
 		var k := clampf(strength / 12.0, 0.2, 1.0)
 		_sfx.land(k)
-		cam.kick(k * 0.7)
-		_buzz(k)
+		cam.kick(k * k * 0.7)     # a hop over a hump barely stirs the view
+		_buzz(k * k)
 
 
 func _on_splashed(entry: Dictionary, at: Vector3, strength: float) -> void:
@@ -712,9 +712,11 @@ func _update_effects(delta: float) -> void:
 		var c: Car = e.car
 		var sliding := not c.airborne and c.speed() > 6.0 and (c.slip > 0.16 or c.rear_lock > 0.5) and race.started()
 		var off := absf(c.lat) > Track.WIDTH * 0.5 + 0.3
-		var dusty := (off or track.dirt) and not c.airborne and c.speed() > 5.0 and not _weather.snowy and not e.has("rescue") and not (track.dirt and not off and weather == "rain")
+		var loose := track.loose(c.s)
+		var muddy := loose and not track.dirt and not off
+		var dusty := (off or loose) and not c.airborne and c.speed() > 5.0 and not _weather.snowy and not e.has("rescue") and not (track.dirt and not off and weather == "rain")
 		# On a dirt road everyone trails dust, thickest when sliding and thin for cars far from the player.
-		var dust := 1.0 if off or not track.dirt else (0.30 + clampf(c.slip * 2.0, 0.0, 0.7)) * (1.0 if c == car else 0.6)
+		var dust := 1.0 if off or not loose else (0.30 + clampf(c.slip * 2.0, 0.0, 0.7)) * (1.0 if c == car else 0.6)
 		if c.smoking > 0.0 and randf() < delta * 16.0 * c.smoking:
 			var grey := (0.16 if night else 0.32) + randf() * 0.12
 			_puff(c.position + Vector3(c.fwd().x, 0, c.fwd().y) * c.half_len * 0.6 + Vector3(randf_range(-0.3, 0.3), 1.0, randf_range(-0.3, 0.3)), Color(grey, grey, grey * 1.04, 0.6), 1.0, 2.6)
@@ -725,8 +727,8 @@ func _update_effects(delta: float) -> void:
 			var p2 := c.pos - c.fwd() * (c.half_len - 0.6) + c.right_axis() * side * c.half_wid * 0.8
 			var p := Vector3(p2.x, c.y + 0.09, p2.y)
 			if dusty and randf() < delta * (12.0 + c.speed()) * dust:
-				_puff(p + Vector3(randf_range(-0.4, 0.4), 0.2, randf_range(-0.4, 0.4)), _dust(c), 0.9, 1.3)
-			if not sliding or (track.dirt and quality != "low") or (off and not _weather.snowy and quality != "low"):   # off the road wheels dig ruts instead
+				_puff(p + Vector3(randf_range(-0.4, 0.4), 0.2, randf_range(-0.4, 0.4)), _dust(c), 0.9 if not muddy else 0.55, 1.3 if not muddy else 0.7)
+			if not sliding or (loose and quality != "low") or (off and not _weather.snowy and quality != "low"):   # off the road wheels dig ruts instead
 				_mark_prev[c][w] = null
 				continue
 			var prev = _mark_prev[c][w]
@@ -767,6 +769,8 @@ func _dust(c: Car) -> Color:
 	var col := Color("#cdb491") if gravel else Color("#a58a60")
 	if track.dirt:
 		col = Color("#e3c79c")
+	elif track.on_mud(c.s):
+		col = Color("#6d4c30")
 	if weather == "rain":
 		col = Color("#5b4633")
 	var shade := 0.42 if night else 1.0

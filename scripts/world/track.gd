@@ -18,8 +18,10 @@ var terrain: Terrain         # the hills, or null where the land is flat
 var tunnel := Vector2(-1, -1)  # lap distances of its two mouths
 var dirt := false            # the road itself is loose: it slides, dusts and ruts
 var card := Vector2(-1, -1)  # lap distances between which the road stands on folded card, not on the land
+var mud: Array = []         # Vector2s of lap distances: loose stretches of a road that is otherwise tarmac
+var cliff := Vector2(-1, -1)  # lap distances of a rock wall on the left
 var ice: Array = []         # {s, lat, len, wid}
-var ice_at := PackedFloat32Array()   # grip a driver should count on at each point, 1 off the ice
+var ice_at := PackedFloat32Array()   # grip a driver should count on at each point, 1 off the ice and mud
 var pts := PackedVector2Array()
 var tang := PackedVector2Array()
 var nrm := PackedVector2Array()
@@ -53,11 +55,15 @@ func _init(track_id := "lake") -> void:
 		jumps.append(d)
 	dirt = def.get("surface", "") == "dirt"
 	if def.has("card"):
-		card = Vector2(_nearest_s(Vector2(def.card[0][0], def.card[0][1])), _nearest_s(Vector2(def.card[1][0], def.card[1][1])))
+		card = _stretch(def.card)
+	if def.has("cliff"):
+		cliff = _stretch(def.cliff)
+	for m: Array in def.get("mud", []):
+		mud.append(_stretch(m))
 	_heights()
 	_sides()
 	if def.has("tunnel"):
-		tunnel = Vector2(_nearest_s(Vector2(def.tunnel[0][0], def.tunnel[0][1])), _nearest_s(Vector2(def.tunnel[1][0], def.tunnel[1][1])))
+		tunnel = _stretch(def.tunnel)
 	ice_at.resize(pts.size())
 	ice_at.fill(1.0)
 	for k: Array in def.ice:
@@ -65,7 +71,10 @@ func _init(track_id := "lake") -> void:
 		ice.append(patch)
 		for i in pts.size():
 			if absf(wrapf(i * length / pts.size() - patch.s, -length * 0.5, length * 0.5)) < patch.len + 3.0:
-				ice_at[i] = 0.78
+				ice_at[i] = 0.7
+	for i in pts.size():
+		if on_mud(i * length / pts.size()):
+			ice_at[i] = 0.68
 	if def.theme != "lake":
 		terrain = Terrain.new(self)
 
@@ -131,6 +140,11 @@ func _nearest_s(p: Vector2) -> float:
 	return best * length / pts.size()
 
 
+## [[from x, z], [to x, z]] as lap distances.
+func _stretch(ends: Array) -> Vector2:
+	return Vector2(_nearest_s(Vector2(ends[0][0], ends[0][1])), _nearest_s(Vector2(ends[1][0], ends[1][1])))
+
+
 func _heights() -> void:
 	var keys: Array = [[0.0, 0.0]]
 	for k: Array in def.elev:
@@ -162,7 +176,7 @@ func _sides() -> void:
 			for st: Array in starts:
 				if v >= st[0]:
 					t = st[1 + side]
-			var low: bool = elev[i] < 0.3 or def.theme == "canyon"    # beside a hill road there is nothing to run off on to
+			var low: bool = elev[i] < 0.3 or def.theme in ["canyon", "forest"]    # beside a hill road there is nothing to run off on to
 			types.append(ARMCO if t == OPEN and not low else t)
 			var room := _room(i, out)
 			var e := RUNOFF if t == OPEN and low else (1.4 if t == BANK else (0.7 if t == DROP else 0.0))
@@ -225,12 +239,16 @@ func in_gap(s: float) -> bool:
 	return false
 
 
-## Where to put a car back: never in a gap, and past it if it fell there.
+## Where to put a car back: never in a gap or on ice, and past the gap if it fell there.
 func safe_s(s: float) -> float:
 	for j: Dictionary in jumps:
 		var d := past_lip(s, j)
 		if d > -2.0 and d < j.gap + 1.0:
 			return j.lip + j.gap + 5.0
+	for k: Dictionary in ice:
+		var d := wrapf(s - k.s, -length * 0.5, length * 0.5)
+		if absf(d) < k.len + 1.0:
+			return fposmod(k.s + k.len + 2.0, length)
 	return s
 
 
@@ -268,6 +286,18 @@ func on_ice(at_s: float, at_lat: float) -> bool:
 		if d.length_squared() < 1.0:
 			return true
 	return false
+
+
+func on_mud(s: float) -> bool:
+	for m: Vector2 in mud:
+		if s > m.x and s < m.y:
+			return true
+	return false
+
+
+## Does the road itself slide, throw up dirt and take ruts here?
+func loose(s: float) -> bool:
+	return dirt or on_mud(s)
 
 
 func on_card(s: float) -> bool:

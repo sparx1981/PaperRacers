@@ -32,6 +32,13 @@ const DESERT := [
 	{"tall": ["cactus1", "stone1"], "low": ["stone0", "stone2", "agave1", "stone1", "agave1"], "open": 0.2},
 	{"tall": ["cactus2", "cactus0", "cactus1"], "low": ["pear0", "pear1", "agave0", "agave2", "stone2"], "open": -0.1},
 ]
+## And for the deep woods: bright leaves, dark firs, ferns and toadstools, close together.
+const FOREST := [
+	{"tall": ["oak0", "oak1", "spruce0", "oak2"], "low": ["fern0", "fern2", "bush5", "shroom0", "cushion"], "open": -0.42},
+	{"tall": ["spruce0", "spruce1", "spruce0", "oak1"], "low": ["fern0", "rock0", "timber", "fern2", "bush5"], "open": -0.40},
+	{"tall": ["ash0", "oak0", "ash1"], "low": ["bloom", "fern2", "bush5", "tuft0", "shroom1"], "open": -0.12},
+	{"tall": ["oak2", "ash0", "spruce1", "oak0"], "low": ["fern2", "cushion", "bloom", "fern0", "rock2"], "open": -0.30},
+]
 var quality := ""
 var total := 0
 
@@ -62,14 +69,17 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 	quality = quality_id
 	_track = track
 	var desert: bool = track.def.theme == "canyon"
-	var biomes: Array = DESERT if desert else (SNOWY if track.terrain else BIOMES)
-	var spacing: float = SPACING[quality] * (1.35 if desert else 1.0)
+	var woods: bool = track.def.theme == "forest"
+	var biomes: Array = DESERT if desert else FOREST if woods else (SNOWY if track.terrain else BIOMES)
+	var spacing: float = SPACING[quality] * (1.35 if desert else 1.06 if woods else 1.0)
 	PaperKit.lean = true
 	var lib := _library()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2026
 	if desert:
 		_desert(track, mat, _palette(3), rng)
+	elif woods:
+		_grove(track, mat, _palette(3), rng)
 	elif track.terrain:
 		_village(track, mat, _palette(3), rng)
 	else:
@@ -127,6 +137,8 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 			var size := rng.randf_range(0.75, 1.2)
 			if big and road < Track.WIDTH * 0.5 + 8.0:
 				size *= 0.78
+			if woods and big:
+				size *= 1.2
 			var key := [chunk, name]
 			if not batches.has(key):
 				batches[key] = []
@@ -154,7 +166,7 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 	var dark := StandardMaterial3D.new()
 	dark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	dark.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	dark.albedo_color = Color(0.2, 0.12, 0.04, 0.28) if track.terrain == null or desert else Color(0.16, 0.24, 0.5, 0.17)
+	dark.albedo_color = Color(0.2, 0.12, 0.04, 0.28) if track.terrain == null or desert or woods else Color(0.16, 0.24, 0.5, 0.17)
 	dark.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var disc := PaperKit.Builder.new(8)
 	for k in 7:
@@ -218,6 +230,23 @@ func _library() -> Dictionary:
 		lib[spec[0]] = Pieces.make(spec[1], _palette(spec[2]), spec[3])["mesh"]
 		if spec[1] == "pine_snow":   # a third of the triangles, and no difference to be seen from up here
 			lib[spec[0]] = Pieces.area_lod(lib[spec[0]], 0.005)
+	var leafy := _palette(3)
+	for c: Array in [["f_dark", Forest.LEAF[0]], ["f_mid", Forest.LEAF[1]], ["f_light", Forest.LEAF[2]], ["accent", Color("#f4efdc")], ["flower", Color("#f4efdc")]]:
+		leafy[c[0]] = c[1]
+	leafy.erase("blossom")
+	var pale := leafy.duplicate()
+	for c: Array in [["f_dark", Forest.LEAF[1]], ["f_mid", Forest.LEAF[2]], ["f_light", Forest.LEAF[3]]]:
+		pale[c[0]] = c[1]
+	var dark := leafy.duplicate()
+	for c: Array in [["f_dark", Color("#24523a")], ["f_mid", Color("#35704a")], ["f_light", Color("#9a7a45")]]:
+		dark[c[0]] = c[1]
+	for spec: Array in [["oak0", "tree", leafy, 801], ["oak1", "tree", leafy, 807], ["oak2", "tree", pale, 811], ["ash0", "birch", pale, 821], ["ash1", "birch", leafy, 823], ["spruce0", "pine", dark, 831], ["spruce1", "pine", dark, 837],
+			["bush5", "bush", pale, 841], ["fern2", "fern", pale, 843], ["bloom", "flowers", _palette(2), 847], ["timber", "logs", green, 851], ["cushion", "moss", green, 853]]:
+		lib[spec[0]] = Pieces.make(spec[1], spec[2], spec[3])["mesh"]
+		if spec[1] not in ["fern"]:     # the woods are thick, so the finest slivers are left out
+			lib[spec[0]] = Pieces.area_lod(lib[spec[0]], 0.014)
+	lib["shroom0"] = Forest.toadstool(850)
+	lib["shroom1"] = Forest.toadstool(851)
 	for k in 3:
 		lib["cactus%d" % k] = Canyon.saguaro(700 + k)
 		lib["pear%d" % k] = Canyon.pear(710 + k)
@@ -252,6 +281,43 @@ func _lump(seed_v: int, r: float, h: float, stone: bool, snow := [Color("#eef3fb
 			var low: bool = f[0] == rings[0][k]
 			var c := PaperKit.lin(rock[rng.randi() % 3] if stone and low else snow[rng.randi() % 3])
 			b.tri3(f[0], f[1], f[2], nm, c, c, c)
+	return b.mesh()
+
+
+## A dome of snow blocks, each course laid half a block round, with an arched way in toward +z.
+func _igloo(r: float) -> Mesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(r * 10.0)
+	var b := PaperKit.Builder.new(5)
+	var cols := [Color("#f3f7fd"), Color("#dce6f4"), Color("#e8eff9"), Color("#cfdcee")]
+	var spot := func(a: float, up: float, out: float) -> Vector3:
+		return Vector3(sin(a) * cos(up), sin(up), cos(a) * cos(up)) * out
+	var courses := 6
+	for c in courses:
+		var low := PI * 0.5 * c / courses
+		var high := PI * 0.5 * (c + 1) / courses
+		var blocks: int = [14, 14, 12, 10, 7, 4][c]
+		for k in blocks:
+			var gap := 0.035
+			var a0 := TAU * (k + 0.5 * (c % 2) + gap) / blocks
+			var a1 := TAU * (k + 1 + 0.5 * (c % 2) - gap) / blocks
+			var out := r * rng.randf_range(0.99, 1.03)
+			var p := [spot.call(a0, low + 0.02, out), spot.call(a1, low + 0.02, out), spot.call(a1, high - 0.02, out), spot.call(a0, high - 0.02, out)]
+			var col := PaperKit.lin(cols[rng.randi() % 4])
+			b.quad(p[0], p[1], p[2], p[3], (p[0] + p[1] + p[2] + p[3]).normalized(), col)
+			# The dome behind shows as blue seams.
+			b.quad(spot.call(a0 - 0.05, low, r * 0.95), spot.call(a1 + 0.05, low, r * 0.95), spot.call(a1 + 0.05, high, r * 0.95), spot.call(a0 - 0.05, high, r * 0.95), (p[0] + p[2]).normalized(), PaperKit.lin(Color("#8fa9cf")))
+	var wide := r * 0.36
+	var front := r * 1.42
+	for k in 6:
+		var a := PI * k / 6.0
+		var d := PI * (k + 1) / 6.0
+		var p := Vector3(cos(a) * wide, sin(a) * wide * 1.35, 0)
+		var q := Vector3(cos(d) * wide, sin(d) * wide * 1.35, 0)
+		var n := (p + q).normalized()
+		b.quad(p + Vector3(0, 0, r * 0.8), q + Vector3(0, 0, r * 0.8), q + Vector3(0, 0, front), p + Vector3(0, 0, front), n, PaperKit.lin(cols[k % 4]))
+		b.quad(p + Vector3(0, 0, front), q + Vector3(0, 0, front), q * 0.7 + Vector3(0, 0, front), p * 0.7 + Vector3(0, 0, front), Vector3.BACK, PaperKit.lin(Color("#f6f9ff")))
+		b.quad(p * 0.7 + Vector3(0, 0, front - 0.02), q * 0.7 + Vector3(0, 0, front - 0.02), Vector3(0, 0, front - 0.02), Vector3(0, 0, front - 0.02), Vector3.BACK, PaperKit.lin(Color("#33405e")))
 	return b.mesh()
 
 
@@ -360,6 +426,12 @@ func _village(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGen
 		else:
 			_place(_variant("cabin", pal, 300 + k), mat, at, 0.3 * sin(k * 1.7) + (PI if at.y > 0.0 else 0.0), 1.75, 0.6)
 		_keep_clear.append([at, 6.0])
+	for g: Array in track.def.igloos:
+		var at := Vector2(g[0], g[1])
+		_place({"mesh": _igloo(g[2])}, mat, at, atan2(-at.x + track.pts[track.nearest(at)].x, -at.y + track.pts[track.nearest(at)].y), 1.0, 0.6)
+		_keep_clear.append([at, float(g[2]) + 2.6])
+	for m: Array in track.def.snowmen:
+		_keep_clear.append([Vector2(m[0], m[1] + m[2]) if absf(m[2]) > 8.0 else Vector2(INF, INF), 1.6])
 	# The lift's line is cut through the trees.
 	for k in 40:
 		_keep_clear.append([Mountain.LIFT_FROM.lerp(Mountain.LIFT_TO, k / 39.0), 3.4])
@@ -381,6 +453,70 @@ func _village(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGen
 		if track.clearance(p) < Track.WIDTH * 0.5 + 1.4 or _in_gorge(p):
 			continue
 		_place(_variant(spot[0], pal, rng.randi() % 1000), mat, p, spot[2], 1.0, 0.5)
+
+
+## The woods: a camp by the start, trees leaning over the road, and the hollow tree across it.
+func _grove(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGenerator) -> void:
+	for k in track.def.cabins.size():
+		var at := Vector2(track.def.cabins[k][0], track.def.cabins[k][1])
+		var node := Models.make("cabin", 8.5, 0.2)
+		node.position = Vector3(at.x, _floor(at, 3.0), at.y)
+		node.rotation.y = 0.3 * sin(k * 2.3) + (PI if at.y > 0.0 else 0.0)
+		node.visible = false
+		add_child(node)
+		_add_piece({"node": node, "up": false, "pos": at, "y": node.position.y, "size": 0.6})
+		_keep_clear.append([at, 6.0])
+	# The fallen tree comes up a ring at a time as the cars near it.
+	var from := track._stretch(track.def.trunk)
+	var rings := 6
+	var long := (from.y - from.x) / rings
+	for k in rings:
+		var i := track.index_at(from.x + (k + 0.5) * long)
+		var ring := MeshInstance3D.new()
+		ring.mesh = Forest.trunk(k, rings, long)
+		ring.material_override = mat
+		ring.position = Vector3(track.pts[i].x, track.elev[i] - 0.2, track.pts[i].y)
+		ring.rotation.y = atan2(-track.tang[i].x, -track.tang[i].y)
+		ring.visible = false
+		add_child(ring)
+		_add_piece({"node": ring, "up": false, "pos": track.pts[i], "y": ring.position.y, "size": 0.9})
+		_keep_clear.append([track.pts[i], 13.5])
+	for ends: Array in track.def.canopy:
+		var run := track._stretch(ends)
+		if run.y < run.x:
+			run.y += track.length
+		var s := run.x
+		var side := 1.0
+		while s < run.y:
+			var i := track.index_at(s)
+			if track.extra[0 if side > 0.0 else 1][i] > 1.8:    # too far back there to reach the road
+				side = -side
+			var p: Vector2 = track.pts[i] + track.nrm[i] * side * (Track.WIDTH * 0.5 + track.extra[0 if side > 0.0 else 1][i] + 2.3)
+			if track.extra[0 if side > 0.0 else 1][i] < 1.8 and absf(track.ground(p) - track.elev[i]) < 2.6 and track.clearance(p) > Track.WIDTH * 0.5 + 1.0 and not _in_gorge(p):
+				var face := -track.nrm[i] * side
+				_place({"mesh": Forest.overhang(870 + rng.randi() % 6)}, mat, p, atan2(face.x, face.y), rng.randf_range(0.95, 1.2), 0.8)
+				_keep_clear.append([p, 2.2])
+			side = -side
+			s += rng.randf_range(6.5, 9.5)
+	_place({"mesh": Forest.campfire()}, mat, Vector2(38, -14), 0.0, 1.1, 0.4)
+	_keep_clear.append([Vector2(38, -14), 4.0])
+	var spots := [["tent", Vector2(34, -20), 0.4], ["tent", Vector2(42, -21), -0.3], ["tent", Vector2(27, 13), PI], ["logs", Vector2(45, -13), 0.6], ["wood_store", Vector2(45, 16), PI], ["crates", Vector2(17, -11.5), 0.6],
+		["board", Vector2(64, -10.5), 0.0], ["board", Vector2(-12, -10.5), 0.0], ["warn", Vector2(134, 142.5), PI], ["warn", Vector2(-101, 96), PI]]
+	for k in 11:
+		spots.append(["spectators", Vector2(6 + k * 4.0, -9.2), 0.0])
+	for k in 6:
+		spots.append(["flag", Vector2(8 + k * 9.0, -8.2), 0.0])
+	for jump: Dictionary in track.jumps:
+		for k in 4:
+			var at := track.index_at(jump.lip - 13.0 + k * (jump.gap + 26.0) / 3.0)
+			for side: float in [-1.0, 1.0]:
+				spots.append(["flag", track.pts[at] + track.nrm[at] * side * 9.2, 0.0 if side > 0.0 else PI])
+	for spot: Array in spots:
+		var p: Vector2 = spot[1]
+		if track.clearance(p) < Track.WIDTH * 0.5 + 1.4 or _in_gorge(p):
+			continue
+		_place(_variant(spot[0], pal, rng.randi() % 1000), mat, p, spot[2], 1.0, 0.5)
+	_chevrons(track, mat)
 
 
 ## The desert circuit: stands and pits by the start, chevrons round the bends, flags at the jumps, and the arch.
@@ -420,7 +556,11 @@ func _desert(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGene
 		if track.clearance(p) < Track.WIDTH * 0.5 + 1.4 or _in_gorge(p):
 			continue
 		_place(_variant(spot[0], pal, rng.randi() % 1000), mat, p, spot[2], 1.0, 0.5)
-	# Chevron boards round the outside of the tight bends, square to the cars coming at them.
+	_chevrons(track, mat)
+
+
+## Chevron boards round the outside of the tight bends, square to the cars coming at them.
+func _chevrons(track: Track, mat: Material) -> void:
 	var boards := {1.0: Pieces.chevron(1.0), -1.0: Pieces.chevron(-1.0)}
 	var last := -99
 	for at in track.pts.size():

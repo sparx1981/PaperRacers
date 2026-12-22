@@ -38,6 +38,8 @@ var _puddles: Array = []      # [centre, radius]
 var _rain: MultiMeshInstance3D
 var _snow: MultiMeshInstance3D
 var _mists: Array = []
+var _banks: Array = []        # fog lying in the hollows: {node, at, r}
+var _thick := 0.0             # how deep in one of them the view is, 0 to 1
 var _field: SnowField
 var _sprays := {}             # car -> CPUParticles3D
 var _splashes: Array[CPUParticles3D] = []
@@ -154,9 +156,13 @@ func apply(weather_kind: String, at_night: bool, quality: String) -> void:
 	_dress_fall(_snow, DROPS[quality], 3.6, Vector2(1.2, 0.5), 0.55, Vector2(0.17, 0.17), false, Color(1.0, 1.0, 1.0, 0.95 if not night else 0.75))
 	for i in _mists.size():
 		var mist: MeshInstance3D = _mists[i]
-		mist.visible = kind == "fog" and (i == 0 or quality != "low")
+		mist.visible = kind == "fog" and _banks.is_empty() and (i == 0 or quality != "low")
 		var tint := Color("#d9dcd8") if not night else Color("#4a557c")
 		(mist.material_override as ShaderMaterial).set_shader_parameter("ink", Color(tint, 0.46 - 0.2 * i))
+	for bank: Dictionary in _banks:
+		bank.node.visible = (kind == "fog" or bank.river) and (bank.layer < 2 or quality != "low")
+		var tint := Color("#e6ebe4") if not night else Color("#4a557c")
+		(bank.node.material_override as ShaderMaterial).set_shader_parameter("ink", Color(tint, (0.44 - 0.06 * bank.layer) * (1.0 if kind == "fog" else 0.6)))
 	_lamp_node.visible = night
 	_world.env.adjustment_enabled = quality != "low"
 	_world.env.adjustment_color_correction = Mood.table(kind, night) if quality != "low" else null
@@ -210,8 +216,15 @@ func update(delta: float, entries: Array, cam: RaceCamera, player: Car, quiet: b
 	for i in _mists.size():
 		(_mists[i] as MeshInstance3D).position = focus + Vector3(0, 2.2 + i * 2.8, 0)
 	var far := {"fog": [-4.0, 34.0], "rain": [15.0, 190.0], "snow": [10.0, 130.0], "clear": [100.0, 400.0]}
-	_world.env.fog_depth_begin = reach + float(far[kind][0])
-	_world.env.fog_depth_end = reach + float(far[kind][1])
+	var haze: Array = far[kind]
+	if kind == "fog" and not _banks.is_empty():   # clear between the hollows, thick inside them
+		var deep := 0.0
+		for bank: Dictionary in _banks:
+			deep = maxf(deep, 1.0 - smoothstep(bank.r * 0.55, bank.r * 1.25, bank.at.distance_to(cam.focus)))
+		_thick = lerpf(_thick, deep, 1.0 - exp(-2.5 * delta))
+		haze = [lerpf(12.0, -8.0, _thick), lerpf(130.0, 30.0, _thick)]
+	_world.env.fog_depth_begin = reach + float(haze[0])
+	_world.env.fog_depth_end = reach + float(haze[1])
 	_lightning(delta)
 	_headlights(entries)
 	for e: Dictionary in entries:
@@ -238,7 +251,7 @@ func _grooves(c: Car, down: bool) -> void:
 		var prev = _wheels[c][w]
 		# Out of the snow, tarmac and bridges take no mark.
 		var out := absf(c.lat + (p - c.pos).dot(_track.nrm[c.ti]))
-		if (not snowy and not _track.dirt and out < Track.WIDTH * 0.5 + 0.1) or (_track.terrain and _bare(c, out)):
+		if (not snowy and not _track.loose(c.s) and out < Track.WIDTH * 0.5 + 0.1) or (_track.terrain and _bare(c, out)):
 			_wheels[c][w] = null
 			continue
 		if not down or (prev != null and p.distance_to(prev) > 6.0):
@@ -450,6 +463,39 @@ func _mist_sheets() -> void:
 		m.visible = false
 		add_child(m)
 		_mists.append(m)
+	for h: Array in _track.def.get("hollows", []):
+		var at := Vector2(h[0], h[1])
+		var i := _track.nearest(at)
+		var river := _track.jumps.any(func(j): return absf(_track.past_lip(i * _track.length / _track.pts.size(), j) - j.gap * 0.5) < j.gap)
+		for layer in (3 if not river else 4):
+			var mat := (_mists[layer % 2].material_override as ShaderMaterial).duplicate() as ShaderMaterial
+			var m := MeshInstance3D.new()
+			mat.set_shader_parameter("even", 0.8)
+			m.mesh = _round_sheet(float(h[2]) * (1.0 - 0.12 * layer))
+			m.material_override = mat
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			# Over a river it lies down in the gorge, and only wisps come up as high as the road.
+			var low: float = _track.elev[i] + 1.9 + layer * 1.5 if not river else lerpf(2.0, _track.elev[i] - 0.8, layer / 3.0)
+			m.position = Vector3(at.x, low, at.y)
+			add_child(m)
+			_banks.append({"node": m, "at": at, "r": float(h[2]), "layer": layer, "river": river})
+
+
+## A disc that thins out to nothing at its rim.
+func _round_sheet(r: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var stops := [[0.0, 1.0], [0.5, 1.0], [0.78, 0.5], [1.0, 0.0]]
+	for k in 24:
+		var a := Vector3(cos(TAU * k / 24.0), 0, sin(TAU * k / 24.0)) * r
+		var c := Vector3(cos(TAU * (k + 1) / 24.0), 0, sin(TAU * (k + 1) / 24.0)) * r
+		for q in 3:
+			var near: Array = stops[q]
+			var far: Array = stops[q + 1]
+			for v: Array in [[a, near], [a, far], [c, far], [a, near], [c, far], [c, near]]:
+				st.set_color(Color(1, 1, 1, v[1][1]))
+				st.add_vertex(v[0] * v[1][0])
+	return st.commit()
 
 
 ## The lamp posts, the map of the light they throw, and where the puddles lie.
