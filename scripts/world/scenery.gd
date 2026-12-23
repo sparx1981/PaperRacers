@@ -70,11 +70,11 @@ var place: Place             # a level with a script of its own
 const CHUNK := 40.0
 ## The part of the screen (fractions, from the top left) a piece must reach to unfold, and the wider part it
 ## may stray over before folding again. The band between the top of the screen and UP is where the flat
-## ground shows, so the pop is seen.
-const UP := Rect2(0.03, 0.10, 0.94, 0.76)
-const KEEP := Rect2(-0.10, -0.08, 1.20, 1.0)
-const AHEAD := Rect2(-0.09, -0.07, 1.18, 0.98)      # with no pop-ups: all but what is about to be put away
-const LEAN := 0.67          # how far along the ground a metre of height looks from the tilted camera
+## ground shows, so the pop is seen. Nothing folds while any of it can still be seen: how tall and how broad
+## a piece is counts on top of KEEP.
+const UP := Rect2(0.03, 0.10, 0.94, 0.91)
+const KEEP := Rect2(-0.12, -0.10, 1.24, 1.17)
+const AHEAD := Rect2(-0.10, -0.08, 1.20, 1.13)      # with no pop-ups: all but what is about to be put away
 const LOOK_EVERY := 1.0 / 40.0
 
 
@@ -452,12 +452,41 @@ func _add_piece(piece: Dictionary) -> void:
 		piece["fires"] = []
 		for h: Array in own.get_meta("hearths"):
 			piece.fires.append(hearths.add(xf * (h[0] as Vector3), float(h[1]) * xf.basis.y.length()))
+	_measure(piece, mesh)
 	var key := Vector2i((piece.pos / CHUNK).floor())
 	if not _cells.has(key):
 		_cells[key] = []
 	_cells[key].append(piece)
 	_pieces.append(piece)
 	total = _pieces.size()
+
+
+## How high it stands and how far it reaches from its foot, in metres.
+func _measure(piece: Dictionary, mesh: Mesh) -> void:
+	var box := AABB()
+	var size := Vector3.ONE
+	if piece.has("node"):
+		var node: Node3D = piece.node
+		size = node.scale
+		box = _box_of(node, Transform3D())
+	elif mesh:
+		box = mesh.get_aabb()
+		size = (piece.xf as Transform3D).basis.get_scale()
+	var far := Vector2(maxf(absf(box.position.x), absf(box.end.x)) * size.x, maxf(absf(box.position.z), absf(box.end.z)) * size.z)
+	piece["tall"] = clampf(box.end.y * size.y, 0.0, 26.0)
+	piece["wide"] = clampf(far.length(), 0.0, 22.0)
+
+
+static func _box_of(node: Node3D, xf: Transform3D) -> AABB:
+	var box := AABB()
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh:
+		box = xf * (node as MeshInstance3D).mesh.get_aabb()
+	for c in node.get_children():
+		if c is Node3D:
+			var part := _box_of(c, xf * (c as Node3D).transform)
+			if part.has_surface():
+				box = box.merge(part) if box.has_surface() else part
+	return box
 
 
 func _palette(li: int) -> Dictionary:
@@ -1248,11 +1277,11 @@ func update(cam: Camera3D, delta: float) -> void:
 
 func _look(cam: Camera3D) -> void:
 	_level = (cam as RaceCamera).ground if cam is RaceCamera else 0.0
-	var loose := 16.0 if _track.terrain else 0.0   # heights shift where a piece is seen
+	var loose := 24.0 if _track.terrain else 14.0   # heights shift where a piece is seen, and the broad ones reach in from outside
 	var up := _ground_shape(cam, UP if popups else AHEAD)
 	var keep := _ground_shape(cam, KEEP)
 	for k in range(_up.size() - 1, -1, -1):
-		if _inside(keep, _seen(_up[k], keep)) < 0.0:
+		if not _shows(keep, _up[k], 1.0):
 			_fold(_up[k], false, 0.0)
 			_up.remove_at(k)
 	var lo := Vector2i(((up.lo - Vector2.ONE * loose) / CHUNK).floor())
@@ -1262,15 +1291,14 @@ func _look(cam: Camera3D) -> void:
 			for piece: Dictionary in _cells.get(Vector2i(cx, cz), []):
 				if piece.up:
 					continue
-				var across := _inside(up, _seen(piece, up))
-				if across >= 0.0:
+				if _shows(up, piece, 0.4 if popups else 1.0):
 					_fold(piece, true, randf() * 0.1)
 					_up.append(piece)
 
 
 ## Where on the flat a piece seems to stand: one uphill of the road looks further off than it is.
 func _seen(piece: Dictionary, shape: Dictionary) -> Vector2:
-	return piece.pos + shape.ahead * (piece.y - _level) * LEAN if _track.terrain else piece.pos
+	return piece.pos + shape.ahead * (piece.y - _level) * shape.lean if _track.terrain else piece.pos
 
 
 ## The stretch of ground seen in a part of the screen: a trapezium, described along the camera's heading.
@@ -1282,7 +1310,7 @@ func _ground_shape(cam: Camera3D, part: Rect2) -> Dictionary:
 		var spot := (Vector2(0.5, 0.5) + (corner - Vector2(0.5, 0.5)) * wide) * screen
 		var from := cam.project_ray_origin(spot)
 		var dir := cam.project_ray_normal(spot)
-		var hit := from + dir * ((from.y - _level) / maxf(-dir.y, 0.05))
+		var hit := from + dir * minf((from.y - _level) / maxf(-dir.y, 0.05), 150.0)
 		at.append(Vector2(hit.x, hit.z))
 	var near: Vector2 = (at[0] + at[1]) * 0.5
 	var far: Vector2 = (at[2] + at[3]) * 0.5
@@ -1292,19 +1320,20 @@ func _ground_shape(cam: Camera3D, part: Rect2) -> Dictionary:
 	for p: Vector2 in at:
 		lo = lo.min(p)
 		hi = hi.max(p)
-	return {"from": near, "ahead": ahead, "side": ahead.orthogonal(), "depth": near.distance_to(far),
+	var middle := cam.project_ray_normal(screen * 0.5)       # how far along the ground a metre of height looks, there and at the foot of the screen
+	var foot := cam.project_ray_normal(Vector2(screen.x * 0.5, screen.y))
+	return {"lean": Vector2(middle.x, middle.z).length() / maxf(-middle.y, 0.05), "foot": Vector2(foot.x, foot.z).length() / maxf(-foot.y, 0.05), "from": near, "ahead": ahead, "side": ahead.orthogonal(), "depth": near.distance_to(far),
 		"near": (at[0] as Vector2).distance_to(at[1]) * 0.5, "far": (at[2] as Vector2).distance_to(at[3]) * 0.5, "lo": lo, "hi": hi}
 
 
-## How far out from the middle of the shape p lies (0 to 1), or -1 if it is outside.
-func _inside(shape: Dictionary, p: Vector2) -> float:
-	var rel: Vector2 = p - shape.from
-	var along: float = rel.dot(shape.ahead) / shape.depth
-	if along < 0.0 or along > 1.0:
-		return -1.0
-	var half: float = lerpf(shape.near, shape.far, along)
-	var out := absf(rel.dot(shape.side)) / half
-	return out if out <= 1.0 else -1.0
+## Is any of the piece in the shape? `share` is how much of its own reach counts.
+func _shows(shape: Dictionary, piece: Dictionary, share: float) -> bool:
+	var rel: Vector2 = _seen(piece, shape) - shape.from
+	var reach: float = piece.wide * share
+	var along: float = rel.dot(shape.ahead)
+	if along < -reach - piece.tall * shape.foot * share or along > shape.depth + reach:
+		return false
+	return absf(rel.dot(shape.side)) <= lerpf(shape.near, shape.far, clampf(along / shape.depth, 0.0, 1.0)) + reach
 
 
 func _fold(piece: Dictionary, stand: bool, delay: float) -> void:
