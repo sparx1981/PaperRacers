@@ -699,7 +699,7 @@ func move(delta: float, car: Car, _entries: Array, _dark: float, quiet: bool) ->
 				var a := _rng.randf() * TAU
 				q[2] = Vector3(cos(a) * _rng.randf_range(3.0, 7.5), _rng.randf_range(15.0, 23.0), sin(a) * _rng.randf_range(3.0, 7.5))
 				if _sfx and not quiet and car.pos.distance_to(CONE) < 110.0 and _rng.randf() < 0.5:
-					_sfx.play("boom", -20.0, _rng.randf_range(0.55, 0.8))
+					_sfx.play("eruption", -16.0, _rng.randf_range(0.8, 1.05))
 			continue
 		q[3] += delta
 		var t: float = q[3]

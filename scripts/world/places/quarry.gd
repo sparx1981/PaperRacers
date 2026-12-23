@@ -165,9 +165,9 @@ func _plant(b: PaperKit.Builder) -> void:
 
 func biomes() -> Array:
 	return [
-		{"tall": ["boulder2"], "low": ["scree0", "scree1", "boulder0", "tuft1", "scree2", "cone"], "open": 0.40},
-		{"tall": ["boulder2", "gorse"], "low": ["scree1", "boulder1", "gorse", "scree0", "pallet"], "open": 0.38},
-		{"tall": ["boulder1"], "low": ["scree2", "scree0", "drum", "cone", "boulder0"], "open": 0.40},
+		{"tall": ["boulder2"], "low": ["scree0", "slabs", "boulder0", "tuft1", "scree2", "cone", "reel", "scree1"], "open": 0.22},
+		{"tall": ["boulder2", "gorse"], "low": ["scree1", "boulder1", "gorse", "slabs", "pallet", "pipes", "tuft1"], "open": 0.18},
+		{"tall": ["boulder1"], "low": ["scree2", "tub", "drum", "cone", "boulder0", "pipes", "barrow", "scree0"], "open": 0.22},
 	]
 
 
@@ -197,6 +197,47 @@ func library(lib: Dictionary) -> void:
 	for k in 6:
 		p.box(Vector3(-0.55 + (k % 3) * 0.55, 0.85 + 0.35 * (k / 3), 0.1 * (k % 2)), Vector3(0.52, 0.34, 1.0), Folds.I, [Color("#c9bfae"), Color("#b5aa98")][k % 2])
 	lib["pallet"] = p.mesh()
+	# Sawn blocks, a cable reel, a stack of pipes, a tipping tub on its bit of track and a barrow.
+	var sl := PaperKit.Builder.new(13)
+	sl.skin = PaperKit.STONE
+	for q: Array in [[0, 0.32, 0, 1.7, 0.7, 1.0, 0.05], [0.25, 0.95, 0.05, 1.3, 0.56, 0.9, -0.2], [1.35, 0.26, 0.5, 0.8, 0.55, 0.8, 0.5]]:
+		sl.box(Vector3.ZERO, Vector3(q[3], q[4], q[5]), Folds.at(q[0], q[1], q[2], q[6]), Color("#cfc2a8"), Color("#e2d8c2"))
+	lib["slabs"] = sl.mesh()
+	var r := PaperKit.Builder.new(14)
+	r.skin = PaperKit.PLANKS
+	var roll := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0.8, -0.5))
+	Folds.lathe(r, roll, [[0.0, 0.0], [0.8, 0.0], [0.8, 0.12], [0.45, 0.13]], [Color("#a87a4c"), Color("#c79a62"), Color("#a87a4c")], 14)
+	Folds.lathe(r, roll, [[0.45, 0.88], [0.8, 0.88], [0.8, 1.0], [0.0, 1.0]], [Color("#a87a4c"), Color("#c79a62"), Color("#b88a56")], 14)
+	Folds.lathe(r, roll, [[0.56, 0.12], [0.6, 0.5], [0.56, 0.88]], [Color("#2f2c30"), Color("#3d383a")], 14)
+	lib["reel"] = r.mesh()
+	var pi := PaperKit.Builder.new(15)
+	pi.skin = PaperKit.TIN
+	for q: Array in [[-0.62, 0.3], [0.0, 0.3], [0.62, 0.3], [-0.31, 0.83], [0.31, 0.83]]:
+		var lie := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(q[0], q[1], -1.5))
+		Folds.lathe(pi, lie, [[0.0, 0.03], [0.22, 0.03], [0.22, 0.0], [0.3, 0.0], [0.3, 3.0], [0.22, 3.0], [0.0, 2.97]], [Color("#2a2523"), Color("#6a4a34"), Color("#b5642f"), Color("#a8562a"), Color("#b5642f"), Color("#2a2523")], 9)
+	lib["pipes"] = pi.mesh()
+	var tu := PaperKit.Builder.new(16)
+	tu.wear = 0.3
+	tu.skin = PaperKit.PLANKS
+	for k in 5:
+		tu.box(Vector3(0, 0.05, -1.4 + k * 0.7), Vector3(1.5, 0.1, 0.22), Folds.I, Color("#7a5a3e"))
+	tu.skin = PaperKit.TIN
+	for x: float in [-0.45, 0.45]:
+		tu.box(Vector3(x, 0.15, 0), Vector3(0.08, 0.1, 3.3), Folds.I, STEEL.lightened(0.2))
+		for z: float in [-0.5, 0.5]:
+			Folds.lathe(tu, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(x + 0.05, 0.4, z)), [[0.0, 0.0], [0.22, 0.0], [0.22, 0.1], [0.0, 0.1]], [DARK, STEEL, DARK], 9)
+	tu.prism([Vector2(-0.7, 0.62), Vector2(0.7, 0.62), Vector2(1.0, 1.35), Vector2(-1.0, 1.35)], -0.55, 0.55, Folds.I, Color("#b5562c"))
+	Folds.lathe(tu, Folds.at(0, 1.3, 0), [[0.72, 0.0], [0.5, 0.24], [0.0, 0.42]], [STONE[2], STONE[0]], 6, 0.2)
+	lib["tub"] = tu.mesh()
+	var ba := PaperKit.Builder.new(17)
+	ba.skin = PaperKit.TIN
+	ba.prism([Vector2(-0.45, 0.42), Vector2(0.35, 0.42), Vector2(0.7, 0.85), Vector2(-0.62, 0.8)], -0.36, 0.36, Folds.I, Color("#3f7f6a"))
+	Folds.lathe(ba, Folds.at(0, 0.8, 0), [[0.4, 0.0], [0.24, 0.18], [0.0, 0.26]], [STONE[2], STONE[0]], 6, 0.2)
+	ArenaKit.wheel(ba, Vector3(0, 0.22, 0.75), 0.22, 0.12)
+	for x: float in [-0.3, 0.3]:
+		Folds.strut(ba, Vector3(x * 0.3, 0.25, 0.75), Vector3(x, 0.62, -1.25), 0.07, Color("#a87a4c"))
+		Folds.strut(ba, Vector3(x, 0.45, -0.4), Vector3(x, 0.0, -0.5), 0.07, STEEL)
+	lib["barrow"] = ba.mesh()
 
 
 func dress() -> void:
@@ -354,7 +395,9 @@ func move(delta: float, car: Car, _entries: Array, _dark: float, quiet: bool) ->
 			r[2] = Vector3(_rng.randf_range(-6, 6), _rng.randf_range(9, 18), _rng.randf_range(-6, 6))
 			r[3] = 0.0
 		if _sfx and not quiet:
-			_sfx.play("boom", lerpf(-4.0, -22.0, clampf(at.distance_to(car.pos) / 130.0, 0.0, 1.0)), 0.7)
+			var far := clampf(at.distance_to(car.pos) / 130.0, 0.0, 1.0)
+			_sfx.play("boom", lerpf(-4.0, -22.0, far), 0.7)
+			_sfx.play("rockfall", lerpf(-9.0, -26.0, far), 0.85)
 	for r: Array in _rubble:
 		var node: Node3D = r[0]
 		r[3] += delta

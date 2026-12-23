@@ -38,6 +38,7 @@ static func land(p: Vector2, t: Terrain) -> float:
 
 const LAVENDER := Rect2(-46, 76, 26, 26)
 const SUNS := Rect2(140, 76, 22, 28)
+const BAY := 3.0
 const VINES := [Rect2(150, 40, 44, 26), Rect2(160, 112, 38, 44), Rect2(40, 226, 80, 30), Rect2(238, 60, 40, 60), Rect2(100, 170, 80, 30)]
 
 
@@ -179,25 +180,23 @@ func dress() -> void:
 
 ## Vines, lavender and sunflowers, in rows.
 func _rows() -> void:
-	var b := PaperKit.Builder.new(12)
-	var leaf := [Color("#5f8f3a"), Color("#739f42"), Color("#4f7f36")]
 	for r: Rect2 in VINES:
-		b = PaperKit.Builder.new(12)
+		var bays: Array[Transform3D] = []
 		var z := r.position.y
 		while z < r.end.y:
-			var x := r.position.x
+			var x := r.position.x + BAY * 0.5
 			while x < r.end.x:
 				var p := Vector2(x, z)
-				if _track.clearance(p) > 10.0:
-					var y := _track.ground(p)
-					var k := int(x * 3.0 + z)
-					Folds.lathe(b, Folds.at(x, y, z, k), [[0.14, 0.0], [0.85, 0.8], [0.7, 1.45], [0.0, 1.8]], [Color("#7a5538"), leaf[k % 3], leaf[(k + 1) % 3]], 6, 0.12)
-					if k % 2 == 0:
-						b.box(Vector3(x + 0.35, y + 0.85, z + 0.5), Vector3(0.2, 0.32, 0.2), Folds.I, Color("#6a3a78"))
-				x += 1.7
+				if _track.clearance(p) > 10.0 and _track.terrain.normal(p).y > 0.86 and minf(_track.terrain.normal(p + Vector2(BAY * 0.7, 0)).y, _track.terrain.normal(p - Vector2(BAY * 0.7, 0)).y) > 0.82 and lake(p, _track.terrain) < -2.0:
+					var l := _track.ground(p - Vector2(BAY * 0.5, 0))
+					var h := _track.ground(p + Vector2(BAY * 0.5, 0))
+					var way := Vector3(BAY, h - l, 0) / BAY      # follows the slope, posts upright
+					bays.append(Transform3D(Basis(way, Vector3.UP, Vector3.BACK), Vector3(x, (l + h) * 0.5, z)))
+				x += BAY
 			z += 3.4
-		add(b, null, false)
-	b = PaperKit.Builder.new(13)
+		for part in 3:
+			_sow(_vine(part), bays.filter(func(t: Transform3D) -> bool: return part == 0 or (int(t.origin.x / BAY) + int(t.origin.z / 3.4)) % 2 == part - 1), r, part > 0)
+	var b := PaperKit.Builder.new(13)
 	var lav := LAVENDER.position.x
 	while lav < LAVENDER.end.x:
 		var z := LAVENDER.position.y
@@ -222,6 +221,46 @@ func _rows() -> void:
 			z += 1.7
 		sx += 1.9
 	add(b, null, false)
+
+
+## The same piece many times over in one field, in one go.
+func _sow(mesh: Mesh, at: Array, field: Rect2, leafy := false) -> void:
+	if at.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = at.size()
+	var low := INF
+	var high := -INF
+	for k in at.size():
+		mm.set_instance_transform(k, at[k] if not leafy else at[k] * Transform3D(Basis.from_scale(Vector3(1.5, 1.0, 0.8)), Vector3(0, 0.35, 0)))
+		low = minf(low, at[k].origin.y)
+		high = maxf(high, at[k].origin.y)
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	node.material_override = Boards.skin(mesh, _mat)
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.custom_aabb = AABB(Vector3(field.position.x - 2, low - 1, field.position.y - 2), Vector3(field.size.x + 4, high - low + 4, field.size.y + 4))
+	add_child(node)
+
+
+## One bay of a vineyard: 0 posts, wires, stems and grapes; 1 and 2 the leaves that climb along them.
+func _vine(part: int) -> Mesh:
+	if part > 0:
+		return Boards.shrub(660 + part, 1.15, 1.5, [Color("#5f8f3a"), Color("#7fab48"), Color("#4f7f36"), Color("#96b850") if part == 1 else Color("#b8a044")], 9)
+	var b := PaperKit.Builder.new(12)
+	b.skin = PaperKit.BARK
+	var wood := Color("#8a6a4a")
+	Folds.strut(b, Vector3(-BAY * 0.5, -0.3, 0), Vector3(-BAY * 0.5, 2.05, 0), 0.13, wood)
+	for x: float in [-0.7, 0.75]:
+		Folds.strut(b, Vector3(x, -0.2, 0), Vector3(x + 0.12, 0.6, 0.05), 0.15, Color("#6a4a34"))
+	b.skin = PaperKit.CARD
+	for y: float in [0.9, 1.75]:
+		b.box(Vector3(0, y, 0), Vector3(BAY, 0.04, 0.04), Folds.I, Color("#c9c0b0"))
+	for g: Array in [[-1.0, 0.62], [0.1, -0.66], [1.05, 0.6]]:
+		Folds.lathe(b, Folds.at(g[0], 0.42, g[1]), [[0.0, 0.0], [0.13, 0.14], [0.19, 0.42], [0.0, 0.5]], [Color("#6a3a86"), Color("#7f4a9c"), Color("#5a3074")], 6, 0.1)
+	return b.mesh()
 
 
 ## The chateau: a long pale front, slate roofs, round towers with pointed caps and a double stair.

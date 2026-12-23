@@ -395,6 +395,12 @@ func put(mesh: Variant, p: Vector2, yaw := 0.0, clear := 3.0, flap := 0.6, size 
 			if OS.has_feature("editor"):
 				print("%s: no room at %s" % [_track.id, wish.round()])
 			return false
+	if clear >= 4.0 and _climb(p, clear * 0.8) > 2.6:      # or half of it would be inside the hill
+		var level := _open_ground(p, need, clear)
+		if OS.has_environment("WHERE"):
+			print("%s: too steep at %s (%.1f), now at %s (%.1f)" % [_track.id, p.round(), _climb(p, clear * 0.8), level.round(), _climb(level, clear * 0.8) if level != Vector2.INF else 0.0])
+		if level != Vector2.INF:
+			p = level
 	if mesh is Node3D:
 		mesh.scale *= size
 		scenery._stand(mesh, p, yaw, scenery._floor(p, flap * 3.0), flap)
@@ -404,12 +410,25 @@ func put(mesh: Variant, p: Vector2, yaw := 0.0, clear := 3.0, flap := 0.6, size 
 	return true
 
 
+## How much the ground rises and falls within r of p.
+func _climb(p: Vector2, r: float) -> float:
+	if not _track.terrain:
+		return 0.0
+	var low := _track.ground(p)
+	var high := low
+	for k in 8:
+		var h := _track.ground(p + Vector2.from_angle(TAU * k / 8.0) * r)
+		low = minf(low, h)
+		high = maxf(high, h)
+	return high - low
+
+
 func _open_ground(from: Vector2, need: float, clear: float) -> Vector2:
 	for ring in 12:
 		var r := 4.0 + ring * 3.0
 		for k in 14:
 			var q := from + Vector2.from_angle(TAU * k / 14.0 + ring) * r
-			if _track.clearance(q) < need + 0.5 or _track.over_water(q) or (_track.terrain and (_track.terrain.normal(q).y < 0.93 or absf(_track.ground(q) - _track.ground(from)) > 5.0)):
+			if _track.clearance(q) < need + 0.5 or _track.over_water(q) or (_track.terrain and (_track.terrain.normal(q).y < 0.93 or absf(_track.ground(q) - _track.ground(from)) > 5.0 or _climb(q, clear * 0.8) > 1.8)):
 				continue
 			if scenery._keep_clear.all(func(c: Array) -> bool: return q.distance_to(c[0]) > float(c[1]) * 0.8 + clear * 0.8):
 				return q

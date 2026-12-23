@@ -363,6 +363,26 @@ func _taverna() -> Mesh:
 	var b := PaperKit.Builder.new(91)
 	_cube(b, Folds.at(0, 0, -2.4), 11.0, 4.4, 3.2, 0)
 	b.box(Vector3(0, 2.75, -0.1), Vector3(5.2, 0.62, 0.14), Folds.I, BLUE)
+	# The roof terrace: tiles in two colours, a room at the back, parasols, pots, a tank and the washing.
+	for x in 6:
+		for z in 3:
+			if (x + z) % 2 == 0:
+				b.box(Vector3(-4.3 + x * 1.72, 3.22, -3.9 + z * 1.2), Vector3(1.68, 0.04, 1.16), Folds.I, Color("#6fa8c8").lerp(WHITE, 0.45))
+	_cube(b, Folds.at(-3.4, 3.1, -3.1), 3.2, 2.8, 2.2, 3)
+	_dome(b, Folds.at(-3.4, 5.3, -3.1), 1.1)
+	Folds.door(b, Folds.at(-1.8, 3.2, -3.1, PI * 0.5), 0.9, 1.7, BLUE, Color("#efe8da"))
+	for q: Array in [[0.6, -1.9, 0], [3.4, -2.6, 1]]:
+		var at := Folds.at(q[0], 3.2, q[1])
+		b.box(Vector3(0, 1.0, 0), Vector3(0.09, 2.0, 0.09), at, Color("#efe8da"))
+		Folds.lathe(b, at, [[1.25, 1.75], [0.7, 2.12], [0.0, 2.36]], [Color("#e8dcc4") if q[2] else BLUE, WHITE if q[2] == 0 else Color("#d8703c")], 8, 0.06)
+		Folds.lathe(b, at, [[0.5, 0.72], [0.5, 0.78], [0.0, 0.79]], [Color("#efe8da"), Color("#6fa8c8")], 8)
+		for s: float in [-1.0, 1.0]:
+			b.box(Vector3(s * 0.85, 0.28, 0), Vector3(0.42, 0.5, 0.42), at, BLUE)
+	Folds.lathe(b, Folds.at(4.7, 3.2, -4.0), [[0.5, 0.0], [0.5, 1.0], [0.0, 1.15]], [Color("#c9d4d8"), Color("#aebcc2")], 10)
+	for k in 5:
+		var at := Folds.at([-1.0, 1.8, 4.9, 4.9, -1.1][k], 3.2, [-0.75, -0.75, -0.9, -2.0, -4.2][k])
+		Folds.lathe(b, at, [[0.2, 0.0], [0.3, 0.42], [0.0, 0.4]], [Color("#c0683e"), Color("#6a4a34")], 7)
+		Folds.lathe(b, at * Transform3D(Basis.IDENTITY, Vector3(0, 0.4, 0)), [[0.2, 0.0], [0.46, 0.3], [0.0, 0.66]], [Color("#5f8f45"), [Color("#d8407a"), Color("#e8553a"), Color("#c24f9a")][k % 3]], 7, 0.14)
 	for k in 7:
 		b.box(Vector3(-1.9 + k * 0.62, 2.75, 0.0), Vector3(0.36, 0.3 - 0.06 * (k % 2), 0.05), Folds.I, Color("#efe8da"))
 	Folds.door(b, Folds.at(0, 0, -0.2), 1.2, 2.0, BLUE, Color("#efe8da"))

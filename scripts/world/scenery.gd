@@ -197,7 +197,7 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 					continue
 			elif beach:
 				biome = VILLAS if Beach.lawn(p) else PROMENADE if Beach.paved(p) else SANDS
-				if biome == PROMENADE and rng.randf() > 0.3 or biome == SANDS and rng.randf() > 0.55:
+				if biome == PROMENADE and rng.randf() > 0.3 or biome == SANDS and rng.randf() > 0.74:
 					continue
 			if place:
 				var here: Variant = place.biome_at(p)
@@ -528,7 +528,12 @@ func _set_pieces(track: Track, mat: Material, lake: Lake, pal: Dictionary, rng: 
 			["rocks", Vector2(108, -16), 5.0, 5.5, 0.3], ["rocks", Vector2(45, 160), 0.0, 6.0, 0.3], ["rocks", Vector2(-20, -20), 1.7, 8.0, 0.3], ["rocks", Vector2(172, 70), 0.9, 8.0, 0.3], ["rocks", Vector2(120, 140), 2.2, 9.0, 0.3], ["rocks", Vector2(-58, 60), 4.4, 7.0, 0.3], ["rocks", Vector2(110, 40), 3.3, 4.5, 0.3],
 			["jetty", Vector2(42, 22), PI * 0.5, 10.0, 0.25], ["jetty", Vector2(184, 6), PI * 0.5, 11.0, 0.25]]:
 		var at: Vector2 = m[1]
-		if track.clearance(at) < Track.WIDTH * 0.5 + float(m[3]) * 0.55:
+		var need := Track.WIDTH * 0.5 + float(m[3]) * 0.55
+		for k in 60:      # on the road: the nearest dry, open ground instead
+			if track.clearance(at) >= need + (1.5 if k > 0 else 0.0) and (k == 0 or lake.field(at) < -4.0 and _keep_clear.all(func(c: Array) -> bool: return at.distance_to(c[0]) > float(c[1]) + float(m[3]) * 0.5)):
+				break
+			at = (m[1] as Vector2) + Vector2.from_angle(k * 2.4) * (4.0 + k * 0.6)
+		if track.clearance(at) < need:
 			push_warning("landmark too near the road: %s %s" % [m[0], at])
 			continue
 		var node := Models.make(m[0], m[3], m[4])

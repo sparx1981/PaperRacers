@@ -111,7 +111,7 @@ func _hoardings() -> void:
 
 
 func biomes() -> Array:
-	return [{"tall": ["tyres1"], "low": ["tyres0", "clod0", "flag0", "cone", "clod2", "hay", "drum", "plank", "tread"], "open": 0.30}, {"tall": ["tyres1"], "low": ["tread", "clod0", "tuft1", "flag1", "clod2", "tuft0", "fern0"], "open": 0.34}]
+	return [{"tall": ["tyres1"], "low": ["tyres0", "clod0", "flag0", "cone", "clod2", "hay", "drum", "plank", "tread", "panel", "jack", "tuft1"], "open": 0.12}, {"tall": ["tyres1"], "low": ["tread", "clod0", "tuft1", "flag1", "clod2", "tuft0", "fern0", "wreck", "panel", "tyres0"], "open": 0.14}]
 
 
 func biome_at(p: Vector2) -> Variant:
@@ -156,6 +156,35 @@ func library(lib: Dictionary) -> void:
 		for s: float in [-1.0, 1.0]:
 			tr.box(Vector3(s * 0.42, 0.03, -2.2 + k * 0.55), Vector3(0.75, 0.05, 0.22), Transform3D(Basis(Vector3.UP, s * 0.45), Vector3.ZERO), Color("#6d4a2c"))
 	lib["tread"] = tr.mesh()
+	var pa := PaperKit.Builder.new(15)      # a door and a bonnet that came off somebody's car
+	pa.wear = 0.35
+	pa.skin = PaperKit.TIN
+	pa.box(Vector3.ZERO, Vector3(1.3, 0.08, 0.95), Transform3D(Basis.from_euler(Vector3(0.12, 0.4, 0.1)), Vector3(0, 0.14, 0)), PAINT[0], PAINT[0].lightened(0.1))
+	pa.box(Vector3(0, 0.06, 0), Vector3(0.36, 0.05, 0.95), Transform3D(Basis.from_euler(Vector3(0.12, 0.4, 0.1)), Vector3(0, 0.14, 0)), Color("#e8dcc4"))
+	pa.box(Vector3.ZERO, Vector3(1.1, 0.07, 0.7), Transform3D(Basis.from_euler(Vector3(-0.5, -0.7, 0.0)), Vector3(0.75, 0.32, 0.75)), PAINT[2])
+	lib["panel"] = pa.mesh()
+	var ja := PaperKit.Builder.new(16)      # tool chest, trolley jack and a wheel leaning on it
+	ja.skin = PaperKit.TIN
+	ja.box(Vector3(0, 0.45, 0), Vector3(1.1, 0.7, 0.55), Folds.I, Color("#c23a2c"), Color("#d8584a"))
+	for y: float in [0.25, 0.45, 0.66]:
+		ja.box(Vector3(0, y, 0.285), Vector3(0.95, 0.15, 0.03), Folds.I, Color("#a82f24"))
+		ja.box(Vector3(0, y, 0.31), Vector3(0.4, 0.04, 0.04), Folds.I, Color("#c9ced2"))
+	ja.box(Vector3(1.2, 0.14, 0.2), Vector3(0.4, 0.16, 1.1), Folds.I, Color("#2f7fa8"))
+	Folds.strut(ja, Vector3(1.2, 0.2, 0.6), Vector3(1.2, 0.9, 1.3), 0.07, Color("#c9ced2"))
+	ArenaKit.wheel(ja, Vector3(-0.85, 0.42, 0.1), 0.42, 0.28)
+	lib["jack"] = ja.mesh()
+	var wr := PaperKit.Builder.new(17)      # what is left of an old banger, up to its sills in it
+	wr.wear = 0.15
+	wr.skin = PaperKit.TIN
+	var tilt := Transform3D(Basis.from_euler(Vector3(0.07, 0.0, -0.1)), Vector3(0, 0.3, 0))
+	wr.prism([Vector2(-1.9, 0.0), Vector2(1.9, 0.0), Vector2(1.85, 0.5), Vector2(0.8, 0.62), Vector2(-1.2, 0.62), Vector2(-1.9, 0.55)], -0.8, 0.8, tilt, PAINT[3])
+	wr.prism([Vector2(-1.1, 0.6), Vector2(0.75, 0.6), Vector2(0.2, 1.12), Vector2(-0.8, 1.12)], -0.7, 0.7, tilt, Color("#26242a"), {2: PAINT[3].darkened(0.1)})
+	for x: float in [-0.72, 0.72]:
+		for z: float in [0.75, -1.1]:
+			Folds.strut(wr, tilt * Vector3(x, 0.6, z), tilt * Vector3(x, 1.14, 0.2 if z > 0.0 else -0.8), 0.09, PAINT[3])
+	wr.box(Vector3(0.1, 0.72, 1.3), Vector3(1.4, 0.06, 0.95), tilt * Transform3D(Basis(Vector3.RIGHT, -0.5), Vector3(0, 0.35, -0.35)), PAINT[1])
+	ArenaKit.wheel(wr, Vector3(-0.85, 0.3, 1.2), 0.36, 0.24)
+	lib["wreck"] = wr.mesh()
 
 
 static func _tyre(b: PaperKit.Builder, at: Vector3, col: Color) -> void:
