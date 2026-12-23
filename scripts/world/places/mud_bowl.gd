@@ -199,14 +199,14 @@ func dress() -> void:
 		put(_floodlight(), p, 0.0, 2.2, 0.85)
 		glow(Vector3(p.x, _track.ground(p) + 13.0, p.y), 8.0, Color("#ffe9b8"), 2.8)
 	for t: Array in [[Vector2(6, 48), 0.5, 0], [Vector2(46, 54), -0.6, 1], [Vector2(116, 20), 1.2, 2], [Vector2(-24, 26), 2.2, 3], [Vector2(142, 92), 0.3, 4]]:
-		var truck := kit("monster", t[2])
-		stand(truck, t[0], t[1], 4.2, 0.8)
+		var room := _track.clearance(t[0], true) > 17.0
+		stand(kit("monster", t[2], room), t[0], t[1], 8.0 if room else 4.2, 0.8)
 	stand(kit("lorry", 2), Vector2(34, -11.5), PI * 0.5, 4.0, 0.7)
 	stand(kit("van", 4), Vector2(56, 21), 0.8, 3.0, 0.7)
 	stand(kit("camera", 1), Vector2(100, 58), PI, 1.8, 0.8)
 	stand(kit("camera", 3), Vector2(-26, 90), PI * 0.5, 1.8, 0.8)
-	put(_digger(), Vector2(24, 26), 0.8, 4.0, 0.8)
-	put(_digger(), Vector2(118, 54), -2.2, 4.0, 0.8)
+	put(Works.digger(_mat, Color("#f0a92e"), 1.0, CLAY, 2.0), Vector2(24, 26), 0.8, 4.0, 0.8)
+	put(Works.digger(_mat, Color("#d8702c"), 1.0, CLAY, 7.0), Vector2(118, 54), -2.2, 4.0, 0.8)
 	# The pits in the middle: team tents in their colours, crushed cars, a ramp for show and gantries of flags.
 	for t: Array in [[Vector2(12, 24), 0.2, 0], [Vector2(-2, 58), -0.3, 2], [Vector2(28, 56), 0.1, 3], [Vector2(132, 21), 0.0, 1], [Vector2(102, 88), 0.3, 4], [Vector2(-24, 52), 1.4, 1], [Vector2(150, 92), -0.4, 2], [Vector2(22, 96), 0.2, 0]]:
 		put(_tent(PAINT[t[2]]), t[0], t[1], 5.0, 0.7)
@@ -301,42 +301,6 @@ func _floodlight() -> Mesh:
 		b.box(Vector3.ZERO, Vector3(2.6, 1.7, 0.2), xf, Color("#33363d"))
 		for k in 6:
 			b.box(Vector3(-0.8 + (k % 3) * 0.8, -0.38 + (k / 3) * 0.76, 0.14), Vector3(0.6, 0.56, 0.1), xf, Color("#fff4d8"), Color(-1, 0, 0), true)
-	return b.mesh()
-
-
-func _digger() -> Mesh:
-	return excavator(Color("#f0a92e"), 1.0)
-
-
-## A tracked excavator with its arm out along +z.
-static func excavator(paint: Color, k: float) -> Mesh:
-	var b := PaperKit.Builder.new(22)
-	var xf := Transform3D(Basis().scaled(Vector3.ONE * k), Vector3.ZERO)
-	var dark := Color("#2f2f36")
-	for s: float in [-1.0, 1.0]:
-		b.prism(PackedVector2Array([Vector2(2.0, 0.5), Vector2(1.7, 1.0), Vector2(-1.7, 1.0), Vector2(-2.0, 0.5), Vector2(-1.7, 0.0), Vector2(1.7, 0.0)]), s * 1.15 - 0.35, s * 1.15 + 0.35, xf, dark)
-		for q in 11:
-			b.box(Vector3(s * 1.15, 1.02, -1.6 + q * 0.32), Vector3(0.76, 0.08, 0.18), xf, Color("#4a4a52"))
-		for q in 4:
-			Folds.lathe(b, xf * Transform3D(Basis(Vector3.BACK, -s * PI * 0.5), Vector3(s * 1.48, 0.5, -1.2 + q * 0.8)), [[0.28, 0.0], [0.28, 0.08], [0.0, 0.09]], [paint.darkened(0.2)], 8)
-	b.box(Vector3(0, 1.15, 0), Vector3(1.6, 0.4, 1.6), xf, dark)
-	b.box(Vector3(0.1, 1.9, -0.7), Vector3(2.6, 1.2, 2.4), xf, paint, paint.lightened(0.08))
-	b.box(Vector3(0.1, 1.9, -1.95), Vector3(2.5, 1.0, 0.2), xf, dark)
-	for q in 4:
-		b.box(Vector3(0.5, 2.53, -1.5 + q * 0.3), Vector3(1.2, 0.05, 0.14), xf, dark)
-	b.box(Vector3(-0.75, 2.3, 0.75), Vector3(1.1, 1.9, 1.5), xf, paint.lightened(0.05), paint.lightened(0.14))
-	b.box(Vector3(-0.75, 2.55, 1.52), Vector3(0.9, 1.1, 0.05), xf, Color("#4b6f86"))
-	b.box(Vector3(-1.32, 2.55, 0.75), Vector3(0.05, 1.0, 1.1), xf, Color("#4b6f86"))
-	b.box(Vector3(-0.18, 2.55, 0.75), Vector3(0.05, 1.0, 1.1), xf, Color("#4b6f86"))
-	var elbow := Vector3(0.45, 4.7, 3.0)
-	var wrist := Vector3(0.45, 1.9, 5.0)
-	Folds.strut(b, xf * Vector3(0.45, 1.9, 0.5), xf * elbow, 0.5 * k, paint)
-	Folds.strut(b, xf * elbow, xf * wrist, 0.4 * k, paint.darkened(0.06))
-	Folds.strut(b, xf * Vector3(0.45, 2.1, 1.4), xf * Vector3(0.45, 3.5, 2.5), 0.2 * k, Color("#c9ced2"))
-	Folds.strut(b, xf * Vector3(0.45, 4.3, 2.4), xf * Vector3(0.45, 4.1, 3.9), 0.18 * k, Color("#c9ced2"))
-	b.prism(PackedVector2Array([Vector2(5.0, 2.1), Vector2(5.35, 1.2), Vector2(4.9, 0.45), Vector2(4.1, 0.6), Vector2(4.5, 1.3)]), -0.15, 1.05, xf, dark.lightened(0.12))
-	for q in 4:
-		b.box(Vector3(-0.02 + q * 0.31, 0.5, 4.1), Vector3(0.14, 0.14, 0.4), xf, Color("#c9ced2"))
 	return b.mesh()
 
 

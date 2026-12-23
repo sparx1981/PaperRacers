@@ -361,7 +361,7 @@ func s_near(x: float, z: float) -> float:
 # --- landmarks that pop up --------------------------------------------------------------------------------
 
 ## Stand a mesh at p, unfolding with the rest. False if it would be on the road.
-func put(mesh: Mesh, p: Vector2, yaw := 0.0, clear := 3.0, flap := 0.6, size := 1.0, mat: Material = null) -> bool:
+func put(mesh: Variant, p: Vector2, yaw := 0.0, clear := 3.0, flap := 0.6, size := 1.0, mat: Material = null) -> bool:
 	var need := Track.WIDTH * 0.5 + minf(clear, 6.0) * 0.75 + 0.6
 	for step in 9:      # shuffled back from the road if it stands too near
 		var i := _track.nearest(p)
@@ -372,7 +372,11 @@ func put(mesh: Mesh, p: Vector2, yaw := 0.0, clear := 3.0, flap := 0.6, size := 
 		if OS.has_feature("editor"):
 			print("%s: no room at %s" % [_track.id, p.round()])
 		return false
-	scenery._place({"mesh": mesh}, mat if mat else scenery_mat, p, yaw, size, flap)
+	if mesh is Node3D:
+		mesh.scale *= size
+		scenery._stand(mesh, p, yaw, scenery._floor(p, flap * 3.0), flap)
+	else:
+		scenery._place({"mesh": mesh}, mat if mat else scenery_mat, p, yaw, size, flap)
 	scenery._keep_clear.append([p, clear])
 	return true
 
@@ -488,7 +492,9 @@ func bleacher(rows: int, wide: float, seed_v: int, seat: Color, team: Color) -> 
 
 
 ## One of the printed-card vehicles and stands, with its advert.
-func kit(kind: String, seed_v: int) -> Node3D:
+func kit(kind: String, seed_v: int, show := false) -> Node3D:
+	if kind in ["lorry", "van", "camera", "monster"]:
+		return Works.arena(kind, seed_v, _mat, _world.prints, show)
 	var made := ArenaKit.make(kind, seed_v)
 	var node := node_of(made["mesh"])
 	if made.get("poster"):

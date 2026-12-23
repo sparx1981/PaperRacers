@@ -58,7 +58,8 @@ func make() -> void:
 	_plant(b)
 	add(b)
 	for k in 3:
-		var node := node_of(dump_truck(k))
+		var node := Works.hauler(_mat, k)
+		node.rotation_order = EULER_ORDER_YXZ
 		add_child(node)
 		_trucks.append(node)
 	_dust = _world.puffs(26, 4.2, 3.2)
@@ -159,48 +160,6 @@ func _plant(b: PaperKit.Builder) -> void:
 	b.skin = was
 
 
-## A mine truck as big as a house: yellow, a canopy over the cab, a load of stone, wheels taller than a car.
-static func dump_truck(seed_v: int, loaded := true) -> Mesh:
-	var b := PaperKit.Builder.new(60 + seed_v)
-	var paint := YELLOW if seed_v % 3 != 1 else Color("#d8702c")
-	for s: float in [-1.0, 1.0]:
-		ArenaKit.wheel(b, Vector3(s * 2.1, 1.35, 2.6), 1.35, 0.9, paint)
-		for z: float in [-2.4]:
-			ArenaKit.wheel(b, Vector3(s * 1.55, 1.35, z), 1.35, 0.9, paint)
-			ArenaKit.wheel(b, Vector3(s * 2.45, 1.35, z), 1.35, 0.8, paint)
-	b.box(Vector3(0, 1.75, 0), Vector3(2.2, 0.8, 8.2), Folds.I, DARK)
-	b.box(Vector3(0, 2.5, 3.6), Vector3(4.6, 1.5, 1.7), Folds.I, paint)
-	b.box(Vector3(0, 2.3, 4.5), Vector3(2.6, 1.5, 0.12), Folds.I, DARK)
-	for k in 5:
-		b.box(Vector3(0, 1.75 + k * 0.28, 4.58), Vector3(2.4, 0.08, 0.06), Folds.I, STEEL.lightened(0.15))
-	b.box(Vector3(-1.4, 3.85, 3.2), Vector3(1.7, 1.4, 1.6), Folds.I, paint.lightened(0.06))
-	b.box(Vector3(-1.4, 4.0, 4.02), Vector3(1.5, 0.8, 0.06), Folds.I, Color("#33465a"))
-	b.box(Vector3(-2.27, 4.0, 3.2), Vector3(0.06, 0.8, 1.2), Folds.I, Color("#33465a"))
-	for s: float in [-1.0, 1.0]:
-		b.box(Vector3(s * 1.8, 2.5, 4.5), Vector3(0.5, 0.4, 0.1), Folds.I, LAMP, Color(-1, 0, 0), true)
-		Folds.strut(b, Vector3(s * 2.2, 3.3, 4.4), Vector3(s * 2.2, 4.2, 4.4), 0.09, Color("#d8402c"))
-	Folds.strut(b, Vector3(-2.2, 4.2, 4.4), Vector3(2.2, 4.2, 4.4), 0.09, Color("#d8402c"))
-	for k in 5:      # the ladder
-		b.box(Vector3(1.6 - k * 0.12, 0.8 + k * 0.45, 4.7 - k * 0.04), Vector3(0.9, 0.08, 0.14), Folds.I, STEEL.lightened(0.2))
-	# The tub, open and flared, with its lip over the cab.
-	var ring := [[-2.7, -4.3, 2.5], [2.7, -4.3, 2.5], [2.9, 1.9, 2.5], [-2.9, 1.9, 2.5]]
-	for s: float in [-1.0, 1.0]:
-		b.quad(Vector3(s * 2.1, 2.5, -4.2), Vector3(s * 2.3, 2.3, 1.7), Vector3(s * 2.9, 4.9, 2.0), Vector3(s * 2.8, 4.3, -4.8), Vector3(s, 0.2, 0).normalized(), PaperKit.lin(paint))
-		b.quad(Vector3(s * 1.9, 2.6, -4.2), Vector3(s * 2.1, 2.4, 1.7), Vector3(s * 2.7, 4.9, 2.0), Vector3(s * 2.6, 4.3, -4.8), Vector3(-s, 0.3, 0).normalized(), PaperKit.lin(paint.darkened(0.3)))
-		for k in 4:
-			var z := -3.4 + k * 1.5
-			Folds.strut(b, Vector3(s * 2.25, 2.5, z), Vector3(s * 2.95, 4.6 + k * 0.08, z), 0.22, paint.darkened(0.12))
-	b.quad(Vector3(-2.3, 2.3, 1.7), Vector3(2.3, 2.3, 1.7), Vector3(2.9, 4.9, 2.0), Vector3(-2.9, 4.9, 2.0), Vector3(0, 0.1, 1), PaperKit.lin(paint.darkened(0.06)))
-	b.box(Vector3(0, 4.95, 3.3), Vector3(5.8, 0.18, 2.8), Folds.I, paint, paint.lightened(0.1))
-	b.box(Vector3(0, 2.4, -1.2), Vector3(4.0, 0.2, 6.0), Folds.I, paint.darkened(0.3))
-	if loaded:
-		for k in 15:
-			var x := -1.7 + (k % 4) * 1.15
-			var z := -3.8 + (k / 4) * 1.6
-			Folds.lathe(b, Folds.at(x, 3.4 + 0.35 * sin(k * 2.0), z, k), [[1.0, 0.0], [0.9, 0.7], [0.4, 1.15], [0.0, 1.25]], [STONE[k % 4], STONE[(k + 1) % 4]], 6, 0.14)
-	return b.mesh()
-
-
 func biomes() -> Array:
 	return [
 		{"tall": ["boulder2"], "low": ["scree0", "scree1", "boulder0", "tuft1", "scree2", "cone"], "open": 0.40},
@@ -244,12 +203,11 @@ func dress() -> void:
 	var j: Dictionary = _track.jumps[1]
 	var mid := _track.pos_at(j.lip + j.gap * 0.5)
 	var way := _track.nrm[_track.index_at(j.lip + j.gap * 0.5)]
-	stand(node_of(dump_truck(0)), mid, atan2(way.x, way.y), 6.0, 0.6, float(j.floor))
+	stand(Works.hauler(_mat, 0), mid, atan2(way.x, way.y), 6.0, 0.6, float(j.floor))
 	for t: Array in [[Vector2(112, 40), 1.9, 1], [Vector2(-24, 62), 0.4, 2], [Vector2(96, 112), PI * 0.5, 3], [Vector2(154, 122), 0.3, 1], [Vector2(-70, 110), 2.4, 0]]:
-		put(dump_truck(t[2]), t[0], t[1], 5.6, 0.7)
-	var MudBowl = load("res://scripts/world/places/mud_bowl.gd")
+		put(Works.hauler(_mat, t[2], "tip" if t[2] != 0 else "", t[0].x), t[0], t[1], 5.6, 0.7)
 	for t: Array in [[Vector2(30, 22), -0.8, 1.7], [Vector2(128, 26), 2.4, 1.7], [Vector2(-8, 52), 1.2, 1.5], [Vector2(56, 148), 2.8, 1.5], [Vector2(152, 150), -2.2, 1.5]]:
-		put(MudBowl.excavator(YELLOW if t[2] > 1.6 else Color("#d8702c"), t[2]), t[0], t[1], 5.0, 0.8)
+		put(Works.digger(_mat, YELLOW if t[2] > 1.6 else Color("#d8702c"), t[2], STONE, t[0].y), t[0], t[1], 6.0, 0.8)
 	for q: Array in [[Vector2(-12, 74), 4.6], [Vector2(94, 26), 5.0], [Vector2(128, 74), 4.4], [Vector2(-14, 26), 4.6], [Vector2(46, 76), 5.0], [Vector2(20, 112), 3.6], [Vector2(116, 150), 4.0], [Vector2(-74, 20), 6.0]]:
 		put(Folds.heap(730 + int(q[1] * 3.0), q[1], q[1] * 0.75, STONE), q[0], 0.0, q[1], 0.6)
 	for p: Vector2 in [Vector2(6, 18), Vector2(48, 18), Vector2(94, 16), Vector2(146, 22), Vector2(-28, 40), Vector2(150, 76), Vector2(24, 80), Vector2(104, 80), Vector2(188, 152), Vector2(4, 150), Vector2(90, 146), Vector2(206, 108)]:
@@ -257,8 +215,8 @@ func dress() -> void:
 		glow(Vector3(p.x, _track.ground(p) + 7.6, p.y), 5.5, LAMP, 2.2)
 	put(_office(), Vector2(20, -13.5), 0.0, 5.0, 0.7)
 	put(_office(), Vector2(-70, 88), 1.2, 5.0, 0.7)
-	put(_drill(), Vector2(110, 186), 0.0, 3.0, 0.8)
-	put(_drill(), Vector2(264, 50), -1.0, 3.0, 0.8)
+	put(Works.drill(_mat, 2.0), Vector2(110, 186), 0.0, 3.0, 0.8)
+	put(Works.drill(_mat, 6.0), Vector2(264, 50), -1.0, 3.0, 0.8)
 	for s: Array in [[Vector2(120, -11), 0.0], [Vector2(192, 80), -PI * 0.5], [Vector2(112, 156), 0.0], [Vector2(96, 104), PI], [Vector2(-4, 140), 1.0]]:
 		put(_sign(), s[0], s[1], 1.4, 0.5)
 	over_road(_portal(), 233, 122)
@@ -300,22 +258,6 @@ func _office() -> Mesh:
 	Folds.strut(b, Vector3(-0.4, 3.7, 2.6), Vector3(4.4, 3.7, 2.6), 0.08, YELLOW)
 	for k in 2:
 		Folds.person(b, Folds.at(-1.6 + k * 1.2, 0, 2.6), Color("#ee6a28"), Color("#38425a"), Color("#e8bf98"), YELLOW)
-	return b.mesh()
-
-
-func _drill() -> Mesh:
-	var b := PaperKit.Builder.new(72)
-	for s: float in [-1.0, 1.0]:
-		b.prism(PackedVector2Array([Vector2(1.8, 0.45), Vector2(1.5, 0.9), Vector2(-1.5, 0.9), Vector2(-1.8, 0.45), Vector2(-1.5, 0.0), Vector2(1.5, 0.0)]), s * 1.0 - 0.3, s * 1.0 + 0.3, Folds.I, DARK)
-	b.box(Vector3(0, 1.7, -0.6), Vector3(2.0, 1.5, 2.6), Folds.I, Color("#a8402c"), Color("#c0503a"))
-	b.box(Vector3(-0.5, 2.0, 0.9), Vector3(1.0, 1.7, 0.9), Folds.I, Color("#c0503a"))
-	b.box(Vector3(-0.5, 2.3, 1.37), Vector3(0.8, 0.8, 0.05), Folds.I, Color("#33465a"))
-	for x: float in [0.3, 0.8]:
-		b.box(Vector3(x, 4.8, 1.5), Vector3(0.14, 9.2, 0.14), Folds.I, STEEL)
-	for k in 9:
-		b.box(Vector3(0.55, 0.6 + k * 1.0, 1.5), Vector3(0.6, 0.1, 0.12), Folds.I, STEEL.lightened(0.2))
-	b.box(Vector3(0.55, 6.6, 1.65), Vector3(0.7, 1.0, 0.5), Folds.I, YELLOW)
-	b.box(Vector3(0.55, 3.0, 1.7), Vector3(0.14, 6.8, 0.14), Folds.I, Color("#c9ced2"))
 	return b.mesh()
 
 
@@ -384,6 +326,8 @@ func move(delta: float, car: Car, _entries: Array, _dark: float, quiet: bool) ->
 		var h := _track.ground(q)
 		var truck: Node3D = _trucks[k]
 		truck.position = Vector3(p.x, lerpf(truck.position.y, g, 1.0 - exp(-6.0 * delta)) if truck.position != Vector3.ZERO else g, p.y)
+		for a2: Node3D in truck.get_meta("axles"):
+			a2.rotate_x(delta * 0.22 * p.distance_to(q) / 0.08 / 1.35)
 		truck.rotation = Vector3(-atan2(h - g, p.distance_to(q)) * 0.6, atan2(q.x - p.x, q.y - p.y), 0)
 	_blast -= delta
 	if _blast <= 0.0:

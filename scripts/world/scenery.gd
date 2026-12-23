@@ -709,10 +709,23 @@ func _quayside(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGe
 		_keep_clear.append([Vector2(track.def.gantry[0], side), 8.0])
 	for c: Array in track.def.cranes:
 		var at := Vector2(c[0], c[1])
-		_place({"mesh": Harbour.jib(int(at.x) & 63)}, mat, at, c[2], 1.0, 0.9)
+		_stand(Works.jib(still if still else mat, int(at.x) & 63, at.y), at, c[2], -0.2, 0.9)
 		_keep_clear.append([at, 3.2])
 	for at: Vector2 in Harbour.masts(track):
 		_keep_clear.append([at, 1.2])
+	# Forklifts at work, each with a lane of its own; the rest are parked.
+	var parked: Array = []
+	for f: Array in [[92, -12.5, 0.4], [30, 13.5, 2.6], [172, 27, 1.2], [168, 98, -0.7], [30, 159.5, 2.0], [-20, 13, 0.6], [150, 100, 2.2], [66, 30, 0.0], [120, 60, 1.57], [60, 130, 0.0]]:
+		var at := Vector2(f[0], f[1])
+		var loop := PackedVector2Array()
+		for k in 8:
+			loop.append(at + (Vector2(cos(TAU * k / 8.0) * 7.5, sin(TAU * k / 8.0) * 2.6)).rotated(-float(f[2])))
+		if Array(loop).all(func(p: Vector2) -> bool: return track.clearance(p, true) > Track.WIDTH * 0.5 + 2.6 and track.terrain.at(p) > -0.6 and not _keep_clear.any(func(q): return p.distance_to(q[0]) < float(q[1]) + 0.6)):
+			add_child(Works.forklift(still if still else mat, loop, 2.6, func(_p: Vector2) -> float: return -0.2, at.x))
+			for p: Vector2 in loop:
+				_keep_clear.append([p, 2.4])
+		elif parked.size() < 5:
+			parked.append(f)
 	var taken := _keep_clear.duplicate()
 	# Containers in rows with alleys between, end to end along x, as high as they can be without hiding a car.
 	var heaps: Array = []
@@ -765,7 +778,7 @@ func _quayside(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGe
 		berth.add_child(boat)
 		_stand(berth, at, d[3], Terrain.SEA, 0.6)
 		_afloat.append([boat, 0.0, at.x])
-	for f: Array in [[92, -12.5, 0.4], [30, 13.5, 2.6], [172, 27, 1.2], [168, 98, -0.7], [30, 159.5, 2.0], [-20, 13, 0.6], [150, 100, 2.2]]:
+	for f: Array in parked:
 		var at := Vector2(f[0], f[1])
 		if track.clearance(at) > Track.WIDTH * 0.5 + 2.2:
 			_stand(Models.make("forklift", 3.9), at, f[2], -0.2, 0.5)
@@ -949,6 +962,11 @@ func _arena(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGener
 	for v: Array in [["monster", Vector2(126, 36), 0.6, 0], ["monster", Vector2(134, 58), 2.4, 2], ["lorry", Vector2(56, 22), PI * 0.5, 2], ["lorry", Vector2(70, 19), PI * 0.5 + 0.1, 1], ["monster", Vector2(12, 58), 0.9, 4], ["wreck", Vector2(20, 76), 2.0, 3], ["wreck", Vector2(100, 70), 0.5, 1], ["bus", Vector2(104, 57), 1.2, 3], ["podium", Vector2(56, 38), PI, 0], ["van", Vector2(6, 38), 0.4, 1], ["van", Vector2(118, 74), 2.6, 2], ["camera", Vector2(80, 24), 2.4, 0],
 			["camera", Vector2(124, 30), 1.2, 1], ["camera", Vector2(20, 112), 1.8, 2], ["camera", Vector2(-38, 26), 0.9, 3], ["van", Vector2(-24, 40), 2.2, 4], ["wreck", Vector2(-36, 58), 1.0, 5], ["monster", Vector2(-30, 74), 2.0, 3]]:
 		if track.clearance(v[1], true) < Track.WIDTH * 0.5 + 3.5:
+			continue
+		if v[0] in ["monster", "lorry", "van", "camera"]:
+			var room: bool = v[0] == "monster" and track.clearance(v[1], true) > 17.0
+			_stand(Works.arena(v[0], v[3], still if still else mat, prints, room), v[1], v[2], _floor(v[1], 1.5), 0.5)
+			_keep_clear.append([v[1], 8.5 if room else 5.2])
 			continue
 		_place(ArenaKit.make(v[0], v[3]), mat, v[1], v[2], 1.0, 0.5)
 		_keep_clear.append([v[1], 5.2])

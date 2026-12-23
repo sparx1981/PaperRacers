@@ -37,7 +37,72 @@ static func _lamps(b: PaperKit.Builder, z: float, x: float, y: float, size: floa
 		b.box(Vector3(side * x, y, z + 0.03 * signf(z)), Vector3(size, size, 0.05), I, col, Color(-1, 0, 0), true)
 
 
-static func make(kind: String, seed_v: int) -> Dictionary:
+## A pair of a monster truck's wheels, with their treads, on their axle.
+static func axle(b: PaperKit.Builder, xf := I) -> void:
+	for side: float in [-1.0, 1.0]:
+		wheel(b, xf * Vector3(side * 1.5, 0, 0), 1.15, 0.95, GOLD)
+		for k in 12:      # chunky treads
+			b.box(Vector3(0, 1.17, 0), Vector3(0.98, 0.16, 0.26), xf * Transform3D(Basis(Vector3.RIGHT, TAU * k / 12.0), Vector3(side * 1.5, 0, 0)), Color("#1d1d23"), Color("#3a3a42"))
+		for k in 6:       # the nuts
+			var a := TAU * k / 6.0
+			b.box(Vector3(side * 1.95, cos(a) * 0.36, sin(a) * 0.36), Vector3(0.1, 0.13, 0.13), xf, DARK)
+
+
+## The dish of the television lorry, leaning back; it turns about its post.
+static func dish(b: PaperKit.Builder, xf := I) -> void:
+	var tilt := xf * Transform3D(Basis(Vector3.RIGHT, -0.7), Vector3(0, 0.45, 0))
+	for k in 12:
+		var p := Vector3(cos(TAU * k / 12.0) * 1.15, sin(TAU * k / 12.0) * 1.15, 0.3)
+		var q := Vector3(cos(TAU * (k + 1) / 12.0) * 1.15, sin(TAU * (k + 1) / 12.0) * 1.15, 0.3)
+		var tone := PaperKit.lin(CREAM.darkened(0.05 + 0.09 * (k % 2)))
+		b.tri3(tilt * Vector3.ZERO, tilt * p, tilt * q, tilt.basis.z, tone, tone, tone)
+		b.tri3(tilt * Vector3(0, 0, -0.03), tilt * p, tilt * q, -tilt.basis.z, tone, tone, tone)
+	Harbour._strut(b, xf * Vector3(0, -0.1, 0), tilt * Vector3.ZERO, 0.16, STEEL)
+	Harbour._strut(b, tilt * Vector3.ZERO, tilt * Vector3(0, 0, 0.9), 0.09, DARK)
+	for k in 3:
+		var a := TAU * k / 3.0
+		Harbour._strut(b, tilt * Vector3(cos(a) * 1.0, sin(a) * 1.0, 0.26), tilt * Vector3(0, 0, 0.9), 0.05, STEEL)
+	b.box(Vector3(0, 0, 0.95), Vector3(0.22, 0.22, 0.22), tilt, RED_HOT, Color(-1, 0, 0), true)
+
+
+## Whoever is filming, with their camera, looking along +z.
+static func filming(b: PaperKit.Builder, xf := I) -> void:
+	b.box(Vector3(0.1, 0.47, -0.45), Vector3(0.5, 0.95, 0.36), xf, Color("#24508f"))
+	b.box(Vector3(0.1, 1.12, -0.42), Vector3(0.3, 0.32, 0.3), xf, Color("#dba47c"))
+	b.box(Vector3(0.1, 1.30, -0.38), Vector3(0.36, 0.12, 0.44), xf, RED_HOT)
+	for side: float in [-1.0, 1.0]:
+		Harbour._strut(b, xf * Vector3(0.1 + side * 0.28, 0.85, -0.4), xf * Vector3(side * 0.18, 1.0, 0.1), 0.13, Color("#1d4178"))
+	for k in 3:      # its three legs
+		var a := TAU * k / 3.0
+		Harbour._strut(b, xf * Vector3(cos(a) * 0.4, -0.02, 0.35 + sin(a) * 0.4), xf * Vector3(0, 0.95, 0.35), 0.07, DARK)
+	b.box(Vector3(0, 1.10, 0.35), Vector3(0.34, 0.4, 0.95), xf, DARK)
+	b.box(Vector3(0, 1.10, 0.92), Vector3(0.26, 0.26, 0.24), xf, STEEL)
+	b.box(Vector3(0, 1.10, 1.05), Vector3(0.18, 0.18, 0.04), xf, SHINE)
+	b.box(Vector3(0.2, 1.12, 0.1), Vector3(0.05, 0.24, 0.34), xf, STEEL)
+	b.box(Vector3(0, 1.37, 0.2), Vector3(0.12, 0.12, 0.12), xf, RED_HOT, Color(-1, 0, 0), true)
+
+
+## The burger on the roof of the van.
+static func burger(b: PaperKit.Builder, xf := I) -> void:
+	Folds.lathe(b, xf, [[0.60, -0.08], [0.84, 0.06], [0.86, 0.22], [0.80, 0.26]], [Color("#c97f34"), Color("#d98e3e"), Color("#e8b070")], 14, 0.04)
+	for k in 14:      # lettuce, all frills
+		var a := TAU * k / 14.0
+		b.box(Vector3(0.86, 0.31 + 0.03 * (k % 2), 0), Vector3(0.24, 0.05, 0.42), xf * Transform3D(Basis(Vector3.UP, a), Vector3.ZERO), Color("#6fc052") if k % 2 else Color("#4f9a42"))
+	Folds.lathe(b, xf, [[0.80, 0.34], [0.88, 0.40], [0.88, 0.54], [0.78, 0.58]], [Color("#6a3520"), Color("#8a4a2c"), Color("#7a4028")], 14, 0.05)
+	for k in 4:       # cheese, its corners hanging
+		var x := xf * Transform3D(Basis(Vector3.UP, k * PI * 0.5 + 0.3), Vector3.ZERO)
+		var c := PaperKit.lin(Color("#f6c02e"))
+		b.tri3(x * Vector3(0, 0.61, 0), x * Vector3(0.94, 0.60, -0.5), x * Vector3(1.06, 0.40, 0), Vector3.UP, c, c, c)
+		b.tri3(x * Vector3(0, 0.61, 0), x * Vector3(1.06, 0.40, 0), x * Vector3(0.94, 0.60, 0.5), Vector3.UP, c, c, c)
+	Folds.lathe(b, xf, [[0.88, 0.64], [0.90, 0.80], [0.74, 1.06], [0.40, 1.22], [0.0, 1.26]], [Color("#d98e3e"), Color("#e2a04e"), Color("#e8ac5c"), Color("#efb868")], 14, 0.03)
+	for k in 13:      # seeds
+		var a := k * 2.4
+		var r := 0.14 + 0.05 * k
+		b.box(Vector3(cos(a) * r, 1.27 - 0.42 * r * r, sin(a) * r), Vector3(0.10, 0.04, 0.05), xf, CREAM)
+
+
+## `bare`: without the bits that move, which works.gd hangs on hinges of their own.
+static func make(kind: String, seed_v: int, bare := false) -> Dictionary:
 	var b := PaperKit.Builder.new(seed_v)
 	var st := Neon.sheet()
 	var paint: Color = PAINT[seed_v % 6]
@@ -65,7 +130,7 @@ static func make(kind: String, seed_v: int) -> Dictionary:
 				for z: float in [-3.1, 2.95]:
 					b.box(Vector3(side * 1.12, 0.72, z), Vector3(0.2, 1.0, 1.4), I, DARK)
 					wheel(b, Vector3(side * 1.1, 0.52, z), 0.52, 0.32)
-			b.box(Vector3(0, 2.02, 4.86), Vector3(2.1, 0.95, 0.06), Transform3D(Basis(Vector3.RIGHT, -0.12), Vector3(0, 0.02, 0.24)), GLASS)
+			b.box(Vector3.ZERO, Vector3(2.1, 1.0, 0.06), Transform3D(Basis(Vector3.RIGHT, -0.153), Vector3(0, 1.96, 4.86)), GLASS)
 			b.box(Vector3(0, 2.62, 4.72), Vector3(1.5, 0.28, 0.12), I, DARK)
 			b.box(Vector3(0, 2.62, 4.79), Vector3(1.3, 0.16, 0.05), I, GOLD, Color(-1, 0, 0), true)
 			b.box(Vector3(0, 0.55, 4.95), Vector3(2.44, 0.3, 0.16), I, CREAM.darkened(0.3))
@@ -100,10 +165,8 @@ static func make(kind: String, seed_v: int) -> Dictionary:
 		"monster":
 			for side: float in [-1.0, 1.0]:
 				for z: float in [-1.85, 1.85]:
-					wheel(b, Vector3(side * 1.5, 1.15, z), 1.15, 0.95, GOLD)
-					for k in 10:      # chunky treads
-						var a := TAU * k / 10.0
-						b.box(Vector3(0, 1.16, 0), Vector3(0.98, 0.14, 0.26), Transform3D(Basis(Vector3.RIGHT, a), Vector3(side * 1.5, 1.15, z)), Color("#1d1d23"))
+					if not bare and side > 0.0:
+						axle(b, Transform3D(Basis(), Vector3(0, 1.15, z)))
 					b.box(Vector3(side * 0.75, 1.15, z), Vector3(0.7, 0.24, 0.24), I, STEEL)
 					for s: float in [-0.28, 0.28]:        # springs, two to a wheel
 						Harbour._strut(b, Vector3(side * 0.95, 1.2, z + s), Vector3(side * 0.62, 2.25, z + s * 1.6), 0.15, Color("#e2493f"))
@@ -145,8 +208,11 @@ static func make(kind: String, seed_v: int) -> Dictionary:
 				b.box(Vector3(0, 2.4, e), Vector3(2.58, 2.98, 0.12), I, STEEL)
 			b.box(Vector3(0, 0.85, -1.4), Vector3(2.2, 0.3, 8.0), I, DARK)
 			b.prism(PackedVector2Array([Vector2(5.35, 0.6), Vector2(5.4, 1.6), Vector2(5.05, 2.85), Vector2(4.7, 3.1), Vector2(3.1, 3.1), Vector2(3.1, 0.6)]), -1.18, 1.18, I, paint)
-			b.box(Vector3(0, 2.25, 5.22), Vector3(2.1, 0.95, 0.06), Transform3D(Basis(Vector3.RIGHT, -0.27), Vector3(0, 0.05, 0.62)), GLASS)
-			b.box(Vector3(0, 3.35, 3.7), Vector3(2.1, 0.5, 1.1), Transform3D(Basis(Vector3.RIGHT, 0.25), Vector3(0, -0.85, 0.9)), paint.lightened(0.1))
+			b.box(Vector3.ZERO, Vector3(2.1, 1.0, 0.06), Transform3D(Basis(Vector3.RIGHT, -0.273), Vector3(0, 2.26, 5.23)), GLASS)
+			b.box(Vector3(0.55, 0.02, 0.035), Vector3(0.3, 0.86, 0.02), Transform3D(Basis(Vector3.RIGHT, -0.273), Vector3(0, 2.26, 5.23)), SHINE)
+			for k in 4:
+				b.box(Vector3(0, 1.0 + k * 0.16, 5.42), Vector3(1.2, 0.07, 0.05), I, DARK)
+			b.box(Vector3.ZERO, Vector3(2.1, 0.5, 1.3), Transform3D(Basis(Vector3.RIGHT, 0.30), Vector3(0, 3.28, 3.72)), paint.lightened(0.1))
 			for side: float in [-1.0, 1.0]:
 				b.box(Vector3(side * 1.2, 2.3, 4.2), Vector3(0.05, 0.75, 1.0), I, GLASS)
 				b.box(Vector3(side * 1.2, 2.55, 4.2), Vector3(0.07, 0.16, 0.9), I, SHINE)
@@ -158,15 +224,8 @@ static func make(kind: String, seed_v: int) -> Dictionary:
 			_lamps(b, 5.4, 0.85, 1.0, 0.26, LAMP)
 			b.box(Vector3(0, 0.62, 5.42), Vector3(2.4, 0.3, 0.16), I, STEEL)
 			b.box(Vector3(0, 4.1, -3.6), Vector3(0.24, 0.7, 0.24), I, STEEL)
-			var tilt := Transform3D(Basis(Vector3.RIGHT, -0.7), Vector3(0, 4.9, -3.6))
-			for k in 12:
-				var p := Vector3(cos(TAU * k / 12.0) * 1.15, sin(TAU * k / 12.0) * 1.15, 0.3)
-				var q := Vector3(cos(TAU * (k + 1) / 12.0) * 1.15, sin(TAU * (k + 1) / 12.0) * 1.15, 0.3)
-				var tone := PaperKit.lin(CREAM.darkened(0.05 + 0.09 * (k % 2)))
-				b.tri3(tilt * Vector3.ZERO, tilt * p, tilt * q, tilt.basis.z, tone, tone, tone)
-				b.tri3(tilt * Vector3(0, 0, -0.03), tilt * p, tilt * q, -tilt.basis.z, tone, tone, tone)
-			Harbour._strut(b, tilt * Vector3.ZERO, tilt * Vector3(0, 0, 0.9), 0.09, DARK)
-			b.box(Vector3(0, 0, 0.95), Vector3(0.22, 0.22, 0.22), tilt, RED_HOT, Color(-1, 0, 0), true)
+			if not bare:
+				dish(b, Transform3D(Basis(), Vector3(0, 4.45, -3.6)))
 			printed = true
 		"camera":       # a scaffold with somebody filming from the top
 			for x: float in [-0.9, 0.9]:
@@ -178,13 +237,8 @@ static func make(kind: String, seed_v: int) -> Dictionary:
 			b.box(Vector3(0, 4.0, 0), Vector3(2.2, 0.16, 2.2), I, Color("#a9764a"))
 			for e: Array in [[Vector3(0, 4.9, -1.0), Vector3(2.1, 0.09, 0.09)], [Vector3(-1.0, 4.9, 0), Vector3(0.09, 0.09, 2.1)], [Vector3(1.0, 4.9, 0), Vector3(0.09, 0.09, 2.1)], [Vector3(0, 4.45, 1.04), Vector3(2.2, 0.8, 0.06)]]:
 				b.box(e[0], e[1], I, CREAM if e[1].y < 0.5 else PAINT[seed_v % 6])
-			b.box(Vector3(0.1, 4.55, -0.45), Vector3(0.5, 0.95, 0.36), I, Color("#24508f"))
-			b.box(Vector3(0.1, 5.2, -0.42), Vector3(0.3, 0.32, 0.3), I, Color("#dba47c"))
-			b.box(Vector3(0.1, 5.38, -0.38), Vector3(0.36, 0.12, 0.44), I, RED_HOT)
-			Harbour._strut(b, Vector3(0, 4.05, 0.35), Vector3(0, 5.0, 0.35), 0.14, DARK)
-			b.box(Vector3(0, 5.18, 0.35), Vector3(0.34, 0.4, 0.95), I, DARK)
-			b.box(Vector3(0, 5.18, 0.9), Vector3(0.26, 0.26, 0.2), I, SHINE)
-			b.box(Vector3(0, 5.45, 0.2), Vector3(0.12, 0.12, 0.12), I, RED_HOT, Color(-1, 0, 0), true)
+			if not bare:
+				filming(b, Transform3D(Basis(), Vector3(0, 4.08, 0)))
 			Neon.poster(st, advert, Transform3D(Basis(), Vector3(0, 4.45, 1.08)), 2.2, 0.7, 0.2)
 			printed = true
 		"podium":
@@ -208,14 +262,15 @@ static func make(kind: String, seed_v: int) -> Dictionary:
 		"van":          # burgers
 			b.box(Vector3(0, 1.45, -0.4), Vector3(2.2, 2.1, 4.4), I, paint, CREAM)
 			b.prism(PackedVector2Array([Vector2(3.1, 0.45), Vector2(3.1, 1.2), Vector2(2.6, 2.1), Vector2(1.7, 2.3), Vector2(1.7, 0.45)]), -1.05, 1.05, I, paint.lightened(0.06))
-			b.box(Vector3(0, 1.72, 2.92), Vector3(1.8, 0.75, 0.05), Transform3D(Basis(Vector3.RIGHT, -0.5), Vector3(0, 1.62, -0.55)), GLASS)
+			b.box(Vector3.ZERO, Vector3(1.8, 0.8, 0.05), Transform3D(Basis(Vector3.RIGHT, -0.507), Vector3(0, 1.67, 2.87)), GLASS)
+			b.box(Vector3(0.5, 0.0, 0.03), Vector3(0.26, 0.7, 0.02), Transform3D(Basis(Vector3.RIGHT, -0.507), Vector3(0, 1.67, 2.87)), SHINE)
 			b.box(Vector3(1.12, 1.75, -0.5), Vector3(0.05, 0.95, 2.9), I, Color("#ffdf9a"), Color(-1, 0, 0), true)
 			b.box(Vector3(1.35, 1.2, -0.5), Vector3(0.5, 0.1, 3.0), I, CREAM)
 			Seaside.cloth(b, Vector3(1.1, 2.45, -2.1), Vector3(1.1, 2.45, 1.1), Vector3(2.3, 2.1, 1.1), Vector3(2.3, 2.1, -2.1), 8, Color("#c4433a"))
 			b.box(Vector3(1.16, 1.65, -0.9), Vector3(0.2, 0.75, 0.4), I, CREAM)
 			b.box(Vector3(1.16, 2.1, -0.9), Vector3(0.24, 0.24, 0.24), I, Color("#dba47c"))
-			for e: Array in [[0.16, 0.30, Color("#d98e3e")], [0.36, 0.16, Color("#5fae52")], [0.52, 0.2, Color("#8a4a2c")], [0.74, 0.34, Color("#e2a04e")]]:
-				Harbour._drum(b, Vector3(0, 2.55 + e[0], -0.9), 0.85 if e[2] != Color("#5fae52") else 0.95, e[1], e[2], Color(-1, 0, 0), 10)
+			if not bare:
+				burger(b, Transform3D(Basis(), Vector3(0, 2.62, -0.9)))
 			for side: float in [-1.0, 1.0]:
 				for z: float in [-1.8, 2.2]:
 					wheel(b, Vector3(side * 0.95, 0.42, z), 0.42, 0.26)

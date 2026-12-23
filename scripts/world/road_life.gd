@@ -87,6 +87,7 @@ func update(delta: float, entries: Array, player: Car, cam: RaceCamera, lake: La
 	# Plants lean away from the player's car.
 	RenderingServer.global_shader_parameter_set("car_push", Vector4(player.pos.x, player.pos.y, 0.0 if player.airborne else clampf(player.speed() / 14.0, 0.0, 1.0), 3.4))
 	_crowd(delta, entries, player)
+	Rig.star = player.pos
 	var leafy := (kind == "clear" or kind == "fog") and quality != "low"
 	var reach: float = RaceCamera.DISTANCES[cam.zoom] * 0.7
 	for e: Dictionary in entries:

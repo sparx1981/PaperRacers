@@ -427,37 +427,6 @@ static func shed(seed_v: int, long: float) -> Mesh:
 	return b.mesh()
 
 
-## A tall crane with its arm out over the water (+z).
-static func jib(seed_v: int) -> Mesh:
-	var b := PaperKit.Builder.new(seed_v)
-	var paint: Color = [Color("#3f7f93"), Color("#c25a34"), Color("#d5a02c")][seed_v % 3]
-	for x: float in [-1.9, 1.9]:
-		for z: float in [-1.9, 1.9]:
-			_strut(b, Vector3(x, 0, z), Vector3(x * 0.45, 9.0, z * 0.45), 0.34, paint)
-	for y: float in [2.6, 5.4]:
-		var r := 1.9 - y * 0.115
-		for k in 4:
-			var p := Vector3(1, 0, 1).rotated(Vector3.UP, k * PI * 0.5) * r
-			var q := Vector3(1, 0, 1).rotated(Vector3.UP, (k + 1) * PI * 0.5) * r
-			_strut(b, p + Vector3(0, y, 0), q + Vector3(0, y + 1.9, 0), 0.18, paint.darkened(0.2))
-	b.box(Vector3(0, 9.9, -0.6), Vector3(2.8, 2.0, 3.6), Transform3D(), paint.lightened(0.1))
-	b.box(Vector3(0, 10.1, 1.24), Vector3(2.2, 1.0, 0.1), Transform3D(), Color("#ffd98a"), Color(-1, 0, 0), true)
-	b.box(Vector3(0, 9.8, -3.2), Vector3(2.4, 1.6, 1.8), Transform3D(), DARK)
-	var tip := Vector3(0, 17.0, 13.0)
-	for x: float in [-0.8, 0.8]:
-		_strut(b, Vector3(x, 10.4, 0.6), tip + Vector3(x * 0.3, 0, 0), 0.26, paint)
-	for k in 6:
-		var from := Vector3(-0.8, 10.4, 0.6).lerp(tip - Vector3(0.24, 0, 0), k / 6.0)
-		var to := Vector3(0.8, 10.4, 0.6).lerp(tip + Vector3(0.24, 0, 0), (k + 0.8) / 6.0)
-		_strut(b, from, to, 0.14, paint.darkened(0.2))
-	_strut(b, Vector3(0, 13.6, -1.6), tip, 0.1, DARK)
-	_strut(b, Vector3(0, 10.8, -2.4), Vector3(0, 13.6, -1.6), 0.24, paint)
-	_strut(b, tip, tip - Vector3(0, 8.5, 0), 0.09, DARK)
-	b.box(tip - Vector3(0, 8.9, 0), Vector3(0.6, 0.9, 0.3), Transform3D(), YELLOW)
-	b.box(tip + Vector3(0, 0.4, 0), Vector3(0.45, 0.45, 0.45), Transform3D(), Color("#ff5a40"), Color(-1, 0, 0), true)
-	return b.mesh()
-
-
 static func _strut(b: PaperKit.Builder, a: Vector3, c: Vector3, thick: float, col: Color) -> void:
 	var up := (c - a).normalized()
 	var x := up.cross(Vector3.RIGHT if absf(up.x) < 0.8 else Vector3.BACK).normalized() * thick * 0.5
