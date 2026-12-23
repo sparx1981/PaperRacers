@@ -5,7 +5,7 @@ extends Node
 
 const HITS := {"impact": 3, "land": 2, "tyres": 2, "crunch": 3, "click": 1, "unfold": 1, "splash": 2, "puddle": 2, "firework": 2, "boom": 1,
 	"whoosh": 2, "rustle": 2, "thunder": 2, "beep": 1, "go": 1, "chime": 1, "fanfare": 1, "turbo": 1, "pop": 2, "eruption": 2, "rockfall": 2,
-	"ship_horn": 1, "whistle": 1, "wave": 2, "flock": 2, "avalanche": 1, "jet": 1, "timber": 1}
+	"ship_horn": 1, "whistle": 1, "wave": 2, "flock": 2, "avalanche": 1, "jet": 1, "timber": 1, "fence": 1}
 const ENGINE := ["turbo", "pop"]      # these go up and down with the engine
 
 var _streams := {}
@@ -64,6 +64,9 @@ func impact(k: float, on := "metal") -> void:
 	var db := linear_to_db(clampf(k, 0.15, 1.0))
 	if on == "tyre":
 		play("tyres", db - 1.0, _rng.randf_range(0.85, 1.1))
+		return
+	if on == "wood":
+		play("fence", db, _rng.randf_range(0.82, 1.2))
 		return
 	play("impact", db - (3.0 if on == "metal" else 9.0), _rng.randf_range(0.88, 1.08) - k * 0.08)
 	if on == "card":

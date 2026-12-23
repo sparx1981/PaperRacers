@@ -8,7 +8,7 @@ var _colours := []   # [material, its colour by day]
 
 
 func _ready() -> void:
-	for kind in [["paper", PaperKit.CREAM, Vector2(0.22, 0.16)], ["straw", Color("#e3bd55"), Vector2(0.34, 0.07)], ["snow", Color("#f4f8ff"), Vector2(0.3, 0.26)]]:
+	for kind in [["paper", PaperKit.CREAM, Vector2(0.22, 0.16)], ["straw", Color("#e3bd55"), Vector2(0.34, 0.07)], ["snow", Color("#f4f8ff"), Vector2(0.3, 0.26)], ["wood", Color("#d9b27c"), Vector2(0.42, 0.07)]]:
 		var list: Array[CPUParticles3D] = []
 		for k in 4:
 			var cp := CPUParticles3D.new()

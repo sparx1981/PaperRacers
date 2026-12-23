@@ -66,6 +66,7 @@ var slip := 0.0
 var rear_lock := 0.0
 var half_wid := 0.95
 var half_len := 2.0
+var kerb := 0.0         # how far up on a rumble strip its outer wheels are, 0 to 1
 var progress := 0.0     # metres driven forward round the lap since the last line crossing
 var _was: Array = []     # [pos, y, h, s, lat] one step ago, and while a picture is drawn, what they really are
 var _real: Array = []
@@ -376,6 +377,12 @@ func _walls() -> void:
 	var n := track.nrm[i]
 	pos -= n * (off - side * limit)
 	var into := vel.dot(n) * side
+	if into > 0.0 and track.soft[k][i] > 0.5:      # through the bales or the fence and into the rough: it holds the car, but there is nothing to hit
+		vel -= n * side * into
+		vel *= 1.0 - clampf(into * 0.006, 0.0, 0.12)
+		var onward := track.tang[i] * (1.0 if fwd().dot(track.tang[i]) >= 0.0 else -1.0) - n * side * 0.12
+		h += wrapf(atan2(onward.x, onward.y) - h, -PI, PI) * clampf(into * 0.06, 0.0, 0.5)
+		return
 	if into > 0.0:
 		vel -= n * side * into * 1.25
 		vel *= 1.0 - clampf(into * 0.012, 0.0, 0.3)
@@ -404,6 +411,15 @@ func sync_visual(delta: float) -> void:
 		elif under == "boards":
 			position.y += 0.02 * sin(s * 3.1)
 	var side := fwd().dot(track.tang[ti]) * atan(track.tilt[ti])     # leaning with a banked road
+	# The outer wheels ride up on a rumble strip and rattle over its teeth.
+	var want := 0.0
+	if not airborne and track.kerbed[0 if lat >= 0.0 else 1][ti] == 1:
+		want = smoothstep(Track.WIDTH * 0.5 - 0.95, Track.WIDTH * 0.5 - 0.35, absf(lat) + half_wid - 0.15) * (1.0 - smoothstep(Track.WIDTH * 0.5 + 0.1, Track.WIDTH * 0.5 + 0.7, absf(lat) - half_wid))
+	kerb = lerpf(kerb, want, clampf(delta * 14.0, 0.0, 1.0))
+	if kerb > 0.02:
+		var teeth := sin(s * TAU / 0.5 * 0.31) * clampf(absf(v_long) * 0.08, 0.0, 1.0)      # not their true number, which would only blur
+		position.y += kerb * (0.045 + 0.018 * teeth)
+		side += kerb * (0.030 + 0.012 * teeth) * signf(lat) * -signf(fwd().dot(track.tang[ti]))
 	rotation = Vector3(_pitch + tilt, h, roll + side)
 	_roll = lerpf(_roll, clampf(yaw_rate * v_long * 0.0025, -0.07, 0.07), clampf(delta * 8.0, 0.0, 1.0))
 	if _body:

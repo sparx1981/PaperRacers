@@ -165,7 +165,7 @@ func _build_world() -> void:
 	_world.wintry.append(Boards.worn)
 	_props = Props.new()
 	add_child(_props)
-	_props.build(_world.bales, _world.tyres, _world.snowmen, _scene, "crate" if _world.harbour else "chair" if _world.beach else track.look.get("props", "straw"), _world.beach.huts if _world.beach else [])
+	_props.build(_world.bales, _world.tyres, _world.snowmen, _scene, "crate" if _world.harbour else "chair" if _world.beach else track.look.get("props", "straw"), _world.beach.huts if _world.beach else [], _world.fences)
 	_props.knocked.connect(_on_knocked)
 	_heaps = null
 	if track.def.has("heaps"):
@@ -421,10 +421,10 @@ func _on_hit(at: Vector2, strength: float, c: Car) -> void:
 
 
 func _on_knocked(at: Vector3, strength: float, what: String) -> void:
-	_fx.burst(at + Vector3.UP * 0.3, strength, {"straw": "straw", "snow": "snow"}.get(what, "paper"))
+	_fx.burst(at + Vector3.UP * 0.3, strength, {"straw": "straw", "snow": "snow", "wood": "wood"}.get(what, "paper"))
 	if car and Vector2(at.x, at.z).distance_to(car.pos) < 6.0:
 		var k := clampf(strength / 25.0, 0.15, 0.7)
-		_sfx.impact(k, "tyre" if what == "tyre" else "card")
+		_sfx.impact(k, what if what in ["tyre", "wood"] else "card")
 		cam.kick(k * 0.6)
 		_buzz(k)
 

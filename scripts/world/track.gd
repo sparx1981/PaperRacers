@@ -47,6 +47,7 @@ var soft := [PackedFloat32Array(), PackedFloat32Array()]  # drivable grass beyon
 var slope := [PackedFloat32Array(), PackedFloat32Array()] # width of the grass bank below a raised road
 
 var _grid := {}
+var kerbed: Array = [PackedByteArray(), PackedByteArray()]      # where on either side there is a rumble strip; World lays them
 var _roofs := PackedFloat32Array()     # lap distances with a bridge of the same lap above them
 var _roofs_known := false
 const CELL := 15.0
@@ -275,7 +276,7 @@ func _sides() -> void:
 			if k > 0.001:
 				e = minf(e, maxf(0.0, 1.0 / k - WIDTH * 0.5 - 1.0))
 			want.append(minf(e, maxf(0.0, room - 1.5)))
-			give.append(clampf(room - 2.0 - want[i], 0.0, 3.0) if want[i] > 2.0 else 0.0)
+			give.append(clampf(room - 2.0 - want[i], 0.0, 3.0) if want[i] > 2.0 and t != FENCE else clampf(room - 2.5 - want[i], 0.0, 1.7) if t == FENCE else 0.0)      # what a car can go beyond the bales, or through a fence
 			bank.append(clampf(minf(elev[i] * 1.4, room - 1.0), 0.0, 8.0) if t != RAIL and def.theme == "lake" else 0.0)
 		# Taper the ends of run-off areas so the barrier closes in gently.
 		var eased := PackedFloat32Array()
@@ -292,6 +293,7 @@ func _sides() -> void:
 				sum += want[posmod(i + k, n)]
 			eased.append(minf(want[i] + 1.5, sum / (reach * 2 / 3 + 1)))
 		kind[side] = types
+		kerbed[side].resize(n)
 		extra[side] = eased
 		slope[side] = bank
 		soft[side] = eased_give

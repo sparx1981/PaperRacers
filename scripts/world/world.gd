@@ -7,6 +7,8 @@ var mat: ShaderMaterial
 var bales: Array = []    # Transform3D of every straw bale
 var tyres: Array = []    # [position, colour] of every loose tyre
 var snowmen: Array = []  # [place, turn]
+var fences: Array = []   # [style, Transform3D] of every panel of wooden fence
+var _fence_line: Array = [[], []]      # on either side: [i, from, to, inward]
 var sun: DirectionalLight3D
 var env: Environment
 var grade: Grade
@@ -528,7 +530,8 @@ func _road() -> void:
 				_flat(deck, _v(i, side * (half - 0.9), h0), _v(j, side * (half - 0.9), h1), _v(j, side * half, h1), _v(i, side * half, h0), tar)
 				_flat(road, _v(i, side * (half - 0.75), h0 + 0.03), _v(j, side * (half - 0.75), h1 + 0.03), _v(j, side * (half - 0.45), h1 + 0.03), _v(i, side * (half - 0.45), h0 + 0.03), look.get("line", Color("#e6d6bb")))
 			else:
-				_flat(road, _v(i, side * (half - 0.9), h0 + 0.03), _v(j, side * (half - 0.9), h1 + 0.03), _v(j, side * half, h1 + 0.05), _v(i, side * half, h0 + 0.05), kerb)
+				_kerb(road, i, j, side, h0, h1, kerb)
+				track.kerbed[si][i] = 1
 			if e0 > half + 0.15:   # run-off: trodden earth and gravel
 				var sink := 0.012 - 0.01 * float(i) / n
 				var loam := Color("#93816a") if not spare else Color("#c2a272") if track.dirt else Color("#8a7350") if woods else Color("#7d7a74")
@@ -602,6 +605,7 @@ func _road() -> void:
 					_flat(banks, o0, o1, f1, f0, Color("#83913c"))
 				else:
 					wall.quad(Vector3(o0.x, -0.13, o0.z), Vector3(o1.x, -0.13, o1.z), o1, o0, -inward, PaperKit.lin(Color("#77706a")))
+	_fence_off()
 	# End faces of the road slabs at each jump.
 	for jump: Dictionary in track.jumps:
 		for s: float in [jump.lip - 0.05, jump.lip + jump.gap + 0.3]:
@@ -721,13 +725,8 @@ func _barrier(b: PaperKit.Builder, type: int, i: int, a: Vector3, c: Vector3, in
 				var p := a + out * 0.5
 				b.box(p + up * 0.35, Vector3(0.14, 0.7, 0.14), Transform3D(), Color("#f4ede0"))
 				b.box(p + up * 0.95, Vector3(0.15, 0.5, 0.15), Transform3D(), Color("#c4302b"))
-		Track.FENCE:   # two rough boards on posts
-			for y: float in [0.3, 0.72]:
-				var dip := 0.05 * sin(mid * 1.7 + y * 9.0)
-				b.quad(a + up * (y + dip), c + up * (y + dip), c + up * (y + dip + 0.27), a + up * (y + dip + 0.27), inward, PaperKit.lin(Color("#c29a6d") if int(mid / 3.0) % 2 == 0 else Color("#b18656")))
-				_flat(b, a + up * (y + dip + 0.27), c + up * (y + dip + 0.27), c + out * 0.35 + up * (y + dip + 0.27), a + out * 0.35 + up * (y + dip + 0.27), Color("#e0bf92"))
-			if i % 6 == 0:
-				b.box(a + out * 0.4 + up * 0.55, Vector3(0.28, 1.2, 0.28), Transform3D(), Color("#7a5230"))
+		Track.FENCE:   # loose boards, for Props to stand up and cars to smash
+			_fence_line[0 if inward.dot(Vector3(track.nrm[i].x, 0, track.nrm[i].y)) < 0.0 else 1].append([i, a + out * 0.4, c + out * 0.4, inward])
 		Track.RAIL when city != null:   # a concrete parapet with a painted rail
 			b.quad(a, c, c + up * 0.7, a + up * 0.7, inward, PaperKit.lin(Color("#b9b4ad") if int(mid / 4.0) % 2 == 0 else Color("#aca7a1")))
 			_flat(b, a + up * 0.7, c + up * 0.7, c + out + up * 0.7, a + out + up * 0.7, Color("#d6d1c9"))
@@ -744,6 +743,43 @@ func _barrier(b: PaperKit.Builder, type: int, i: int, a: Vector3, c: Vector3, in
 				_flat(b, a + up * (y + 0.16), c + up * (y + 0.16), c + out * 0.4 + up * (y + 0.16), a + out * 0.4 + up * (y + 0.16), Color("#b07d4f"))
 			if i % 5 == 0:
 				b.box(a + out * 0.4 + up * 0.6, Vector3(0.3, 1.25, 0.3), Transform3D(), Color("#5a3b28"))
+
+
+## Half a metre of rumble strip: cast blocks that rise from the road in saw teeth to a hand's breadth, and stop dead on the outside.
+func _kerb(b: PaperKit.Builder, i: int, j: int, side: float, h0: float, h1: float, col: Color) -> void:
+	var half := Track.WIDTH * 0.5
+	var row := func(at: int, h: float, up: float) -> Array:
+		return [_v(at, side * (half - 0.9), h + 0.015), _v(at, side * (half - 0.52), h + 0.05 + up * 0.8), _v(at, side * (half - 0.1), h + 0.075 + up), _v(at, side * half, h + 0.04 + up), _v(at, side * (half + 0.03), h - 0.03)]
+	var a: Array = row.call(i, h0, 0.015)
+	var c: Array = row.call(j, h1, 0.06)
+	var next: Array = row.call(j, h1, 0.015)      # the foot of the next tooth
+	var tones := [col.darkened(0.10), col, col.darkened(0.06), col.darkened(0.34)]
+	for k in 4:
+		var n := (c[k] - a[k] as Vector3).cross(a[k + 1] - a[k]).normalized()
+		if n.y < 0.0 and k < 3 or k == 3 and n.dot(Vector3(track.nrm[i].x, 0, track.nrm[i].y) * side) < 0.0:
+			n = -n
+		b.quad(a[k], c[k], c[k + 1], a[k + 1], n, PaperKit.lin(tones[k]))
+	var way := Vector3(track.tang[i].x, 0, track.tang[i].y)
+	for k in [1, 2]:
+		b.quad(next[k], next[k + 1], c[k + 1], c[k], way, PaperKit.lin(col.darkened(0.3)))
+
+
+## Cut each unbroken stretch of fence into panels.
+func _fence_off() -> void:
+	var runs := 0
+	for list: Array in _fence_line:
+		var line := PackedVector3Array()
+		var inward := Vector3.ZERO
+		for k in list.size():
+			if line.is_empty():
+				line.append(list[k][1])
+				inward = list[k][3]
+			line.append(list[k][2])
+			if k == list.size() - 1 or list[k + 1][0] != list[k][0] + 1 or (line.size() > 40 and (list[k][3] as Vector3).dot(inward) < 0.2):
+				fences += Fences.along(track.id, runs, line, list[k][3])
+				line = PackedVector3Array()
+				runs += 1
+		list.clear()
 
 
 ## The sides of a bridge in the level's own manner.
