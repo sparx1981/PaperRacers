@@ -39,7 +39,6 @@ var grip := 1.0
 var glow := true
 var colour := true
 var sunny := true
-var shiny := true
 
 var _track: Track
 var _lake: Lake
@@ -59,6 +58,8 @@ var _rain: MultiMeshInstance3D
 var _snow: MultiMeshInstance3D
 var _mists: Array = []
 var _banks: Array = []        # fog lying in the hollows: {node, at, r}
+var _shine: Shine
+var _beams: Sunbeams
 var _haze := Vector2(100, 400)
 var _thick := 0.0             # how deep in one of them the view is, 0 to 1
 var _field: SnowField
@@ -112,6 +113,10 @@ func setup(track: Track, lake: Lake, world: World, sfx: Sfx) -> void:
 	_flare = LensFlare.new()
 	over.add_child(_flare)
 	_flare.visible = false
+	_shine = Shine.new(world)
+	_beams = Sunbeams.new()
+	add_child(_beams)
+	_beams.build(track)
 	_head_mat = _unshaded(Color("#fff3c4"))
 	_tail_mat = _unshaded(Color("#ff3b2a"))
 	_rain_sound = LoopPlayer.new(Sfx.loop("rain"))
@@ -204,6 +209,9 @@ func apply(weather_kind: String, at_night: bool, quality: String, at_dusk := fal
 		(bank.node.material_override as ShaderMaterial).set_shader_parameter("ink", Color(tint, (0.44 - 0.06 * bank.layer) * (1.0 if kind == "fog" else 0.6)))
 	_lamp_node.visible = night or dusk
 	_world.sun.rotation_degrees = Vector3(-50, 35, 0)
+	_shine.wet = kind == "rain" and not snowy
+	_shine.tone(dark, kind == "clear")
+	_beam_light()
 	_lamps_lit()
 	_regrade()
 	new_race()
@@ -214,7 +222,8 @@ func wear(look: Look) -> void:
 	glow = look.has("glow")
 	colour = look.has("colour")
 	sunny = look.has("sun")
-	shiny = look.has("shine")
+	_shine.on = look.has("shine")
+	_beam_light()
 	_lamps_lit()
 	_regrade()
 
@@ -260,6 +269,8 @@ func darken(want: float, delta: float, now := false) -> void:
 	for m: ShaderMaterial in _world.materials:
 		m.set_shader_parameter("leak", leak)
 	_share("w_night", dark)
+	_shine.tone(dark, kind == "clear")
+	_beam_light()
 	var was := night
 	night = dark > NIGHTFALL
 	if was != night or dark < 0.1:
@@ -281,6 +292,8 @@ func _resize_field(pixels: int) -> void:
 
 ## Fresh snow, and nothing left over from the last race.
 func new_race() -> void:
+	if _shine:
+		_shine.new_race()
 	if _field == null:
 		return
 	if _field.get_child_count() > 0:
@@ -294,6 +307,24 @@ func new_race() -> void:
 	_bolt = 5.0
 	_flash = 0.0
 	_rumble = -1.0
+
+
+## The sun in the lens, if the camera looks its way.
+func glare(cam: Camera3D, share: float, delta: float) -> void:
+	var up := _world.sun.global_basis.z
+	var look := -cam.global_basis.z
+	var k: float = {"clear": 0.62, "fog": 0.30}.get(kind, 0.0) if not snowy or kind == "clear" else 0.0
+	if dusk:
+		k = clampf(1.0 - dark * 2.1, 0.0, 1.0) if kind != "rain" else 0.0
+	elif night:
+		k = 0.0
+	_flare.shine(Vector2(up.x, up.z).normalized(), atan2(look.x, look.z), k * share if sunny else 0.0, delta, 1.0 if dusk else 0.0)
+
+
+## Shafts of light between the trees: strongest in mist, gone after dark and in rain or snow.
+func _beam_light() -> void:
+	var k: float = {"clear": 0.55, "fog": 1.0}.get(kind, 0.0) if sunny and not (night or snowy) and _quality != "low" else 0.0
+	_beams.light(_world.sun.global_basis.z, _world.sun.light_color, k * (1.0 - dark))
 
 
 ## The mist starts beyond the car, however far off that is.
@@ -329,8 +360,8 @@ func update(delta: float, entries: Array, cam: RaceCamera, player: Car, quiet: b
 	_haze = Vector2(haze[0], haze[1])
 	haze_from(reach)
 	_lightning(delta)
-	var low := glow and dusk and _quality != "low" and not quiet and kind != "rain"
-	_flare.shine(Vector2(0.95, -0.31), cam.yaw, clampf(1.0 - dark * 2.1, 0.0, 1.0) if low else 0.0, delta)
+	glare(cam, 0.0 if quiet or _track.in_tunnel(player.s, 3.0) else 1.0, delta)
+	_shine.update(entries, _track)
 	_headlights(entries)
 	for e: Dictionary in entries:
 		var c: Car = e.car

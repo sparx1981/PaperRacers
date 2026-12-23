@@ -11,6 +11,7 @@ uniform float sway = 0.0;
 uniform vec2 size = vec2(0.05, 1.3);
 uniform bool streak = true;
 uniform vec4 ink : source_color = vec4(0.8, 0.86, 0.95, 0.45);
+varying float far;          // a drop right in front of the lens would be a bar across the picture
 
 void vertex() {
 	vec3 seed = MODEL_MATRIX[3].xyz;
@@ -22,11 +23,12 @@ void vertex() {
 	vec3 at = (VIEW_MATRIX * vec4(p, 1.0)).xyz;
 	vec3 up = streak ? (VIEW_MATRIX * vec4(normalize(vec3(-drift.x, fall, -drift.y)), 0.0)).xyz : vec3(0.0, 1.0, 0.0);
 	vec2 side = normalize(vec2(up.y, -up.x) + vec2(0.0001, 0.0));
+	far = smoothstep(4.0, 9.0, -at.z);
 	at += vec3(side * VERTEX.x * size.x, 0.0) + up * VERTEX.y * size.y;
 	POSITION = PROJECTION_MATRIX * vec4(at, 1.0);
 }
 
 void fragment() {
 	ALBEDO = ink.rgb;
-	ALPHA = ink.a * (streak ? 1.0 - abs(UV.y - 0.5) * 1.6 : 1.0 - smoothstep(0.3, 0.5, length(UV - vec2(0.5))));
+	ALPHA = ink.a * far * (streak ? 1.0 - abs(UV.y - 0.5) * 1.6 : 1.0 - smoothstep(0.3, 0.5, length(UV - vec2(0.5))));
 }

@@ -431,6 +431,17 @@ func sync_visual(delta: float) -> void:
 		(w.get_child(0) as Node3D).rotation.x = _spin
 
 
+## The bodywork, for a second coat: the shell drawn at racing distance first, then the full one. Bumpers and mirrors go without,
+## as each would be one more thing to draw for a coat nobody could see.
+func painted() -> Array:
+	if _model.is_empty():
+		return []
+	var parts: Array = [_model["seen"]]
+	if _body.get_child(0) != parts[0]:
+		parts.append(_body.get_child(0))
+	return parts.filter(func(p: Variant) -> bool: return is_instance_valid(p) and p is MeshInstance3D)
+
+
 ## Looks only: the bodywork folds in where it was struck, and a really hard hit breaks things. Nothing
 ## about the handling changes.
 func add_damage(at: Vector2, strength: float) -> void:

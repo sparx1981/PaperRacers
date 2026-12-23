@@ -731,6 +731,7 @@ func _survey(all := false) -> void:
 	_lights.update(0.0, race.entries, cam, track, "snow" if _weather.snowy else weather, night)
 	var far := cam.position.distance_to(Vector3(car.pos.x, car.y, car.pos.y))
 	_weather.haze_from(maxf(far, 30.0))
+	_weather.glare(cam, 0.0 if track.in_tunnel(car.s, 3.0) else 1.0, 0.2 if not all else 5.0)
 	_world.sun.directional_shadow_max_distance = clampf(far * 1.6 + 40.0, 60.0, 170.0)
 
 
