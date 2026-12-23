@@ -206,6 +206,7 @@ func _rows() -> void:
 	var b := PaperKit.Builder.new(12)
 	var leaf := [Color("#5f8f3a"), Color("#739f42"), Color("#4f7f36")]
 	for r: Rect2 in VINES:
+		b = PaperKit.Builder.new(12)
 		var z := r.position.y
 		while z < r.end.y:
 			var x := r.position.x
@@ -219,6 +220,8 @@ func _rows() -> void:
 						b.box(Vector3(x + 0.35, y + 0.85, z + 0.5), Vector3(0.2, 0.32, 0.2), Folds.I, Color("#6a3a78"))
 				x += 1.7
 			z += 3.4
+		add(b, null, false)
+	b = PaperKit.Builder.new(13)
 	var lav := LAVENDER.position.x
 	while lav < LAVENDER.end.x:
 		var z := LAVENDER.position.y
@@ -228,6 +231,8 @@ func _rows() -> void:
 				Folds.lathe(b, Folds.at(lav, _track.ground(Vector2(lav, z)), z, k), [[0.45, 0.0], [0.62, 0.3], [0.0, 0.78]], [Color("#7f8f62"), [Color("#8a6cc4"), Color("#9f80d6"), Color("#7a5cb4")][k % 3]], 7, 0.12)
 			z += 1.05
 		lav += 2.2
+	add(b, null, false)
+	b = PaperKit.Builder.new(14)
 	var sx := SUNS.position.x
 	while sx < SUNS.end.x:
 		var z := SUNS.position.y
@@ -240,7 +245,7 @@ func _rows() -> void:
 				Folds.lathe(b, face, [[0.42, 0.0], [0.2, 0.08], [0.0, 0.12]], [Color("#f2bf2c"), Color("#6a4226")], 9, 0.16)
 			z += 1.7
 		sx += 1.9
-	add(b)
+	add(b, null, false)
 
 
 ## The chateau: a long pale front, slate roofs, round towers with pointed caps and a double stair.
