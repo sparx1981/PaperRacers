@@ -21,7 +21,7 @@ FOLD = (40, 1068, 452, 1166)
 TAG = [(555, 495), (873, 463), (881, 540), (562, 572)]      # inside the frame of the small card on the logo
 WORDS = ["PAPER RALLY'S", "CRAZIER SIBLING"]
 VERSION = (2336, 1076, 2530, 1152)
-STUDIO = (100, 574)                # where the maker's card hangs, by its top left corner
+STUDIO = (1030, 1058)              # where the maker's card hangs, by its top left corner
 
 
 def cut(lettered, clean, box):
