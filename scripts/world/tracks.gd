@@ -52,7 +52,7 @@ const GROUPS := [
 	["Mountains", ["pass", "hill", "volcano", "quarry", "aurora"]],
 	["Far Shores", ["canyon", "beach", "greek", "jungle", "harbour"]],
 	["Town and Show", ["city", "stadium", "fair", "airfield", "desk"]],
-	["World Tour", ["venice", "west"]],
+	["World Tour", ["venice", "west", "safari"]],
 ]
 
 const LIST := {
@@ -614,6 +614,25 @@ const LIST := {
 		"saloon": [[127, 0], [150, 0]],
 		"paving": [["boards", [125, 0], [152, 0]], ["mine", [-45, 165], [-100, 165]]],
 		"rails": [[330, 93], [200, 93], [112, 93], [90, 92.4], [76, 90], [61, 79], [49, 66], [41, 52], [36, 38]],
+	},
+	# Through the hollow baobab, over a rocky hill, across the hippos' river, past the elephants' water hole in one leap and home
+	# with the herds running alongside.
+	"safari": {
+		"name": "Safari Plains", "blurb": "A road through a tree, a river full of hippos and a race with the zebras.", "weather": "clear", "theme": "safari", "surface": "dirt",
+		"verts": [[-170, 0, 30], [170, 0, 32], [226, 56, 34], [200, 140, 30], [-16, 140, 30], [-70, 86, 30], [-196, 86, 30], [-222, 36, 24]],
+		"elev": [
+			[14, 0, 0.0], [100, 0, 0.0], [124, 0, 2.8], [148, 0, 1.0], [206, 36, 4.6], [218, 84, 5.4], [204, 124, 2.6], [170, 140, 0.0], [156, 140, -0.3], [112, 140, -0.3], [92, 140, 1.2], [80, 140, 2.0], [36, 140, 2.0], [8, 140, 0.8],
+			[-38, 118, 4.6], [-60, 96, 3.6], [-84, 86, 2.0], [-104, 86, 4.6], [-124, 86, 1.8], [-144, 86, 4.6], [-164, 86, 1.8], [-196, 80, 2.6], [-214, 50, 1.0], [-196, 18, 0.0],
+		],
+		"jumps": [{"at": [68, 140], "gap": 27.0, "ramp_h": 4.0, "ramp_len": 17.0, "water": true, "floor": -0.15, "bed": -2.0}],
+		"barriers": [
+			[-150, 0, O, F], [-90, 0, O, O], [-20, 0, A, O], [36, 0, F, F], [66, 0, W, W], [92, 0, F, O], [150, 0, T, O], [206, 36, T, F], [226, 66, O, O], [204, 126, T, O], [166, 140, F, F], [104, 140, O, F], [90, 140, F, F], [36, 140, O, F], [12, 140, T, O],
+			[-30, 126, F, O], [-62, 92, F, T], [-90, 86, F, O], [-180, 86, O, T], [-214, 60, T, O], [-206, 24, T, O],
+		],
+		"ice": [],
+		"cabins": [],
+		"tree": [[69, 0], [89, 0]],
+		"paving": [["ford", [160, 140], [108, 140]]],
 	},
 }
 

@@ -8,6 +8,7 @@ uniform sampler2D relief : filter_linear_mipmap, repeat_enable;
 uniform sampler2D bed : filter_linear, repeat_disable;
 uniform vec4 bed_rect = vec4(0.0);
 uniform float level;
+uniform float murk = 0.0;      // how much a river hides what lies deep in it
 uniform vec3 sky : source_color = vec3(0.62, 0.82, 0.90);
 varying vec3 wp;
 
@@ -37,5 +38,5 @@ void fragment() {
 		c = mix(c, c * vec3(0.30, 0.38, 0.60) + texture(w_lamps, w_uv(wp + vec3(slope.x, 0.0, slope.y) * 1.8)).rgb * (0.35 + 0.8 * band), w_night);
 	}
 	ALBEDO = c;
-	ALPHA = smoothstep(-0.01, 0.03, deep) * clamp(0.34 + 0.22 * low + 0.10 * band + hem * 0.4, 0.0, 0.85);
+	ALPHA = smoothstep(-0.01, 0.03, deep) * clamp(0.34 + 0.22 * low + 0.10 * band + hem * 0.4 + murk * smoothstep(0.3, 1.7, deep), 0.0, 0.93);
 }

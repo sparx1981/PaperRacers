@@ -10,7 +10,7 @@ var to := 0.0
 
 var _track: Track
 var _place: Place
-var _panels: Array = []      # [node, its closed basis, lap distance, how far open]
+var _panels: Array = []      # [node, its closed basis, lap distance, how far open, how far it turns, opens this far ahead, shuts this far behind, speed]
 var _left := 7.0             # how far the walls stand from the middle, for the lap as it is drawn
 var _right := 7.0
 var _tall := 5.6
@@ -31,6 +31,8 @@ func dig(place: Place, ends: Array, how: Dictionary) -> void:
 	var run := _track._stretch(ends)
 	from = run.x
 	to = run.y
+	if to < from:
+		to += _track.length
 	var n := maxi(int(round((to - from) / float(how.get("each", 5.0)))), 1)
 	var long := (to - from) / n
 	var walls := PaperKit.Builder.new(17)
@@ -50,15 +52,41 @@ func dig(place: Place, ends: Array, how: Dictionary) -> void:
 				var node := place.node_of(lids[key], how.get("mat"))
 				node.transform = Transform3D(xf.basis, xf.origin + Vector3(0, _tall, 0))
 				add_child(node)
-				_panels.append([node, xf.basis, s, 0.0])
+				_panels.append([node, xf.basis, s, 0.0, _wide_open, 30.0, 15.0, 3.6])
 		if how.has("floor"):
 			var mid := _on(s) * (Transform3D() if not _track.back else Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO))
 			(how.floor as Callable).call(walls, mid, long + 0.06, bay)
 	place.add(walls, how.get("mat"), true, self)
+	_roofs()
+
+
+func _roofs() -> void:
 	var s := from + 1.0
 	while s < to:
 		_track.roof(s)
 		s += 6.0
+
+
+## Something great over the road, a tree or a pyramid, in two halves that part like the pages of a pop-up book for a camera
+## that looks from above. Each half is drawn with +z along the lap as tracks.gd has it, x = 0 where they meet, the left one toward +x.
+## They hang at x = `hinge.x`, y = `hinge.y` and lean out by `turn`.
+func split(place: Place, ends: Array, left: Node3D, right: Node3D, hinge: Vector2, turn: float) -> void:
+	_place = place
+	_track = place._track
+	var run := _track._stretch(ends)
+	from = run.x
+	to = run.y if run.y > run.x else run.y + _track.length
+	var mid := (from + to) * 0.5
+	var xf := _on(mid) * (Transform3D() if not _track.back else Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO))
+	for s: float in [1.0, -1.0]:
+		var half := left if s > 0.0 else right
+		var hung := Node3D.new()
+		hung.transform = xf * Folds.at(s * hinge.x, hinge.y, 0)
+		half.position = Vector3(-s * hinge.x, -hinge.y, 0)
+		hung.add_child(half)
+		add_child(hung)
+		_panels.append([hung, xf.basis, mid, 0.0, -s * turn, (to - from) * 0.5 + 42.0, (to - from) * 0.5 + 6.0, 1.7])
+	_roofs()
 
 
 ## The foot of the wall on one side at s: +x into the road, y up. `side` 1 is the left of the lap as it is drawn.
@@ -87,12 +115,12 @@ func mouth(which: int, out := 0.0) -> Transform3D:
 func update(delta: float, car: Car) -> void:
 	for p: Array in _panels:
 		var ahead := wrapf(float(p[2]) - car.s, -_track.length * 0.5, _track.length * 0.5)
-		var want := 1.0 if not chased and ahead > -15.0 and ahead < 30.0 else 0.0
+		var want := 1.0 if not chased and ahead > -float(p[6]) and ahead < float(p[5]) else 0.0
 		if p[3] == want:
 			continue
-		p[3] = move_toward(p[3], want, delta * (3.6 if want > 0.0 else 1.6))
+		p[3] = move_toward(p[3], want, delta * float(p[7]) * (1.0 if want > 0.0 else 0.45))
 		var e: float = p[3]
-		(p[0] as Node3D).basis = (p[1] as Basis) * Basis(Vector3.BACK, _wide_open * (e * e * (3.0 - 2.0 * e) + sin(e * PI) * 0.06))
+		(p[0] as Node3D).basis = (p[1] as Basis) * Basis(Vector3.BACK, float(p[4]) * (e * e * (3.0 - 2.0 * e) + sin(e * PI) * 0.06))
 
 
 ## Whether the car is inside, for sounds.
