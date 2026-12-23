@@ -1281,7 +1281,7 @@ func _look(cam: Camera3D) -> void:
 	var up := _ground_shape(cam, UP if popups else AHEAD)
 	var keep := _ground_shape(cam, KEEP)
 	for k in range(_up.size() - 1, -1, -1):
-		if not _shows(keep, _up[k], 1.0):
+		if not _shows(keep, _up[k], 1.0) or _in_way(cam, _up[k], 0.0):
 			_fold(_up[k], false, 0.0)
 			_up.remove_at(k)
 	var lo := Vector2i(((up.lo - Vector2.ONE * loose) / CHUNK).floor())
@@ -1291,7 +1291,7 @@ func _look(cam: Camera3D) -> void:
 			for piece: Dictionary in _cells.get(Vector2i(cx, cz), []):
 				if piece.up:
 					continue
-				if _shows(up, piece, 0.4 if popups else 1.0):
+				if _shows(up, piece, 0.4 if popups else 1.0) and not _in_way(cam, piece, 1.5):
 					_fold(piece, true, randf() * 0.1)
 					_up.append(piece)
 
@@ -1334,6 +1334,21 @@ func _shows(shape: Dictionary, piece: Dictionary, share: float) -> bool:
 	if along < -reach - piece.tall * shape.foot * share or along > shape.depth + reach:
 		return false
 	return absf(rel.dot(shape.side)) <= lerpf(shape.near, shape.far, clampf(along / shape.depth, 0.0, 1.0)) + reach
+
+
+## From the low cameras, whatever stands between the lens and the car lies down until it is past. `spare` metres around
+## that keep things from getting up and down again.
+func _in_way(cam: Camera3D, piece: Dictionary, spare: float) -> bool:
+	var chase := cam as RaceCamera
+	if chase == null or not chase.low():
+		return false
+	var eye := Vector2(cam.position.x, cam.position.z)
+	var way: Vector2 = chase.seen - eye
+	var foot: Vector2 = piece.pos
+	var along: float = clampf((foot - eye).dot(way) / maxf(way.length_squared(), 1.0), 0.0, 1.0)
+	if along > 0.96 or (eye + way * along).distance_to(foot) > float(piece.wide) * 0.8 + 1.6 + spare:
+		return false
+	return lerpf(cam.position.y, chase.seen_y, along) < float(piece.y) + float(piece.tall) + spare
 
 
 func _fold(piece: Dictionary, stand: bool, delay: float) -> void:

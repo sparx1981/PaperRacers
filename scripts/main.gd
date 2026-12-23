@@ -65,6 +65,7 @@ const BEDS := {"lake": [["birds", -9.0]], "lakes": [], "canyon": [["desert", -8.
 	"city": [["city", -8.0]], "desk": [["desk", -3.0]], "greek": [["cicadas", -12.0]], "hill": [["birds", -13.0]], "airfield": [], "blossom": []}
 var _engine: EngineSound
 var _music: Jukebox
+var _station := 0
 var _bed: Array[LoopPlayer] = []      # the level's own air: birds, wind, traffic
 var _count := 9
 var _unsaved := 0
@@ -230,7 +231,7 @@ func _touch_wanted() -> bool:
 ## Buttons and sticks count from any controller: one that drops out for a moment may come back with another number.
 func _inputs() -> void:
 	var keys := {"accelerate": [KEY_W, KEY_UP], "brake": [KEY_S, KEY_DOWN], "steer_left": [KEY_A, KEY_LEFT],
-		"steer_right": [KEY_D, KEY_RIGHT], "handbrake": [KEY_SPACE], "reset": [KEY_R], "zoom": [KEY_Z], "pause": [KEY_ESCAPE, KEY_P]}
+		"steer_right": [KEY_D, KEY_RIGHT], "handbrake": [KEY_SPACE], "reset": [KEY_R], "zoom": [KEY_Z], "radio": [KEY_M], "pause": [KEY_ESCAPE, KEY_P]}
 	for name in keys:
 		InputMap.add_action(name, 0.15)
 		for k in keys[name]:
@@ -242,7 +243,7 @@ func _inputs() -> void:
 		e.device = -1
 		e.button_index = d[1]
 		InputMap.action_add_event(d[0], e)
-	var pad := {"accelerate": JOY_BUTTON_A, "brake": JOY_BUTTON_X, "handbrake": JOY_BUTTON_B, "reset": JOY_BUTTON_Y, "zoom": JOY_BUTTON_BACK, "pause": JOY_BUTTON_START}
+	var pad := {"accelerate": JOY_BUTTON_A, "brake": JOY_BUTTON_X, "handbrake": JOY_BUTTON_B, "reset": JOY_BUTTON_Y, "zoom": JOY_BUTTON_BACK, "radio": JOY_BUTTON_RIGHT_SHOULDER, "pause": JOY_BUTTON_START}
 	for name in pad:
 		var e := InputEventJoypadButton.new()
 		e.device = -1
@@ -467,6 +468,7 @@ func _load_settings() -> void:
 		popups = cfg.get_value("graphics", "popups", popups)
 		haptic_strength = clampf(cfg.get_value("feel", "strength", haptic_strength), 0.05, 1.0)
 		_pad_way = cfg.get_value("sound", "pad_way", 0)
+		_station = clampi(cfg.get_value("sound", "station", 0), 0, 2)
 		for group: String in volumes:
 			volumes[group] = clampf(cfg.get_value("sound", group, volumes[group]), 0.0, 1.0)
 		car_id = cfg.get_value("player", "car", car_id)
@@ -580,6 +582,7 @@ func _save_settings() -> void:
 	cfg.set_value("graphics", "popups", popups)
 	cfg.set_value("feel", "strength", haptic_strength)
 	cfg.set_value("sound", "pad_way", _feel.way)
+	cfg.set_value("sound", "station", _station)
 	for group: String in volumes:
 		cfg.set_value("sound", group, volumes[group])
 	cfg.set_value("player", "car", car_id)
@@ -723,7 +726,12 @@ func _process(delta: float) -> void:
 			if Input.is_action_just_pressed("reset") or touch.take_reset():
 				race.respawn(race.player, track.safe_s(car.s))
 		if Input.is_action_just_pressed("zoom") or touch.take_zoom():
-			cam.zoom = (cam.zoom + 1) % RaceCamera.DISTANCES.size()
+			_hud.note(cam.turn())
+		if mode != "title" and (Input.is_action_just_pressed("radio") or touch.take_radio()):
+			_hud.note(_music.turn())
+			_station = _music.station
+			touch.show_station((_station + 1) % 3)
+			_save_settings()
 		for e: Dictionary in race.entries:
 			e.car.sync_visual(delta)
 		cam.follow(car, delta)
@@ -986,6 +994,8 @@ func _audio() -> void:
 	add_child(_engine)
 	_engine.setup(_sfx)
 	_music = Jukebox.new()
+	_music.station = _station
+	touch.show_station((_station + 1) % 3)
 	add_child(_music)
 	_lights.popped = func(c: Car):
 		if c == car and mode != "title":

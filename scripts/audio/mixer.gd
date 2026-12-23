@@ -5,6 +5,7 @@ extends RefCounted
 
 const GROUPS: Array[StringName] = [&"World", &"Engine", &"Music"]
 const NORMAL := {"World": 0.9, "Engine": 0.8, "Music": 0.65}
+const TOP := {"World": 1.0, "Engine": 1.8, "Music": 1.0}      # how loud each can be made, 1 being as recorded
 
 
 static func open() -> void:
@@ -26,4 +27,4 @@ static func open() -> void:
 static func turn(group: StringName, k: float) -> void:
 	var at := AudioServer.get_bus_index(group)
 	AudioServer.set_bus_mute(at, k < 0.01)
-	AudioServer.set_bus_volume_db(at, linear_to_db(pow(clampf(k, 0.01, 1.0), 1.6)))
+	AudioServer.set_bus_volume_db(at, linear_to_db(pow(clampf(k, 0.01, 1.0), 1.6) * float(TOP[String(group)])))

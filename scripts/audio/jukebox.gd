@@ -1,16 +1,32 @@
 class_name Jukebox
 extends Node
-## One tune for the menus and one for each level. Each goes round for ever: when it reaches its end it goes back to
-## the bar in LOOP (seconds), which was picked to sound like the bar that would have come next.
+## The car radio: one tune for the menus and two for each level, one on each station, or none. Each goes round for ever:
+## when it reaches its end it goes back to the bar in LOOP (seconds), which was picked to sound like the bar that would
+## have come next.
 
 const LOOP := {
 	"airfield": 4.3476, "beach": 7.1832, "blossom": 28.1869, "canyon": 11.9632, "city": 19.3232, "desk": 11.0232, "fair": 6.1832,
 	"forest": 25.3032, "greek": 12.0432, "harbour": 26.7632, "hill": 7.9432, "jungle": 6.6432, "lake": 4.8707, "lakes": 6.5032, "mountain": 3.7432, "mud":
 	32.8557, "quarry": 27.8232, "stadium": 22.2232, "title": 12.1632, "volcano": 32.9751,
 }
-const SHARED := {"aurora": "mountain"}      # levels that borrow another's tune
+const SHARED := {"aurora": "mountain"}      # levels that borrow another's tune on the first station
+const OFF := 2
+const TITLES := {      # what each tune is called on the radio
+	"lake": "Golden Leaves", "lake_b": "Boathouse Radio", "mountain": "Sleigh Bell Express", "mountain_b": "Fresh Powder",
+	"canyon": "Dust Devil", "canyon_b": "Hot Asphalt", "forest": "Owl Hours", "forest_b": "Agent Pine",
+	"harbour": "Haul Away", "harbour_b": "Black Sails", "city": "Paper Neon", "city_b": "Midnight Run",
+	"stadium": "Floodlights", "stadium_b": "Drumline", "beach": "Pier Pressure", "beach_b": "Steel Sunshine",
+	"hill": "Over the Tops", "hill_b": "Flat Out in Fourth", "greek": "Harbour Dance", "greek_b": "White Walls",
+	"lakes": "Café Musette", "lakes_b": "Riviera Touch", "mud": "Bog Stomp", "mud_b": "Bar Room Boogie",
+	"jungle": "Canopy", "jungle_b": "River Trucks", "volcano": "Pressure", "volcano_b": "Molten",
+	"blossom": "Petal Storm", "blossom_b": "Spring Tuning", "fair": "Round and Round", "fair_b": "Brass Carousel",
+	"quarry": "Hammer and Chain", "quarry_b": "Acid Digger", "airfield": "Sonic Eighty", "airfield_b": "Squadron Swing",
+	"desk": "Paperclip Parade", "desk_b": "Rubber Band", "aurora_b": "Green Fire",
+}
 const LOUD := -3.0
 
+var station := 0         # 0, 1 or OFF
+var _level := ""
 var _now: LoopPlayer
 var _name := ""
 var _old: Array[LoopPlayer] = []
@@ -23,16 +39,28 @@ func _ready() -> void:
 
 
 ## Change the tune. The old one fades while the new one is read in, so the picture does not stop for it.
-func play(name: String) -> void:
-	name = SHARED.get(name, name)
-	if name == _name or not LOOP.has(name):
+func play(level: String) -> void:
+	_level = level
+	var name: String = SHARED.get(level, level)
+	if level != "title" and station > 0:
+		name = level + "_b" if station == 1 else ""
+	if name == _name or name != "" and not LOOP.has(name):
 		return
 	_name = name
 	if _now:
 		_old.append(_now)
 		_now = null
-	_wait = "res://audio/music/%s.ogg" % name
-	ResourceLoader.load_threaded_request(_wait)
+	_wait = ""
+	if name != "":
+		_wait = "res://audio/music/%s.ogg" % name
+		ResourceLoader.load_threaded_request(_wait)
+
+
+## On to the next station. Gives back what to call it.
+func turn() -> String:
+	station = (station + 1) % 3
+	play(_level)
+	return "Radio off" if station == OFF else "Radio %d: %s" % [station + 1, TITLES.get(_name, "")]
 
 
 ## Quieter behind the pause page and the results.

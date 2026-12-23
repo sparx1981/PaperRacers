@@ -291,9 +291,9 @@ func update(delta: float, entries: Array, cam: RaceCamera, player: Car, quiet: b
 	_rain_sound.loud = -60.0 if kind != "rain" or paused else (-17.0 if quiet else -11.0)
 	if paused:
 		return
-	var reach: float = RaceCamera.DISTANCES[cam.zoom]
+	var reach: float = RaceCamera.VIEWS[cam.zoom][2]      # as far away as the car
 	var focus := Vector3(cam.focus.x, cam.ground, cam.focus.y)
-	var span := reach * 0.85 + 18.0
+	var span := cam.spread() * 0.85 + 18.0
 	for fall: MultiMeshInstance3D in [_rain, _snow]:
 		var m := fall.material_override as ShaderMaterial
 		m.set_shader_parameter("center", focus + Vector3(0, 0.5, 0))

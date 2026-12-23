@@ -58,7 +58,7 @@ func update(delta: float, entries: Array, cam: RaceCamera, track: Track, kind: S
 	# Flares face the camera; the flat ones lie along the road.
 	_facing = cam.global_basis * Basis(Vector3.RIGHT, PI * 0.5)
 	var lamps := night or kind != "clear"
-	var reach: float = RaceCamera.DISTANCES[cam.zoom] * 0.75 + 12.0
+	var reach: float = cam.spread() * 0.75 + 12.0
 	var shown := 0
 	for e: Dictionary in entries:
 		var c: Car = e.car

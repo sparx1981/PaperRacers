@@ -24,6 +24,8 @@ var _strip: Strip
 var _big: PanelContainer
 var _hint: PanelContainer
 var _said := ""
+var _note: PanelContainer      # which view, which station: a slip that goes again
+var _note_way: Tween
 var _notes: Array = []      # [lap distance where it starts, where it ends, kind, way (-1 left, 1 right), how sharp 1-6, hairpin]
 var _track: Track
 
@@ -55,6 +57,8 @@ func _ready() -> void:
 	map.position = Vector2(20, 132)
 	_place = _corner(plate("1/8", 40, Vector2(148, 70)), 92.0, 168.0)
 	_lap = _corner(chip("LAP 1/3", 24), 172.0, 138.0)
+	_note = _corner(chip("", 24), 226.0, 250.0)
+	_note.visible = false
 	_speed = plate("0 KM/H   1", 30, Vector2(258, 60))
 	add_child(_speed)
 	_speed.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -168,6 +172,19 @@ func shout(text: String) -> void:
 	tw.tween_property(_big, "rotation", 0.03, 0.18).set_trans(Tween.TRANS_SINE)
 	tw.tween_property(_big, "rotation", -0.015, 0.12)
 	tw.tween_property(_big, "rotation", 0.0, 0.1)
+
+
+## A few words under the buttons for a moment.
+func note(text: String) -> void:
+	_put(_note, text)
+	_note.visible = true
+	_note.modulate.a = 1.0
+	if _note_way:
+		_note_way.kill()
+	_note_way = _note.create_tween()
+	_note_way.tween_interval(1.7)
+	_note_way.tween_property(_note, "modulate:a", 0.0, 0.3)
+	_note_way.tween_callback(func(): _note.visible = false)
 
 
 func drive(car: Car, race: Race, trial: bool, best: float) -> void:

@@ -89,7 +89,7 @@ func update(delta: float, entries: Array, player: Car, cam: RaceCamera, lake: La
 	_crowd(delta, entries, player)
 	Rig.star = player.pos
 	var leafy := (kind == "clear" or kind == "fog") and quality != "low"
-	var reach: float = RaceCamera.DISTANCES[cam.zoom] * 0.7
+	var reach: float = cam.spread() * 0.7
 	for e: Dictionary in entries:
 		var c: Car = e.car
 		var go := leafy and not c.airborne and not e.has("rescue") and c.speed() > 9.0 and c.pos.distance_to(cam.focus) < reach
@@ -144,7 +144,7 @@ func _water(delta: float, cam: RaceCamera, lake: Lake, kind: String, night: bool
 	_drip -= delta
 	if _drip <= 0.0 and quality != "low":
 		_drip = 0.05 if kind == "rain" else 0.28
-		var span: float = RaceCamera.DISTANCES[cam.zoom] * 0.5
+		var span: float = cam.spread() * 0.5
 		var at := cam.focus + Vector2(randf_range(-span, span), randf_range(-span, span))
 		if lake.field(at) > 0.5 and kind != "snow":
 			if kind == "rain":

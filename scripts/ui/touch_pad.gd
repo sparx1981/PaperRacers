@@ -9,6 +9,7 @@ var handbrake := 0.0
 var _touches := {}
 var _rects := {}
 var _tapped := {}
+var _station := 1
 var _idle := _face(0.20)
 var _pressed := _face(0.42)
 
@@ -32,7 +33,8 @@ func _layout() -> void:
 		"drift": Rect2(w - b - m * 1.1, h - b * 2.0 - m * 1.7, b * 0.9, b * 0.7),
 		"menu": Rect2(w - 92.0 * u - 20.0 * u, 16.0 * u, 92.0 * u, 66.0 * u),
 		"view": Rect2(w - 204.0 * u - 20.0 * u, 16.0 * u, 100.0 * u, 66.0 * u),
-		"reset": Rect2(w - 324.0 * u - 20.0 * u, 16.0 * u, 108.0 * u, 66.0 * u)}
+		"reset": Rect2(w - 324.0 * u - 20.0 * u, 16.0 * u, 108.0 * u, 66.0 * u),
+		"radio": Rect2(w - 436.0 * u - 20.0 * u, 16.0 * u, 100.0 * u, 66.0 * u)}
 	queue_redraw()
 
 
@@ -89,13 +91,23 @@ func take_zoom() -> bool:
 	return _tapped.erase("view")
 
 
+func take_radio() -> bool:
+	return _tapped.erase("radio")
+
+
+## Which station the button shows: 1, 2, or 0 for off.
+func show_station(n: int) -> void:
+	_station = n
+	queue_redraw()
+
+
 func _draw() -> void:
 	var font := PaperCraft.font("cond", 800)
-	var labels := {"left": "<", "right": ">", "gas": "GAS", "brake": "BRAKE", "drift": "DRIFT", "reset": "RESET", "view": "", "menu": "II"}
+	var labels := {"left": "<", "right": ">", "gas": "GAS", "brake": "BRAKE", "drift": "DRIFT", "reset": "RESET", "view": "", "radio": "", "menu": "II"}
 	for k: String in _rects:
 		var on: bool = _touches.values().has(k)
 		var r: Rect2 = _rects[k]
-		var paper: bool = k in ["menu", "view", "reset"]
+		var paper: bool = k in ["menu", "view", "reset", "radio"]
 		if paper:      # cut-out cards along the top, which go down when pressed
 			var u := r.size.y / 70.0
 			if on:
@@ -103,6 +115,9 @@ func _draw() -> void:
 			draw_style_box(PaperTheme.box(PaperTheme.CREAM_DOWN if on else PaperTheme.CREAM, PaperTheme.EDGE, 3, 12, 0 if on else 5), r)
 			if k == "view":
 				_camera(r.get_center(), u)
+				continue
+			if k == "radio":
+				_radio(r.get_center(), u, font)
 				continue
 		else:      # see-through, so as not to hide the road
 			draw_style_box(_pressed if on else _idle, r)
@@ -122,6 +137,23 @@ func _camera(c: Vector2, u: float) -> void:
 	draw_circle(c + Vector2(0, 2) * u, 10.5 * u, PaperTheme.CREAM)
 	draw_circle(c + Vector2(0, 2) * u, 6.0 * u, ink)
 	draw_circle(c + Vector2(16, -7) * u, 2.8 * u, PaperTheme.ACCENT)
+
+
+## A little wireless: its number while it plays, a line through it when it is off.
+func _radio(c: Vector2, u: float, font: Font) -> void:
+	var ink := PaperTheme.INK
+	draw_line(c + Vector2(-14, -13) * u, c + Vector2(12, -25) * u, ink, 3.0 * u)
+	draw_rect(Rect2(c + Vector2(-26, -14) * u, Vector2(52, 32) * u), ink)
+	draw_circle(c + Vector2(-13, 2) * u, 9.0 * u, PaperTheme.CREAM)
+	draw_circle(c + Vector2(-13, 2) * u, 4.5 * u, ink)
+	draw_rect(Rect2(c + Vector2(1, -8) * u, Vector2(20, 20) * u), PaperTheme.ACCENT if _station > 0 else Color("#8d8272"))
+	var words := str(_station) if _station > 0 else "-"
+	var points := int(19.0 * u)
+	var wide := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, points)
+	draw_string(font, c + Vector2(11.0 * u - wide.x * 0.5, 2.0 * u + wide.y * 0.32), words, HORIZONTAL_ALIGNMENT_LEFT, -1, points, PaperTheme.CREAM)
+	if _station == 0:
+		draw_line(c + Vector2(-25, 20) * u, c + Vector2(25, -19) * u, PaperTheme.CREAM, 7.0 * u)
+		draw_line(c + Vector2(-25, 20) * u, c + Vector2(25, -19) * u, PaperTheme.ACCENT, 4.0 * u)
 
 
 static func _face(opacity: float) -> StyleBoxFlat:
