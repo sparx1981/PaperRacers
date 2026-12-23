@@ -247,3 +247,24 @@ which corners hang together and `tools/beasts.gd` stores the height of the hips.
 Big pieces set down with `put` look for level ground when the slope would bury them.
 
 Cars that fall in at the same place come back in different lanes, and the rivals' cranes take turns.
+
+## Reverse layouts, cups, views and radio (since 0.21.0)
+
+A circuit's name with a "~" after it ("lake~") is the same lap run backwards. `Track` turns the corner list round and moves the
+start line so that it stays in the same place; ramps go to the far side of their gaps. Where the run-up is too short that way,
+the jump in `tracks.gd` has a `back` with a ramp of its own. Anything in the scenery that asks for left or right multiplies by
+`track.hand`, and lap distances written for the usual direction go through `track.turned`. Best laps and ghosts are kept apart.
+
+`scripts/race/championship.gd`: four cups, one for each page of the track book, five races of three laps each. The weather and
+hour are the circuit's own and cannot be changed. The car, the seven rivals and how hard they drive stay the same for the whole
+cup. 10, 8, 6, 5, 4, 3, 2, 1 points. The top three open the next cup. Any race can be run again and the better result counts.
+Kept in `user://championship.cfg` after every race.
+
+Six views: four from above and two chases (`chase_camera.gd`). A chase drops down behind the car to go under a bridge of the
+same lap (`Track.covered`).
+
+The radio (`jukebox.gd`) has two stations for each level and off. No tune has singing in it.
+
+Cars standing about in the scenery (`parked.gd`) are the garage's own cars with the smallest folds left out.
+
+The app is built for 64-bit phones only, which saves about 25 MB.

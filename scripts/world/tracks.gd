@@ -334,7 +334,7 @@ const LIST := {
 		],
 		"jumps": [
 			{"at": [86, 154], "gap": 26.0, "ramp_h": 3.1, "ramp_len": 16.0, "water": true, "floor": -2.4, "bed": -5.0, "gorge": true, "reach": [30, 200], "back": {"ramp_h": 4.9, "ramp_len": 21.9}},
-			{"at": [2, 114], "gap": 25.0, "ramp_h": 2.6, "ramp_len": 14.0, "water": false, "floor": 8.4, "gorge": true, "reach": [11, 12], "back": {"ramp_h": 6.2, "ramp_len": 19.0, "ease": 0.70}},
+			{"at": [2, 114], "gap": 25.0, "ramp_h": 2.6, "ramp_len": 14.0, "water": false, "floor": 8.4, "gorge": true, "reach": [11, 12], "back": {"ramp_h": 6.7, "ramp_len": 20.0, "ease": 0.72}},
 		],
 		"barriers": [
 			[-40, 0, D, A], [-6, 0, W, W], [70, 0, D, O], [104, 0, W, W], [136, 20, D, F], [166, 26, D, W], [198, 18, W, O], [220, 44, D, W], [226, 74, W, T], [200, 88, O, F], [194, 106, W, W], [208, 140, D, W], [186, 160, W, F], [160, 168, D, O], [112, 154, W, F],

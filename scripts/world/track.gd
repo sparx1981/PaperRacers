@@ -47,6 +47,8 @@ var soft := [PackedFloat32Array(), PackedFloat32Array()]  # drivable grass beyon
 var slope := [PackedFloat32Array(), PackedFloat32Array()] # width of the grass bank below a raised road
 
 var _grid := {}
+var _roofs := PackedFloat32Array()     # lap distances with a bridge of the same lap above them
+var _roofs_known := false
 const CELL := 15.0
 
 
@@ -403,6 +405,25 @@ func deck(s: float) -> float:
 ## Height of the land at p, and so where scenery stands and falling cars stop.
 func ground(p: Vector2) -> float:
 	return terrain.at(p) if terrain else 0.0
+
+
+## Is another stretch of the lap overhead, anywhere from `behind` to `ahead` of here?
+func covered(s: float, behind: float, ahead: float) -> bool:
+	if not _roofs_known:
+		_roofs_known = true
+		var n := pts.size()
+		var each := length / n
+		var stride := ceili(3.0 / each)
+		for i in range(0, n, stride):
+			for j in range(0, n, stride):
+				if pts[i].distance_squared_to(pts[j]) < 64.0 and absf(wrapf((i - j) * each, -length * 0.5, length * 0.5)) > 30.0 and not in_gap(j * each) and deck(j * each) > deck(i * each) + 3.0:
+					_roofs.append(i * each)
+					break
+	for r in _roofs:
+		var d := wrapf(r - s, -length * 0.5, length * 0.5)
+		if d > -behind and d < ahead:
+			return true
+	return false
 
 
 func on_ice(at_s: float, at_lat: float) -> bool:

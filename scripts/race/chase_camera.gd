@@ -19,6 +19,7 @@ var seen := Vector2.ZERO  # where the car is, and how high
 var seen_y := 0.0
 var ground := 0.0       # height of the road in view, on a circuit with hills
 var _air := 0.0           # 0 on the road, 1 at the top of a big jump
+var _duck := 0.0          # 1 when a chase has dropped down behind the car to go under a bridge with it
 var _shake := 0.0
 var _shake_t := 0.0
 
@@ -88,9 +89,14 @@ func follow(car: Car, dt: float) -> void:
 	var high := car.level_at(car.pos)
 	var target := Vector3(focus.x, ground + (high - ground) * lerpf(0.85, 0.4, _air), focus.y) + fw * d * float(view[4])   # car sits a little below centre
 	var pitch := deg_to_rad(view[1])
+	if low():
+		var under := 1.0 if car.track.covered(car.s, 20.0, 10.0) else 0.0
+		_duck = lerpf(_duck, under, 1.0 - exp(-5.0 * dt)) if dt > 0.0 else under
+		d = lerpf(d, 17.0, _duck)
+		pitch = lerpf(pitch, deg_to_rad(12.0), _duck)
 	position = target - fw * cos(pitch) * d + Vector3.UP * sin(pitch) * d
 	if low():      # never down in the hill behind
-		position.y = maxf(position.y, car.track.ground(Vector2(position.x, position.z)) + 5.0)
+		position.y = maxf(position.y, car.track.ground(Vector2(position.x, position.z)) + lerpf(5.0, 2.0, _duck))
 	look_at(target.lerp(Vector3(car.pos.x, high, car.pos.y), _air * 0.5), Vector3.UP)
 	if _shake > 0.005:
 		_shake_t += dt
