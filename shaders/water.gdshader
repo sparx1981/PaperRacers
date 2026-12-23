@@ -8,6 +8,7 @@ uniform sampler2D relief : filter_linear_mipmap, repeat_enable;   // tools/relie
 uniform sampler2D bed : filter_linear, repeat_disable;            // how high the land lies
 uniform vec4 bed_rect = vec4(0.0);      // the area it covers: corner x, z and 1 / size; 0 for none
 uniform float level;
+uniform float sunk = 0.0;              // the bed lies this much deeper than the land there
 uniform vec3 sand : source_color = vec3(0.78, 0.68, 0.46);
 uniform vec2 flow = vec2(0.0);          // metres a second, for rivers
 varying vec3 wp;
@@ -58,7 +59,7 @@ void fragment() {
 	// The bed through the shallows, with bright threads of light playing over it.
 	float deep = 9.0;
 	if (bed_rect.z > 0.0) {
-		deep = level - texture(bed, (wp.xz - bed_rect.xy) * bed_rect.zw).r;
+		deep = level + sunk - texture(bed, (wp.xz - bed_rect.xy) * bed_rect.zw).r;
 		float clear = 1.0 - smoothstep(0.1, 1.9, deep);
 		vec3 floor_c = mix(mix(sand, COLOR.rgb * 1.25 + sand * 0.18, smoothstep(0.05, 0.9, deep)), vec3(1.0, 1.0, 0.86), smoothstep(0.80, 1.0, b.b) * 0.35);
 		c = mix(c, floor_c * (0.92 + 0.05 * sheet), clear * 0.8);

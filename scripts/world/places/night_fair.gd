@@ -70,7 +70,7 @@ func make() -> void:
 
 
 func biomes() -> Array:
-	return [{"tall": ["folk0", "folk1"], "low": ["folk2", "bin", "balloons", "bench", "tub", "folk0", "folk3"], "open": 0.30}, {"tall": ["folk1", "folk3"], "low": ["tub", "folk2", "bench", "balloons"], "open": 0.34}]
+	return [{"tall": ["folk0", "folk1"], "low": ["folk2", "bin", "bench", "tub", "folk0", "folk3"], "open": 0.30}, {"tall": ["folk1", "folk3"], "low": ["tub", "folk2", "bench"], "open": 0.34}]
 
 
 func biome_at(p: Vector2) -> Variant:
@@ -91,22 +91,14 @@ func library(lib: Dictionary) -> void:
 			var a := q * 2.3 + k
 			var xf := Folds.at(cos(a) * 0.6 * minf(q, 1), 0, sin(a) * 0.6 * minf(q, 1), a)
 			Folds.person(b, xf, coats[(k * 2 + q) % 7], [Color("#38425a"), Color("#5a463c")][q % 2], [Color("#e8bf98"), Color("#a8704a"), Color("#f0cfae")][(q + k) % 3], coats[(k + q * 3 + 1) % 7] if q % 2 == 0 else Color(-1, 0, 0))
-			if q == 0:      # candy floss or a balloon
-				Folds.strut(b, xf * Vector3(0.3, 1.0, 0.1), xf * Vector3(0.34, 2.5, 0.1), 0.03, CREAM)
-				Folds.lathe(b, xf * Folds.at(0.34, 2.4, 0.1), [[0.05, 0.0], [0.32, 0.3], [0.2, 0.62], [0.0, 0.7]], [coats[(k + 3) % 7], (coats[(k + 3) % 7] as Color).lightened(0.12)], 7, 0.1)
+			if q == 0:      # candy floss
+				Folds.strut(b, xf * Vector3(0.3, 1.0, 0.1), xf * Vector3(0.34, 1.5, 0.1), 0.03, CREAM)
+				Folds.lathe(b, xf * Folds.at(0.34, 1.45, 0.1), [[0.05, 0.0], [0.22, 0.12], [0.19, 0.32], [0.0, 0.42]], [Color("#f0a8c8"), Color("#f8c8dc")], 7, 0.12)
 		lib["folk%d" % k] = b.mesh()
 	var n := PaperKit.Builder.new(9)
 	Folds.lathe(n, Folds.I, [[0.32, 0.0], [0.36, 0.85], [0.0, 1.0]], [GREEN, CREAM], 8)
 	n.box(Vector3(0, 0.5, 0), Vector3(0.74, 0.14, 0.74), Folds.I, GOLD)
 	lib["bin"] = n.mesh()
-	var ba := PaperKit.Builder.new(10)
-	Folds.person(ba, Folds.I, RED, CREAM, Color("#f0cfae"), GOLD)
-	for k in 9:
-		var a := k * 2.4
-		var top := Vector3(cos(a) * (0.3 + 0.07 * k), 2.6 + 0.16 * k, sin(a) * (0.3 + 0.07 * k))
-		Folds.strut(ba, Vector3(0.3, 1.1, 0.1), top, 0.02, CREAM)
-		Folds.lathe(ba, Transform3D(Basis(), top), [[0.05, 0.0], [0.27, 0.26], [0.18, 0.5], [0.0, 0.58]], [coats[k % 7], (coats[k % 7] as Color).lightened(0.15)], 7, 0.08)
-	lib["balloons"] = ba.mesh()
 	var be := PaperKit.Builder.new(11)
 	for z: float in [0.0, 0.2, 0.4]:
 		be.box(Vector3(0, 0.5, z), Vector3(1.8, 0.07, 0.16), Folds.I, Color("#a87a4c"))

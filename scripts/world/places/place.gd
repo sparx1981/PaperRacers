@@ -61,6 +61,8 @@ func furnish() -> void:
 	_halo_list.resize(_first[0])
 	glows.resize(_first[1])
 	dress()
+	if _track.def.theme in ["fair", "lakes", "airfield"]:
+		balloons(34.0 if _track.def.theme == "fair" else 85.0)
 	_light_halos()
 
 
@@ -267,6 +269,7 @@ func scenery_gorge(p: Vector2) -> bool:
 ## A flat strip of water along the bottom of a gorge, between a and c, both ways as far as the land will hold it.
 func stream(a: Vector2, c: Vector2, out: Vector2, far: float, level: float, tint: Color) -> void:
 	var m := _world.sea(level, out.normalized() * -1.6)
+	m.set_shader_parameter("sunk", 0.85)
 	var mid := (a + c) * 0.5
 	var back := 0.0
 	while back > -70.0 and absf(_track.ground(mid + out * (back - 3.0)) - level) < 0.9:
@@ -426,6 +429,16 @@ func trackside(boards: Array = [], crowds: Array = []) -> void:
 			_small(scenery._variant("spectators", pal, 30 + k * 3), Vector2(c[0] + k * float(c[4]), c[1] + k * float(c[5])), c[2])
 	for c: Array in boards:       # [x, z, turn]
 		_small(scenery._variant("board", pal, int(absf(c[0] + c[1]))), Vector2(c[0], c[1]), c[2], 2.4)
+
+
+## Bunches of balloons along the lap. See balloons.gd.
+func balloons(gap := 70.0, more: Array = [], cols: Array = Balloons.COLS) -> void:
+	var all := Balloons.new()
+	add_child(all)
+	all.along(_track, gap, cols, func(p: Vector2) -> bool: return scenery._keep_clear.any(func(k): return p.distance_to(k[0]) < float(k[1]) * 0.8 + 0.4))
+	for q: Array in more:      # [where, how many]
+		all.bunch(Vector3(q[0].x, _track.ground(q[0]), q[0].y), q[1], cols)
+	all.raise_all(_world.materials, _mat)
 
 
 func _small(v: Dictionary, p: Vector2, yaw: float, clear := 1.6) -> void:

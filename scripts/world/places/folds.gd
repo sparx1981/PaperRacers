@@ -232,6 +232,41 @@ static func cloud_tree(seed_v: int, h: float, wide: float, leaves: Array, bark: 
 
 
 ## Heap of stones or gravel.
+## A standing crag: a many-sided stump of rock, broken in at the waist, with a cap of moss torn round its rim.
+static func crag(b: PaperKit.Builder, xf: Transform3D, size: Vector3, cols: Array, cap: Color, seed_v := 0) -> void:
+	var was := b.skin
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v * 7 + 3
+	var sides := 9
+	var rows: Array = []
+	var bulge: Array = []
+	for k in sides:
+		bulge.append(rng.randf_range(0.86, 1.12))
+	for q: Array in [[1.08, 0.0], [0.98, 0.34], [1.02, 0.40], [0.88, 0.74], [0.93, 0.80], [0.84, 0.97], [0.90, 0.965], [0.62, 1.03]]:
+		var row: Array = []
+		for k in sides:
+			var a := TAU * k / sides
+			var c := Vector2(cos(a), sin(a))
+			c /= pow(pow(absf(c.x), 4.0) + pow(absf(c.y), 4.0), 0.25)      # squarish, to stand close together
+			var wide: float = q[0] * bulge[k] * rng.randf_range(0.96, 1.04)
+			row.append(xf * Vector3(c.x * size.x * 0.5 * wide, size.y * (q[1] + (rng.randf_range(-0.03, 0.03) if q[1] > 0.0 else 0.0)), c.y * size.z * 0.5 * wide))
+		rows.append(row)
+	for r in rows.size() - 1:
+		b.skin = PaperKit.ROCK if r < 5 else PaperKit.CARD
+		for k in sides:
+			var e := (k + 1) % sides
+			var n: Vector3 = (rows[r + 1][k] - rows[r][k]).cross(rows[r][e] - rows[r][k]).normalized()
+			var ink: Color = cols[(k + r) % cols.size()] if r < 5 else cap.lightened(0.16) if r == 5 else cap.darkened(0.05 * (k % 2))
+			b.quad(rows[r][k], rows[r][e], rows[r + 1][e], rows[r + 1][k], n, PaperKit.lin(ink))
+	var top := Vector3.ZERO
+	for v: Vector3 in rows[-1]:
+		top += v / sides
+	for k in sides:
+		var ink := PaperKit.lin(cap.darkened(0.04 * (k % 3)))
+		b.tri3(rows[-1][k], rows[-1][(k + 1) % sides], top + xf.basis.y * size.y * 0.01, xf.basis.y.normalized(), ink, ink, ink)
+	b.skin = was
+
+
 static func heap(seed_v: int, r: float, h: float, cols: Array) -> Mesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_v

@@ -95,6 +95,7 @@ var _level := 0.0            # height of the ground in view
 
 ## Card that stands still, for what is built rather than grown.
 var still: Material
+var materials: Array = []      # where the weather finds what it has to light
 var popups := true           # unfold what comes onto the screen; otherwise it already stands when it gets there
 
 
@@ -126,8 +127,10 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 		_town(track, mat, _palette(3), rng)
 	elif stadium:
 		_arena(track, mat, _palette(3), rng)
+		_balloons(track, 62.0)
 	elif beach:
 		_seafront(track, mat, _palette(3), rng)
+		_balloons(track, 95.0)
 	elif track.terrain:
 		_village(track, mat, _palette(3), rng)
 	else:
@@ -828,6 +831,13 @@ func _desert(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGene
 
 
 ## The seaside: shops and hotels behind the road, the funfair on the pier, a lighthouse, and sails out at sea.
+func _balloons(track: Track, gap: float) -> void:
+	var all := Balloons.new()
+	add_child(all)
+	all.along(track, gap, Balloons.COLS, func(p: Vector2) -> bool: return _keep_clear.any(func(k): return p.distance_to(k[0]) < float(k[1]) * 0.8 + 0.4))
+	all.raise_all(materials, still)
+
+
 func _seafront(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGenerator) -> void:
 	var shops: Array = []
 	for k in 6:

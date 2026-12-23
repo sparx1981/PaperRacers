@@ -266,6 +266,7 @@ func _clear_race() -> void:
 		scenery.place = _world.place
 		scenery.prints = _world.prints
 		scenery.still = _scene
+		scenery.materials = _world.materials
 		scenery.popups = popups
 		scenery.build(track, _plants, quality, _lake)
 		_world.sow(quality, scenery._keep_clear)

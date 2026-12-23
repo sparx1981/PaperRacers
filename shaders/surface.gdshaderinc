@@ -25,9 +25,13 @@ uniform vec3 rut : source_color = vec3(0.25, 0.16, 0.10);   // the earth a wheel
 uniform vec3 snow_tint = vec3(0.84, 0.88, 0.96);
 uniform vec3 sky_tint : source_color = vec3(0.55, 0.65, 0.8);
 
+uniform float land = 0.0;       // 1 on hills: COLOR is the turf and UV and UV2 the bare rock's, cut apart where it is steep (terrain.gd)
+
 varying vec3 wpos;
+varying vec4 rock;
 
 void vertex() {
+	rock = vec4(UV, UV2);
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
@@ -40,10 +44,23 @@ void fragment() {
 	float d = (dot(t1, grain_channel) - 0.5) * 0.8 + (dot(t2, grain_channel) - 0.5) * 0.45 + (broad.a - 0.5) * 0.35;
 	// The same print sharpened: what is finer than a hand's breadth is picked out, so it stays crisp on a dense screen.
 	d += dot(t2 - texture(grain_tex, p * 0.083 + vec2(0.37, 0.61), 2.6), grain_channel) * crisp;
+	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	float steep = 1.0 - smoothstep(0.60, 0.80, wn.y);
+	float lip_light = 0.0;
+	if (land > 0.5 && rock.a > 0.5 && wn.y < 0.93) {
+		// The turf is a sheet of paper torn off along the edge: a pale lip, and its shadow on the rock below.
+		float lean = wn.y + (t2.a - 0.5) * 0.11 + (t1.a - 0.5) * 0.05;
+		steep = 1.0 - smoothstep(0.770, 0.785, lean);
+		lip_light = smoothstep(0.775, 0.79, lean) * (1.0 - smoothstep(0.79, 0.825, lean));
+		c = mix(c * (1.0 + 0.55 * lip_light), rock.rgb * (1.0 - 0.42 * smoothstep(0.60, 0.77, lean)), steep);
+		// Folded facets where it is bare, as cut by the triangles themselves.
+		vec3 facet = normalize(cross(dFdy(wpos), dFdx(wpos)));
+		wn = normalize(mix(wn, facet * sign(facet.y), steep * 0.75));
+	}
 	c *= 1.0 + d * grain;
 	if (patchy > 0.0) {
 		float dry = smoothstep(0.45, 0.72, texture(grain_tex, p * 0.012).r * 0.5 + broad.a * 0.5);
-		c = mix(c, c * vec3(1.3, 1.08, 0.7), dry * patchy);
+		c = mix(c, c * vec3(1.3, 1.08, 0.7), dry * patchy * (1.0 - steep));
 		c *= 1.0 - smoothstep(0.55, 0.8, texture(grain_tex, p * 0.047 + vec2(0.7, 0.2)).r) * 0.14 * patchy;
 	}
 	if (wear > 0.0) {
@@ -59,7 +76,7 @@ void fragment() {
 	if (sheets > 0.0) {
 		// The land is laid in torn sheets, one over another, each a little drier or greener than the one below.
 		vec3 st = texture(sheets_tex, p * 0.031).rgb;
-		float lie = sheets * smoothstep(0.55, 0.8, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz).y);
+		float lie = sheets * (1.0 - steep);
 		c *= mix(vec3(1.0), mix(vec3(0.86, 0.95, 0.92), vec3(1.16, 1.06, 0.90), st.r), lie);
 		c *= 1.0 + (st.g - 0.62) * 1.55 * lie;
 	}
@@ -74,15 +91,15 @@ void fragment() {
 	}
 	vec3 eye = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz - wpos;
 	float near = 1.0 - smoothstep(40.0, 110.0, length(eye));
-	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	float bumps = depth * near;
-	float steep = 1.0 - smoothstep(0.60, 0.80, wn.y);
 	vec3 crag = vec3(0.0);
 	if (cliff_k > 0.0 && steep > 0.01) {
-		bool sideways = abs(wn.x) > abs(wn.z);
-		vec4 cl = texture(cliff_tex, (sideways ? wpos.zy : wpos.xy) * vec2(0.13, -0.17));
+		float side = smoothstep(0.42, 0.58, abs(wn.x) / (abs(wn.x) + abs(wn.z) + 0.001));
+		vec4 across = texture(cliff_tex, wpos.xy * vec2(0.13, -0.17));
+		vec4 along = texture(cliff_tex, wpos.zy * vec2(0.13, -0.17));
+		vec4 cl = mix(across, along, side);
 		vec2 g = (cl.rg - 0.5) * 2.0 * cliff_k * steep * near;
-		crag = (sideways ? vec3(0.0, -g.y, g.x) : vec3(g.x, -g.y, 0.0));
+		crag = mix(vec3(g.x, -g.y, 0.0), vec3(0.0, -g.y, g.x), side);
 		c *= 1.0 + (cl.b - 0.5) * 1.5 * cliff_k * steep;
 		bumps *= 1.0 - steep;
 	}
@@ -98,7 +115,7 @@ void fragment() {
 	vec3 glow = vec3(0.0);
 	if (w_snow > 0.5) {
 		// Snow lies over everything; the road keeps a little of its grey showing through.
-		float bare = 1.0 - smoothstep(0.66, 0.80, wn.y);   // too steep for it to lie: rock
+		float bare = land > 0.5 ? steep : 1.0 - smoothstep(0.66, 0.80, wn.y);   // too steep for it to lie: rock
 		c = mix(snow_tint * (1.0 + d * 0.18) * COLOR.a, c, max(0.04 + wear * 0.12, bare * 0.9));
 		bumps *= 0.35;
 	}

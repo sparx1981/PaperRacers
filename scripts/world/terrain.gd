@@ -255,51 +255,76 @@ var tones := {}      # the colour the land was painted, corner by corner
 const CORNER := [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]
 
 
-## Draws the land, one flat fold to a triangle, in batches. `paint` is given the middle of a fold and its
-## normal and returns its colour.
-## With `only`, just the folds whose middle it picks. Where `soft` (true, or a function of the place), colours and light run smoothly over gentle ground and
-## only cliffs keep their folds.
+## Draws the land in batches. `paint` is given a place and the way the ground faces there, and returns its colour. With
+## `only`, just the folds whose middle it picks.
+## The land as one smooth skin. Every corner carries the colour of the turf and that of the bare rock; the shader
+## (surface.gdshaderinc) cuts one from the other where it gets steep, so the edge of a cliff is torn and not stepped.
+## Paved squares, where `soft` says no, stay flat facets.
 func build_mesh(parent: Node3D, mat: Material, paint: Callable, only := Callable(), soft: Variant = true) -> void:
 	const CHUNK := 16
+	const ROCKY := Vector3(0.66, 0.36, 0.66)
+	if mat is ShaderMaterial:
+		(mat as ShaderMaterial).set_shader_parameter("land", 1.0)
 	var lie := {}
+	var stone := {}
 	for cj in range(0, nz, CHUNK):
 		for ci in range(0, nx, CHUNK):
 			var b := PaperKit.Builder.new(1)
+			var v := PackedVector3Array()
+			var n := PackedVector3Array()
+			var c := PackedColorArray()
+			var r := PackedVector2Array()      # the rock's colour, in the two texture coordinates
+			var r2 := PackedVector2Array()
+			var index := PackedInt32Array()
+			var at_corner := {}
 			for j in range(cj, mini(cj + CHUNK, nz)):
 				for i in range(ci, mini(ci + CHUNK, nx)):
-					var c: Array = []
-					for q: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
-						var p := area.position + Vector2(i + q.x, j + q.y) * CELL
-						c.append(Vector3(p.x, heights[(j + q.y) * (nx + 1) + i + q.x], p.y))
+					var q: Array = []
+					for o: Vector2i in CORNER:
+						var p := area.position + Vector2(i + o.x, j + o.y) * CELL
+						q.append(Vector3(p.x, heights[(j + o.y) * (nx + 1) + i + o.x], p.y))
 					for f: Array in ([[0, 1, 2], [0, 2, 3]] if (i + j) % 2 == 0 else [[0, 1, 3], [1, 2, 3]]):
-						if only.is_valid():
-							var mid: Vector3 = (c[f[0]] + c[f[1]] + c[f[2]]) / 3.0
-							if not only.call(Vector2(mid.x, mid.z)):
-								continue
-						var n: Vector3 = (c[f[1]] - c[f[0]]).cross(c[f[2]] - c[f[0]]).normalized()
-						if n.y < 0.0:
-							n = -n
-						var at: Vector3 = (c[f[0]] + c[f[1]] + c[f[2]]) / 3.0
-						if n.y > 0.80 and (soft.call(Vector2(at.x, at.z)) if soft is Callable else soft):
-							var col3: Array = []
-							for q: int in f:
-								var key := Vector2i(i + CORNER[q].x, j + CORNER[q].y)
-								if not tones.has(key):
-									lie[key] = normal(Vector2(c[q].x, c[q].z))
-									tones[key] = paint.call(c[q], lie[key] if lie[key].y > 0.80 else n)
-								col3.append(tones[key])
-							b.tri3(c[f[0]], c[f[1]], c[f[2]], n, col3[0], col3[1], col3[2])
-							for k in range(b.v.size() - 3, b.v.size()):
-								var key := Vector2i(((Vector2(b.v[k].x, b.v[k].z) - area.position) / CELL).round())
-								if lie[key].y > 0.80:
-									b.n[k] = lie[key]
+						var mid: Vector3 = (q[f[0]] + q[f[1]] + q[f[2]]) / 3.0
+						if only.is_valid() and not only.call(Vector2(mid.x, mid.z)):
 							continue
-						var col: Color = paint.call(at, n)
-						b.tri3(c[f[0]], c[f[1]], c[f[2]], n, col, col, col)
-			if b.v.is_empty():
+						if not (soft.call(Vector2(mid.x, mid.z)) if soft is Callable else soft):
+							var m: Vector3 = (q[f[1]] - q[f[0]]).cross(q[f[2]] - q[f[0]]).normalized()
+							m = -m if m.y < 0.0 else m
+							var col: Color = paint.call(mid, m)
+							b.tri3(q[f[0]], q[f[1]], q[f[2]], m, col, col, col)
+							continue
+						for k: int in f:
+							var key := Vector2i(i + CORNER[k].x, j + CORNER[k].y)
+							if not at_corner.has(key):
+								if not lie.has(key):
+									lie[key] = normal(Vector2(q[k].x, q[k].z))
+									var turf: Color = paint.call(q[k], lie[key] if lie[key].y > 0.86 else Vector3(0.36, 0.9, 0.25).normalized())
+									if lie[key].y > 0.80:
+										tones[key] = turf
+									stone[key] = [turf, paint.call(q[k], ROCKY)]
+								at_corner[key] = v.size()
+								v.append(q[k])
+								n.append(lie[key])
+								c.append(stone[key][0])
+								var bare: Color = stone[key][1]
+								r.append(Vector2(bare.r, bare.g))
+								r2.append(Vector2(bare.b, 1.0))
+							index.append(at_corner[key])
+			var mesh := ArrayMesh.new() if b.v.is_empty() else b.mesh()
+			if not index.is_empty():
+				var arr := []
+				arr.resize(Mesh.ARRAY_MAX)
+				arr[Mesh.ARRAY_VERTEX] = v
+				arr[Mesh.ARRAY_NORMAL] = n
+				arr[Mesh.ARRAY_COLOR] = c
+				arr[Mesh.ARRAY_TEX_UV] = r
+				arr[Mesh.ARRAY_TEX_UV2] = r2
+				arr[Mesh.ARRAY_INDEX] = index
+				mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+			if mesh.get_surface_count() == 0:
 				continue
 			var node := MeshInstance3D.new()
-			node.mesh = b.mesh()
+			node.mesh = mesh
 			node.material_override = mat
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			parent.add_child(node)

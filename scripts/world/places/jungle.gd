@@ -82,12 +82,10 @@ func _fall_rock(b: PaperKit.Builder) -> void:
 			var top := 13.2 - 7.0 * edge_in * edge_in - r * 0.5 + rng.randf_range(-0.6, 0.6)
 			var z := 44.2 - r * 4.2 + rng.randf_range(-0.4, 0.4)
 			var tone: Color = [Color("#7f7762"), Color("#8c846d"), Color("#736b57")][(k + r) % 3]
-			var xf := Folds.at(x, 0, z, rng.randf_range(-0.2, 0.2))
-			b.box(Vector3(0, top * 0.5 - 1.0, 0), Vector3(5.6, top + 2.0, 5.2), xf, tone, MOSS.lerp(tone, 0.25))
-			b.box(Vector3(0.2, top * 0.32, 0.9), Vector3(5.0, top * 0.64, 4.4), xf, tone.darkened(0.08), tone.lightened(0.08))
+			Folds.crag(b, Folds.at(x, -2.0, z, rng.randf_range(-0.2, 0.2)), Vector3(5.8, top + 2.0, 5.6), [tone, tone.darkened(0.08), tone.lightened(0.05)], MOSS.lerp(tone, 0.15), k + r * 9)
 	for k in 5:      # the lip
 		var x := 66.0 + k * 5.0
-		b.box(Vector3(x, 12.6 + 0.3 * (k % 2), 46.4), Vector3(5.3, 1.5, 5.6), Folds.at(0, 0, 0), [Color("#8c846d"), Color("#7f7762")][k % 2], MOSS)
+		Folds.crag(b, Folds.at(x, 11.8 + 0.3 * (k % 2), 46.4), Vector3(5.6, 1.7, 5.8), [Color("#8c846d"), Color("#7f7762")], MOSS, 60 + k)
 	for k in 40:      # the top is broken rock and leaves, not a table
 		var x := rng.randf_range(55.0, 97.0)
 		var z := rng.randf_range(26.0, 45.0)
@@ -113,10 +111,12 @@ func _fall_rock(b: PaperKit.Builder) -> void:
 
 
 func _river_head(b: PaperKit.Builder) -> void:
-	for k in 9:
-		var x := 58.0 + k * 4.6
-		var h := 11.0 + 2.0 * sin(k * 2.0) if k > 0 and k < 8 else 13.5
-		b.box(Vector3(x, h * 0.5 - 2.0, 187.0 + 0.8 * cos(k * 3.0)), Vector3(4.9, h + 4.0, 7.0), Folds.I, [Color("#7f7762"), Color("#8c846d")][k % 2], MOSS)
+	for r in 2:
+		for k in 9:
+			var x := 58.0 + k * 4.6 + r * 1.3
+			var h := 11.0 + 1.6 * sin(k * 2.0 + r) - r * 1.4 if k > 0 and k < 8 else 13.5 - r * 2.0
+			var tone: Color = [Color("#7f7762"), Color("#8c846d"), Color("#736b57")][(k + r) % 3]
+			Folds.crag(b, Folds.at(x, -3.0, 187.6 + r * 5.0 + 0.9 * cos(k * 3.0), 0.2 * sin(k * 4.0)), Vector3(5.5, h + 3.0, 6.4), [tone, tone.darkened(0.08), tone.lightened(0.05)], MOSS.darkened(0.05 * (k % 2)), 80 + k + r * 10)
 
 
 func biomes() -> Array:
