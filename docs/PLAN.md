@@ -174,7 +174,7 @@ Asked for on 22 December 2026. "Asked" levels come from the project owner; "idea
 | 11 | French Lakes | clear | Built (0.18.0): lakeside roads, stone bridges, vineyards, poplar avenues, a chateau | asked |
 | 12 | Mud Bowl | rain | Built (0.18.0): a second stadium: all mud, deep ruts, table-top jumps | idea |
 | 13 | Jungle Temple | rain | Built (0.18.0): rope bridges, a waterfall to drive behind, ruins | idea |
-| 14 | Volcano | clear, glowing dusk | Built (0.18.0): lava rivers to jump, black rock, falling ash | idea |
+| 14 | Volcano | clear, glowing dusk | Built (0.18.0, reworked 0.19.0): magma rivers to jump, fires, spouts, steam vents, hot air, basalt cliffs, falling ash | idea |
 | 15 | Blossom Valley | clear | Built (0.18.0): cherry trees, red gates, paper lanterns, arched bridges | idea |
 | 16 | Night Funfair | night | Built (0.18.0): a roller-coaster crossover, a big wheel, coloured lights | idea |
 | 17 | Quarry | fog | Built (0.18.0): terraces, conveyor belts, huge trucks, blasting | idea |
@@ -200,3 +200,20 @@ through grass, chalk graffiti on ramps and retaining walls, kerbs that run right
 
 `scripts/black_box.gd` notes what the game is doing in `user://last_run.txt`. If the last run did not end properly, the next
 launch shows those notes and the reason Android gives. Nothing leaves the phone.
+
+Never set `volume_db` on a sound that is playing. In Godot 4.4.1 the sound thread may still be reading the memory the main
+thread then frees (godotengine/godot pull request 126635), and at 120 frames a second that stops the game sooner or later.
+`LoopPlayer` (`scripts/audio/loop_player.gd`) gives each loop a mixer channel of its own: set `loud` on it instead. One-off
+sounds are stopped before their volume is changed.
+
+## Making the jumps (since 0.19.0)
+
+A ramp helps a car only while it is on the ramp, and only if it arrives at 72% of its own top speed or more (rivals 55%), so a
+slow approach falls short. `ease` on a jump in `tracks.gd` lowers that where the run-up is short. The far edge is real: a car
+that is more than `Track.EDGE` below it hits it and falls.
+
+## Fire, smoke and grass
+
+`place.gd` has `blaze` (fires that burn all the time), `plume` (steam, sparks, spouts, smoke) and `meadow` (grass that leans in
+the wind). Each is one mesh, or a few, moved by a small shader. The wavering air over the magma re-reads the picture, so it is
+only drawn on High. A shader that picks a pattern from where a thing stands needs a fixed `number` if the thing moves.

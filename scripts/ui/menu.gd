@@ -361,6 +361,9 @@ func settings() -> void:
 	if _tab == "feel":
 		_choice(v, "Car sounds", "Rally: from Trollvei 84 by @matthewabides, CC BY 4.0", [["original", "Original"], ["rally", "Rally (test)"]], car_sound, func(o): car_sound_changed.emit(o))
 		_choice(v, "Jump zoom", "The view closes in on your car as it flies (test)", [[false, "Off"], [true, "On"]], jump_zoom, func(o): jump_zoom_changed.emit(o))
+		var stop := BlackBox.last_stop()
+		if stop != "" and not paused:
+			_choice(v, "If the game stopped by itself", "What the phone said about it the last time", [["show", "Show me"]], null, func(_o): stopped(stop), 280.0)
 		return
 	if _tab == "shake":
 		_choice(v, "Vibration", "The phone shakes with bumps, landings and crashes", [[false, "Off"], [true, "On"]], haptics, func(o): haptics_changed.emit(o, haptic_strength))
@@ -704,8 +707,7 @@ func pause() -> void:
 func stopped(report: String) -> void:
 	_page("The game stopped last time", title)
 	var v := _board(1260)
-	var words := _text("Please send a picture of this page. It says what went wrong.", 24, 800)
-	v.add_child(words)
+	_choice(v, "Please send this to Claude", "A picture of this page, or tap Copy and paste it. It says what went wrong", [["copy", "Copy"]], null, func(_o): DisplayServer.clipboard_set(report), 280.0)
 	var small := _text(report, 17)
 	small.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(small)

@@ -4,6 +4,7 @@ extends Node
 ## Android gave as the reason. Nothing leaves the phone.
 
 const FILE := "user://last_run.txt"
+const KEPT := "user://last_stop.txt"      # the last such report, until the next
 const KEEP := 9           # lines shown
 const REASONS := ["unknown", "the game closed itself", "stopped by a signal", "out of memory", "crash in the game", "crash in native code",
 	"stopped responding", "failed to start", "permission change", "used too much", "closed by you", "stopped by you", "a part it needs stopped", "other", "frozen", "app updated", "app state changed"]
@@ -22,6 +23,15 @@ func _ready() -> void:
 	if lines.size() > 0 and not lines[-1].begins_with("away"):
 		report = "\n".join(lines.slice(-KEEP)) + "\n" + _android()
 		print("last run ended badly:\n", report)
+		var f := FileAccess.open(KEPT, FileAccess.WRITE)
+		if f:
+			f.store_string(report)
+			f.close()
+
+
+## The last report there was, "" if the game has never stopped by itself.
+static func last_stop() -> String:
+	return FileAccess.get_file_as_string(KEPT) if FileAccess.file_exists(KEPT) else ""
 
 
 func note(what: String) -> void:

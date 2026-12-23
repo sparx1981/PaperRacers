@@ -28,6 +28,8 @@ var weather := "clear"
 var night := false
 var _lake: Lake
 var quality := "high"
+var _buzz_until := 0
+var _buzz_k := 0.0
 var car_sound := "original"   # or "rally": the test sounds
 var _rally: RallyEngine
 var car_id := "comet"
@@ -364,7 +366,12 @@ func _on_thumped(entry: Dictionary, at: Vector3, strength: float) -> void:
 
 
 func _buzz(k: float, always := false) -> void:
+	var now := Time.get_ticks_msec()      # scraping a wall asks for this over and over; the motor takes one at a time
+	if now < _buzz_until and k <= _buzz_k:
+		return
 	if (haptics or always) and DisplayServer.is_touchscreen_available():
+		_buzz_until = now + 70
+		_buzz_k = k + 0.1
 		Input.vibrate_handheld(int(30 + k * 90), clampf(haptic_strength * (0.45 + 0.55 * k), 0.02, 1.0))
 
 
