@@ -3,7 +3,7 @@ extends Place
 ## heads, burning braziers, and a road that runs behind a waterfall.
 
 const RIVER := -1.6
-const STONE := [Color("#b0a88c"), Color("#9f987e"), Color("#c0b89c")]
+const STONE := [Color("#a89c78"), Color("#8c8468"), Color("#beb28c")]
 const MOSS := Color("#6d8a3e")
 const LEAF := [Color("#3f8a45"), Color("#2f7340"), Color("#5aa04a")]
 const FALL := Vector2(75, 54)
@@ -14,7 +14,7 @@ var _birds: Array = []
 
 
 static func look() -> Dictionary:
-	return {"low": 0.2, "bank": 2.6, "sea": RIVER, "strata": 0.4, "patchy": 0.4, "road": Color("#8b7452"), "loam": Color("#6f5c38"), "under": [Color("#7d7560"), Color("#6f6854")], "ends": Color("#6f6854"), "mud": Color("#5e4526"),
+	return {"low": 0.2, "bank": 2.6, "sea": RIVER, "strata": 0.4, "patchy": 0.4, "road": Color("#a38a62"), "loam": Color("#6f5c38"), "under": [Color("#7d7560"), Color("#6f6854")], "ends": Color("#6f6854"), "mud": Color("#5e4526"),
 		"rail": "rope", "rail_cols": [Color("#a8834f"), Color("#8a6a3f"), Color("#c2a06a")], "legs": "none", "leg_col": Color("#6f4a2c"), "boards": [Color("#9a7248"), Color("#8a6540"), Color("#a87e52"), Color("#7d5a38"), Color("#93703f")],
 		"wall": [Color("#8d8f7c"), Color("#7e8270"), Color("#9b9c88")], "kerb": [Color("#b5563a"), Color("#d8c9a0")], "rut": Color("#3f2c16"), "dust": Color("#8f7d55"), "lamps": false,
 		"paving": {"flags": {"cols": [Color("#8a8b78"), Color("#7f816e"), Color("#949580"), Color("#77796a")], "long": 1.5, "joint": Color("#56604a"), "grip": 0.95}},

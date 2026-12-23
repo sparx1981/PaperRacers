@@ -146,6 +146,10 @@ func _rice() -> void:
 	add(wet, m, false)
 
 
+func spacing() -> float:
+	return 1.32
+
+
 func biomes() -> Array:
 	return [
 		{"tall": ["cherry0", "cherry1", "cherry2", "maple"], "low": ["azalea0", "tuft0", "azalea1", "moss_rock", "petals", "fern0"], "open": -0.22},

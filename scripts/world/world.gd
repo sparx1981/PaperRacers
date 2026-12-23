@@ -438,12 +438,12 @@ func _road() -> void:
 			if civic:
 				base = -3.6
 			wall.quad(_v(i, -half, base), _v(i, half, base), _v(i, half, top + 0.03), _v(i, -half, top + 0.03), dir, PaperKit.lin(look.ends if look.has("ends") else Color("#3b3734") if not track.terrain else (Color("#b07d4c") if track.dirt else Color("#6f4a2c") if shore else Color("#5b5f6e"))))
-			if woods and jump.get("gorge", false):   # beds of rock
+			if (woods or own and not track.dirt) and jump.get("gorge", false):   # beds of rock
 				for r in 5:
 					var y0 := lerpf(base, top - 0.8, r / 5.0)
 					var y1 := lerpf(base, top - 0.8, (r + 1) / 5.0)
 					var lift := dir * 0.04 * (1 + r % 2)
-					wall.quad(_v(i, -half, y0) + lift, _v(i, half, y0) + lift, _v(i, half, y1) + lift, _v(i, -half, y1) + lift, dir, PaperKit.lin(Forest.STONE[r % 4]))
+					wall.quad(_v(i, -half, y0) + lift, _v(i, half, y0) + lift, _v(i, half, y1) + lift, _v(i, -half, y1) + lift, dir, PaperKit.lin(Forest.STONE[r % 4] if woods else (look.get("ends", Color("#7f786c")) as Color).darkened([0.0, 0.14, 0.05, 0.2][r % 4])))
 			if track.dirt and not look.get("plain_ends", false):
 				_folded_end(wall, i, half, base, top, dir)
 			elif not jump.water and not jump.get("gorge", false):   # piers holding up the flyover

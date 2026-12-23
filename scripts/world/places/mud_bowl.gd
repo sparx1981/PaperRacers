@@ -9,7 +9,7 @@ var _mist: Array = []
 
 
 static func look() -> Dictionary:
-	return {"low": 0.12, "bank": 1.3, "strata": 0.35, "patchy": 0.2, "road": Color("#a87a52"), "loam": Color("#94683f"), "under": [Color("#86603c"), Color("#7a5635")], "ends": Color("#7a5635"), "mud": Color("#6b4527"),
+	return {"low": 0.12, "bank": 1.3, "strata": 0.35, "patchy": 0.2, "road": Color("#c4986a"), "loam": Color("#94683f"), "under": [Color("#86603c"), Color("#7a5635")], "ends": Color("#7a5635"), "mud": Color("#6b4527"),
 		"boards": [Color("#a87a4c"), Color("#9a6d42"), Color("#b58656")], "kerb": [Color("#d8402c"), Color("#e8dcc4")], "wall": [Color("#d8402c"), Color("#e8dcc4"), Color("#f0a92e")], "legs": "timber", "rut": Color("#3a2413"), "dust": Color("#a07850"),
 		"sky": {"rain": [Color("#f2dcb8"), 0.82, Color("#cfcbd0"), 0.50, Color("#8d8f98"), Color("#6a5a5c")]}}
 
@@ -59,10 +59,56 @@ func make() -> void:
 			var e := TAU * (k + 1) / n
 			var col := PaperKit.lin(Color("#d8b48a"))
 			b.tri3(Vector3(c.x, y + 0.08, c.y), Vector3(c.x + cos(a) * r0, y + 0.08, c.y + sin(a) * r0), Vector3(c.x + cos(e) * r1, y + 0.08, c.y + sin(e) * r1), Vector3.UP, col, col, col)
+	_hoardings()
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/water.gdshader")
 	_world.materials.append(m)
 	add(b, m, false)
+
+
+## Painted boards all round the foot of the bank, with stripes, stars and chequers, and flags above them.
+func _hoardings() -> void:
+	var b := PaperKit.Builder.new(5)
+	var cream := Color("#e8dcc4")
+	var ring := [Vector2(-64.5, -13.5), Vector2(190.5, -13.5), Vector2(190.5, 124.5), Vector2(-64.5, 124.5)]
+	var n := 0
+	for side in 4:
+		var a: Vector2 = ring[side]
+		var c: Vector2 = ring[(side + 1) % 4]
+		var way := (c - a).normalized()
+		var d := 3.0
+		while d < a.distance_to(c) - 3.0:
+			var p := a + way * d
+			d += 6.2
+			n += 1
+			if _track.clearance(p) < Track.WIDTH * 0.5 + 2.5:
+				continue
+			var xf := Folds.at(p.x, _track.ground(p), p.y, atan2(-way.y, way.x))
+			var col: Color = PAINT[n % 5]
+			b.box(Vector3(0, 0.95, 0), Vector3(6.0, 1.9, 0.2), xf, col, col.lightened(0.15))
+			for s: float in [-1.0, 1.0]:
+				b.box(Vector3(0, 0.95 + s * 0.82, 0), Vector3(6.04, 0.16, 0.26), xf, cream)
+			match n % 4:
+				0:
+					for k in 12:
+						for q in 2:
+							b.box(Vector3(-2.75 + k * 0.5, 0.7 + q * 0.5, 0), Vector3(0.5, 0.5, 0.26), xf, cream if (k + q) % 2 else Color("#2f2c30"))
+				1:
+					for k in 5:
+						b.box(Vector3(-2.2 + k * 1.1, 0.95, 0), Vector3(0.5, 1.3, 0.26), xf, cream)
+				2:
+					b.box(Vector3(0, 0.95, 0), Vector3(4.6, 0.7, 0.26), xf, cream)
+					for k in 7:
+						b.box(Vector3(-1.9 + k * 0.62, 0.95, 0), Vector3(0.4, 0.4 - 0.12 * (k % 2), 0.3), xf, col.darkened(0.15))
+				3:
+					for k in 3:      # tyres, one after another
+						for s: float in [-0.14, 0.14]:
+							Folds.lathe(b, xf * Transform3D(Basis(Vector3.RIGHT, PI * 0.5 * signf(s)), Vector3(-1.8 + k * 1.8, 0.95, s)), [[0.6, 0.0], [0.3, 0.02], [0.0, 0.03]], [cream, col.darkened(0.3)], 10, 0.0)
+			if n % 2 == 0:
+				Folds.strut(b, xf * Vector3(3.05, 0, 0), xf * Vector3(3.05, 4.6, 0), 0.1, Color("#c9ced2"))
+				b.box(Vector3(3.75, 4.0, 0), Vector3(1.3, 0.9, 0.05), xf, PAINT[(n + 2) % 5])
+				b.box(Vector3(3.75, 4.0, 0), Vector3(1.3, 0.28, 0.08), xf, cream)
+	add(b)
 
 
 func biomes() -> Array:

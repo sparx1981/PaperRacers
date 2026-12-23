@@ -102,11 +102,15 @@ func _garden(b: PaperKit.Builder) -> void:
 		m.set_shader_parameter("speed", 5.0)
 
 
+func spacing() -> float:
+	return 1.45
+
+
 func biomes() -> Array:
 	return [
-		{"tall": ["oak0", "poplar0", "elm0", "oak1"], "low": ["tuft0", "poppy", "hedge0", "daisy", "poppy", "cow0"], "open": 0.18},
-		{"tall": ["poplar0", "poplar1"], "low": ["tuft0", "poppy", "daisy", "bale", "tuft1"], "open": 0.26},
-		{"tall": ["oak1", "elm1", "oak0"], "low": ["hedge1", "fern0", "daisy", "cow1", "tuft0"], "open": 0.04},
+		{"tall": ["oak0", "poplar0", "elm0", "oak1"], "low": ["sward0", "poppy", "hedge0", "daisy", "poppy", "cow0"], "open": 0.18},
+		{"tall": ["poplar0", "poplar1"], "low": ["sward0", "poppy", "daisy", "bale", "sward1"], "open": 0.26},
+		{"tall": ["oak1", "elm1", "oak0"], "low": ["hedge1", "fern0", "daisy", "cow1", "sward0"], "open": 0.04},
 	]
 
 
@@ -126,8 +130,9 @@ func library(lib: Dictionary) -> void:
 	for k in 2:
 		lib["elm%d" % k] = Folds.cloud_tree(640 + k, 5.0 + k, 2.7, [[Color("#4f7f38"), Color("#5f8f3f"), Color("#75a34a")], [Color("#c4a03c"), Color("#d6b54c"), Color("#b08c34")]][k], Color("#6f543c"), 8, 0.85)
 		lib["hedge%d" % k] = Folds.clump(650 + k, 1.3 + 0.3 * k, 1.1, [Color("#5a8438"), Color("#6f9a42"), Color("#84ac4c"), Color("#4f7834")])
-	lib["poppy"] = Folds.clump(620, 0.7, 0.5, [Color("#d8402c"), Color("#6f9a3e"), Color("#e8553a"), Color("#5f8a3a")])
-	lib["daisy"] = Folds.clump(621, 0.6, 0.42, [Color("#ece3cc"), Color("#6f9a3e"), Color("#f0c23c"), Color("#5f8a3a")])
+		lib["sward%d" % k] = Folds.clump(660 + k, 0.75, 0.6, [Color("#7ea548"), Color("#6b9140"), Color("#94b858"), Color("#a8a452")], 5)
+	lib["poppy"] = Folds.clump(620, 0.7, 0.5, [Color("#d8402c"), Color("#6f9a3e"), Color("#e8553a"), Color("#5f8a3a")], 4)
+	lib["daisy"] = Folds.clump(621, 0.6, 0.42, [Color("#ece3cc"), Color("#6f9a3e"), Color("#f0c23c"), Color("#5f8a3a")], 4)
 	lib["bale"] = _roll()
 
 
