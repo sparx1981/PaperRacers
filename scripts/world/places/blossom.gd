@@ -29,7 +29,7 @@ static func brook(p: Vector2, t: Terrain) -> float:      # how far from the stre
 
 
 static func paddies(p: Vector2) -> bool:
-	return p.x > -44.0 and p.x < 50.0 and p.y > 129.0 and p.y < 157.0 and absf(p.x - 3.0) > 13.0 or p.x > 172.0 and p.y > 70.0 and p.y < 170.0
+	return p.x > -44.0 and p.x < 50.0 and p.y > 129.0 and p.y < 157.0 and absf(p.x - 3.0) > 13.0 or p.x > 172.0 and p.x < 226.0 and p.y > 70.0 and p.y < 120.0
 
 
 static func land(p: Vector2, t: Terrain) -> float:
@@ -107,7 +107,7 @@ func _rice() -> void:
 	var b := PaperKit.Builder.new(12)
 	var wet := PaperKit.Builder.new(13)
 	var banks := [Color("#8a7a52"), Color("#7d8f4c"), Color("#94835a")]
-	for area: Rect2 in [Rect2(-43, 130, 32, 27), Rect2(17, 130, 32, 27), Rect2(174, 70, 46, 98)]:
+	for area: Rect2 in [Rect2(-43, 130, 32, 27), Rect2(17, 130, 32, 27), Rect2(174, 72, 50, 46)]:
 		var z := area.position.y
 		while z < area.end.y - 4.0:
 			var x := area.position.x
@@ -198,9 +198,9 @@ func dress() -> void:
 	put(_teahouse(), Vector2(80, 38), -PI * 0.5, 6.0, 0.8)
 	put(_teahouse(), Vector2(24, 92), 0.0, 6.0, 0.8)
 	put(_teahouse(), Vector2(120, 142), PI, 6.0, 0.8)
-	for h: Array in [[-24, 92, 0.2], [186, 52, -0.9], [70, 148, PI], [-20, 186, PI], [92, -18, 0.0], [-28, -16, 0.0]]:
+	for h: Array in [[-24, 92, 0.2], [196, 22, -0.4], [256, 100, -1.2], [70, 148, PI], [-20, 186, PI], [92, -18, 0.0], [-28, -16, 0.0]]:
 		put(_farm(), Vector2(h[0], h[1]), h[2], 4.6, 0.7)
-	for q: Array in [[24, 0], [60, 0], [160, 54], [104, 96], [160, 140], [36, 166], [-50, 142], [34, 120], [58, 92], [28, 66], [-24, 66]]:
+	for q: Array in [[24, 0], [60, 0], [178, -26], [231, 20], [98, 82], [170, 132], [234, 158], [36, 166], [-50, 142], [34, 120], [58, 92], [28, 66], [-24, 66]]:
 		over_road(_torii(q[0] == 24), q[0], q[1])
 	_lantern_strings()
 	for p: Vector2 in [Vector2(-9, 30), Vector2(20, 31), Vector2(27, 46), Vector2(44, 45), Vector2(122, 84), Vector2(142, 84), Vector2(120, 104), Vector2(16, 78), Vector2(34, 78), Vector2(70, 100), Vector2(146, 58), Vector2(-12, 54)]:
@@ -252,7 +252,7 @@ func _torii(grand: bool) -> Mesh:
 ## Paper lanterns strung across the road from post to post.
 func _lantern_strings() -> void:
 	var k := 0
-	for q: Array in [[12, 0], [42, 0], [80, 0], [160, 70], [104, 86], [44, 120], [-20, 120], [58, 78], [44, 66], [-30, 66], [60, 166], [-34, 166]]:
+	for q: Array in [[12, 0], [42, 0], [80, 0], [150, -10], [226, 30], [98, 100], [200, 134], [44, 120], [-20, 120], [58, 78], [44, 66], [-30, 66], [60, 166], [-34, 166]]:
 		var b := PaperKit.Builder.new(40 + k)
 		for x: float in [-8.4, 8.4]:
 			Folds.bar(b, Vector3(x, -0.4, 0), Vector3(x, 6.6, 0), 0.16, 0.12, [DARK, DARK.lightened(0.08)], 6)

@@ -210,7 +210,8 @@ func dress() -> void:
 	keep(Vector2(96, 40), 9.0)
 	for h: Array in [[Vector2(108, 26), 0.0, 1.0], [Vector2(152, 80), -PI * 0.5, 1.1], [Vector2(100, 90), PI, 0.9], [Vector2(24, 131), 0.2, 1.1], [Vector2(-60, 26), PI * 0.5, 1.2], [Vector2(146, 170), PI, 1.0]]:
 		put(_head(), h[0], h[1], 4.0, 0.8, h[2])
-	over_road(_gate(), 170, 84)
+	over_road(_gate(), 212, 74)
+	over_road(_gate(), -52, 110)
 	over_road(_gate(), 24, 108)
 	over_road(_gate(), 6, 0)
 	for q: Array in [[Vector2(14, 42), 3.4], [Vector2(42, 42), 3.4], [Vector2(14, 12), 3.4], [Vector2(42, 12), 3.4], [Vector2(120, 118), 2.6], [Vector2(144, 118), 2.6]]:

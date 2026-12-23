@@ -35,19 +35,18 @@ var _props: Props
 var _heaps: LeafHeaps          # only where leaves have been raked up
 var _fx: ImpactFx
 var _sfx: Sfx
-var _hud_box: PanelContainer
-var _banner_box: PanelContainer
 var _ghost_car: Node3D
 var minimap := true
+var bend_cards := true
 var glow := true             # halos round lights and lens flare
 var haptics := true
 var jump_zoom := true
 var haptic_strength := 0.7
-var _map: MiniMap
 var _box: BlackBox
-var _hud: Label
+var _hud: Hud
+var _record_until := 0.0
+var _record := ""
 var _info: Label
-var _banner: Label
 var _steer := 0.0
 var _smoke: MultiMesh
 var _smoke_data: Array = []
@@ -181,7 +180,7 @@ func set_track(id: String) -> void:
 	scenery = null
 	track_id = id
 	_build_world()
-	_map.show_track(track)
+	_hud.show_track(track)
 	_save_settings()
 
 
@@ -414,6 +413,7 @@ func _load_settings() -> void:
 	if cfg.load("user://settings.cfg") == OK:
 		quality = cfg.get_value("graphics", "scenery", quality)
 		minimap = cfg.get_value("graphics", "map", minimap)
+		bend_cards = cfg.get_value("graphics", "cards", bend_cards)
 		glow = cfg.get_value("graphics", "glow", glow)
 		haptics = cfg.get_value("feel", "vibration", haptics)
 		jump_zoom = cfg.get_value("feel", "jump_zoom", jump_zoom)
@@ -435,6 +435,12 @@ func _set_quality(q: String) -> void:
 
 func _set_car(id: String) -> void:
 	car_id = id
+	_save_settings()
+
+
+func _set_cards(on: bool) -> void:
+	bend_cards = on
+	menu.bend_cards = on
 	_save_settings()
 
 
@@ -497,6 +503,7 @@ func _save_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("graphics", "scenery", quality)
 	cfg.set_value("graphics", "map", minimap)
+	cfg.set_value("graphics", "cards", bend_cards)
 	cfg.set_value("graphics", "glow", glow)
 	cfg.set_value("feel", "vibration", haptics)
 	cfg.set_value("feel", "jump_zoom", jump_zoom)
@@ -571,8 +578,8 @@ func _on_lap(entry: Dictionary, time: float) -> void:
 		var record := time < ghost.best_time
 		ghost.finish_lap(time)
 		if record:
-			_banner.text = "NEW BEST  %s" % _clock(time)
-			_banner.set_meta("until", _t + 2.5)
+			_record = "NEW BEST  %s" % _clock(time)
+			_record_until = _t + 2.5
 
 
 func _on_respawn(entry: Dictionary) -> void:
@@ -680,9 +687,6 @@ func _process(delta: float) -> void:
 	_weather.update(delta, race.entries, cam, car, mode == "title", paused)
 	_update_audio(delta)
 	_update_hud()
-	_hud_box.visible = _hud.text != ""
-	_banner_box.visible = _banner.text != ""
-	_hud_box.reset_size()
 	if _shot_dir != "":
 		_shots(delta)
 
@@ -698,28 +702,15 @@ func _update_ghost() -> void:
 
 func _update_hud() -> void:
 	_info.text = "%d fps" % Engine.get_frames_per_second()
-	_map.visible = minimap and mode != "title" and not menu.visible
-	if _map.visible:
-		_map.show_cars(race)
+	_hud.visible = mode != "title" and not menu.visible
 	if mode == "title":
-		_hud.text = ""
-		_banner.text = ""
+		_hud.shout("")
 		return
-	var p: Dictionary = race.player
-	var speed := roundi(car.speed() * Car.PACE * Car.DISPLAY_KPH)
-	var lap_time := maxf(race.time - p.lap_start, 0.0)
-	if mode == "race":
-		var place := race.position_of(p)
-		_hud.text = "%s of %d\nLap %d / %d    %s\n%d km/h" % [_ordinal(place), race.entries.size(), mini(p.laps + 1, race.laps_total), race.laps_total,
-			_clock(maxf(race.time if p.finish == INF else p.finish, 0.0)), speed]
-	else:
-		_hud.text = "%s\nLap %d    Best %s    Last %s\n%d km/h" % [_clock(lap_time), p.laps + 1, _clock(ghost.best_time), _clock(p.last), speed]
-	if race.time < 0.0:
-		_banner.text = str(int(ceil(-race.time)))
-	elif race.time < 0.8:
-		_banner.text = "GO!"
-	elif _t > float(_banner.get_meta("until", 0.0)):
-		_banner.text = ""
+	if _hud.visible:
+		_hud.show_map = minimap
+		_hud.show_cards = bend_cards
+		_hud.drive(car, race, mode != "race", ghost.best_time)
+	_hud.shout(str(int(ceil(-race.time))) if race.time < 0.0 else "GO!" if race.time < 0.8 else _record if _t < _record_until else "")
 
 
 func _ordinal(n: int) -> String:
@@ -745,34 +736,16 @@ func _ui() -> void:
 	layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(layer)
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_hud_box = PaperTheme.tag("", 26)
-	_hud_box.theme = PaperTheme.get_theme()
-	_hud_box.position = Vector2(20, 14)
-	layer.add_child(_hud_box)
-	_hud = _hud_box.get_child(0)
-	_hud.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_info = _label(layer, 18)
-	_info.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_info.position.y = 12
-	var middle := CenterContainer.new()
-	middle.set_anchors_and_offsets_preset(Control.PRESET_HCENTER_WIDE)
-	middle.offset_top = -230
-	middle.offset_bottom = -80
-	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(middle)
-	_banner_box = PaperTheme.tag("", 80)
-	_banner_box.theme = PaperTheme.get_theme()
-	middle.add_child(_banner_box)
-	_banner = _banner_box.get_child(0)
-	_map = MiniMap.new()
-	_map.position = Vector2(20, 148)
-	layer.add_child(_map)
-	_map.show_track(track)
+	_hud = Hud.new()
+	layer.add_child(_hud)
+	_hud.show_track(track)
+	_info = _hud.fps
 	touch = TouchPad.new()
 	layer.add_child(touch)
 	menu = Menu.new()
 	menu.quality = quality
 	menu.minimap = minimap
+	menu.bend_cards = bend_cards
 	menu.glow = glow
 	menu.haptics = haptics
 	menu.jump_zoom = jump_zoom
@@ -788,6 +761,7 @@ func _ui() -> void:
 	menu.car_changed.connect(_set_car)
 	menu.quality_changed.connect(_set_quality)
 	menu.map_changed.connect(_set_map)
+	menu.cards_changed.connect(_set_cards)
 	menu.glow_changed.connect(_set_glow)
 	menu.haptics_changed.connect(_set_haptics)
 	menu.volume_changed.connect(_set_volume)

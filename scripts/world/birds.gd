@@ -47,7 +47,7 @@ const HOMES := {
 	"airfield": [["sit", "crow", 9, 0.15, 1.5, 3.5], ["sit", "gull", 9, 0.5, 13.0, 5.0], ["round", "goose", 7, 0.7, 16.0, [70, 45], 9.0, "vee"], ["sit", "pigeon", 9, 0.8, -12.0, 4.0]],
 	"desk": [["round", "crane", 5, 0.4, 14.0, [44, 30], 7.0, "vee"], ["round", "dove", 5, 0.8, 12.0, [30, 24], 6.5, "loose"]],
 }
-const BIGGER := 1.25
+const BIGGER := 1.1
 const SCARE := 24.0      # metres at which a car puts them up
 
 static var _meshes := {}
@@ -123,7 +123,7 @@ func _batch(kind: String, count: int) -> MultiMesh:
 ## A flock that keeps going round: `at` the middle of its round, `r` how wide, `speed` metres a second.
 ## `form` is "loose", "vee" for geese, or "wheel" for hunters that hang on the wind.
 func circle(kind: String, count: int, at: Vector3, r: Vector2, speed: float, form := "loose") -> void:
-	_flocks.append({"what": "round", "mm": _batch(kind, count), "n": count, "at": at, "r": r, "speed": speed, "form": form, "from": _rng.randf() * TAU, "size": float(KINDS[kind].size) * BIGGER})
+	_flocks.append({"what": "round", "mm": _batch(kind, count), "n": count, "at": at, "r": r, "speed": speed, "form": form, "from": _rng.randf() * TAU, "size": float(KINDS[kind].size) * 0.8})
 
 
 ## A flock that sits at these places until a car comes near. `home` is where it flies while it is up.

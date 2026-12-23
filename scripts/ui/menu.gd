@@ -10,6 +10,7 @@ signal restart
 signal quit_to_title
 signal quality_changed(quality: String)
 signal map_changed(on: bool)
+signal cards_changed(on: bool)
 signal glow_changed(on: bool)
 signal jump_zoom_changed(on: bool)
 signal haptics_changed(on: bool, strength: float)
@@ -23,6 +24,7 @@ var level := "medium"
 var laps := 3
 var quality := "high"
 var minimap := true
+var bend_cards := true
 var glow := true
 var haptics := true
 var jump_zoom := true
@@ -365,6 +367,7 @@ func settings() -> void:
 		return
 	if _tab == "more":
 		_choice(v, "Mini map", "The whole track and every car on it", [[false, "Off"], [true, "On"]], minimap, func(o): map_changed.emit(o))
+		_choice(v, "Bend cards", "Which way the next bend goes, and how sharp", [[false, "Off"], [true, "On"]], bend_cards, func(o): cards_changed.emit(o))
 		_choice(v, "Jump zoom", "The view closes in on your car as it flies (test)", [[false, "Off"], [true, "On"]], jump_zoom, func(o): jump_zoom_changed.emit(o))
 		var stop := BlackBox.last_stop()
 		if stop != "" and not paused:

@@ -39,7 +39,7 @@ static func land(p: Vector2, t: Terrain) -> float:
 
 const LAVENDER := Rect2(-46, 76, 26, 26)
 const SUNS := Rect2(140, 76, 22, 28)
-const VINES := [Rect2(184, 14, 44, 36), Rect2(186, 118, 44, 40), Rect2(56, 194, 80, 26)]
+const VINES := [Rect2(150, 40, 44, 26), Rect2(160, 112, 38, 44), Rect2(40, 226, 80, 30), Rect2(238, 60, 40, 60), Rect2(100, 170, 80, 30)]
 
 
 func make() -> void:
@@ -179,14 +179,14 @@ func dress() -> void:
 	var spires := [Folds.spire(600, 8.6, 1.15, [Color("#5d8a3a"), Color("#6f9c44"), Color("#86ad4e")], Color("#7a6550"), 1.3), Folds.spire(601, 9.8, 1.25, [Color("#557f36"), Color("#668f40"), Color("#7da24a")], Color("#7a6550"), 1.3)]
 	for k in 13:
 		for left: bool in [true, false]:
-			beside(spires[k % 2], s_near(172, 40) + k * 11.0, left, 2.4, 1.7, 0.7)
+			beside(spires[k % 2], s_near(206, 34) + k * 11.0, left, 2.4, 1.7, 0.7)
 	_rows()
 	put(_wine_cart(), Vector2(190, 56), -1.2, 2.6, 0.6)
 	put(_market(), Vector2(0, -14), 0.0, 4.6, 0.6)
 	put(_market(), Vector2(22, -14.5), 0.0, 4.6, 0.6)
 	put(_fete(), Vector2(66, -15), 0.0, 5.0, 0.7)
 	for k in 3:
-		beside(_signpost(["LAC", "VIN", "PONT"][k]), [s_near(120, 0), s_near(172, 60), s_near(20, 184)][k], false, 2.0, 1.2, 0.5)
+		beside(_signpost(["LAC", "VIN", "PONT"][k]), [s_near(120, 0), s_near(220, 70), s_near(30, 198)][k], false, 2.0, 1.2, 0.5)
 	for k in 7:
 		var at: Vector2 = [Vector2(28, 134), Vector2(74, 150), Vector2(92, 132), Vector2(56, 106), Vector2(20, 142), Vector2(80, 104), Vector2(50, 158)][k]
 		var berth := Node3D.new()
