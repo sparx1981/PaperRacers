@@ -108,9 +108,7 @@ func _rock_wall(world: World, ink: Chalk) -> void:
 
 ## The river at the foot of the gorge, and the fall that feeds it.
 func _river(world: World) -> void:
-	var wm := ShaderMaterial.new()
-	wm.shader = preload("res://shaders/water.gdshader")
-	world.materials.append(wm)
+	var wm := world.sea(float((_track.jumps[0] as Dictionary).floor), Vector2(0, 1.4))
 	for j: Dictionary in _track.jumps:
 		var a := _track.pos_at(j.lip)
 		var c := _track.pos_at(j.lip + j.gap)

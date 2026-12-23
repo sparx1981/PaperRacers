@@ -80,10 +80,7 @@ func _water() -> void:
 				var poly := _clip(c, v, band[0])
 				if poly.size() >= 3:
 					_poly(water if band[3] else shore, poly, band[1], band[2])
-	var wm := ShaderMaterial.new()
-	wm.shader = preload("res://shaders/water.gdshader")
-	if _root is World:
-		(_root as World).materials.append(wm)   # the weather hands it the lamp map
+	var wm := (_root as World).sea(0.0, Vector2.ZERO, func(p: Vector2) -> float: return -maxf(_lake.field(p), -1.0) * 0.42)
 	_add(shore, _paper, false)
 	_add(water, wm, false)
 

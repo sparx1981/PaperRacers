@@ -13,6 +13,7 @@ signal map_changed(on: bool)
 signal cards_changed(on: bool)
 signal glow_changed(on: bool)
 signal jump_zoom_changed(on: bool)
+signal direct_changed(on: bool)
 signal miles_changed(on: bool)
 signal popups_changed(on: bool)
 signal haptics_changed(on: bool, strength: float)
@@ -47,6 +48,8 @@ var showing_art := false    # the title picture covers the screen, so the race b
 var _tab := "look"          # the page of settings last open
 var _waiting := false       # for the first tap
 var _page_now := ""
+var pad_feel: PadFeel
+
 var _fresh := true          # this page has just been opened, rather than drawn again after a choice
 var paused := false         # opened from the pause page: settings go back there, and the race stays behind them
 var _touched := ""          # the line of choices last used, so keys and controllers carry on from there
@@ -356,6 +359,10 @@ func title() -> void:
 	first.grab_focus.call_deferred()
 
 
+func on_page(tab: String) -> bool:
+	return _page_now == "Settings" and _tab == tab
+
+
 ## The pages of settings: what is seen, what is heard, and what is felt.
 func settings() -> void:
 	_page("Settings", pause if paused else title)
@@ -385,11 +392,15 @@ func settings() -> void:
 			_choice(v, "If the game stopped by itself", "What the phone said about it the last time", [["show", "Show me"]], null, func(_o): stopped(stop), 280.0)
 		return
 	if _tab == "pad":
-		var there := PadFeel.connected()
-		_choice(v, "Controller", "%s. The buttons on the screen hide while you use it" % Input.get_joy_name(Input.get_connected_joypads()[0]) if there else "None connected. Plug one in or pair it, and just start playing", [["rumble", "Try the feedback"]], null, func(_o): haptics_tried.emit("crash"), 280.0, not there)
+		_choice(v, "Controller", pad_feel.how(), [["report", "Copy report"], ["rumble", "Try"]], null, func(o: String):
+			if o == "report":
+				DisplayServer.clipboard_set(pad_feel.report())
+			else:
+				pad_feel.look()
+				haptics_tried.emit("crash"), 390.0, not PadFeel.connected())
+		_choice(v, "Straight to a Razer Kishi", "No Razer Nexus needed. Android asks once whether we may use it. New: please test", [[false, "Off"], [true, "On"]], pad_feel.direct, func(o): direct_changed.emit(o), 390.0)
 		_choice(v, "Driving", "Stick or D-pad steers. Right trigger or A goes, left trigger or X brakes, B is the handbrake, Y puts you back on the track", [], null, Callable(), 0.0)
 		_choice(v, "Other buttons", "Menu pauses, View changes the camera. In these pages A chooses, B goes back, and the shoulder buttons turn the page", [], null, Callable(), 0.0)
-		_choice(v, "Razer Kishi Ultra", "It turns sound into feedback. Open the Razer Nexus app, choose the controller and switch on audio haptics. How strong it is follows Vibration strength", [], null, Callable(), 0.0)
 		return
 	if _tab == "shake":
 		_choice(v, "Vibration", "The phone shakes with bumps, landings and crashes", [[false, "Off"], [true, "On"]], haptics, func(o): haptics_changed.emit(o, haptic_strength))

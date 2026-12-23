@@ -31,6 +31,7 @@ var _lake: Lake
 var quality := "high"
 var _buzz_until := 0
 var _feel: PadFeel
+var _direct := true
 var _by_pad := false         # a controller was used last, not the screen
 var _buzz_k := 0.0
 var car_id := "comet"
@@ -112,6 +113,7 @@ func _ready() -> void:
 	_sfx = Sfx.new()
 	add_child(_sfx)
 	_feel = PadFeel.new()
+	_feel.direct = _direct
 	add_child(_feel)
 	_feel.set_strength(haptics, haptic_strength)
 	for group: String in volumes:
@@ -452,6 +454,7 @@ func _load_settings() -> void:
 		miles = cfg.get_value("graphics", "miles", miles)
 		popups = cfg.get_value("graphics", "popups", popups)
 		haptic_strength = clampf(cfg.get_value("feel", "strength", haptic_strength), 0.05, 1.0)
+		_direct = cfg.get_value("sound", "direct", true)
 		for group: String in volumes:
 			volumes[group] = clampf(cfg.get_value("sound", group, volumes[group]), 0.0, 1.0)
 		car_id = cfg.get_value("player", "car", car_id)
@@ -564,6 +567,7 @@ func _save_settings() -> void:
 	cfg.set_value("graphics", "miles", miles)
 	cfg.set_value("graphics", "popups", popups)
 	cfg.set_value("feel", "strength", haptic_strength)
+	cfg.set_value("sound", "direct", _feel.direct)
 	for group: String in volumes:
 		cfg.set_value("sound", group, volumes[group])
 	cfg.set_value("player", "car", car_id)
@@ -811,6 +815,15 @@ func _ui() -> void:
 	menu.popups = popups
 	menu.haptic_strength = haptic_strength
 	menu.volumes = volumes.duplicate()
+	menu.pad_feel = _feel
+	_feel.changed.connect(func():
+		if menu.visible and menu.on_page("pad"):
+			menu.settings())
+	menu.direct_changed.connect(func(yes: bool):
+		_feel.direct = yes
+		_feel.look()
+		_save_settings()
+		menu.settings())
 	menu.car_id = car_id
 	menu.track_id = track.id
 	menu.weather = track.def.weather

@@ -128,6 +128,43 @@ func _mixed(m: ShaderMaterial, here: Array) -> ShaderMaterial:
 	return m
 
 
+var _bed: ImageTexture
+
+
+## Water lying at `level`. It is told how high the land is, for the shallows and the foam along the shore; `flow` is the
+## current, in metres a second. `depth`, where the land's own heights are not the bed, gives the bed's height at a point.
+func sea(level: float, flow := Vector2.ZERO, depth := Callable()) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/water.gdshader")
+	m.set_shader_parameter("relief", preload("res://assets/textures/relief_water.png"))
+	m.set_shader_parameter("flow", flow)
+	m.set_shader_parameter("level", level)
+	var land := track.terrain      # none on a flat level
+	var area := land.area if land else track.bounds.grow(90.0)
+	var cell := 1.5 if land and not land.quays.is_empty() else Terrain.CELL
+	var size := Vector2i((area.size / cell).ceil()) + Vector2i.ONE
+	if not _bed:
+		var high := PackedFloat32Array()
+		if land and land.quays.is_empty() and not depth.is_valid() and land.heights.size() == (land.nx + 1) * (land.nz + 1):
+			high = land.heights
+			size = Vector2i(land.nx + 1, land.nz + 1)
+		else:
+			for j in size.y:
+				for i in size.x:
+					var p := area.position + Vector2(i, j) * cell
+					high.append(depth.call(p) if depth.is_valid() else land.at(p))
+		var im := Image.create_from_data(size.x, size.y, false, Image.FORMAT_RF, high.to_byte_array())
+		im.convert(Image.FORMAT_RH)
+		_bed = ImageTexture.create_from_image(im)
+	var n := Vector2(_bed.get_size())
+	# Texel centres lie on the grid's corners.
+	var from := area.position - Vector2.ONE * cell * 0.5
+	m.set_shader_parameter("bed", _bed)
+	m.set_shader_parameter("bed_rect", Vector4(from.x, from.y, 1.0 / (n.x * cell), 1.0 / (n.y * cell)))
+	materials.append(m)      # the weather hands it the lamp map
+	return m
+
+
 ## Soft round drops for spray. The node is the caller's to place, and rides on the world.
 func puffs(amount: int, size: float, life: float) -> CPUParticles3D:
 	var p := Weather.puff_kit(amount, size, life)

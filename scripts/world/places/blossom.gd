@@ -140,9 +140,8 @@ func _rice() -> void:
 							b.tri3(at + Vector3(cos(a + 1.4), 0, sin(a + 1.4)) * 0.12, at - Vector3(cos(a + 1.4), 0, sin(a + 1.4)) * 0.12, at + Vector3(cos(a) * 0.42, 0.72, sin(a) * 0.42), Vector3.UP, ink, ink, ink)
 			z += 8.2
 	add(b, null, false)
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://shaders/water.gdshader")
-	_world.materials.append(m)
+	var m := _world.sea(0.0)
+	m.set_shader_parameter("bed_rect", Vector4.ZERO)
 	add(wet, m, false)
 
 

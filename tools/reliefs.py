@@ -70,6 +70,34 @@ SKINS = [None, ("WoodPlanks", 1.3), ("Brick", 1.6), ("FishScalesLarge", 1.5), ("
 CELL, PAD = 256, 24
 
 
+def water(n=512):
+    """relief_water.png: red and green the slope of small waves, blue torn foam (how deep a cut reaches it), alpha the waves' height."""
+    rng = np.random.default_rng(9)
+    fx, fy = np.meshgrid(np.fft.fftfreq(n) * n, np.fft.fftfreq(n) * n)
+    r = np.hypot(fx, fy)
+    lean = 0.35 + np.abs(np.cos(np.arctan2(fy, fx) - 1.1)) ** 2      # most crests lie across the wind
+    spec = np.where((r > 2.5) & (r < 30), np.maximum(r, 1) ** -2.1, 0) * lean * np.exp(2j * np.pi * rng.random((n, n)))
+    h = np.real(np.fft.ifft2(spec)); h /= h.std()
+    h = np.sign(h) * 0.0 + 1.0 - np.abs(np.tanh(h * 0.55)) * 1.25      # folded like paper: sharp crests, round troughs
+    h = blur(h, 1.1)
+    gx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * 9; gy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * 9
+    # Foam: the walls between soap cells, thick and thin, with ragged edges.
+    pts = rng.random((70, 2)) * n
+    yy, xx = np.mgrid[0:n, 0:n]
+    d = np.full((2, n, n), 1e9)
+    warp = np.where((r > 3) & (r < 30), np.maximum(r, 1) ** -1.2, 0)
+    wx, wy = (np.real(np.fft.ifft2(warp * np.exp(2j * np.pi * rng.random((n, n))))) for _ in range(2))
+    xx = xx + wx / wx.std() * 7; yy = yy + wy / wy.std() * 7
+    for x, y in pts:
+        q = np.hypot((xx - x + n / 2) % n - n / 2, (yy - y + n / 2) % n - n / 2)
+        d[1] = np.where(q < d[0], d[0], np.minimum(d[1], q)); d[0] = np.minimum(d[0], q)
+    rag = np.where((r > 20) & (r < 120), np.maximum(r, 1) ** -0.8, 0)
+    rag = np.real(np.fft.ifft2(rag * np.exp(2j * np.pi * rng.random((n, n))))); rag /= rag.std()
+    foam = np.clip(1.0 - (d[1] - d[0]) / 30.0 + rag * 0.05, 0, 1)
+    g = np.stack([np.clip(-gx, -1, 1) * 0.5 + 0.5, np.clip(-gy, -1, 1) * 0.5 + 0.5, foam, norm(h)], -1)
+    return Image.fromarray((g * 255).round().astype("uint8"), "RGBA")
+
+
 def card(n):
     """Thick board: the flutes inside showing faintly through, and the creases it was folded along."""
     y, x = np.mgrid[0:n, 0:n] / n
@@ -105,3 +133,4 @@ if __name__ == "__main__":
         relief(root / f"{src}_Normal.png", size, k).save(OUT / f"relief_{name}.png")
     sheets().save(OUT / "sheets.png")
     skins(root).save(OUT / "skins.png")
+    water().save(OUT / "relief_water.png")

@@ -86,9 +86,7 @@ func _land() -> void:
 
 ## Turquoise over the sand, blue further out.
 func _sea() -> void:
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://shaders/water.gdshader")
-	_world.materials.append(m)
+	var m := _world.sea(-3.0)
 	var b := PaperKit.Builder.new(4)
 	var r := _track.terrain.area
 	var tint := func(p: Vector2) -> Color:

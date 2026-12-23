@@ -60,9 +60,8 @@ func make() -> void:
 			var col := PaperKit.lin(Color("#d8b48a"))
 			b.tri3(Vector3(c.x, y + 0.08, c.y), Vector3(c.x + cos(a) * r0, y + 0.08, c.y + sin(a) * r0), Vector3(c.x + cos(e) * r1, y + 0.08, c.y + sin(e) * r1), Vector3.UP, col, col, col)
 	_hoardings()
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://shaders/water.gdshader")
-	_world.materials.append(m)
+	var m := _world.sea(0.0)
+	m.set_shader_parameter("bed_rect", Vector4.ZERO)
 	add(b, m, false)
 
 

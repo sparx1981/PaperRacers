@@ -4,7 +4,9 @@ extends Node
 ## makers do it differently:
 ##  - by sound: a track so low that a phone's speaker cannot play it. Razer's app turns what a game plays into feedback on
 ##    its Kishi Ultra, and has these on their own to go by;
-##  - by motor: for controllers that tell Android they have one.
+##  - by motor: straight to the controller, see tools/pad_motor.
+
+signal changed      # it was found, let in, or lost
 
 const BUS := &"Feel"
 const TRYING := "user://pad_motor_try"      # there while the motors are first asked for: found at the start, that went wrong
@@ -16,10 +18,14 @@ var _slide: LoopPlayer
 var _hits: Array[AudioStreamPlayer] = []
 var _next := 0
 var _gear := 1
-var _motors: Array = []
-var _effects: Object
-var _looked := false
-var _busy_until := 0
+var direct := true          # speak to a Razer controller over USB
+var _java: Object
+var _knock := 0.0
+var _tap := 0.0
+var _rough := 0.0
+var _drift := 0.0
+var _still := true
+var _said := -1
 
 
 func _ready() -> void:
@@ -39,7 +45,13 @@ func _ready() -> void:
 	for p: AudioStreamPlayer in [_road, _slide] + _hits:
 		add_child(p)
 	set_strength(on, strength)
-	Input.joy_connection_changed.connect(func(_id: int, _there: bool): _looked = false)
+	_find_motor()
+	look()
+	Input.joy_connection_changed.connect(func(_id: int, there: bool):
+		if there:
+			look()
+		else:
+			let_go())
 
 
 static func connected() -> bool:
@@ -62,7 +74,10 @@ func hit(k: float, sound := "thump") -> void:
 	p.stream = preload("res://audio/hits/feel_thump.wav") if sound == "thump" else preload("res://audio/hits/feel_tick.wav")
 	p.volume_db = linear_to_db(clampf(0.25 + 0.75 * k, 0.05, 1.0))
 	p.play()
-	_shake(int(25 + 130 * k) if sound == "thump" else 18, clampf((0.35 + 0.65 * k) * strength, 0.02, 1.0))
+	if sound == "thump":
+		_knock = maxf(_knock, 0.35 + 0.65 * k)
+	else:
+		_tap = 1.0
 
 
 ## Every frame of a race; `car` is null when there is nothing to feel.
@@ -76,6 +91,8 @@ func update(car: Car, track: Track, snowy: bool) -> void:
 		if not there:
 			p.loud = LoopPlayer.SILENT
 	if not there:
+		_rough = 0.0
+		_drift = 0.0
 		return
 	if car.gear != _gear:
 		_gear = car.gear
@@ -91,8 +108,10 @@ func update(car: Car, track: Track, snowy: bool) -> void:
 			rough = 0.8
 		elif out > half - 1.0:      # on the kerb
 			rough = maxf(rough, 0.6)
-	_road.loud = _db(rough * pace)
-	_slide.loud = _db(clampf((car.slip - 0.16) * 1.9, 0.0, 0.75) * minf(pace * 2.0, 1.0) if not car.airborne else 0.0)
+	_rough = rough * pace
+	_drift = clampf((car.slip - 0.16) * 1.9, 0.0, 0.75) * minf(pace * 2.0, 1.0) if not car.airborne else 0.0
+	_road.loud = _db(_rough)
+	_slide.loud = _db(_drift)
 
 
 func hush() -> void:
@@ -105,45 +124,66 @@ func _db(k: float) -> float:
 
 # --- motors ------------------------------------------------------------------------------------------
 
-func _shake(ms: int, force: float) -> void:
-	if OS.get_name() != "Android":
-		for id in Input.get_connected_joypads():
-			Input.start_joy_vibration(id, force * 0.6, force, ms / 1000.0)
-		return
-	if not _looked:
-		_look()
-	var now := Time.get_ticks_msec()
-	if _motors.is_empty() or now < _busy_until:
-		return
-	_busy_until = now + 40
-	var effect: Variant = _effects.createOneShot(ms, clampi(int(force * 255.0), 1, 255))
-	for m: Object in _motors:
-		m.vibrate(effect)
+## This version of Godot cannot shake a controller on Android. A small class added to the app does (tools/pad_motor):
+## through Android for controllers that have told it of their motors, over USB for a Razer Kishi.
+func _find_motor() -> void:
+	if OS.get_name() == "Android" and OS.has_feature("pad_motor") and not FileAccess.file_exists(TRYING):
+		_java = Engine.get_singleton("JavaClassWrapper").wrap("com.paperracers.pad.PadMotor")
 
 
-## This version of Godot cannot shake a controller on Android, so Android is asked directly.
-func _look() -> void:
-	_looked = true
-	_motors.clear()
-	if FileAccess.file_exists(TRYING) or not Engine.has_singleton("JavaClassWrapper"):
+## `ask` is whether Android may ask about the USB device now: not in the middle of a race.
+func look(ask := true) -> void:
+	if not _java or not connected():
 		return
 	FileAccess.open(TRYING, FileAccess.WRITE).store_string("1")
-	var java := Engine.get_singleton("JavaClassWrapper")
-	var devices: Object = java.wrap("android.view.InputDevice")
-	_effects = java.wrap("android.os.VibrationEffect")
-	if devices and _effects:
-		for id: int in devices.getDeviceIds():
-			var device: Object = devices.getDevice(id)
-			if device == null or (int(device.getSources()) & 0x401) != 0x401:      # controllers only
-				continue
-			var motor: Object = device.getVibrator()
-			if motor and motor.hasVibrator():
-				_motors.append(motor)
-	get_tree().create_timer(3.0).timeout.connect(func(): DirAccess.remove_absolute(ProjectSettings.globalize_path(TRYING)))
+	_java.start(Engine.get_singleton("AndroidRuntime").getApplicationContext(), ask and direct)
+	get_tree().create_timer(4.0).timeout.connect(func(): DirAccess.remove_absolute(ProjectSettings.globalize_path(TRYING)))
 
 
-## For the settings page.
-func about() -> String:
+func let_go() -> void:
+	if _java:
+		_java.stop()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED:
+		let_go()
+	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		look(false)
+
+
+## Knocks die away; the road and the slides go on as long as they last.
+func _process(delta: float) -> void:
+	if _java and Engine.get_process_frames() % 30 == 0 and _java.state() != _said:
+		_said = _java.state()
+		AudioServer.set_bus_mute(AudioServer.get_bus_index(BUS), _said in [1, 4, 5])      # once is enough
+		changed.emit()
+	_knock = move_toward(_knock, 0.0, delta * 3.6)
+	_tap = move_toward(_tap, 0.0, delta * 9.0)
+	var low := clampf(maxf(_knock, _rough * 0.55), 0.0, 1.0)
+	var high := clampf(maxf(maxf(_tap * 0.6, _knock * 0.5), _drift), 0.0, 1.0)
+	if not on or low + high < 0.02 and _still:
+		return
+	_still = low + high < 0.02
+	low = 0.0 if _still else low * strength
+	high = 0.0 if _still else high * strength
+	if _java:
+		_java.level(int(low * 255.0), int(high * 255.0))
+	elif OS.get_name() != "Android":
+		for id in Input.get_connected_joypads():
+			Input.start_joy_vibration(id, high, low, 0.1)
+
+
+## How the feedback gets there, for the settings page.
+func how() -> String:
 	if not connected():
-		return "None connected"
-	return Input.get_joy_name(Input.get_connected_joypads()[0])
+		return "None connected. Plug one in or pair it, and just start playing"
+	var name := Input.get_joy_name(Input.get_connected_joypads()[0])
+	if not _java:
+		return "%s. Feedback by sound" % name
+	return "%s. %s" % [name, ["No motor found: feedback by sound", "Feedback by its own motors", "Android is asking whether we may use it",
+		"Android has not let us use it: press Try", "Feedback straight to the Kishi", "Feedback straight to the Kishi", "It did not answer: feedback by sound"][_java.state()]]
+
+
+func report() -> String:
+	return "%s\n%s" % [how(), _java.report() if _java else "no motor class in this build"]

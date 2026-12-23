@@ -124,9 +124,7 @@ static func _drum(b: PaperKit.Builder, at: Vector3, r: float, h: float, col: Col
 
 
 func _sea() -> void:
-	var wm := ShaderMaterial.new()
-	wm.shader = preload("res://shaders/water.gdshader")
-	_world.materials.append(wm)
+	var wm := _world.sea(Terrain.SEA, Vector2.ZERO, func(p: Vector2) -> float: return -0.2 if _track.terrain.at(p) > -1.0 else -6.0)
 	var b := PaperKit.Builder.new(4)
 	var r := _track.terrain.area
 	var y := Terrain.SEA

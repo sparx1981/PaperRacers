@@ -201,9 +201,13 @@ func ground(mat: Material, paint: Callable, soft: Variant = true) -> void:
 
 ## Water wherever the land lies below `level`, tinted by `tint(p) -> Color`.
 func water(level: float, tint: Callable, shader := "water", within := Rect2()) -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/%s.gdshader" % shader)
-	_world.materials.append(m)
+	var m: ShaderMaterial
+	if shader == "water":
+		m = _world.sea(level)
+	else:
+		m = ShaderMaterial.new()
+		m.shader = load("res://shaders/%s.gdshader" % shader)
+		_world.materials.append(m)
 	var b := PaperKit.Builder.new(4)
 	var r := _track.terrain.area if within.size == Vector2.ZERO else within
 	var cell := 6.0
@@ -262,9 +266,7 @@ func scenery_gorge(p: Vector2) -> bool:
 
 ## A flat strip of water along the bottom of a gorge, between a and c, both ways as far as the land will hold it.
 func stream(a: Vector2, c: Vector2, out: Vector2, far: float, level: float, tint: Color) -> void:
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://shaders/water.gdshader")
-	_world.materials.append(m)
+	var m := _world.sea(level, out.normalized() * -1.6)
 	var mid := (a + c) * 0.5
 	var back := 0.0
 	while back > -70.0 and absf(_track.ground(mid + out * (back - 3.0)) - level) < 0.9:

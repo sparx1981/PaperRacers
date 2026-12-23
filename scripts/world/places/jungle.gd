@@ -109,9 +109,8 @@ func _fall_rock(b: PaperKit.Builder) -> void:
 			Folds.lathe(b, Folds.at(x, y - 0.8, z, k), [[1.9, 0.0], [1.5, 1.2], [0.6, 1.9], [0.0, 2.0]], [Color("#8c846d"), Color("#736b57"), MOSS], 6, 0.14)
 		else:
 			Folds.fronds(b, Folds.at(x, y, z), k, 8, 2.4, 0.8, 1.6, LEAF, 1.5)
-	var top := ShaderMaterial.new()      # the stream that feeds it
-	top.shader = preload("res://shaders/water.gdshader")
-	_world.materials.append(top)
+	var top := _world.sea(13.75, Vector2(0, 2.4))      # the stream that feeds it
+	top.set_shader_parameter("bed_rect", Vector4.ZERO)
 	var w := PaperKit.Builder.new(5)
 	w.quad(Vector3(68, 13.75, 26), Vector3(84, 13.75, 26), Vector3(86.5, 13.75, 49), Vector3(65.5, 13.75, 49), Vector3.UP, PaperKit.lin(Color("#a8d8cc")))
 	add(w, top, false)

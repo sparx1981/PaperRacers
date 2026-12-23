@@ -121,9 +121,7 @@ func _land() -> void:
 
 
 func _water() -> void:
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://shaders/water.gdshader")
-	_world.materials.append(m)
+	var m := _world.sea(-3.0)
 	var r := _track.terrain.area
 	var b := PaperKit.Builder.new(4)
 	b.quad(Vector3(50, -3.0, r.position.y), Vector3(112, -3.0, r.position.y), Vector3(112, -3.0, r.end.y), Vector3(50, -3.0, r.end.y), Vector3.UP, PaperKit.lin(Color("#3f8fa6")))
