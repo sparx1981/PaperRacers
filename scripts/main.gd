@@ -761,6 +761,7 @@ func _process(delta: float) -> void:
 		if scenery.shows:
 			scenery.shows.update(delta, car, _sfx, mode == "title")
 		if _world.mountain:
+			_world.mountain.chased = cam.low()
 			_world.mountain.update(delta, car)
 		if _world.harbour:
 			_world.harbour.update(delta, car, night)

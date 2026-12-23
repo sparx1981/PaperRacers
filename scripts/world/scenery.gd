@@ -158,6 +158,7 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 	region.seed = 77
 	region.frequency = 0.013
 	var batches := {}        # [chunk, variant name] -> Array of transforms
+	var street: Array = []   # [where, how wide] of what stands on the pavements
 	var area := track.bounds.grow(85.0)
 	var x := area.position.x
 	while x < area.end.x:
@@ -242,6 +243,11 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 				if _keep_clear.any(func(c): return p.distance_to(c[0]) < maxf(c[1], 1.6)):
 					continue
 				_keep_clear.append([p, 2.0])
+			if paved:      # no taxi parked in a market stall
+				var wide := 2.6 if name.begins_with("taxi") else 1.7 if name.begins_with("stall") else 0.6
+				if street.any(func(c): return p.distance_to(c[0]) < wide + c[1]):
+					continue
+				street.append([p, wide])
 			var xf := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * size), Vector3(p.x, _floor(p, 0.4), p.y))
 			var shadow := -1
 			if name not in ["flowers", "heather", "reedgrass", "tuft0", "tuft1"] and not name.begins_with("flat_"):
@@ -744,6 +750,7 @@ func _canopy(track: Track, mat: Material) -> void:
 				_place({"mesh": kinds[rng.randi() % 6]}, mat, p, atan2(face.x, face.y), rng.randf_range(0.95, 1.2), 0.8)
 				(_pieces[-1].node as Node3D).position.y = maxf(track.ground(p) - 0.1, track.elev[i] - 1.2)      # their trunks go down a long way
 				_pieces[-1].y = (_pieces[-1].node as Node3D).position.y
+				_pieces[-1]["over"] = face * 4.7      # where its crown is
 				_keep_clear.append([p, 2.2])
 			side = -side
 			s += rng.randf_range(apart.x, apart.y)
@@ -1346,11 +1353,12 @@ func _in_way(cam: Camera3D, piece: Dictionary, spare: float) -> bool:
 		return false
 	var eye := Vector2(cam.position.x, cam.position.z)
 	var way: Vector2 = chase.seen - eye
-	var foot: Vector2 = piece.pos
+	var foot: Vector2 = piece.pos + piece.get("over", Vector2.ZERO)
+	var round_it := 5.0 if piece.has("over") else float(piece.wide) * 0.8
 	var along: float = clampf((foot - eye).dot(way) / maxf(way.length_squared(), 1.0), 0.0, 1.0)
-	if along > 0.96 or (eye + way * along).distance_to(foot) > float(piece.wide) * 0.8 + 1.6 + spare:
+	if along > 0.96 or (eye + way * along).distance_to(foot) > round_it + 1.6 + spare:
 		return false
-	return lerpf(cam.position.y, chase.seen_y, along) < float(piece.y) + float(piece.tall) + spare
+	return lerpf(cam.position.y, chase.seen_y, along) < float(piece.y) + float(piece.tall) + spare + (2.0 if piece.has("over") else 0.0)
 
 
 func _fold(piece: Dictionary, stand: bool, delay: float) -> void:

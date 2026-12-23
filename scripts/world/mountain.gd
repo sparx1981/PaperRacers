@@ -12,6 +12,8 @@ const CHAIRS := 18
 var _track: Track
 var _world: World
 var _ice: ShaderMaterial
+var chased := false         # the camera is a low one, which the arches would come between
+var _gates: Array = []     # the halves of the arches: {node, s, open, axis, turn}
 var _lids: Array = []      # {node, s, open}
 var _cable: Array = []     # points along the lift, at cable height
 var _cable_len := 0.0
@@ -153,7 +155,7 @@ func _tunnel() -> void:
 				walls.quad(a, c, d, e, n if n.y > 0.0 else -n, pale)
 		_lids.append({"node": _lid(s0, each, half + 0.5, k), "s": (s0 + s1) * 0.5, "open": 0.0})
 	for mouth: float in [from, to]:
-		_portal(walls, mouth, -1.0 if mouth == from else 1.0, half)
+		_portal(mouth, -1.0 if mouth == from else 1.0, half)
 	_mesh(walls, _world.snowfield)
 
 
@@ -190,26 +192,33 @@ func _lid(s: float, long: float, half: float, k: int) -> Node3D:
 	return hinge
 
 
-## The stone arch over a mouth of the tunnel.
-func _portal(b: PaperKit.Builder, s: float, way: float, half: float) -> void:
-	var was := b.skin
-	b.skin = PaperKit.STONE
+## The stone arch over a mouth of the tunnel, in two halves that can swing apart.
+func _portal(s: float, way: float, half: float) -> void:
 	var i := _track.index_at(s)
-	var face := Vector3(_track.tang[i].x, 0, _track.tang[i].y) * way
+	var road := Vector3(_track.tang[i].x, 0, _track.tang[i].y)
+	var left := Vector3(_track.nrm[i].x, 0, _track.nrm[i].y)
+	var face := road * way
 	var arch: Array = []
 	for k in 9:
 		var a := PI * k / 8.0
 		arch.append([Vector2(cos(a) * (half - 0.1), 1.8 + sin(a) * (ROOF - 1.9)), Vector2(cos(a) * (half + 3.4), 1.8 + sin(a) * (ROOF + 1.4))])
 	arch.push_front([Vector2(half - 0.1, 0.0), Vector2(half + 3.4, 0.0)])
 	arch.append([Vector2(-half + 0.1, 0.0), Vector2(-half - 3.4, 0.0)])
-	for k in arch.size() - 1:
-		var stone := PaperKit.lin([Color("#a39a8c"), Color("#8f887b"), Color("#b3aa9b")][k % 3])
-		var q: Array = [arch[k][0], arch[k][1], arch[k + 1][1], arch[k + 1][0]]
-		var at := func(v: Vector2, out: float) -> Vector3: return _edge(s, v.x, v.y) + face * out
-		b.quad(at.call(q[0], 0.7), at.call(q[1], 0.7), at.call(q[2], 0.7), at.call(q[3], 0.7), face, stone)
-		var top: Vector3 = (at.call(q[1], 0.0) - _edge(s, 0.0, 0.0)).normalized()
-		b.quad(at.call(q[1], -0.7), at.call(q[2], -0.7), at.call(q[2], 0.7), at.call(q[1], 0.7), (top + Vector3.UP * 0.5).normalized(), PaperKit.lin(Color("#c9c4ba")))
-	b.skin = was
+	for side: float in [1.0, -1.0]:
+		var b := PaperKit.Builder.new(61)
+		b.skin = PaperKit.STONE
+		var gate := Node3D.new()
+		gate.position = _edge(s, side * (half + 3.4), 0.0)
+		add_child(gate)
+		var at := func(v: Vector2, out: float) -> Vector3: return _edge(s, v.x, v.y) + face * out - gate.position
+		for k in range(0, 5) if side > 0.0 else range(5, 10):
+			var stone := PaperKit.lin([Color("#a39a8c"), Color("#8f887b"), Color("#b3aa9b")][k % 3])
+			var q: Array = [arch[k][0], arch[k][1], arch[k + 1][1], arch[k + 1][0]]
+			b.quad(at.call(q[0], 0.7), at.call(q[1], 0.7), at.call(q[2], 0.7), at.call(q[3], 0.7), face, stone)
+			var top: Vector3 = (_edge(s, q[1].x, q[1].y) - _edge(s, 0.0, 0.0)).normalized()
+			b.quad(at.call(q[1], -0.7), at.call(q[2], -0.7), at.call(q[2], 0.7), at.call(q[1], 0.7), (top + Vector3.UP * 0.5).normalized(), PaperKit.lin(Color("#c9c4ba")))
+		_mesh(b, _world.snowfield, true, gate)
+		_gates.append({"node": gate, "s": s, "open": 0.0, "axis": road, "turn": 1.75 * side * signf(road.cross(Vector3.UP).dot(left))})
 
 
 # --- the ski lift --------------------------------------------------------------------------------
@@ -302,3 +311,9 @@ func update(delta: float, car: Car) -> void:
 		var e: float = l.open
 		# Swings up past upright and over on to the hillside, with a little spring at the end.
 		(l.node as Node3D).rotation.z = -2.75 * (e * e * (3.0 - 2.0 * e) + sin(e * PI) * 0.06)
+	for g: Dictionary in _gates:
+		var past := wrapf(car.s - float(g.s), -_track.length * 0.5, _track.length * 0.5)
+		var want := 1.0 if chased and past > -9.0 and past < 25.0 else 0.0
+		g.open = move_toward(g.open, want, delta * (4.5 if want > 0.0 else 1.6))
+		var e: float = g.open
+		(g.node as Node3D).basis = Basis(g.axis, float(g.turn) * (e * e * (3.0 - 2.0 * e) + sin(e * PI) * 0.06))

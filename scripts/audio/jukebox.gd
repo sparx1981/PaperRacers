@@ -5,11 +5,14 @@ extends Node
 ## have come next.
 
 const LOOP := {
-	"airfield": 4.3445, "beach": 12.9852, "blossom": 13.7838, "canyon": 28.4849, "city": 19.8694, "city_b": 6.0632,
-	"desk": 15.4048, "fair": 9.4651, "forest": 25.3032, "greek": 18.8057, "harbour": 8.4499, "hill": 7.2658,
-	"jungle": 10.5847, "lake": 18.3877, "lake_b": 18.7232, "lakes": 20.6847, "lakes_b": 20.3432,
-	"mountain": 11.1651, "mud": 17.1726, "quarry": 27.8232, "stadium": 22.1247, "title": 12.2847,
-	"volcano": 31.2397,
+	"airfield": 4.3445, "airfield_b": 17.9354, "aurora_b": 9.8832, "beach": 12.9852, "beach_b": 22.4032,
+	"blossom": 13.7838, "blossom_b": 18.2832, "canyon": 28.4849, "canyon_b": 27.2605, "city": 19.8694,
+	"city_b": 6.0632, "desk": 15.4048, "desk_b": 4.6032, "fair": 9.4651, "fair_b": 23.0771, "forest": 25.3032,
+	"forest_b": 7.6242, "greek": 18.8057, "greek_b": 20.2232, "harbour": 8.4499, "harbour_b": 4.2632,
+	"hill": 7.2658, "hill_b": 28.3632, "jungle": 10.5847, "jungle_b": 6.0832, "lake": 18.3877, "lake_b": 18.7232,
+	"lakes": 20.6847, "lakes_b": 20.3432, "mountain": 11.1651, "mountain_b": 3.8632, "mud": 17.1726,
+	"mud_b": 24.6348, "quarry": 27.8232, "quarry_b": 4.8832, "stadium": 22.1247, "stadium_b": 4.8232,
+	"title": 12.2847, "volcano": 31.2397, "volcano_b": 25.9432,
 }
 const SHARED := {"aurora": "mountain"}      # levels that borrow another's tune on the first station
 const OFF := 2
