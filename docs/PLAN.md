@@ -226,3 +226,24 @@ that is more than `Track.EDGE` below it hits it and falls.
 `place.gd` has `blaze` (fires that burn all the time), `plume` (steam, sparks, spouts, smoke) and `meadow` (grass that leans in
 the wind). Each is one mesh, or a few, moved by a small shader. The wavering air over the magma re-reads the picture, so it is
 only drawn on High. A shader that picks a pattern from where a thing stands needs a fixed `number` if the thing moves.
+
+## Things that happen (since 0.20.0)
+
+`scripts/world/shows.gd` holds what each level puts on when the player comes by (`BILL`, by theme): something that rolls along
+beside the road, a slide of rock, snow or lava, a tree that falls into an arch, a dragon, jets, a banner plane, a monster truck
+that jumps the race, magma bubbles. Each looks for its own room beside the road, so a circuit may change shape. Stadium,
+funfair, harbour and city have their own events instead.
+
+`scripts/world/railway.gd` lays a straight line on a viaduct over the lake, French lakes, canyon and desk circuits (`LINES`).
+Keep its crossings away from jumps. The train is sent off so that it crosses as the player gets there, and hurries or dawdles
+to be on time.
+
+`scripts/world/hearths.gd` is all the chimney smoke of a level in one draw. A builder that makes a chimney adds its top to
+`hearths`; each fire is lit for part of a slow cycle, more often where it is cold.
+
+`scripts/world/herd.gd` and `shaders/beast.gdshader` walk the Meshy animals without bones: `tools/beasts.py` finds the legs by
+which corners hang together and `tools/beasts.gd` stores the height of the hips. `Herd.stride` ties the step to the pace.
+
+Big pieces set down with `put` look for level ground when the slope would bury them.
+
+Cars that fall in at the same place come back in different lanes, and the rivals' cranes take turns.

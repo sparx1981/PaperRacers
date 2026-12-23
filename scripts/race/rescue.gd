@@ -20,6 +20,8 @@ const HANG := 5.0       # car below the crane, metres
 var car: Car
 var water := true
 var to_s := 0.0
+var to_lat := 0.0      # the lane it is set down in
+var late := 0.0        # how long the crane keeps it waiting, when several have gone in together
 var push := Vector2.ZERO    # clear of the edge it went over
 var floor_y := 0.0     # the water, or the ground it lands on
 
@@ -320,7 +322,7 @@ func step(dt: float) -> void:
 				else:
 					thumped.emit(Vector3(car.pos.x, floor_y + 0.3, car.pos.y), absf(_vy) + _vel.length())
 		Phase.SINK:
-			var k := _t / SINK
+			var k := minf(_t / SINK, 1.0)
 			if water:
 				# Slaps the surface, rocks, then slides under nose first while bubbles come up.
 				var rock := exp(-_t * 3.5)
@@ -338,7 +340,7 @@ func step(dt: float) -> void:
 				car.y = floor_y + absf(sin(k * PI * 2.0)) * 0.7 * (1.0 - k)
 				car.tilt = lerpf(car.tilt, 0.0, dt * 10.0)
 				car.roll = lerpf(car.roll, 0.0, dt * 10.0)
-			if _t >= SINK:
+			if _t >= SINK + late:
 				_from = Vector3(car.pos.x, car.y, car.pos.y)
 				_from_h = car.h
 				_under = Vector3(car.tilt, 0, car.roll)
@@ -362,7 +364,7 @@ func step(dt: float) -> void:
 			var track := car.track
 			var raw := clampf(_t / CARRY, 0.0, 1.0)
 			var k := smoothstep(0.0, 1.0, raw)
-			var p := track.pos_at(to_s, 0.0)
+			var p := track.pos_at(to_s, to_lat)
 			var goal := Vector3(p.x, track.height(to_s) + 0.05, p.y)
 			var start := Vector3(_from.x, maxf(_from.y, floor_y - 0.4) + HANG, _from.z)
 			var end := goal + Vector3(0, HANG, 0)
@@ -438,3 +440,13 @@ func _next(phase: Phase) -> void:
 func _process(delta: float) -> void:
 	if _phase == Phase.LEAVE:
 		step(delta)
+
+
+## Still falling or in the water: it can be jostled.
+func loose() -> bool:
+	return _phase == Phase.FALL or _phase == Phase.SINK
+
+
+## On the string, or being set down.
+func carried() -> bool:
+	return _phase == Phase.CARRY
