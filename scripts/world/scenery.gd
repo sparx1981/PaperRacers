@@ -219,6 +219,9 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 					name = biome.tall[rng.randi() % biome.tall.size()]
 				else:
 					name = biome.low[rng.randi() % biome.low.size()]
+				if stadium and name.begins_with("taxi") and (_floor(p, 0.4) > 3.0 or absf(track.ground(p + Vector2(2, 0)) - track.ground(p - Vector2(2, 0))) + absf(track.ground(p + Vector2(0, 2)) - track.ground(p - Vector2(0, 2))) > 0.4):      # nobody parks on a hillside
+					big = true
+					name = biome.tall[rng.randi() % biome.tall.size()]
 				# Tall pieces stand further back so they never hide the car; near the road they give way to small ones.
 				if big and road < Track.WIDTH * 0.5 + 4.6:
 					big = false

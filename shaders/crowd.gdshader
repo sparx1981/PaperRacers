@@ -190,6 +190,7 @@ void fragment() {
 	vec3 c = mix(base, trim, clamp(k, 0.0, 1.0));
 	vec2 cell = (vec2(mod(print - 21.0, 4.0), floor((print - 21.0) * 0.25)) + vec2(at.x, 1.0 - at.y) * 0.96 + 0.02) * vec2(0.25, 0.5);
 	vec3 card = texture(cards, cell).rgb;
+	if (FRONT_FACING) { card = vec3(0.80, 0.66, 0.48) - 0.12 * step(abs(at.x - 0.5), 0.035); }      // plain board and its stick from behind
 	c = print > 20.5 ? card * card : c;
 	if (what.x > 0.5 && what.x < 1.5) {      // the cut edge of the card
 		c = mix(c, vec3(0.90, 0.80, 0.62), 0.45 * smoothstep(0.40, 0.46, abs(at.x - 0.5)));

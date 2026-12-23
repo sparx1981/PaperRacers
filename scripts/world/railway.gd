@@ -123,10 +123,12 @@ func _deck(b: PaperKit.Builder, xf: Transform3D, z0: float, z1: float, what: Str
 		_:
 			var stone := Color("#b9a98e") if what == "stone" else Color("#e2d9c6")
 			b.skin = PaperKit.STONE
+			b.wear = 0.0      # stone neither rusts nor flakes
 			b.box(Vector3(0, y - 0.72, mid), Vector3(3.4, 0.7, l), xf, stone, stone.lightened(0.05))
 			for x: float in [-1.75, 1.75]:
 				b.box(Vector3(x, y - 0.05, mid), Vector3(0.34, 1.0, l), xf, stone.lightened(0.05), stone.lightened(0.16))
 			b.skin = PaperKit.CARD
+			b.wear = 0.5
 			b.box(Vector3(0, y - 0.30, mid), Vector3(3.0, 0.16, l), xf, Color("#8b7f73"))
 	b.skin = PaperKit.PLANKS
 	var k := z0 + 0.4
@@ -169,9 +171,11 @@ func _pier(b: PaperKit.Builder, xf: Transform3D, z: float, what: String) -> void
 		_:
 			var stone := Color("#ad9d82") if what == "stone" else Color("#d9cfba")
 			b.skin = PaperKit.STONE
+			b.wear = 0.0
 			b.prism(PackedVector2Array([Vector2(-1.35, g), Vector2(1.35, g), Vector2(0.95, y), Vector2(-0.95, y)]), -1.6, 1.6, xf * Transform3D(Basis(), Vector3(0, 0, z)), stone)
 			b.box(Vector3(0, y - 0.1, z), Vector3(3.7, 0.4, 2.3), xf, stone.lightened(0.1))
 			b.skin = PaperKit.CARD
+			b.wear = 0.5
 
 
 ## What carries the rails from pier to pier: arches where it is near, a girder where a road goes under.
@@ -183,6 +187,7 @@ func _span(b: PaperKit.Builder, xf: Transform3D, z0: float, z1: float, what: Str
 	if what != "timber" and l < 10.5:
 		var stone := Color("#b3a388") if what == "stone" else Color("#ded4c0")
 		b.skin = PaperKit.STONE
+		b.wear = 0.0
 		var r := l * 0.5 - 0.95
 		var mid := (z0 + z1) * 0.5
 		for s: float in [-1.6, 1.6]:
@@ -198,6 +203,7 @@ func _span(b: PaperKit.Builder, xf: Transform3D, z0: float, z1: float, what: Str
 					var q1 := Vector3(-s, p1.y, p1.z)
 					b.quad(xf * p0, xf * p1, xf * q1, xf * q0, (xf.basis * Vector3(0, -sin((a + c) * 0.5), cos((a + c) * 0.5))).normalized(), PaperKit.lin(stone.darkened(0.25)))
 		b.skin = PaperKit.CARD
+		b.wear = 0.5
 	elif l > 10.0:
 		var paint := Color("#a8432f") if what == "timber" else Color("#5f7f8f") if what == "arches" else Color("#8a3f34")
 		var n := maxi(int(l / 3.0), 3)

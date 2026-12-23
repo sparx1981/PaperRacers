@@ -65,6 +65,8 @@ static func _plain(col: Color, clear := false, glow := false) -> StandardMateria
 func _quays() -> void:
 	var land := PaperKit.Builder.new(1)
 	var wall := PaperKit.Builder.new(2)
+	var stones := PaperKit.Builder.new(3)
+	stones.skin = PaperKit.STONE
 	var rects := _track.terrain.quays
 	var tones := [Color("#8b8983"), Color("#807f7b"), Color("#949088"), Color("#87857d")]
 	for k in rects.size():
@@ -97,7 +99,7 @@ func _quays() -> void:
 					var y0 := lerpf(Terrain.SEA - 0.6, Terrain.QUAY, row / 3.0)
 					var y1 := lerpf(Terrain.SEA - 0.6, Terrain.QUAY, (row + 1) / 3.0)
 					var stone: Color = [Color("#4b5a4c"), Color("#77736b"), Color("#8a857a")][row]
-					wall.quad(Vector3(u.x, y0, u.y), Vector3(v.x, y0, v.y), Vector3(v.x, y1, v.y), Vector3(u.x, y1, u.y), face, PaperKit.lin(stone.darkened(0.1 * ((i + row) % 2))))
+					stones.quad(Vector3(u.x, y0, u.y), Vector3(v.x, y0, v.y), Vector3(v.x, y1, v.y), Vector3(u.x, y1, u.y), face, PaperKit.lin(stone.darkened(0.04 * ((i + row) % 2))))
 				var lip := Terrain.QUAY + 0.03
 				var back := -out * 0.55
 				wall.quad(Vector3(u.x, lip, u.y), Vector3(v.x, lip, v.y), Vector3(v.x + back.x, lip, v.y + back.y), Vector3(u.x + back.x, lip, u.y + back.y), Vector3.UP, PaperKit.lin(YELLOW if i % 2 == 0 else Color("#e9e1cf")))
@@ -111,6 +113,7 @@ func _quays() -> void:
 					wall.box(Vector3(mid.x + out.x * 0.2, -1.2, mid.y + out.y * 0.2), Vector3(0.4 + absf(along.x) * 0.9, 1.2, 0.4 + absf(along.y) * 0.9), Transform3D(), Color("#25262a"))
 	_add(land, _world.concrete(), false)
 	_add(wall, _world.mat, false)
+	_add(stones, _world.mat, false)
 
 
 static func _drum(b: PaperKit.Builder, at: Vector3, r: float, h: float, col: Color, top := Color(-1, 0, 0), sides := 8) -> void:
