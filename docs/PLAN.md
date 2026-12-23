@@ -326,7 +326,16 @@ triangles to 660,000.
   four cores. Slow motion is a scene with `"fps": 600` and a `pace` in tenths, so that every picture is a whole number of steps (at
   240 every fifth picture moved twice as far). The Google Play badge is Google's and is not kept here.
 
-## Next
+## World Tour (chosen by the owner, being built)
 
-- World tour, five tracks: Venice canals, Wild West town, safari, polar ice shelf, pyramids (chosen by the owner). Ask before
-  release whether they make a fifth cup.
+A fifth cup of five races; it opens after a top three in the fourth cup. All five tracks arrive in one version. Meshy: up to 300 of
+the 435 credits left, for animals only.
+
+- **Venice canals:** jump over the Grand Canal with gondolas beneath, St Mark's Square with cafe tables and pigeons, a run of
+  humpback bridges, a flooded street
+- **Wild West town:** a steam train beside the road and a jump over its line, through the saloon, gold mine tunnel, stampede and
+  tumbleweeds
+- **Safari:** river crossing with hippos, jump over the watering hole with elephants, running with the herd, through a giant baobab
+- **Polar ice shelf:** jumps between ice floes, glowing ice cave, a whale that leaps over the road, over the deck of a ship stuck in
+  the ice
+- **Pyramids:** through a pyramid, jump past the Sphinx, sandstorm, rolling stone ball
