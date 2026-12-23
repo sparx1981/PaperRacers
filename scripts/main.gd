@@ -166,7 +166,7 @@ func _build_world() -> void:
 	if track.def.has("heaps"):
 		_heaps = LeafHeaps.new()
 		_world.add_child(_heaps)
-		_heaps.build(track, _scene, track.def.heaps)
+		_heaps.build(track, _scene, track.def.heaps.map(func(h: Array) -> Array: return [track.turned(h[0]), h[1] * track.hand, h[2]]))
 	_weather = Weather.new()
 	add_child(_weather)
 	_weather.setup(track, _lake, _world, _sfx)
@@ -185,7 +185,7 @@ func _build_world() -> void:
 
 ## Clear one circuit away and build another. Takes a moment, so it is done behind the title picture.
 func set_track(id: String) -> void:
-	if id == track.id:
+	if id == track.key:
 		return
 	if race:
 		race.free()
@@ -318,7 +318,7 @@ func _new_race(kind: String, level: String, laps: int) -> void:
 		race.setup(track, _paper, level, 0, 1, _auto)
 		car = race.player.car
 		# Each weather keeps its own best lap: the grip is not the same.
-		ghost.load_best(track.id, car_id if weather == "clear" and not night else "%s_%s%s" % [car_id, weather, "_night" if night else ""])
+		ghost.load_best(track.key.replace("~", "_back"), car_id if weather == "clear" and not night else "%s_%s%s" % [car_id, weather, "_night" if night else ""])
 		_ghost_car = _make_ghost()
 	car = race.player.car
 	for e: Dictionary in race.entries:
@@ -330,7 +330,7 @@ func _new_race(kind: String, level: String, laps: int) -> void:
 	race.splashed.connect(_on_splashed)
 	race.thumped.connect(_on_thumped)
 	cam.snap(car)
-	_note("%s %s %d laps, %s%s, %s, scenery %s" % [track.id, kind, laps, weather, " night" if night else "", car_id, quality])
+	_note("%s %s %d laps, %s%s, %s, scenery %s" % [track.key, kind, laps, weather, " night" if night else "", car_id, quality])
 	_steer = 0.0
 	menu.visible = false
 	touch.release_all()

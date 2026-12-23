@@ -191,7 +191,7 @@ func _shape(p: Vector2) -> float:
 				var away := maxf(off.length() - wide, 0.0)
 				var card := _track.on_card(i * step)
 				var h: float = (_track.elev[i] if not card else 0.0) - _low
-				var sheer := side == 0 and _track.cliff.x >= 0.0 and i * step > _track.cliff.x and i * step < _track.cliff.y
+				var sheer := side == (1 if _track.back else 0) and _track.cliff.x >= 0.0 and i * step > _track.cliff.x and i * step < _track.cliff.y
 				hi = minf(hi, h + (away * (2.4 if deep else UP) if not sheer else away * 9.0))
 				if absf(off.dot(_track.tang[i])) > 3.0:   # only the road directly alongside holds the land up
 					continue
@@ -217,7 +217,7 @@ func _shape(p: Vector2) -> float:
 func _gorge(p: Vector2, j: Dictionary) -> float:
 	var a := _track.pos_at(j.lip)
 	var b := _track.pos_at(j.lip + j.gap)
-	var along := (b - a).normalized()
+	var along := (b - a).normalized() * _track.hand
 	var mid := (a + b) * 0.5
 	var rel := p - mid
 	var x := absf(rel.dot(along))

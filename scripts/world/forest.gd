@@ -51,11 +51,11 @@ func _rock_wall(world: World, ink: Chalk) -> void:
 	var bay := 4.0
 	var n := int((_track.cliff.y - _track.cliff.x) / bay)
 	var foot := func(k: int) -> Vector3:
-		var i := _track.index_at(_track.cliff.x + k * bay)
-		var p: Vector2 = _track.pts[i] + _track.nrm[i] * (Track.WIDTH * 0.5 + _track.extra[0][i] + 0.9)
+		var i := _track.index_at(_track.cliff.y - k * bay if _track.back else _track.cliff.x + k * bay)
+		var p: Vector2 = _track.pts[i] + _track.nrm[i] * _track.hand * (Track.WIDTH * 0.5 + _track.extra[1 if _track.back else 0][i] + 0.9)
 		return Vector3(p.x, _track.elev[i] - 0.3, p.y)
 	var mid_i := _track.index_at((_track.cliff.x + _track.cliff.y) * 0.5)
-	var out := Vector3(_track.nrm[mid_i].x, 0, _track.nrm[mid_i].y)
+	var out := Vector3(_track.nrm[mid_i].x, 0, _track.nrm[mid_i].y) * _track.hand
 	var top_y: float = (foot.call(0) as Vector3).y + 4.6
 	var tops: Array = []
 	for k in n + 1:

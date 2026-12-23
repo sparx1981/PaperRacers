@@ -252,9 +252,10 @@ func build(trk: Track, paper: ShaderMaterial) -> void:
 	materials.append_array(birds.materials)
 	for m: Array in track.def.get("snowmen", []):
 		var i := track.nearest(Vector2(m[0], m[1]))
-		var p := track.pts[i] + track.nrm[i] * float(m[2])
+		var lat := float(m[2]) * track.hand
+		var p := track.pts[i] + track.nrm[i] * lat
 		var on_edge := absf(m[2]) < Track.WIDTH * 0.5 + 1.2
-		var look := -track.tang[i] - track.nrm[i] * signf(m[2]) * 0.7      # half toward the cars, half toward the road
+		var look := -track.tang[i] - track.nrm[i] * signf(lat) * 0.7      # half toward the cars, half toward the road
 		snowmen.append([Vector3(p.x, track.elev[i] if on_edge else track.ground(p), p.y), atan2(look.x, look.y)])
 
 

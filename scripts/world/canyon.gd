@@ -49,15 +49,16 @@ func _graffiti(world: World) -> void:
 func _wall(b: PaperKit.Builder, ink: Chalk, ends: Array, shift: int) -> void:
 	var from := _track.nearest(Vector2(ends[0][0], ends[0][1]))
 	var to := _track.nearest(Vector2(ends[1][0], ends[1][1]))
+	var step := -1 if _track.back else 1
 	var bay := 6.0
-	var n := int((to - from) * Track.STEP / bay)
+	var n := int(absi(to - from) * Track.STEP / bay)
 	var foot := func(k: int) -> Vector3:
-		var i := from + int(k * bay / Track.STEP)
-		var p: Vector2 = _track.pts[i] + _track.nrm[i] * (Track.WIDTH * 0.5 + _track.extra[0][i] + 0.9)
+		var i := from + step * int(k * bay / Track.STEP)
+		var p: Vector2 = _track.pts[i] + _track.nrm[i] * _track.hand * (Track.WIDTH * 0.5 + _track.extra[1 if _track.back else 0][i] + 0.9)
 		return Vector3(p.x, _track.elev[i] - 0.2, p.y)
 	var lean := func(k: int) -> Vector3:      # the same for both bays that meet there, so no gap opens on a bend
-		var i := from + int(k * bay / Track.STEP)
-		return Vector3(_track.nrm[i].x, 0, _track.nrm[i].y)
+		var i := from + step * int(k * bay / Track.STEP)
+		return Vector3(_track.nrm[i].x, 0, _track.nrm[i].y) * _track.hand
 	var pictures := Chalk.run("canyon", 4 + shift)
 	for k in n:
 		var a: Vector3 = foot.call(k)

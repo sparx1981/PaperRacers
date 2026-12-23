@@ -96,8 +96,9 @@ func _seats() -> void:
 		s += 0.5
 		if _track.on_card(s) and _track.elev[i] > 0.3:
 			continue
-		var out := _track.nrm[i]
-		var edge: float = half + _track.extra[0][i] + _track.soft[0][i] + 2.0
+		var out := _track.nrm[i] * _track.hand
+		var side_k := 1 if _track.back else 0
+		var edge: float = half + _track.extra[side_k][i] + _track.soft[side_k][i] + 2.0
 		var front := _track.pts[i] + out * edge
 		if front.distance_to(last) < WIDE + 0.15 or CALM.any(func(r): return r.has_point(front + out * 3.0)):
 			continue
