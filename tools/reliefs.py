@@ -64,8 +64,44 @@ def sheets(n=1024):
     return Image.fromarray((g * 255).round().astype("uint8"), "RGB")
 
 
+# What the scenery's card is pressed into: one sheet of eight reliefs (shaders/card.gdshader, PaperKit's skins), each 256 px with
+# its own edges repeated round it so that neighbours do not bleed in.
+SKINS = [None, ("WoodPlanks", 1.3), ("Brick", 1.6), ("FishScalesLarge", 1.5), ("StylizedCartoonStone", 1.1), ("TreeBark", 1.4), ("SlateLayers", 1.9), ("CorrugatedMetal", 0.8)]
+CELL, PAD = 256, 24
+
+
+def card(n):
+    """Thick board: the flutes inside showing faintly through, and the creases it was folded along."""
+    y, x = np.mgrid[0:n, 0:n] / n
+    h = 0.0042 * np.cos(2 * np.pi * 22 * x)
+    rng = np.random.default_rng(9)
+    for _ in range(7):      # creases run straight across the tile and meet themselves on the other side
+        i, j = [(1, 2), (2, -1), (1, -1), (0, 1), (1, 1), (3, 1), (1, -3)][_]
+        d = np.abs((x * i + y * j + rng.random()) % 1.0 - 0.5) / np.hypot(i, j)
+        h += rng.choice([-1, 1]) * 0.012 * np.exp(-(d / 0.022) ** 1.2) + rng.normal() * 0.02 * np.abs(d)
+    r = np.hypot(np.fft.fftfreq(n)[:, None], np.fft.fftfreq(n)[None]) * n
+    spec = np.where((r > 40) & (r < 128), 1.0 / np.maximum(r, 1), 0) * np.exp(2j * np.pi * rng.random((n, n)))
+    fibre = np.real(np.fft.ifft2(spec)); fibre /= fibre.std()
+    h += fibre * 0.0004
+    gx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * n / 2
+    gy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * n / 2
+    cav = np.clip(0.5 + (h - blur(h, n / 30)) * 16 + fibre * 0.035, 0, 1)
+    return np.stack([np.clip(0.5 - gx * 0.30, 0, 1), np.clip(0.5 - gy * 0.30, 0, 1), cav, norm(h)], -1)
+
+
+def skins(root):
+    n = CELL - 2 * PAD
+    sheet = np.zeros((CELL * 2, CELL * 4, 4))
+    for k, pick in enumerate(SKINS):
+        cell = card(n) if pick is None else np.asarray(relief(root / f"{pick[0]}_Normal.png", n, pick[1]), float) / 255
+        r, c = divmod(k, 4)
+        sheet[r * CELL:(r + 1) * CELL, c * CELL:(c + 1) * CELL] = np.pad(cell, ((PAD, PAD), (PAD, PAD), (0, 0)), mode="wrap")
+    return Image.fromarray((sheet * 255).round().astype("uint8"), "RGBA")
+
+
 if __name__ == "__main__":
     root = Path(sys.argv[1]) / "assets/starter-pack/textures"
     for name, (src, size, k) in PICK.items():
         relief(root / f"{src}_Normal.png", size, k).save(OUT / f"relief_{name}.png")
     sheets().save(OUT / "sheets.png")
+    skins(root).save(OUT / "skins.png")

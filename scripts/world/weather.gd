@@ -4,6 +4,7 @@ extends Node3D
 ## values, drops the rain and snow, lights the lamps and headlights, and keeps the puddles and the grooves
 ## cut in the snow. Each track names its own weather, which can be changed before the race.
 
+const PUFFS := preload("res://assets/textures/puffs.png")
 const KINDS := {
 	"clear": {"name": "Clear", "grip": 1.0},
 	"rain": {"name": "Rain", "grip": 0.82},
@@ -494,31 +495,24 @@ func _puffs(amount: int, size: float, life: float) -> CPUParticles3D:
 	return p
 
 
+## What every soft puff is drawn with.
+static func puff_mat() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/puff.gdshader")
+	m.set_shader_parameter("sheet", PUFFS)
+	return m
+
+
 static func puff_kit(amount: int, size: float, life: float) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.emitting = false
 	p.amount = amount
 	p.lifetime = life
 	p.local_coords = false
-	var grad := Gradient.new()
-	grad.set_color(0, Color(1, 1, 1, 1))
-	grad.set_color(1, Color(1, 1, 1, 0))
-	var tex := GradientTexture2D.new()
-	tex.gradient = grad
-	tex.width = 32
-	tex.height = 32
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5, 0.5)
-	tex.fill_to = Vector2(0.5, 0.0)
-	var m := _unshaded(Color.WHITE)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.vertex_color_use_as_albedo = true
-	m.albedo_texture = tex
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	m.particles_anim_h_frames = 1
+	p.anim_offset_max = 1.0      # each at its own moment of the churning
 	var q := QuadMesh.new()
-	q.size = Vector2(size, size)
-	q.material = m
+	q.size = Vector2.ONE * size * 1.35
+	q.material = puff_mat()
 	p.mesh = q
 	p.scale_amount_min = 0.5
 	p.scale_amount_max = 1.4

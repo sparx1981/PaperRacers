@@ -92,6 +92,10 @@ var _swell := 0.0
 var _level := 0.0            # height of the ground in view
 
 
+## Card that stands still, for what is built rather than grown.
+var still: Material
+
+
 func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 	quality = quality_id
 	_track = track
@@ -468,7 +472,7 @@ static func hoarding(seed_v: int) -> Dictionary:
 func _place(v: Dictionary, mat: Material, p: Vector2, yaw: float, size: float, flap: float) -> void:
 	var node := MeshInstance3D.new()
 	node.mesh = v.mesh
-	node.material_override = Boards.skin(v.mesh, mat)
+	node.material_override = Boards.skin(v.mesh, still if still else mat)
 	node.position = Vector3(p.x, _floor(p, flap * 3.0), p.y)
 	node.rotation.y = yaw
 	node.scale = Vector3.ONE * size

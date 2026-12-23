@@ -568,11 +568,11 @@ func _road() -> void:
 	_add(gravel, false, _gravel)
 	_add(banks, false, _grass)
 	# Kerbs and bridge boards keep their colour under snow, so the road's edge stays clear.
-	var kerbs: ShaderMaterial = mat.duplicate()
+	var kerbs := _paper()
 	materials.append(kerbs)
 	_add(road, false, kerbs)
 	# Barriers get Paper Rally's stone blocks and corrugated Armco. Their own copy, so cars stay plain.
-	var barrier: ShaderMaterial = mat.duplicate()
+	var barrier := _paper()
 	barrier.set_shader_parameter("relief", 1.0)
 	barrier.set_shader_parameter("stone_relief", 1.0)
 	materials.append(barrier)
@@ -581,6 +581,14 @@ func _road() -> void:
 		_add(part, true, barrier)
 	add_child(armco)
 	armco.finish(barrier)
+
+
+## Cars, kerbs and barriers are drawn with the plain card.
+func _paper() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/paper.gdshader")
+	m.set_shader_parameter("leak", mat.get_shader_parameter("leak"))
+	return m
 
 
 ## One half-metre of barrier from a to c.

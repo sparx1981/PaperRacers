@@ -13,6 +13,18 @@ const FLUTE_MIN_THICK := 0.11
 ## to see there and are most of a tree's triangles.
 static var lean := false
 
+## What a face is pressed to look like by shaders/card.gdshader: set Builder.skin before folding it. (Cars and barriers have their
+## own material and take no notice.)
+const CARD := 1.0
+const PLANKS := 0.9
+const BRICK := 0.8
+const TILES := 0.7
+const STONE := 0.6
+const BARK := 0.5
+const ROCK := 0.4
+const TIN := 0.3      # corrugated iron
+
+
 class Builder:
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
@@ -21,6 +33,7 @@ class Builder:
 	## When set, cards at least FLUTE_MIN_THICK thick show a corrugated-cardboard cut edge (two liner sheets
 	## around a zig-zag of flute) instead of a flat dark strip.
 	var fluted := false
+	var skin := CARD
 	static var lite := false   # mid-distance build: cut edges drawn as plain strips (no corrugated flutes), same silhouette
 
 	func _init(seed_v: int = 1) -> void:
@@ -40,6 +53,10 @@ class Builder:
 			c.append(cs[i] if i < cs.size() else Color.WHITE)
 
 	func tri3(a: Vector3, b: Vector3, d: Vector3, nn: Vector3, ca: Color, cb: Color, cd: Color) -> void:
+		if skin < CARD and ca.a > 0.99:
+			ca.a = skin
+			cb.a = skin
+			cd.a = skin
 		# Godot front faces are clockwise: make the winding agree with the wanted normal.
 		if (b - a).cross(d - a).dot(nn) > 0.0:
 			v.append(a); v.append(d); v.append(b)

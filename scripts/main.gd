@@ -5,6 +5,7 @@ extends Node3D
 ##   --shots=DIR        play through the screens, save screenshots and quit (add --level=LEVEL)
 
 const SMOKE_MAX := 320
+const PUFF_LIFE := 1.7
 const MARK_MAX := 3000
 
 var track: Track
@@ -18,8 +19,8 @@ var menu: Menu
 var ghost := Ghost.new()
 var mode := "title"            # title, race, trial
 var _paper: ShaderMaterial
-var _plants: ShaderMaterial   # the paper material, swaying in the wind
-var _scene: ShaderMaterial    # the paper material for the world, which snow settles on (cars stay clean)
+var _plants: ShaderMaterial   # the scenery's card, swaying in the wind
+var _scene: ShaderMaterial    # the scenery's card (cars, kerbs and barriers have their own)
 var _weather: Weather
 var _world: World
 var _lights: CarLights
@@ -92,9 +93,12 @@ func _ready() -> void:
 		track = Track.new(track_id)
 		_race_test(test_level)
 		return
-	_plants = _paper.duplicate()
+	_scene = ShaderMaterial.new()
+	_scene.shader = preload("res://shaders/card.gdshader")
+	_scene.set_shader_parameter("leak", Color("#a0602c"))
+	_scene.set_shader_parameter("skins", preload("res://assets/textures/skins.png"))
+	_plants = _scene.duplicate()
 	_plants.set_shader_parameter("sway", 0.7)
-	_scene = _paper.duplicate()
 	Boards.mat = ShaderMaterial.new()
 	Boards.mat.shader = preload("res://shaders/leafcard.gdshader")
 	Boards.mat.set_shader_parameter("leaves", preload("res://assets/textures/leafprint.png"))
@@ -234,6 +238,7 @@ func _clear_race() -> void:
 		scenery.beach = _world.beach
 		scenery.place = _world.place
 		scenery.prints = _world.prints
+		scenery.still = _scene
 		scenery.build(track, _plants, quality, _lake)
 		_world.sow(quality, scenery._keep_clear)
 		_weather.relight()
@@ -777,16 +782,9 @@ func _ui() -> void:
 
 
 func _effects() -> void:
-	var smoke_mat := StandardMaterial3D.new()
-	smoke_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	smoke_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	smoke_mat.vertex_color_use_as_albedo = true
-	var puff := SphereMesh.new()
-	puff.radius = 0.5
-	puff.height = 1.0
-	puff.radial_segments = 7
-	puff.rings = 3
-	puff.material = smoke_mat
+	var puff := QuadMesh.new()
+	puff.size = Vector2(1.35, 1.35)
+	puff.material = Weather.puff_mat()
 	_smoke = _pool(puff, SMOKE_MAX)
 	_smoke_data.resize(SMOKE_MAX)
 	_mark_mat = StandardMaterial3D.new()
@@ -804,7 +802,8 @@ func _effects() -> void:
 func _pool(mesh: Mesh, count: int) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = mesh is SphereMesh
+	mm.use_colors = mesh is QuadMesh       # puffs of smoke
+	mm.use_custom_data = mesh is QuadMesh
 	mm.mesh = mesh
 	mm.instance_count = count
 	for i in count:
@@ -829,7 +828,7 @@ func _update_effects(delta: float) -> void:
 		var dust := 1.0 if off or not loose else (0.30 + clampf(c.slip * 2.0, 0.0, 0.7)) * (1.0 if c == car else 0.6)
 		if c.smoking > 0.0 and randf() < delta * 16.0 * c.smoking:
 			var grey := (0.16 if night else 0.32) + randf() * 0.12
-			_puff(c.position + Vector3(c.fwd().x, 0, c.fwd().y) * c.half_len * 0.6 + Vector3(randf_range(-0.3, 0.3), 1.0, randf_range(-0.3, 0.3)), Color(grey, grey, grey * 1.04, 0.6), 1.0, 2.6)
+			_puff(c.position + Vector3(c.fwd().x, 0, c.fwd().y) * c.half_len * 0.6 + Vector3(randf_range(-0.3, 0.3), 1.0, randf_range(-0.3, 0.3)), Color(grey, grey, grey * 1.04, 0.6), 1.0, 2.6, c)
 		if not _mark_prev.has(c):
 			_mark_prev[c] = [null, null]
 		for w in 2:
@@ -837,7 +836,7 @@ func _update_effects(delta: float) -> void:
 			var p2 := c.pos - c.fwd() * (c.half_len - 0.6) + c.right_axis() * side * c.half_wid * 0.8
 			var p := Vector3(p2.x, c.level_at(p2) + 0.09, p2.y)
 			if dusty and randf() < delta * (12.0 + c.speed()) * dust:
-				_puff(p + Vector3(randf_range(-0.4, 0.4), 0.2, randf_range(-0.4, 0.4)), _dust(c), 0.9 if not muddy else 0.55, 1.3 if not muddy else 0.7)
+				_puff(p + Vector3(randf_range(-0.4, 0.4), 0.2, randf_range(-0.4, 0.4)), _dust(c), 0.9 if not muddy else 0.55, 1.3 if not muddy else 0.7, c)
 			if not sliding or (loose and quality != "low") or (off and not _weather.snowy and quality != "low"):   # off the road wheels dig ruts instead
 				_mark_prev[c][w] = null
 				continue
@@ -850,26 +849,34 @@ func _update_effects(delta: float) -> void:
 				_marks.set_instance_transform(_mark_i, Transform3D(basis, (p + prev) * 0.5))
 				_mark_i = (_mark_i + 1) % MARK_MAX
 				_mark_prev[c][w] = p
-			if randf() < delta * 18.0:
+			if randf() < delta * 24.0:
 				var shade := 0.42 if night else 1.0
 				if weather != "rain":
-					_puff(p + Vector3(randf_range(-0.3, 0.3), 0.3, randf_range(-0.3, 0.3)), Color(0.93 * shade, 0.91 * shade, 0.88 * shade, 0.5), 1.0, 0.8)
+					_puff(p + Vector3(randf_range(-0.3, 0.3), 0.3, randf_range(-0.3, 0.3)), Color(0.93 * shade, 0.91 * shade, 0.88 * shade, 0.5), 1.1, 0.9, c)
 	for i in SMOKE_MAX:
 		var d = _smoke_data[i]
 		if d == null:
 			continue
 		d.age += delta
-		if d.age > 1.3:
+		if d.age > PUFF_LIFE:
 			_smoke_data[i] = null
 			_smoke.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))
 			continue
-		var k: float = d.age / 1.3
-		_smoke.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * (0.6 + k * 2.2) * d.size), d.p + Vector3.UP * k * d.rise))
-		_smoke.set_instance_color(i, Color(d.c, d.c.a * (1.0 - k)))
+		var k: float = d.age / PUFF_LIFE
+		var gone := 1.0 - (1.0 - k) * (1.0 - k)       # quick at first, then it hangs in the air
+		_smoke.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * (0.7 + gone * 2.5) * d.size), d.p + d.v * gone + Vector3.UP * (0.3 + gone * d.rise)))
+		_smoke.set_instance_color(i, Color(d.c, minf(d.c.a * 1.6, 0.95) * minf(k * 10.0, 1.0) * pow(1.0 - k, 1.25)))
 
 
-func _puff(at: Vector3, colour: Color, size: float, rise: float) -> void:
-	_smoke_data[_smoke_i] = {"p": at, "age": 0.0, "c": colour, "size": size, "rise": rise}
+## A puff of dust or smoke, carried a little way along with the car that made it. None for cars too far off to be seen.
+func _puff(at: Vector3, colour: Color, size: float, rise: float, by: Car = null) -> void:
+	if car and Vector2(at.x, at.z).distance_squared_to(car.pos) > 100.0 * 100.0:
+		return
+	var v := Vector3(randf_range(-0.7, 0.7), 0.0, randf_range(-0.7, 0.7))
+	if by:
+		v += Vector3(by.vel.x, 0.0, by.vel.y) * randf_range(0.05, 0.16)
+	_smoke_data[_smoke_i] = {"p": at, "age": 0.0, "c": colour, "size": size * randf_range(0.8, 1.25), "rise": rise, "v": v}
+	_smoke.set_instance_custom_data(_smoke_i, Color(0, 0, randf(), 0))
 	_smoke_i = (_smoke_i + 1) % SMOKE_MAX
 
 
@@ -887,6 +894,7 @@ func _dust(c: Car) -> Color:
 		col = Color("#6d4c30")
 	if weather == "rain":
 		col = Color("#5b4633")
+	col = col.srgb_to_linear()
 	var shade := 0.42 if night else 1.0
 	return Color(col.r * shade, col.g * shade, col.b * shade, 0.55)
 

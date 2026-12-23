@@ -356,6 +356,7 @@ func plume(spots: Array, cols: Array, how: Dictionary) -> MeshInstance3D:
 			_card(st, f[0])
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/plume.gdshader")
+	m.set_shader_parameter("sheet", Weather.PUFFS)
 	for key: String in how:
 		m.set_shader_parameter(key, how[key])
 	_world.materials.append(m)
