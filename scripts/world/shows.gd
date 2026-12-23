@@ -11,7 +11,7 @@ const BILL := {
 	"beach": [["plane", "banner"], ["roll", "beachball"]], "greek": [["slide", "rock"], ["roll", "amphora"], ["plane", "banner"]], "jungle": [["roll", "idol"], ["tree"]],
 	"airfield": [["jets"]], "blossom": [["dragon"], ["roll", "drum"]],
 	"venice": [["roll", "barrel"]], "west": [["roll", "tumbleweed"], ["slide", "rock"]], "safari": [["roll", "log"]], "polar": [["roll", "snowball"], ["slide", "snow"]],
-	"pyramid": [["roll", "stone"], ["plane", "banner"]]}
+	"pyramid": [["plane", "banner"]]}
 
 const ROCKS := {"canyon": [Color("#c0522c"), Color("#d9713a"), Color("#a84524")], "quarry": [Color("#cfc2a6"), Color("#bfae8e"), Color("#ddd2ba")], "greek": [Color("#d8cbb0"), Color("#c4b698"), Color("#e6dcc6")], "west": [Color("#c0683a"), Color("#d8854e"), Color("#a8552e")]}
 

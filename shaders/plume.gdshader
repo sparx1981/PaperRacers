@@ -11,6 +11,7 @@ uniform float grow = 2.4;                    // times its first size at the end
 uniform float weight = 0.0;                  // metres a second squared: thrown things come down again
 uniform float burst = 0.0;                   // above 0: comes in bursts this many seconds apart
 uniform float hot = 0.0;                     // 1 glows and cools to red as it goes
+uniform float squash = 1.0;                 // how much of a puff hangs below its middle: little for what blows along the ground
 uniform float w_night;
 uniform sampler2D sheet : filter_linear_mipmap;
 uniform vec3 shade = vec3(0.60, 0.57, 0.62);
@@ -42,6 +43,7 @@ void vertex() {
 	if (hot < 0.5) {      // lit from one side, so it must stay upright
 		spin = 0.0;
 		size *= 1.45;
+		c.y *= c.y < 0.0 ? squash : 1.0;
 	}
 	c = mat2(vec2(cos(spin), sin(spin)), vec2(-sin(spin), cos(spin))) * c;
 	VERTEX = at + (INV_VIEW_MATRIX[0].xyz * c.x + INV_VIEW_MATRIX[1].xyz * c.y) * size;

@@ -56,7 +56,7 @@ func build(world: World, track: Track) -> void:
 	_mat = world.mat
 	_rng.seed = 5
 	make()
-	_light_lantern_glow()
+	_light_lanterns()
 	_first = [_halo_list.size(), glows.size()]
 	_light_halos()
 
@@ -184,12 +184,12 @@ func lantern(at: Vector3, r: float, col: Color) -> void:
 	_lit.append([at, r, col])
 
 
-func show_lantern_glow(on: bool) -> void:
+func show_lanterns(on: bool) -> void:
 	if _lantern_glow:
 		_lantern_glow.visible = on
 
 
-func _light_lantern_glow() -> void:
+func _light_lanterns() -> void:
 	if _lit.is_empty():
 		return
 	var st := SurfaceTool.new()

@@ -271,7 +271,7 @@ func _spindrift() -> void:
 	var spots: Array = []
 	for q: Array in [[-206, 24, 8.1], [-176, 12, 5.6], [180, -10, 1.0], [-92, 112, 0.0], [-20, -14, 0.4], [66, 12, 0.2], [214, 134, 0.4], [-222, 90, 4.0]]:
 		spots.append([Vector3(q[0], float(q[2]) + 0.5, q[1]), 1.5, 9, 1.0])
-	plume(spots, [Color("#f4f6f8"), Color("#eceff4")], {"life": 4.2, "way": Vector3(21, 1.6, 5), "scatter": 3.4, "grow": 2.4, "shade": Vector3(0.90, 0.93, 0.97)})
+	plume(spots, [Color("#f4f6f8"), Color("#eceff4")], {"life": 4.2, "way": Vector3(21, 1.6, 5), "scatter": 3.4, "grow": 2.4, "shade": Vector3(0.90, 0.93, 0.97), "squash": 0.4})
 
 
 # --- the cave ----------------------------------------------------------------------------------------------------

@@ -52,7 +52,7 @@ const GROUPS := [
 	["Mountains", ["pass", "hill", "volcano", "quarry", "aurora"]],
 	["Far Shores", ["canyon", "beach", "greek", "jungle", "harbour"]],
 	["Town and Show", ["city", "stadium", "fair", "airfield", "desk"]],
-	["World Tour", ["venice", "west", "safari", "polar"]],
+	["World Tour", ["venice", "west", "safari", "polar", "pyramid"]],
 ]
 
 const LIST := {
@@ -656,6 +656,31 @@ const LIST := {
 		"cabins": [],
 		"tunnel": [[236, 32], [228, 114]],
 		"paving": [["deck", [111, 0], [131, 0]], ["glass", [234, 30], [226, 118]]],
+	},
+	# Out along the avenue of sphinxes and over the dig, down the long hill beside a rolling stone, straight through the great
+	# pyramid, past the nose of the Sphinx in one leap, and home over the dunes in the thick of a sandstorm.
+	"pyramid": {
+		"name": "Pharaoh's Run", "blurb": "Race a giant stone ball, drive through a pyramid and jump past the Sphinx.", "weather": "clear", "theme": "pyramid", "surface": "dirt", "dusk": true,
+		"verts": [[-190, 0, 30], [226, 0, 30], [226, 168, 32], [44, 168, 28], [44, 88, 27], [-122, 88, 26], [-122, 152, 25], [-218, 152, 30]],
+		"elev": [
+			[14, 0, 0.0], [84, 0, 0.0], [108, 0, 2.4], [134, 0, 2.4], [164, 0, 4.6], [210, 12, 8.4], [226, 40, 9.0], [226, 60, 8.2], [226, 124, 0.8], [212, 160, 0.0],
+			[176, 168, 0.0], [80, 168, 0.0], [48, 150, 1.6], [44, 126, 4.4], [40, 100, 2.6], [12, 88, 2.0], [-28, 88, 2.4], [-66, 88, 2.0], [-104, 88, 0.6], [-121, 118, 3.8], [-134, 148, 1.0], [-156, 152, 0.4],
+			[-172, 152, 3.6], [-190, 150, 0.8], [-214, 128, 0.6], [-216, 112, 3.8], [-214, 96, 0.8], [-211, 80, 3.8], [-208, 64, 0.6], [-201, 36, 2.4], [-190, 14, 0.4], [-150, 0, 0.0], [-128, 0, 3.0], [-108, 0, 0.0], [-88, 0, 2.6], [-68, 0, 0.0],
+		],
+		"jumps": [
+			{"at": [116, 0], "gap": 24.0, "ramp_h": 3.3, "ramp_len": 15.0, "water": false, "floor": -1.4, "gorge": true, "reach": [18, 18], "back": {"ramp_h": 4.2, "ramp_len": 18.0}},
+			{"at": [-22, 88], "gap": 27.0, "ramp_h": 4.2, "ramp_len": 17.0, "water": false, "floor": -1.6, "gorge": true, "reach": [15, 30], "back": {"ramp_h": 4.4, "ramp_len": 18.0}},
+		],
+		"barriers": [
+			[-160, 0, F, O], [-62, 0, O, O], [-30, 0, W, O], [20, 0, W, W], [84, 0, F, F], [100, 0, W, W], [144, 0, O, F], [186, 0, T, O], [226, 34, W, O], [226, 126, T, O], [196, 168, W, W], [70, 168, O, T],
+			[44, 140, F, T], [44, 108, T, F], [10, 88, W, W], [-56, 88, W, F], [-100, 88, O, T], [-122, 112, T, F], [-134, 150, F, T], [-160, 152, F, O], [-200, 146, T, O], [-216, 116, O, F], [-206, 56, O, O], [-196, 24, T, O],
+		],
+		"ice": [],
+		"cabins": [],
+		"tunnel": [[166, 168], [94, 168]],
+		"storm": [[-124, 140], [-150, 0]],
+		"ball": [[226, 34], [226, 142]],
+		"paving": [["slabs", [-20, 0], [84, 0]], ["slabs", [100, 0], [144, 0]], ["tomb", [170, 168], [90, 168]], ["slabs", [6, 88], [-62, 88]], ["drift", [-140, 152], [-206, 62]]],
 	},
 }
 
