@@ -409,6 +409,15 @@ func library(lib: Dictionary) -> void:
 	lib["puddled"] = d.mesh()
 
 
+func grass() -> Variant:
+	return {"tone": func(p: Vector2) -> Color:
+		if APRON.any(func(r: Rect2) -> bool: return r.grow(0.4).has_point(p)):
+			return Color(0, 0, 0, 0)
+		var c := _track.terrain.tone(p)
+		c.a *= Meadow.green(c)
+		return c}
+
+
 func dress() -> void:
 	for k in 2:      # the planes to be jumped
 		var j: Dictionary = _track.jumps[k]

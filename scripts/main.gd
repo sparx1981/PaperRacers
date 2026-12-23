@@ -96,6 +96,10 @@ func _ready() -> void:
 	_plants = _paper.duplicate()
 	_plants.set_shader_parameter("sway", 0.7)
 	_scene = _paper.duplicate()
+	Boards.mat = ShaderMaterial.new()
+	Boards.mat.shader = preload("res://shaders/leafcard.gdshader")
+	Boards.mat.set_shader_parameter("leaves", preload("res://assets/textures/leafprint.png"))
+	Boards.mat.set_shader_parameter("sway", 0.7)
 	if _shot_dir == "":
 		_load_settings()
 	_sfx = Sfx.new()
@@ -132,7 +136,9 @@ func _build_world() -> void:
 	_world.build(track, _scene)
 	_world.materials.append(_plants)
 	_world.materials.append(_paper)
+	_world.materials.append(Boards.mat)
 	_world.wintry.append(_plants)
+	_world.wintry.append(Boards.mat)
 	_props = Props.new()
 	add_child(_props)
 	_props.build(_world.bales, _world.tyres, _world.snowmen, _scene, "crate" if _world.harbour else "chair" if _world.beach else track.look.get("props", "straw"), _world.beach.huts if _world.beach else [])
@@ -230,6 +236,7 @@ func _clear_race() -> void:
 		scenery.place = _world.place
 		scenery.prints = _world.prints
 		scenery.build(track, _plants, quality, _lake)
+		_world.sow(quality, scenery._keep_clear)
 		_weather.relight()
 	else:
 		scenery.reset()
@@ -658,6 +665,9 @@ func _process(delta: float) -> void:
 			_world.stadium.update(delta, car, race, mode)
 		if _world.beach:
 			_world.beach.update(delta, car, mode == "title")
+		_world.sun.directional_shadow_max_distance = cam.reach()
+		if _world.meadow:
+			_world.meadow.mat.set_shader_parameter("car", Vector3(car.pos.x, car.y, car.pos.y))
 		if _world.place:
 			_world.place.update(delta, car, race.entries, _weather.dark, mode == "title")
 		var underfoot := "snow" if _weather.snowy else "sand" if _world.beach and weather == "clear" else weather   # no leaves or wet shine on the mountain

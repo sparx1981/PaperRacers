@@ -117,7 +117,7 @@ func _land() -> void:
 		var k := clampf((roll.get_noise_2d(p.x, p.y) + 0.5) * 3.2, 0.0, 2.99)
 		return PaperKit.lin((fields[int(k)] as Color).lerp(fields[int(k) + 1], k - floorf(k)).darkened(_rng.randf() * 0.07))
 	_track.terrain.build_mesh(self, _world.woodland(), paint, func(p: Vector2) -> bool: return not urban(p) or suburb(p))
-	_track.terrain.build_mesh(self, _world.concrete(), paint, func(p: Vector2) -> bool: return urban(p) and not suburb(p))
+	_track.terrain.build_mesh(self, _world.concrete(), paint, func(p: Vector2) -> bool: return urban(p) and not suburb(p), false)
 
 
 func _water() -> void:

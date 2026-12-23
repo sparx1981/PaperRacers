@@ -148,7 +148,7 @@ func spacing() -> float:
 
 func library(lib: Dictionary) -> void:
 	for k in 2:
-		lib["kapok%d" % k] = _kapok(k)
+		lib["kapok%d" % k] = Boards.giant(10 + k, 7.0 + k * 1.4, 3.3 + k * 0.3, LEAF, Color("#9a8a70"))
 		var p := PaperKit.Builder.new(20 + k)
 		var top := Vector3(0.7 - k * 1.2, 5.2 + k * 1.2, 0.3)
 		Folds.bar(p, Vector3.ZERO, top * 0.5 + Vector3(0.25, 0, 0), 0.24, 0.18, [Color("#8a6a48"), Color("#7a5c3e")], 6, false)
@@ -187,34 +187,6 @@ func library(lib: Dictionary) -> void:
 	var w := PaperKit.Builder.new(94)
 	Folds.fronds(w, Folds.I, 93, 9, 0.7, 0.13, 1.9, [Color("#7fa04a"), Color("#6a8f42")], 0.4)
 	lib["reed0"] = w.mesh()
-
-
-## A giant of the forest: fin-like roots, a tall pale trunk, a flat many-storeyed crown and hanging creepers.
-func _kapok(k: int) -> Mesh:
-	var b := PaperKit.Builder.new(10 + k)
-	var bark := [Color("#9a8a70"), Color("#87785f")]
-	var h := 7.0 + k * 1.4
-	Folds.bar(b, Vector3.ZERO, Vector3(0.2, h, 0), 0.5, 0.3, bark, 8, false)
-	for q in 5:
-		var a := TAU * q / 5.0 + k
-		var way := Vector3(cos(a), 0, sin(a))
-		var side := way.cross(Vector3.UP) * 0.12
-		for s: float in [-1.0, 1.0]:
-			var c := PaperKit.lin(bark[0] if s > 0.0 else bark[1])
-			b.tri3(way * 0.3 + side * s + Vector3(0, 2.2, 0), way * 1.8 + side * s - Vector3(0, 0.2, 0), way * 0.2 + side * s - Vector3(0, 0.2, 0), side.normalized() * s, c, c, c)
-	for q in 8:
-		var a := q * 2.4 + k
-		var far := 0.0 if q == 0 else 1.9 if q < 4 else 2.7
-		var y := h + (0.8 if q == 0 else 0.2 - 0.5 * (q % 3))
-		var r := 2.1 if q == 0 else 1.5 + 0.2 * (q % 2)
-		var at := Vector3(cos(a) * far, y, sin(a) * far)
-		if q > 0:
-			Folds.strut(b, Vector3(0.15, h - 1.4, 0), at, 0.16, bark[1])
-		Folds.lathe(b, Transform3D(Basis(Vector3.UP, a), at), [[r * 0.6, -0.35], [r, 0.0], [r * 0.7, 0.55], [0.0, 0.85]], [LEAF[1].darkened(0.15), LEAF[q % 3], (LEAF[q % 3] as Color).lightened(0.10)], 8, 0.13)
-		if q % 2 == 1:
-			for e in 4:
-				b.box(at + Vector3(0.1 * sin(e), -0.7 - e * 0.7, 0), Vector3(0.22, 0.62, 0.05), Folds.I, LEAF[(e + q) % 3])
-	return b.mesh()
 
 
 static func _pillar(b: PaperKit.Builder, xf: Transform3D, h: float, broken := false) -> void:

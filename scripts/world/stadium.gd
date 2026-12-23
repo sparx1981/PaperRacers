@@ -147,7 +147,7 @@ func _land() -> void:
 			return PaperKit.lin((tar[_rng.randi() % 3] if at.y < 0.2 and patch.get_noise_2d(p.x, p.y) < 0.25 else far[_rng.randi() % 2]).darkened(dim))
 		if _track.clearance(p, true) > 15.0:      # mown in stripes
 			return PaperKit.lin((turf[posmod(int(floorf((p.x + p.y) / 9.0)), 2)] as Color).darkened(dim * 0.5))
-		return PaperKit.lin((dirt[_rng.randi() % 3] as Color).darkened(dim)))
+		return PaperKit.lin((dirt[_rng.randi() % 3] as Color).darkened(dim)), Callable(), func(p: Vector2) -> bool: return inside(p) and _track.clearance(p, true) <= 15.0)
 
 
 # --- what stands in it --------------------------------------------------------------------------------

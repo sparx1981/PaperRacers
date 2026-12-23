@@ -41,7 +41,7 @@ func make() -> void:
 		var tile := posmod(int(floorf(p.x / 6.0)) + int(floorf(p.y / 6.0)), 2)
 		var zone := int(floorf(p.x / 42.0)) + int(floorf(p.y / 42.0)) * 3
 		var c: Color = [Color("#a08a8c"), Color("#8f93a0"), Color("#a3946f"), Color("#8a9c90"), Color("#9a86a4")][posmod(zone, 5)]
-		return c.darkened(0.16 if tile else 0.0))
+		return c.darkened(0.16 if tile else 0.0), false)
 	_fair = Funfair.new()
 	add_child(_fair)
 	_fair.course = COURSE

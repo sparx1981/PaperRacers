@@ -202,38 +202,12 @@ static func bunting(b: PaperKit.Builder, a: Vector3, c: Vector3, sag: float, n: 
 
 ## A slim tree of stacked, ragged cones: a cypress, a poplar or a clipped yew.
 static func spire(seed_v: int, h: float, r: float, greens: Array, trunk := Color("#6b4a33"), foot := 0.7) -> Mesh:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_v
-	var b := PaperKit.Builder.new(seed_v)
-	lathe(b, I, [[0.2, -0.2], [0.15, foot + 0.4]], [trunk], 6)
-	var tiers := 6
-	for k in tiers:
-		var t := float(k) / tiers
-		var y0 := foot + (h - foot) * t
-		var y1 := foot + (h - foot) * minf(t + 1.75 / tiers, 1.0)
-		var wide := r * (sin(PI * clampf(t * 0.80 + 0.20, 0.0, 1.0)) * 0.9 + 0.12)
-		var turn := Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(rng.randf_range(-0.05, 0.05), 0, rng.randf_range(-0.05, 0.05)))
-		lathe(b, turn, [[wide * 0.72, y0 - 0.12], [wide, y0 + 0.16], [wide * 0.55, lerpf(y0, y1, 0.6)], [0.0, y1]], [greens[0], greens[(k + 1) % greens.size()], greens[(k + 2) % greens.size()]], 7, 0.11)
-	return b.mesh()
+	return Boards.column(seed_v, h, r, greens, trunk, foot)
 
 
 ## A broad tree with a twisting trunk and flat clouds of leaves: olive, umbrella pine, acacia, cherry.
 static func cloud_tree(seed_v: int, h: float, wide: float, leaves: Array, bark: Color, clouds := 5, flat := 0.42) -> Mesh:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_v
-	var b := PaperKit.Builder.new(seed_v)
-	var knee := Vector3(rng.randf_range(-0.3, 0.3), h * 0.45, rng.randf_range(-0.3, 0.3))
-	bar(b, Vector3(0, -0.3, 0), knee, 0.26, 0.18, [bark, bark.darkened(0.15)], 6, false)
-	for k in clouds:
-		var a := TAU * k / clouds + rng.randf_range(-0.4, 0.4)
-		var far := wide * (0.62 if k > 0 else 0.0)
-		var p := Vector3(cos(a) * far, h * rng.randf_range(0.72, 1.0) if k > 0 else h * 1.06, sin(a) * far)
-		bar(b, knee, p, 0.13, 0.06, [bark, bark.darkened(0.15)], 5, false)
-		var r := wide * rng.randf_range(0.46, 0.62)
-		var turn := Transform3D(Basis(Vector3.UP, rng.randf() * TAU), p)
-		var tone: Color = leaves[k % leaves.size()]
-		lathe(b, turn, [[r * 0.55, -r * flat * 0.55], [r, -r * flat * 0.1], [r * 0.82, r * flat * 0.55], [0.0, r * flat]], [tone.darkened(0.22), tone, tone.lightened(0.10)], 8, 0.09)
-	return b.mesh()
+	return Boards.broad(seed_v, h, wide, leaves, bark, clouds, {"flat": flat})
 
 
 ## Heap of stones or gravel.
@@ -279,17 +253,7 @@ static func person(b: PaperKit.Builder, xf: Transform3D, coat: Color, legs := Co
 
 ## Low springy tufts that grow together: heather, lavender, flowers, moss.
 static func clump(seed_v: int, r: float, h: float, cols: Array, n := 7) -> Mesh:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_v
-	var b := PaperKit.Builder.new(seed_v)
-	for k in n:
-		var a := TAU * k / n + rng.randf()
-		var far := r * (0.62 if k > 0 else 0.0) * rng.randf_range(0.7, 1.1)
-		var size := r * rng.randf_range(0.34, 0.5)
-		var tall := h * rng.randf_range(0.7, 1.1)
-		var tone: Color = cols[k % cols.size()]
-		lathe(b, at(cos(a) * far, 0, sin(a) * far, rng.randf() * TAU), [[size * 0.7, -0.05], [size, tall * 0.45], [size * 0.45, tall * 0.9], [0.0, tall]], [tone.darkened(0.3), tone, tone.lightened(0.12)], 6, 0.12)
-	return b.mesh()
+	return Boards.shrub(seed_v, r, h, cols, n)
 
 
 ## A small open boat, painted, lying along z with its bow at +z. Floats with its waterline at 0.

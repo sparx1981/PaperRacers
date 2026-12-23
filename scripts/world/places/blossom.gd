@@ -167,7 +167,7 @@ func biome_at(p: Vector2) -> Variant:
 func library(lib: Dictionary) -> void:
 	for k in 3:
 		lib["cherry%d" % k] = Folds.cloud_tree(500 + k, 3.4 + 0.5 * k, 2.4 + 0.2 * k, [PINK, [Color("#f3c6d2"), Color("#eaa6bc"), Color("#f6dade")], [Color("#dc7f9f"), Color("#cf6a8f"), Color("#e89ab4")]][k], Color("#5a4240"), 7, 0.5)
-	lib["maple"] = Folds.cloud_tree(510, 3.4, 2.1, [Color("#d2502c"), Color("#e0763a"), Color("#b8402a")], Color("#5a4240"), 6, 0.5)
+	lib["maple"] = Boards.broad(510, 3.4, 2.1, [Color("#d2502c"), Color("#e0763a"), Color("#b8402a")], Color("#5a4240"), 5, {"face": Boards.LEAF, "notch": 0.42})
 	lib["pine_cloud"] = Folds.cloud_tree(511, 4.0, 2.6, [Color("#3f6b45"), Color("#4f7d4c"), Color("#34593c")], Color("#7a5538"), 6, 0.26)
 	lib["azalea0"] = Folds.clump(512, 0.95, 0.8, [Color("#d8447f"), Color("#5f8f45"), Color("#e8689a"), Color("#4f7f3c")])
 	lib["azalea1"] = Folds.clump(513, 0.9, 0.7, [Color("#efe0dc"), Color("#5f8f45"), Color("#e6b0c0"), Color("#4f7f3c")])

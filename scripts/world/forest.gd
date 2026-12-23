@@ -157,37 +157,7 @@ static func _limb(b: PaperKit.Builder, a: Vector3, c: Vector3, ra: float, rc: fl
 
 ## A tree on the verge whose crown reaches out over the road (+z) and hides a car for a moment.
 static func overhang(seed_v: int) -> Mesh:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_v
-	var b := PaperKit.Builder.new(seed_v)
-	var line := [Vector3(0, -0.4, 0), Vector3(rng.randf_range(-0.3, 0.3), 3.2, 0.1), Vector3(rng.randf_range(-0.5, 0.5), 5.6, 2.0), Vector3(0, 6.9, 4.6)]
-	for k in 3:
-		_limb(b, line[k], line[k + 1], [0.55, 0.42, 0.32][k], [0.42, 0.32, 0.18][k], BARK, k)
-	for side: float in [-1.0, 1.0]:
-		_limb(b, line[2], line[2] + Vector3(side * 2.2, 1.3, rng.randf_range(0.0, 1.2)), 0.24, 0.1, BARK, 2)
-	# Clumps of leaves in tiers: broad and dark below, small and pale on top.
-	for tier: Array in [[7, 2.7, 5.9, 1.5, 0], [6, 2.0, 6.6, 1.3, 1], [4, 1.1, 7.3, 1.1, 2], [1, 0.0, 7.5, 1.2, 2]]:
-		for k in tier[0]:
-			var a: float = TAU * (k + rng.randf_range(-0.25, 0.25)) / tier[0]
-			var at := Vector3(cos(a) * tier[1], tier[2] + rng.randf_range(-0.25, 0.25), 4.9 + sin(a) * tier[1] * 1.25)
-			var out := Vector3(cos(a), 0, sin(a))
-			# Each clump droops outward like a shallow roof of folded leaf card.
-			var r: float = tier[3] * rng.randf_range(0.85, 1.15)
-			var col: Color = LEAF[tier[4]]
-			var pale: Color = LEAF[tier[4] + 1]
-			for f in 7:
-				var p := Vector3(cos(TAU * f / 7.0), 0, sin(TAU * f / 7.0)) * r * (1.0 if f % 2 == 0 else 0.8)
-				var q := Vector3(cos(TAU * (f + 1) / 7.0), 0, sin(TAU * (f + 1) / 7.0)) * r * (0.8 if f % 2 == 0 else 1.0)
-				p.y = -0.35 - 0.3 * p.dot(out) / r
-				q.y = -0.35 - 0.3 * q.dot(out) / r
-				var top := Vector3(0, 0.35, 0)
-				var n := (q - top).cross(p - top).normalized()
-				if n.y < 0.0:
-					n = -n
-				var c := PaperKit.lin(col.lerp(pale, clampf(0.5 - 0.5 * n.x - 0.3 * n.z + rng.randf_range(-0.2, 0.2), 0.0, 1.0)))
-				b.tri3(at + p, at + q, at + top, n, c, c, c)
-				b.tri3(at + p, at + q, at + Vector3(0, -0.5, 0), -n, PaperKit.lin(LEAF[0].darkened(0.3)), PaperKit.lin(LEAF[0].darkened(0.3)), PaperKit.lin(LEAF[0].darkened(0.3)))
-	return b.mesh()
+	return Boards.overhang(seed_v, LEAF, BARK)
 
 
 static func toadstool(seed_v: int) -> Mesh:

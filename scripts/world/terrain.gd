@@ -250,11 +250,18 @@ func in_gorge(p: Vector2, margin := 1.5) -> bool:
 	return _track.jumps.any(func(j): return j.get("gorge", false) and _gorge(p, j) < _bed(j) + 0.5 + margin * 5.0)
 
 
+var tones := {}      # the colour the land was painted, corner by corner
+
+const CORNER := [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]
+
+
 ## Draws the land, one flat fold to a triangle, in batches. `paint` is given the middle of a fold and its
 ## normal and returns its colour.
-## With `only`, just the folds whose middle it picks.
-func build_mesh(parent: Node3D, mat: Material, paint: Callable, only := Callable(), soft := Callable()) -> void:
+## With `only`, just the folds whose middle it picks. Where `soft` (true, or a function of the place), colours and light run smoothly over gentle ground and
+## only cliffs keep their folds.
+func build_mesh(parent: Node3D, mat: Material, paint: Callable, only := Callable(), soft: Variant = true) -> void:
 	const CHUNK := 16
+	var lie := {}
 	for cj in range(0, nz, CHUNK):
 		for ci in range(0, nx, CHUNK):
 			var b := PaperKit.Builder.new(1)
@@ -273,8 +280,19 @@ func build_mesh(parent: Node3D, mat: Material, paint: Callable, only := Callable
 						if n.y < 0.0:
 							n = -n
 						var at: Vector3 = (c[f[0]] + c[f[1]] + c[f[2]]) / 3.0
-						if soft.is_valid() and soft.call(Vector2(at.x, at.z)):      # colour that runs smoothly from corner to corner
-							b.tri3(c[f[0]], c[f[1]], c[f[2]], n, paint.call(c[f[0]], n), paint.call(c[f[1]], n), paint.call(c[f[2]], n))
+						if n.y > 0.80 and (soft.call(Vector2(at.x, at.z)) if soft is Callable else soft):
+							var col3: Array = []
+							for q: int in f:
+								var key := Vector2i(i + CORNER[q].x, j + CORNER[q].y)
+								if not tones.has(key):
+									lie[key] = normal(Vector2(c[q].x, c[q].z))
+									tones[key] = paint.call(c[q], lie[key] if lie[key].y > 0.80 else n)
+								col3.append(tones[key])
+							b.tri3(c[f[0]], c[f[1]], c[f[2]], n, col3[0], col3[1], col3[2])
+							for k in range(b.v.size() - 3, b.v.size()):
+								var key := Vector2i(((Vector2(b.v[k].x, b.v[k].z) - area.position) / CELL).round())
+								if lie[key].y > 0.80:
+									b.n[k] = lie[key]
 							continue
 						var col: Color = paint.call(at, n)
 						b.tri3(c[f[0]], c[f[1]], c[f[2]], n, col, col, col)
@@ -285,6 +303,20 @@ func build_mesh(parent: Node3D, mat: Material, paint: Callable, only := Callable
 			node.material_override = mat
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			parent.add_child(node)
+
+
+## The colour the land was painted at p, clear where it is steep or was not painted smoothly.
+func tone(p: Vector2) -> Color:
+	var q := (p - area.position) / CELL
+	var o := Vector2i(q.floor())
+	var f := q - q.floor()
+	var c := Color(0, 0, 0, 0)
+	for k in 4:
+		var got: Variant = tones.get(o + CORNER[k])
+		if got == null:
+			return Color(0, 0, 0, 0)
+		c += (got as Color) * ((f.x if CORNER[k].x else 1.0 - f.x) * (f.y if CORNER[k].y else 1.0 - f.y))
+	return c
 
 
 ## Height at p, on the same two triangles per square that are drawn.

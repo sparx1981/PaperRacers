@@ -12,6 +12,9 @@ var _grid := {}
 var _moving: Array = []
 
 
+const SQUARE := 56.0
+
+
 func build(bales: Array, tyres: Array, snowmen: Array, mat: Material, loads := "straw", huts := []) -> void:
 	var b := PaperKit.Builder.new(31)
 	if loads == "crate":
@@ -211,23 +214,41 @@ func _tyre(b: PaperKit.Builder, r: float, h: float) -> void:
 
 
 func _pool(mesh: Mesh, mat: Material, homes: Array, tints: Array, floors: Array, what: String) -> void:
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.mesh = mesh
-	mm.instance_count = homes.size()
+	# In squares, so only what is near is drawn, and only that throws a shadow.
+	var squares := {}
+	for i in homes.size():
+		var key := Vector2i((Vector2(homes[i].origin.x, homes[i].origin.z) / SQUARE).floor())
+		if not squares.has(key):
+			squares[key] = []
+		squares[key].append(i)
+	var where: Array = []
+	where.resize(homes.size())
+	for key: Vector2i in squares:
+		var list: Array = squares[key]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = mesh
+		mm.instance_count = list.size()
+		var low := INF
+		var high := -INF
+		for k in list.size():
+			var i: int = list[k]
+			mm.set_instance_transform(k, homes[i])
+			mm.set_instance_color(k, tints[i])
+			where[i] = [mm, k]
+			low = minf(low, homes[i].origin.y)
+			high = maxf(high, homes[i].origin.y)
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = mm
+		node.material_override = mat
+		node.custom_aabb = AABB(Vector3(key.x * SQUARE - 16.0, low - 14.0, key.y * SQUARE - 16.0), Vector3(SQUARE + 32.0, high - low + 30.0, SQUARE + 32.0))      # room to be thrown about in
+		add_child(node)
 	for i in homes.size():
 		var x: Transform3D = homes[i]
-		mm.set_instance_transform(i, x)
-		mm.set_instance_color(i, tints[i])
-		var item := {"mm": mm, "idx": i, "home": x, "xf": x, "vel": Vector3.ZERO, "axis": Vector3.UP, "spin": 0.0, "live": false, "what": what, "r": 0.8 if what == "straw" else 0.65, "hit": false, "floor": floors[i], "group": []}
+		var item := {"mm": where[i][0], "idx": where[i][1], "home": x, "xf": x, "vel": Vector3.ZERO, "axis": Vector3.UP, "spin": 0.0, "live": false, "what": what, "r": 0.8 if what == "straw" else 0.65, "hit": false, "floor": floors[i], "group": []}
 		_items.append(item)
 		_file(item)
-	var node := MultiMeshInstance3D.new()
-	node.multimesh = mm
-	node.material_override = mat
-	node.custom_aabb = AABB(Vector3(-250, -10, -250), Vector3(600, 40, 600))
-	add_child(node)
 
 
 func _key(p: Vector3) -> Vector2i:

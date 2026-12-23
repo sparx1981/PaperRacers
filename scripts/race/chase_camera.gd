@@ -25,6 +25,11 @@ func _ready() -> void:
 	far = 600.0
 
 
+## How far away the ground at the top of the picture lies, and a little more for land that falls away.
+func reach() -> float:
+	return float(DISTANCES[zoom]) * 1.45 + 16.0
+
+
 func snap(car: Car) -> void:
 	yaw = car.h
 	focus = car.pos

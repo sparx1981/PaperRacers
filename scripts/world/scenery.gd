@@ -232,7 +232,7 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 		mm.instance_count = list.size()
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = mm
-		node.material_override = mat
+		node.material_override = Boards.skin(mm.mesh, mat)
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var corner: Vector2 = Vector2(key[0]) * CHUNK
 		node.custom_aabb = AABB(Vector3(corner.x - 5.0, -1.0, corner.y - 5.0), Vector3(CHUNK + 10.0, 70.0 if track.terrain else 14.0, CHUNK + 10.0))
@@ -293,19 +293,27 @@ func _blob(chunk: Vector2i, p: Vector2, r: float) -> int:
 
 func _library() -> Dictionary:
 	var lib := {}
-	var seed_v := 40
-	for li in LEAVES.size():
-		for kind: String in ["tree", "birch", "bush"]:
-			seed_v += 7
-			lib["%s%d" % [kind, li]] = Pieces.area_lod(Pieces.make(kind, _palette(li), seed_v)["mesh"], 0.005)
 	var green := _palette(3)
-	for spec: Array in [["pine0", "pine", 3, 91], ["pine1", "pine", 3, 97], ["rock0", "rock", 3, 92], ["rock1", "rock", 3, 93], ["rock2", "rock", 3, 95],
+	for spec: Array in [["rock0", "rock", 3, 92], ["rock1", "rock", 3, 93], ["rock2", "rock", 3, 95],
 			["bulrush", "bulrush", 3, 61], ["reedgrass", "tuft", 1, 62], ["tuft0", "tuft", 3, 63], ["tuft1", "tuft", 1, 64], ["fern0", "fern", 3, 65], ["fern1", "fern", 4, 66],
-			["heather", "heather", 2, 67], ["flowers", "flowers", 4, 73], ["logs", "logs", 3, 71], ["moss", "moss", 3, 72], ["bale", "bale", 1, 74],
-			["fir0", "pine_snow", 3, 191], ["fir1", "pine_snow", 3, 197], ["fir2", "pine_snow", 3, 203]]:
+			["heather", "heather", 2, 67], ["flowers", "flowers", 4, 73], ["logs", "logs", 3, 71], ["moss", "moss", 3, 72], ["bale", "bale", 1, 74]]:
 		lib[spec[0]] = Pieces.make(spec[1], _palette(spec[2]), spec[3])["mesh"]
-		if spec[1] in ["pine_snow", "pine", "heather"]:   # a third of the triangles, and no difference to be seen from up here
+		if spec[1] == "heather":   # a third of the triangles, and no difference to be seen from up here
 			lib[spec[0]] = Pieces.area_lod(lib[spec[0]], 0.005)
+	# The broad and pointed trees are stacked sheets of corrugated board.
+	for li in LEAVES.size():
+		var tones: Array = LEAVES[li].map(func(c: String) -> Color: return Color(c))
+		lib["tree%d" % li] = Boards.broad(300 + li, 4.6 + 0.3 * (li % 3), 2.2, tones, Color(PAL.trunk), 5)
+		lib["birch%d" % li] = Boards.broad(320 + li, 5.4, 1.7, [tones[1], tones[2], tones[1]], Color("#d9d2c4"), 4)
+		lib["bush%d" % li] = Boards.shrub(340 + li, 1.15, 1.0, tones, 6)
+	for k in 3:
+		lib["fir%d" % k] = Boards.fir(360 + k, 5.4 + 0.7 * k, 1.75 + 0.12 * k, [Color("#2f5f4a"), Color("#3d7258"), Color("#35684f")], Color(PAL.trunk), 6, true)
+		lib["oak%d" % k] = Boards.broad(370 + k, 4.8 + 0.4 * k, 2.3, [Forest.LEAF[1], Forest.LEAF[0], Forest.LEAF[2]] if k < 2 else [Forest.LEAF[2], Forest.LEAF[1], Forest.LEAF[3]], Color(PAL.trunk), 5)
+	for k in 2:
+		lib["pine%d" % k] = Boards.fir(380 + k, 6.0 + 0.8 * k, 1.8, [Color("#2f5a2c"), Color("#477a35"), Color("#3a6a30")], Color(PAL.trunk))
+		lib["spruce%d" % k] = Boards.fir(390 + k, 6.4 + 0.8 * k, 1.85, [Color("#24523a"), Color("#35704a"), Color("#2c6041")], Color(PAL.trunk))
+		lib["ash%d" % k] = Boards.broad(400 + k, 5.4, 1.8, [Forest.LEAF[2], Forest.LEAF[3], Forest.LEAF[1]], Color("#cfc6b4"), 4)
+	lib["bush5"] = Boards.shrub(410, 1.15, 1.0, [Forest.LEAF[2], Forest.LEAF[1], Forest.LEAF[3]], 6)
 	var leafy := _palette(3)
 	for c: Array in [["f_dark", Forest.LEAF[0]], ["f_mid", Forest.LEAF[1]], ["f_light", Forest.LEAF[2]], ["accent", Color("#f4efdc")], ["flower", Color("#f4efdc")]]:
 		leafy[c[0]] = c[1]
@@ -313,11 +321,7 @@ func _library() -> Dictionary:
 	var pale := leafy.duplicate()
 	for c: Array in [["f_dark", Forest.LEAF[1]], ["f_mid", Forest.LEAF[2]], ["f_light", Forest.LEAF[3]]]:
 		pale[c[0]] = c[1]
-	var dark := leafy.duplicate()
-	for c: Array in [["f_dark", Color("#24523a")], ["f_mid", Color("#35704a")], ["f_light", Color("#9a7a45")]]:
-		dark[c[0]] = c[1]
-	for spec: Array in [["oak0", "tree", leafy, 801], ["oak1", "tree", leafy, 807], ["oak2", "tree", pale, 811], ["ash0", "birch", pale, 821], ["ash1", "birch", leafy, 823], ["spruce0", "pine", dark, 831], ["spruce1", "pine", dark, 837],
-			["bush5", "bush", pale, 841], ["fern2", "fern", pale, 843], ["bloom", "flowers", _palette(2), 847], ["timber", "logs", green, 851], ["cushion", "moss", green, 853]]:
+	for spec: Array in [["fern2", "fern", pale, 843], ["bloom", "flowers", _palette(2), 847], ["timber", "logs", green, 851], ["cushion", "moss", green, 853]]:
 		lib[spec[0]] = Pieces.make(spec[1], spec[2], spec[3])["mesh"]
 		if spec[1] not in ["fern"]:     # the woods are thick, so the finest slivers are left out
 			lib[spec[0]] = Pieces.area_lod(lib[spec[0]], 0.014)
@@ -462,7 +466,7 @@ static func hoarding(seed_v: int) -> Dictionary:
 func _place(v: Dictionary, mat: Material, p: Vector2, yaw: float, size: float, flap: float) -> void:
 	var node := MeshInstance3D.new()
 	node.mesh = v.mesh
-	node.material_override = mat
+	node.material_override = Boards.skin(v.mesh, mat)
 	node.position = Vector3(p.x, _floor(p, flap * 3.0), p.y)
 	node.rotation.y = yaw
 	node.scale = Vector3.ONE * size

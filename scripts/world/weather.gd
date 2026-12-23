@@ -141,7 +141,6 @@ func apply(weather_kind: String, at_night: bool, quality: String, at_dusk := fal
 		sky[5] = Color("#8a5a48")
 	if night and _world.city:     # streets this bright are never quite blue
 		sky = DUSK[2].duplicate()
-	_world.sun.directional_shadow_max_distance = 170.0 if _world.city == null else 125.0
 	if night and snowy:   # snow doubles the blue, so it is greyed a little
 		sky[1] = 0.26
 		sky[2] = Color("#6e7cae")

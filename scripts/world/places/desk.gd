@@ -50,7 +50,7 @@ func make() -> void:
 			return Color([Color("#5c4650"), Color("#6b525a")][tile], 0.5)
 		if h > 0.9:      # up on the books
 			return Color([Color("#a83a2c"), Color("#2f5f86"), Color("#4a7a4c")][posmod(int(floorf(p.y / 46.0)), 3)], 0.5)
-		return Color("#ad8459"))
+		return Color("#ad8459"), false)
 	# The table's rim, a rounded lip of lighter wood.
 	var b := PaperKit.Builder.new(3)
 	for s: Array in [[Vector3(TABLE.get_center().x, -0.6, TABLE.position.y), Vector3(TABLE.size.x, 1.5, 3.0)], [Vector3(TABLE.get_center().x, -0.6, TABLE.end.y), Vector3(TABLE.size.x, 1.5, 3.0)], [Vector3(TABLE.position.x, -0.6, TABLE.get_center().y), Vector3(3.0, 1.5, TABLE.size.y + 3.0)], [Vector3(TABLE.end.x, -0.6, TABLE.get_center().y), Vector3(3.0, 1.5, TABLE.size.y + 3.0)]]:

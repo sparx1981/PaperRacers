@@ -35,8 +35,6 @@ var _halo_mat: ShaderMaterial
 var _first := [0, 0]        # how many lights there were before the pop-ups
 var _sounds := {}
 var _sfx: Sfx
-var _grass_box: Node3D
-var _grass_mat: ShaderMaterial
 
 
 static func look() -> Dictionary:
@@ -93,6 +91,11 @@ func library(_lib: Dictionary) -> void:
 	pass
 
 
+## How the grass grows, see Meadow.sow. By itself it covers whatever land was painted green.
+func grass() -> Variant:
+	return _track.look.get("grass", {})
+
+
 ## Stand up the landmarks.
 func dress() -> void:
 	pass
@@ -115,8 +118,6 @@ func new_race() -> void:
 
 func update(delta: float, car: Car, entries: Array, dark: float, quiet: bool) -> void:
 	_clock += delta
-	if _grass_mat:
-		_grass_mat.set_shader_parameter("car", Vector3(car.pos.x, car.y, car.pos.y))
 	move(delta, car, entries, dark, quiet)
 
 
@@ -192,10 +193,10 @@ func add(b: PaperKit.Builder, mat: Material = null, shadows := true, under: Node
 
 
 ## The ground, in one material, painted by `paint(p: Vector2, height, normal) -> Color`.
-func ground(mat: Material, paint: Callable, soft := false) -> void:
+func ground(mat: Material, paint: Callable, soft: Variant = true) -> void:
 	_track.terrain.build_mesh(self, mat, func(at: Vector3, n: Vector3) -> Color:
 		var c: Color = paint.call(Vector2(at.x, at.z), at.y, n)
-		return PaperKit.lin(c.darkened(_rng.randf() * 0.05)), Callable(), (func(_p: Vector2) -> bool: return true) if soft else Callable())
+		return PaperKit.lin(c.darkened(_rng.randf() * 0.05)), Callable(), soft)
 
 
 ## Water wherever the land lies below `level`, tinted by `tint(p) -> Color`.
@@ -361,76 +362,6 @@ func plume(spots: Array, cols: Array, how: Dictionary) -> MeshInstance3D:
 	return _drift(st, m)
 
 
-## Grass over the land beside the road. `tone(p) -> Color`, or a colour with no alpha where none should grow.
-## `gap` is metres between tufts and `reach` how far from the road it goes.
-func meadow(gap: float, reach: float, tone: Callable) -> void:
-	if _grass_box:
-		_grass_box.queue_free()
-		_grass_box = null
-	if scenery.quality == "low":
-		return
-	if scenery.quality == "medium":
-		gap *= 1.35
-	_grass_box = Node3D.new()
-	add_child(_grass_box)
-	if _grass_mat == null:
-		_grass_mat = ShaderMaterial.new()
-		_grass_mat.shader = preload("res://shaders/grass.gdshader")
-		_world.materials.append(_grass_mat)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for k in 9:
-		var a := k * 2.4
-		var foot := Vector3(cos(a), 0, sin(a)) * (0.08 + 0.05 * k)
-		var tip := foot * 1.9 + Vector3(0, 0.62 + 0.34 * sin(k * 2.7) * 0.6 + 0.12, 0)
-		var side := Vector3(-sin(a), 0, cos(a)) * 0.085
-		for q: Array in [[foot - side, 0.0], [foot + side, 0.0], [tip, 1.0]]:
-			st.set_uv(Vector2(0.5, q[1]))
-			st.set_color(Color.WHITE)
-			st.set_normal(Vector3.UP)
-			st.add_vertex(q[0] - Vector3(0, 0.05, 0))
-	var tuft := st.commit()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 91
-	var patches := {}
-	var area := _track.terrain.area
-	var z := area.position.y
-	while z < area.end.y:
-		var x := area.position.x
-		while x < area.end.x:
-			var p := Vector2(x + rng.randf_range(-0.5, 0.5) * gap, z + rng.randf_range(-0.5, 0.5) * gap)
-			x += gap
-			var near := _track.clearance(p)
-			if near < Track.WIDTH * 0.5 + 1.0 or near > reach:
-				continue
-			var c: Color = tone.call(p)
-			if c.a <= 0.0:
-				continue
-			var key := Vector2i((p / 28.0).floor())
-			if not patches.has(key):
-				patches[key] = []
-			var size := rng.randf_range(0.9, 1.65) * c.a
-			var lin := PaperKit.lin(c.darkened(rng.randf() * 0.16))
-			lin.a = rng.randf()
-			patches[key].append([Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(size, size, size)), Vector3(p.x, _track.ground(p), p.y)), lin])
-		z += gap
-	for key: Vector2i in patches:
-		var list: Array = patches[key]
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = true
-		mm.mesh = tuft
-		mm.instance_count = list.size()
-		for k in list.size():
-			mm.set_instance_transform(k, list[k][0])
-			mm.set_instance_color(k, list[k][1])
-		var node := MultiMeshInstance3D.new()
-		node.multimesh = mm
-		node.material_override = _grass_mat
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_grass_box.add_child(node)
-
-
 func _card(st: SurfaceTool, at: Vector3) -> void:
 	st.set_normal(Vector3.UP)
 	for c: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
@@ -481,7 +412,7 @@ func stand(node: Node3D, p: Vector2, yaw := 0.0, clear := 3.0, flap := 0.8, y: V
 func node_of(mesh: Mesh, mat: Material = null) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	m.mesh = mesh
-	m.material_override = mat if mat else _mat
+	m.material_override = mat if mat else Boards.skin(mesh, _mat)
 	return m
 
 

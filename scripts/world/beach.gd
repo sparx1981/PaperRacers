@@ -84,7 +84,7 @@ func _land() -> void:
 		if paved(p):
 			return PaperKit.lin((slab[posmod(int(floorf(p.x / 6.0)) + int(floorf(p.y / 6.0)), 2)] as Color).darkened(dim * 0.3))
 		var dry := Color("#cbb48e").lerp(Color("#bda27a"), clampf(tone.get_noise_2d(p.x, p.y) * 1.5 + 0.45, 0.0, 1.0))
-		return PaperKit.lin(dry.lerp(Color("#94795a"), 1.0 - smoothstep(-2.8, -2.35, at.y))), Callable(), func(p: Vector2) -> bool: return not lawn(p) and not paved(p))
+		return PaperKit.lin(dry.lerp(Color("#94795a"), 1.0 - smoothstep(-2.8, -2.35, at.y))), Callable(), func(p: Vector2) -> bool: return not paved(p))
 
 
 ## Turquoise over the sand, blue further out.

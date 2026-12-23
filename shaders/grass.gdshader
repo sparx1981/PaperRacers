@@ -26,6 +26,9 @@ void vertex() {
 void fragment() {
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;      // lit from above whichever way a blade faces
 	vec3 c = COLOR.rgb * mix(0.66, 1.5, UV.y);
+	if (w_snow > 0.5) {
+		c = mix(c, vec3(0.84, 0.88, 0.96), smoothstep(0.35, 0.9, UV.y) * 0.85);
+	}
 	vec3 ink = pow(max(c, vec3(0.0)), vec3(0.58));
 	ALBEDO = ink * (1.0 - 0.17 * ink * ink);   // as paper.gdshader
 	ROUGHNESS = 1.0;

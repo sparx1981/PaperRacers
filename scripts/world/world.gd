@@ -17,6 +17,8 @@ var _gravel: ShaderMaterial
 var _grass: ShaderMaterial
 var card_ground: ShaderMaterial   # the torn patches of coloured ground
 var armco := Armco.new()
+var meadow: Meadow
+var _turf: Callable                # the colour of the turf where the land is flat
 var snowfield: ShaderMaterial     # hills and rock under snow
 var wood: ShaderMaterial          # card that never gets snowed on
 var mountain: Mountain            # only on the snowy pass
@@ -50,6 +52,56 @@ func _surface(relief: String, grain: String, channel: Vector4, values: Dictionar
 	return m
 
 
+## The same surface, spilling over its neighbour with a ragged edge.
+func _spill(of: ShaderMaterial) -> ShaderMaterial:
+	var m: ShaderMaterial = of.duplicate()
+	m.shader = preload("res://shaders/spill.gdshader")
+	m.render_priority = -20      # under skid marks, prints and shadows
+	materials.append(m)
+	return m
+
+
+## The joins along the road. `lay` holds [builder, colour] for each stretch and `rank` how loose each builder's surface is:
+## [material, rank, how far it is dragged].
+func _joins(lay: Array, rank: Dictionary, spills: Spills) -> void:
+	var n := lay.size()
+	var half := Track.WIDTH * 0.5 - 0.03
+	for i in n:
+		var j := (i + 1) % n
+		if lay[i] == null or lay[j] == null or lay[i][0] == lay[j][0] or not rank.has(lay[i][0]) or not rank.has(lay[j][0]):
+			continue
+		var ahead: bool = rank[lay[i][0]][1] > rank[lay[j][0]][1]      # which way it is dragged
+		var from: Array = lay[i] if ahead else lay[j]
+		var over: Variant = (lay[j] if ahead else lay[i])[0]
+		var what: Array = rank[from[0]]
+		if what[0] == null or what[1] == rank[over][1]:
+			continue
+		var steps := maxi(2, int(float(what[2]) * (0.6 if rank[over][1] == 0 else 1.0) * n / track.length))
+		var at := j
+		for k in steps:
+			var here := posmod(j + (k if ahead else -1 - k), n)
+			if lay[here] == null or lay[here][0] != over:
+				break
+			var near := here if ahead else (here + 1) % n
+			var far := (here + 1) % n if ahead else here
+			var h0 := track.height(near * track.length / n) + 0.036
+			var h1 := track.height(far * track.length / n) + 0.036
+			spills.piece(what[0], _v(near, -half, h0), _v(near, half, h0), _v(far, half, h1), _v(far, -half, h1), 1.0 - float(k) / steps, 1.0 - float(k + 1) / steps, from[1])
+
+
+## What lies on the ground besides colour: a relief map (see tools/reliefs.py) flat on the land, another up its cliffs, and
+## torn sheets of paper. A level names its own in look(): "relief": ["moss", scale, strength], "cliff": ["slate", strength].
+func _land(values: Dictionary, relief := ["moss", 0.17, 0.7], cliff := ["slate", 0.9], sheets := 0.8) -> ShaderMaterial:
+	relief = track.look.get("relief", relief)
+	cliff = track.look.get("cliff", cliff)
+	var all := {"relief_scale": relief[1], "relief_k": relief[2], "cliff_k": cliff[1], "sheets": track.look.get("sheets", sheets)}
+	all.merge(values)
+	var m := _surface("relief_" + relief[0], "surf_ground", Vector4(1, 0, 0, 0), all)
+	m.set_shader_parameter("cliff_tex", load("res://assets/textures/relief_%s.png" % cliff[0]))
+	m.set_shader_parameter("sheets_tex", preload("res://assets/textures/sheets.png"))
+	return m
+
+
 ## Soft round drops for spray. The node is the caller's to place, and rides on the world.
 func puffs(amount: int, size: float, life: float) -> CPUParticles3D:
 	var p := Weather.puff_kit(amount, size, life)
@@ -64,7 +116,7 @@ func build(trk: Track, paper: ShaderMaterial) -> void:
 	wintry.append(mat)
 	_tarmac = _surface("subcraft_fine_tarmac", "surf_road", Vector4(0, 1, 0, 0), {"grain": 0.75, "relief_k": 0.7, "wear": 1.0, "snow_tint": Color(0.5, 0.56, 0.68)})
 	_gravel = _surface("subcraft_fine_gravel", "surf_road", Vector4(1, 0, 0, 0), {"grain": 0.55, "relief_k": 1.0, "relief_scale": 0.26, "rut": Color("#43332a"), "snow_tint": Color(0.68, 0.72, 0.82)})
-	_grass = _surface("relief_dirt", "surf_ground", Vector4(1, 0, 0, 0), {"grain": 0.7, "relief_k": 0.5, "relief_scale": 0.21, "patchy": 0.8})
+	_grass = _land({"grain": 0.6, "patchy": 0.6}, ["litter", 0.21, 0.7])
 	card_ground = _surface("relief_dirt", "surf_ground", Vector4(1, 0, 0, 0), {"grain": 0.35, "relief_k": 0.3, "relief_scale": 0.21})
 	_light()
 	prints = ShaderMaterial.new()
@@ -79,7 +131,7 @@ func build(trk: Track, paper: ShaderMaterial) -> void:
 		var rut: Color = track.look.get("rut", Color("#3a2718"))
 		_dirt = _surface("subcraft_fine_gravel", "surf_road", Vector4(1, 0, 0, 0), {"grain": 0.5, "relief_k": 0.9, "relief_scale": 0.21, "rut": rut, "snow_tint": Color(0.62, 0.64, 0.72)})
 		_setts = _surface("subcraft_fine_gravel", "surf_road", Vector4(1, 0, 0, 0), {"grain": 0.5, "relief_k": 1.3, "relief_scale": 0.35, "wear": 0.35, "snow_tint": Color(0.62, 0.66, 0.76)})
-		snowfield = _surface("relief_dirt", "surf_ground", Vector4(1, 0, 0, 0), {"grain": 0.7, "relief_k": 0.7, "relief_scale": 0.21, "strata": 0.45, "snow_tint": Color(0.70, 0.76, 0.88)})
+		snowfield = _land({"grain": 0.6, "strata": 0.3, "snow_tint": Color(0.70, 0.76, 0.88)}, ["drift", 0.07, 0.5], ["slate", 1.0], 0.5)
 		place = own.new()
 		add_child(place)
 		place.build(self, track)
@@ -113,7 +165,7 @@ func build(trk: Track, paper: ShaderMaterial) -> void:
 		add_child(beach)
 		beach.build(self, track)
 	elif track.terrain:
-		snowfield = _surface("relief_dirt", "surf_ground", Vector4(1, 0, 0, 0), {"grain": 0.7, "relief_k": 0.7, "relief_scale": 0.21, "strata": 0.45, "snow_tint": Color(0.70, 0.76, 0.88)})
+		snowfield = _land({"grain": 0.6, "strata": 0.3, "snow_tint": Color(0.70, 0.76, 0.88)}, ["drift", 0.07, 0.5], ["slate", 1.0], 0.5)
 		wood = mat.duplicate()
 		materials.append(wood)
 		mountain = Mountain.new()
@@ -134,7 +186,7 @@ func build(trk: Track, paper: ShaderMaterial) -> void:
 
 ## Ground that takes ruts, for land whose colours are painted on. It wears a pale rut: sand, not earth.
 func sand() -> ShaderMaterial:
-	return _surface("relief_dirt", "surf_ground", Vector4(1, 0, 0, 0), {"grain": 0.4, "relief_k": 0.55, "relief_scale": 0.21, "strata": 1.0 if canyon else track.look.get("strata", 0.0), "rut": Color("#a87a48")})
+	return _land({"grain": 0.4, "strata": 0.8 if canyon else track.look.get("strata", 0.0), "rut": Color("#a87a48")}, ["ripples", 0.10, 0.45], ["strata", 0.8], 0.6)
 
 
 ## Quays and decks: puddles stand on it, and it shines under the lamps.
@@ -144,7 +196,23 @@ func concrete() -> ShaderMaterial:
 
 ## Mossy ground: wheels turn up dark earth.
 func woodland() -> ShaderMaterial:
-	return _surface("relief_dirt", "surf_ground", Vector4(1, 0, 0, 0), {"grain": 0.6, "relief_k": 0.6, "relief_scale": 0.21, "patchy": track.look.get("patchy", 0.45), "strata": track.look.get("strata", 0.0), "rut": track.look.get("rut", Color("#4a3322")), "snow_tint": Color(0.68, 0.74, 0.86)})
+	return _land({"grain": 0.55, "patchy": track.look.get("patchy", 0.45), "strata": track.look.get("strata", 0.0) * 0.6, "rut": track.look.get("rut", Color("#4a3322")), "snow_tint": Color(0.68, 0.74, 0.86)}, ["litter" if forest else "moss", 0.17, 0.8])
+
+
+## Grass, once the scenery stands: `keep` is where.
+func sow(quality: String, keep: Array) -> void:
+	if meadow == null:
+		meadow = Meadow.new()
+		add_child(meadow)
+		materials.append(meadow.mat)
+	var how: Variant = place.grass() if place else track.look.get("grass", {})
+	if track.look.get("snow", false) or mountain or canyon:
+		how = false
+	var tone := _turf if track.terrain == null else func(p: Vector2) -> Color:
+		var c := track.terrain.tone(p)
+		c.a *= Meadow.green(c)
+		return c
+	meadow.sow(track, quality, keep, tone, how)
 
 
 func _light() -> void:
@@ -153,7 +221,8 @@ func _light() -> void:
 	sun.light_color = Color("#ffe2bb")
 	sun.light_energy = 0.95
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 170.0
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL      # one map: everything in view is about as far away
+	sun.directional_shadow_fade_start = 0.9
 	sun.shadow_bias = 0.12
 	sun.shadow_normal_bias = 2.0
 	add_child(sun)
@@ -177,6 +246,21 @@ func _add(b: PaperKit.Builder, shadows := true, with: Material = null) -> void:
 	if not shadows:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(m)
+
+
+## The same faces sorted into squares, so only those near the view are drawn.
+func _squares(b: PaperKit.Builder, wide: float) -> Array:
+	var parts := {}
+	for t in range(0, b.v.size(), 3):
+		var key := Vector2i((Vector2(b.v[t].x, b.v[t].z) / wide).floor())
+		if not parts.has(key):
+			parts[key] = PaperKit.Builder.new(1)
+		var part: PaperKit.Builder = parts[key]
+		for k in range(t, t + 3):
+			part.v.append(b.v[k])
+			part.n.append(b.n[k])
+			part.c.append(b.c[k])
+	return parts.values()
 
 
 func _flat(b: PaperKit.Builder, a: Vector3, c: Vector3, d: Vector3, e: Vector3, col: Color) -> void:
@@ -205,6 +289,7 @@ func _ground() -> void:
 			b.quad4(Vector3(p.x, -0.12, p.y), Vector3(q.x, -0.12, p.y), Vector3(q.x, -0.12, q.y), Vector3(p.x, -0.12, q.y), Vector3.UP,
 				tone.call(p), tone.call(Vector2(q.x, p.y)), tone.call(q), tone.call(Vector2(p.x, q.y)))
 	_add(b, false, _grass)
+	_turf = func(p: Vector2) -> Color: return tone.call(p)
 
 
 func _v(i: int, lat: float, yy: float) -> Vector3:
@@ -233,6 +318,10 @@ func _road() -> void:
 	var n := track.pts.size()
 	var half := Track.WIDTH * 0.5
 	var under := [Color("#6d6f7a"), Color("#7d7c84")] if not track.dirt else [Color("#b5683f"), Color("#a65b36")]
+	var spills := Spills.new()
+	var stones := _spill(_gravel)
+	var lay: Array = []      # what each stretch is laid with, for the joins between
+	lay.resize(n)
 	var bends := PackedByteArray()     # where a bend is near enough to want kerbs
 	bends.resize(n)
 	if woods:
@@ -316,6 +405,8 @@ func _road() -> void:
 			elif not card:
 				tar = Color("#94704b") if not muddy else Color("#5d412a")
 				tar = tar.lightened(grade * 0.5) if grade > 0.0 else tar.darkened(minf(-grade * 0.8, 0.5))
+		if not logs and made not in ["steel", "boxes", "roof", "deck"] and not (style.get("card", false)):
+			lay[i] = [setts if made == "cobbles" else deck, tar]
 		if logs:   # the ramp is felled trunks laid side by side, a metre apart
 			var log := int(mid / 1.0)
 			var hump := 0.16
@@ -340,13 +431,6 @@ func _road() -> void:
 				if l1 > l0:
 					var tone := fposmod(sin(i * 12.9 + w * 78.2) * 437.5, 1.0)
 					_flat(setts, _v(i, l0, h0), _v(j, l0, h1), _v(j, l1, h1), _v(i, l1, h0), Color("#5d5a5c").lerp(Color("#8a8178"), tone))
-		elif track.mud.any(func(m): return absf(mid - m.x) < 4.0 or absf(mid - m.y) < 4.0):   # the two meet in tongues
-			for w in 12:
-				var l0 := lerpf(-half + 0.9, half - 0.9, w / 12.0)
-				var l1 := lerpf(-half + 0.9, half - 0.9, (w + 1) / 12.0)
-				var shift := 3.6 * sin(w * 2.7 + mid * 0.0) * cos(w * 1.3)
-				var mucky := track.on_mud(mid + shift)
-				_flat(muck if mucky else tarmac, _v(i, l0, h0), _v(j, l0, h1), _v(j, l1, h1), _v(i, l1, h0), (look.get("mud", Color("#7b5a3a")) if not shore else Color("#b99d74")) if mucky and not arena else Color("#5d412a") if mucky else Color("#94704b") if arena else Color("#8f7858") if made == "wash" else look.get("road", Color("#56555b")))
 		else:
 			_flat(deck, _v(i, -half + 0.9, h0), _v(j, -half + 0.9, h1), _v(j, half - 0.9, h1), _v(i, half - 0.9, h0), tar)
 		for jump: Dictionary in track.jumps:
@@ -376,6 +460,16 @@ func _road() -> void:
 				elif shore:
 					loam = Color("#8f7858") if made == "wash" else Color("#dfc28d") if muddy else Color("#cdb596")
 				_flat(gravel, _v(i, side * half, h0 - sink), _v(j, side * half, h1 - sink), _v(j, side * e1, h1 - sink), _v(i, side * e0, h0 - sink), loam)
+				if type != Track.RAIL and type != Track.WALL:      # and it thins out into whatever grows beyond
+					var row: Array = []
+					for w in 4:
+						for q: Array in [[i, e0, h0], [j, e1, h1]]:
+							var at := _v(q[0], side * (float(q[1]) - 0.5 + w * 1.1), 0.0)
+							var low: float = track.ground(Vector2(at.x, at.z)) if track.terrain else -0.045
+							row.append(Vector3(at.x, (float(q[2]) + 0.01 if w == 0 else maxf(low, -99.0) + 0.05), at.z))
+					if absf(row[2].y - h0) < 0.55 and absf(row[6].y - h0) < 0.9:
+						for w in 3:
+							spills.piece(stones, row[w * 2], row[w * 2 + 1], row[w * 2 + 3], row[w * 2 + 2], [1.0, 0.86, 0.45][w], [0.86, 0.45, 0.0][w], loam)
 			var inward := Vector3(track.nrm[i].x, 0, track.nrm[i].y) * -side
 			var a := _v(i, side * e0, h0)
 			var c := _v(j, side * e1, h1)
@@ -453,7 +547,13 @@ func _road() -> void:
 				for side: float in [-1.0, 1.0]:
 					var p := _v(i, side * (half - 0.8), top * 0.5 - 0.3)
 					wall.box(p, Vector3(1.2, top - 0.6, 1.2), Transform3D(), Color("#8d8a86"))
-	_add(tarmac, false, _dirt if track.dirt else _tarmac)
+	var hard := _dirt if track.dirt else _tarmac
+	var rank := {tarmac: [_spill(hard), 2 if track.dirt else 1, 7.0 if track.dirt else 2.6], setts: [null, 0, 0.0], road: [null, 0, 0.0], paved: [null, 1, 0.0]}
+	if _dirt:
+		rank[muck] = [_spill(_dirt), 3, 9.0]
+	_joins(lay, rank, spills)
+	spills.finish(self)
+	_add(tarmac, false, hard)
 	if not track.mud.is_empty():
 		_add(muck, false, _dirt)
 	if arena:
@@ -472,7 +572,8 @@ func _road() -> void:
 	barrier.set_shader_parameter("stone_relief", 1.0)
 	materials.append(barrier)
 	wintry.append(barrier)
-	_add(wall, true, barrier)
+	for part: PaperKit.Builder in _squares(wall, 72.0):
+		_add(part, true, barrier)
 	add_child(armco)
 	armco.finish(barrier)
 
