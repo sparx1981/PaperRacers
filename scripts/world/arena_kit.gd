@@ -104,6 +104,7 @@ static func burger(b: PaperKit.Builder, xf := I) -> void:
 ## `bare`: without the bits that move, which works.gd hangs on hinges of their own.
 static func make(kind: String, seed_v: int, bare := false) -> Dictionary:
 	var b := PaperKit.Builder.new(seed_v)
+	b.wear = {"bus": 0.3, "wreck": 1.0, "monster": 0.35, "lorry": 0.3, "van": 0.35, "camera": 0.4}.get(kind, 0.0)
 	var st := Neon.sheet()
 	var paint: Color = PAINT[seed_v % 6]
 	var advert := seed_v % 7

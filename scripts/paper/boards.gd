@@ -9,11 +9,14 @@ const EDGE := 0.5        # a cut edge
 const BARK := 0.25
 const KRAFT := Color("#d9b98a")
 
+static var worn: ShaderMaterial     # machines that have done some work: any mesh from a Builder with `wear`
 static var mat: ShaderMaterial      # made in main.gd, which also hands it the weather
 
 
 ## What a mesh should be drawn with: this material if it was built here, or else the one offered.
 static func skin(mesh: Mesh, other: Material) -> Material:
+	if worn and mesh and mesh.has_meta("worn"):
+		return worn
 	return mat if mesh and mesh.has_meta("board") else other
 
 

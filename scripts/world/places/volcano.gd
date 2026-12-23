@@ -662,6 +662,7 @@ func _ribs() -> Mesh:
 ## The watchers' six-wheeled truck.
 func _truck() -> Mesh:
 	var b := PaperKit.Builder.new(56)
+	b.wear = 0.6
 	var paint := Color("#d8ccc0")
 	b.box(Vector3(0, 1.0, 0), Vector3(1.9, 0.3, 5.0), Folds.I, Color("#33302f"))
 	b.box(Vector3(0, 1.9, -0.8), Vector3(2.1, 1.6, 3.3), Folds.I, Color("#e0641e"), paint)

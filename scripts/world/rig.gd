@@ -33,7 +33,7 @@ func part(mesh: Mesh, at := Vector3.ZERO, on: Node3D = null, shadow := true) -> 
 	if mesh:
 		var m := MeshInstance3D.new()
 		m.mesh = mesh
-		m.material_override = card
+		m.material_override = Boards.skin(mesh, card)
 		if not shadow:
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n = m
@@ -56,6 +56,7 @@ func anim(node: Node3D, what: String, keys: Array, period: float, shift := 0.0) 
 ## A hydraulic ram: a fat barrel fixed to one part and a bright rod to another, always pointing at each other.
 func ram(on: Node3D, a: Vector3, to: Node3D, c: Vector3, thick: float, paint: Color, barrel := 0.55) -> void:
 	var b := PaperKit.Builder.new(3)
+	b.wear = 0.5
 	Folds.bar(b, Vector3.ZERO, Vector3(0, 0, 1), thick, thick, [paint, paint.lightened(0.08)], 6)
 	var r := PaperKit.Builder.new(4)
 	Folds.bar(r, Vector3.ZERO, Vector3(0, 0, -1), thick * 0.55, thick * 0.55, [Color("#d5dade"), Color("#f2f4f5")], 6)

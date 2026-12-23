@@ -36,7 +36,7 @@ var _clock := 0.0
 func _node(b: PaperKit.Builder, under: Node3D = self, shadows := true) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	m.mesh = b.mesh()
-	m.material_override = _mat
+	m.material_override = Boards.skin(m.mesh, _mat)
 	if not shadows:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if under:
@@ -283,6 +283,7 @@ func _coaster() -> void:
 	_node(b)
 	for k in 4:
 		var c := PaperKit.Builder.new(20 + k)
+		c.wear = 0.3
 		var paint: Color = [GOLD, RED, BLUE, GREEN][k]
 		c.box(Vector3(0, 0.42, 0), Vector3(1.4, 0.62, 2.0), I, paint)
 		c.box(Vector3(0, 0.95, -0.85), Vector3(1.3, 0.6, 0.2), I, paint.darkened(0.15))

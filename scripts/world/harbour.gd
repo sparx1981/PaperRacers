@@ -42,7 +42,7 @@ func build(world: World, track: Track) -> void:
 func _add(b: PaperKit.Builder, mat: Material, shadows := true, under: Node3D = self) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	m.mesh = b.mesh()
-	m.material_override = mat
+	m.material_override = Boards.skin(m.mesh, mat)
 	if not shadows:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	under.add_child(m)
@@ -159,6 +159,7 @@ func _ship() -> void:
 	var mid := s.get_center().y
 	var deck := _track.terrain.ship_y
 	var b := PaperKit.Builder.new(7)
+	b.wear = 0.8
 	var plates := PaperKit.Builder.new(8)
 	var n := 26
 	for k in n:
@@ -200,6 +201,7 @@ func _ship() -> void:
 func _gantry() -> void:
 	var at := Vector2(_track.def.gantry[0], _track.def.gantry[1])
 	var b := PaperKit.Builder.new(9)
+	b.wear = 0.7
 	var top := 13.5
 	for x: float in [-5.0, 5.0]:
 		for z: float in [-12.5, 12.5]:
@@ -224,12 +226,14 @@ func _gantry() -> void:
 	_trolley = Node3D.new()
 	frame.add_child(_trolley)
 	var t := PaperKit.Builder.new(10)
+	t.wear = 0.7
 	t.box(Vector3(0, top + 0.9, 0), Vector3(11.0, 0.7, 3.0), Transform3D(), DARK)
 	_add(t, _world.mat, true, _trolley)
 	_load = Node3D.new()
 	_load.position.y = top
 	_trolley.add_child(_load)
 	var c := PaperKit.Builder.new(11)
+	c.wear = 0.6
 	for x: float in [-0.9, 0.9]:
 		for z: float in [-2.2, 2.2]:
 			c.box(Vector3(x, -2.6, z), Vector3(0.1, 5.2, 0.1), Transform3D(), DARK)
@@ -332,6 +336,7 @@ static func sign_board(n: int, w: float, h: float, neon := true) -> MeshInstance
 ## A container of folded card along x, standing on the ground: pleated sides, a ribbed roof, doors at one end.
 static func container(tint: int) -> Mesh:
 	var b := PaperKit.Builder.new(200 + tint)
+	b.wear = 0.7
 	_container(b, tint, Vector3.ZERO)
 	return b.mesh()
 
@@ -364,6 +369,7 @@ static func stack(seed_v: int, high: int) -> Mesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_v
 	var b := PaperKit.Builder.new(seed_v)
+	b.wear = 0.7
 	for k in high:
 		_container(b, rng.randi() % PAINT.size(), Vector3(rng.randf_range(-0.25, 0.25), k * BOX.y, rng.randf_range(-0.08, 0.08)))
 	return b.mesh()
@@ -440,6 +446,7 @@ static func _strut(b: PaperKit.Builder, a: Vector3, c: Vector3, thick: float, co
 ## The ship's bridge: white decks with lit windows, the funnel behind and a mast on top. It faces -x.
 static func bridge() -> Mesh:
 	var b := PaperKit.Builder.new(77)
+	b.wear = 0.45
 	var white := Color("#efe8d8")
 	var z := 6.6
 	for deck: Array in [[0.0, 2.5, 8.5, z], [2.5, 2.3, 7.0, z - 0.7], [4.8, 2.2, 5.4, z + 0.4]]:
@@ -468,6 +475,7 @@ static func clutter(kind: String, seed_v: int) -> Mesh:
 	var b := PaperKit.Builder.new(seed_v)
 	match kind:
 		"barrel":
+			b.wear = 0.75
 			for k in 1 + seed_v % 3:
 				var at := Vector3(0.62 * cos(k * 2.1), 0, 0.62 * sin(k * 2.1)) * (0.0 if seed_v % 3 == 0 else 1.0)
 				var col: Color = [Color("#2f6f8f"), Color("#b5432f"), Color("#d08a2c")][rng.randi() % 3]

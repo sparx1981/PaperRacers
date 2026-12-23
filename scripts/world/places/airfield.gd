@@ -166,6 +166,7 @@ static func _airscrew(b: PaperKit.Builder, at: Vector3, r: float, blades: int, n
 ## Planes, nose toward +z and standing on their wheels: fighter, transport, biplane, bomber.
 static func plane(kind: String, paint: Color, trim: Color, screw := true) -> Mesh:
 	var b := PaperKit.Builder.new(80)
+	b.wear = 0.4
 	var nose := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO)      # lathes run nose to tail
 	var belly := paint.lightened(0.16)
 	match kind:
@@ -237,6 +238,7 @@ static func plane(kind: String, paint: Color, trim: Color, screw := true) -> Mes
 ## A half-round tin hangar with its doors open. Faces +z.
 func _hangar(k: int) -> Mesh:
 	var b := PaperKit.Builder.new(82 + k)
+	b.wear = 0.55
 	b.skin = PaperKit.TIN
 	var r := 8.6
 	var long := 17.0
@@ -283,6 +285,7 @@ func _hangar(k: int) -> Mesh:
 ## What the bombs left of a hangar: bare arched ribs over the road, a few sheets still hanging on.
 func _ribs() -> Mesh:
 	var b := PaperKit.Builder.new(86)
+	b.wear = 1.0
 	b.skin = PaperKit.TIN
 	var r := 10.2
 	var n := 12
@@ -479,6 +482,7 @@ func dress() -> void:
 
 func _truck(what: String) -> Mesh:
 	var b := PaperKit.Builder.new(92)
+	b.wear = 0.5
 	var paint := OLIVE if what == "fuel" else RED
 	b.box(Vector3(0, 0.85, 0), Vector3(1.9, 0.3, 5.8), Folds.I, Color("#33302f"))
 	b.box(Vector3(0, 1.65, 1.6), Vector3(2.0, 1.4, 1.4), Folds.I, paint)
@@ -525,6 +529,7 @@ func _dart() -> Mesh:
 ## The chequered caravan at the runway's edge.
 func _caravan() -> Mesh:
 	var b := PaperKit.Builder.new(94)
+	b.wear = 0.45
 	for x in 6:
 		for y in 3:
 			for z: float in [-1.02, 1.02]:

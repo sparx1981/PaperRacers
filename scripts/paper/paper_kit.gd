@@ -26,6 +26,7 @@ const TIN := 0.3      # corrugated iron
 
 
 class Builder:
+	const FAR := 9.0
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var c := PackedColorArray()
@@ -34,6 +35,21 @@ class Builder:
 	## around a zig-zag of flute) instead of a flat dark strip.
 	var fluted := false
 	var skin := CARD
+	## Machines that have seen some use: 0 not at all, 1 ready for scrap. Every point then also knows how far it is from
+	## the edges of its facet, which is where shaders/worn.gdshader rubs the paint off, and mud and shade gather low down.
+	## May change from piece to piece: a new load on an old lorry.
+	var wear := 0.0:
+		set(value):
+			wear = value
+			if value > 0.0 and not aged:
+				aged = true
+				while rim.size() < v.size():
+					rim.append(Vector2(FAR, FAR))
+					rim2.append(Vector2(FAR, FAR))
+	var aged := false
+	var rim := PackedVector2Array()
+	var rim2 := PackedVector2Array()
+	var _rims: Array = []      # what the three corners now being laid down are to be given
 	static var lite := false   # mid-distance build: cut edges drawn as plain strips (no corrugated flutes), same silhouette
 
 	func _init(seed_v: int = 1) -> void:
@@ -51,12 +67,20 @@ class Builder:
 			v.append(xf * vs[i])
 			n.append((xf.basis * ns[i]).normalized())
 			c.append(cs[i] if i < cs.size() else Color.WHITE)
+		if aged:
+			for i in vs.size():
+				rim.append(Vector2(FAR, FAR))
+				rim2.append(Vector2(FAR, FAR))
 
 	func tri3(a: Vector3, b: Vector3, d: Vector3, nn: Vector3, ca: Color, cb: Color, cd: Color) -> void:
 		if skin < CARD and ca.a > 0.99:
 			ca.a = skin
 			cb.a = skin
 			cd.a = skin
+		if aged and ca.a > 0.25:      # how new it still is rides along in the space between two skins
+			ca.a -= 0.04 * (1.0 - wear)
+			cb.a -= 0.04 * (1.0 - wear)
+			cd.a -= 0.04 * (1.0 - wear)
 		# Godot front faces are clockwise: make the winding agree with the wanted normal.
 		if (b - a).cross(d - a).dot(nn) > 0.0:
 			v.append(a); v.append(d); v.append(b)
@@ -65,8 +89,29 @@ class Builder:
 			v.append(a); v.append(b); v.append(d)
 			c.append(ca); c.append(cb); c.append(cd)
 		n.append(nn); n.append(nn); n.append(nn)
+		if aged:
+			var q := _rims if _rims else [Vector4(0, _off(a, b, d), 0, FAR), Vector4(0, 0, _off(b, d, a), FAR), Vector4(_off(d, a, b), 0, 0, FAR)]
+			for k: int in ([0, 2, 1] if v[-1] == b and b != d else [0, 1, 2]):
+				var w: Vector4 = q[k]
+				rim.append(Vector2(w.x, w.y))
+				rim2.append(Vector2(w.z, w.w))
+
+	## How far p is from the line through a and b.
+	static func _off(p: Vector3, a: Vector3, b: Vector3) -> float:
+		var e := b - a
+		var l := e.length()
+		return (p - a).cross(e).length() / l if l > 0.0001 else FAR
 
 	func quad(a: Vector3, b: Vector3, d: Vector3, e: Vector3, nn: Vector3, col: Color) -> void:
+		if aged:
+			var ra := Vector4(0, _off(a, b, d), _off(a, d, e), 0)
+			var rd := Vector4(_off(d, a, b), 0, 0, _off(d, e, a))
+			_rims = [ra, Vector4(0, 0, _off(b, d, e), _off(b, e, a)), rd]
+			tri3(a, b, d, nn, col, col, col)
+			_rims = [ra, rd, Vector4(_off(e, a, b), _off(e, b, d), 0, 0)]
+			tri3(a, d, e, nn, col, col, col)
+			_rims = []
+			return
 		tri3(a, b, d, nn, col, col, col)
 		tri3(a, d, e, nn, col, col, col)
 
@@ -230,7 +275,17 @@ class Builder:
 				var a := p[idx[k]]
 				var b := p[idx[k + 1]]
 				var c2 := p[idx[k + 2]]
+				if aged:      # only the outline is an edge, not the cuts between the triangles that fill it
+					var near := func(i: int, j: int) -> bool: return absi(i - j) == 1 or absi(i - j) == cnt - 1
+					var h0 := FAR if not near.call(idx[k], idx[k + 1]) else _off(Vector3(c2.x, c2.y, 0), Vector3(a.x, a.y, 0), Vector3(b.x, b.y, 0))
+					var h1 := FAR if not near.call(idx[k + 1], idx[k + 2]) else _off(Vector3(a.x, a.y, 0), Vector3(b.x, b.y, 0), Vector3(c2.x, c2.y, 0))
+					var h2 := FAR if not near.call(idx[k + 2], idx[k]) else _off(Vector3(b.x, b.y, 0), Vector3(c2.x, c2.y, 0), Vector3(a.x, a.y, 0))
+					var f0 := FAR if h0 == FAR else 0.0
+					var f1 := FAR if h1 == FAR else 0.0
+					var f2 := FAR if h2 == FAR else 0.0
+					_rims = [Vector4(f0, h1, f2, FAR), Vector4(f0, f1, h2, FAR), Vector4(h0, f1, f2, FAR)]
 				tri3(xf * Vector3(side, a.y, a.x), xf * Vector3(side, b.y, b.x), xf * Vector3(side, c2.y, c2.x), nn, cs, cs, cs)
+				_rims = []
 		for i in cnt:
 			var j := (i + 1) % cnt
 			var a := p[i]
@@ -268,10 +323,40 @@ class Builder:
 			mask.resize(v.size())
 			mask.fill(Vector2.RIGHT)
 			arr[Mesh.ARRAY_TEX_UV2] = mask
+		if aged and v.size() > 0:
+			_age()
+			arr[Mesh.ARRAY_COLOR] = c
+			arr[Mesh.ARRAY_TEX_UV] = rim
+			arr[Mesh.ARRAY_TEX_UV2] = rim2
 		var m := ArrayMesh.new()
+		if aged:
+			m.set_meta("worn", true)
 		if v.size() > 0:
 			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		return m
+
+
+	## Shade under and low down, mud thrown up from the wheels, tops bleached by the sun.
+	func _age() -> void:
+		var lo := v[0].y
+		var hi := lo
+		for p in v:
+			lo = minf(lo, p.y)
+			hi = maxf(hi, p.y)
+		var tall := clampf((hi - lo) * 0.55, 0.3, 1.5)
+		for i in v.size():
+			var q := c[i]
+			var t := (1.0 - q.a) * 10.0
+			var old := 1.0 - clampf((t - floorf(t + 0.5)) * 2.5, 0.0, 1.0)
+			if q.a < 0.25 or old < 0.02 or (absf(q.r - 0.102) < 0.04 and absf(q.b - 0.216) < 0.05):      # lamps and glass
+				continue
+			var up := smoothstep(0.0, 1.0, (v[i].y - lo) / tall)
+			var top := maxf(n[i].y, 0.0)
+			var grey := q.r * 0.3 + q.g * 0.59 + q.b * 0.11
+			q = q.lerp(Color(grey, grey, grey, q.a), 0.22 * old * top).lerp(Color(0.66, 0.62, 0.54, q.a), 0.14 * old * top)
+			q = q.lerp(Color(0.18, 0.112, 0.058, q.a), (1.0 - up) * (0.22 + 0.38 * old))
+			var shade := (0.74 + 0.26 * up) * (0.62 if n[i].y < -0.5 else 1.0)
+			c[i] = Color(q.r * shade, q.g * shade, q.b * shade, q.a)
 
 
 # --- colour --------------------------------------------------------------------------------------------

@@ -127,10 +127,30 @@ def skins(root):
     return Image.fromarray((sheet * 255).round().astype("uint8"), "RGBA")
 
 
+def worn(root, n=512):
+    """worn.png, for old machines: red where the paint lets go first, green scratches and pits, blue runs of rust and rain down
+    the side, alpha the shade of plates and rivets. Six of SubCraft's reliefs in one picture."""
+    def h(name, k=1.0):
+        return np.asarray(relief(root / f"{name}_Normal.png", n, k), float) / 255
+    rank = lambda a: (np.argsort(np.argsort(a.ravel())) / a.size).reshape(a.shape)
+    peel, scratch, pit, run, plate, seam = (h(q) for q in ("PeelingPaint", "ScratchedPaintedMetal", "RustPitting", "WaterStreakStains", "RivetedPanels", "HammeredMetal"))
+    rng = np.random.default_rng(3)
+    r = np.hypot(np.fft.fftfreq(n)[:, None], np.fft.fftfreq(n)[None]) * n
+    grit = np.real(np.fft.ifft2(np.where((r > 6) & (r < 90), np.maximum(r, 1) ** -1.0, 0) * np.exp(2j * np.pi * rng.random((n, n))))); grit /= grit.std()
+    flake = rank(-scratch[..., 3] * 1.0 - 0.45 * np.roll(peel[..., 3], n // 3, 0) - 0.25 * pit[..., 2] + 0.10 * grit)
+    marks = np.clip(0.5 + (scratch[..., 2] - 0.5) * 1.3 + (pit[..., 2] - 0.5) * 0.55 + (seam[..., 2] - 0.5) * 0.35, 0, 1)
+    runs = norm(-run[..., 3] + 0.25 * grit * 0.2, 2.0) ** 1.6
+    # Plates two to the tile, lit from the upper left.
+    p = np.asarray(relief(root / "RivetedPanels_Normal.png", n * 2, 1.6).crop((0, 0, n, n)), float) / 255
+    plates = np.clip(0.5 + (p[..., 2] - 0.5) * 1.1 + (0.5 - p[..., 0]) * 0.5 + (0.5 - p[..., 1]) * 0.5, 0, 1)
+    return Image.fromarray((np.stack([flake, marks, runs, plates], -1) * 255).round().astype("uint8"), "RGBA")
+
+
 if __name__ == "__main__":
     root = Path(sys.argv[1]) / "assets/starter-pack/textures"
     for name, (src, size, k) in PICK.items():
         relief(root / f"{src}_Normal.png", size, k).save(OUT / f"relief_{name}.png")
     sheets().save(OUT / "sheets.png")
     skins(root).save(OUT / "skins.png")
+    worn(root).save(OUT / "worn.png")
     water().save(OUT / "relief_water.png")

@@ -206,7 +206,7 @@ func _light_halos() -> void:
 func add(b: PaperKit.Builder, mat: Material = null, shadows := true, under: Node = self) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	m.mesh = b.mesh()
-	m.material_override = mat if mat else _mat
+	m.material_override = mat if mat else Boards.skin(m.mesh, _mat)
 	if not shadows:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if under:

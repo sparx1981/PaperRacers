@@ -253,6 +253,7 @@ func _tent(col: Color) -> Mesh:
 ## A row of flattened bangers for the monster trucks to climb over.
 func _crushed(k: int) -> Mesh:
 	var b := PaperKit.Builder.new(25)
+	b.wear = 1.0
 	for q in 3:
 		var c: Color = PAINT[(k + q * 2) % 5].lerp(Color("#8a7a68"), 0.2)
 		var xf := Folds.at(-2.5 + q * 2.5, 0.06 * q, 0.2 * sin(q * 3.0), 0.08 * sin(q * 2.0 + k))
@@ -286,6 +287,7 @@ func _show_ramp() -> Mesh:
 
 func _floodlight() -> Mesh:
 	var b := PaperKit.Builder.new(21)
+	b.wear = 0.5
 	var steel := Color("#77828c")
 	b.box(Vector3(0, 0.5, 0), Vector3(1.8, 1.2, 1.8), Folds.I, Color("#8f8a82"))
 	for s: Array in [[-1, -1], [1, -1], [1, 1], [-1, 1]]:

@@ -16,9 +16,10 @@ const I := Transform3D()
 static var _made := {}
 
 
-static func _mesh(key: String, make: Callable) -> Mesh:
+static func _mesh(key: String, make: Callable, wear := 0.65) -> Mesh:
 	if not _made.has(key):
 		var b := PaperKit.Builder.new(hash(key) % 97)
+		b.wear = wear
 		make.call(b)
 		_made[key] = b.mesh()
 	return _made[key]
@@ -143,7 +144,7 @@ static func digger(card: Material, paint: Color, size: float, heaps: Array = [],
 	if not heaps.is_empty():
 		var load := rig.part(_mesh("dig_load" + str(heaps), func(b: PaperKit.Builder) -> void:
 			b.skin = PaperKit.ROCK
-			Folds.lathe(b, Transform3D(Basis(Vector3.RIGHT, -1.15), Vector3(0, -0.50, -0.30)), [[0.62, -0.5], [0.60, 0.0], [0.34, 0.34], [0.0, 0.44]], [heaps[0], heaps[1], heaps[2]], 7, 0.12)), Vector3.ZERO, bucket, false)
+			Folds.lathe(b, Transform3D(Basis(Vector3.RIGHT, -1.15), Vector3(0, -0.50, -0.30)), [[0.62, -0.5], [0.60, 0.0], [0.34, 0.34], [0.0, 0.44]], [heaps[0], heaps[1], heaps[2]], 7, 0.12), 0.0), Vector3.ZERO, bucket, false)
 		rig.anim(load, "show", [[0.0, 0.0], [2.9, 0.0], [2.901, 1.0], [7.1, 1.0], [7.101, 0.0]], 11.0)
 	rig.ram(house, Vector3(0.24, 0.30, 0.95), boom, Vector3(-0.30, 1.50, 1.40), 0.10, DARK)
 	rig.ram(house, Vector3(0.66, 0.30, 0.95), boom, Vector3(0.30, 1.50, 1.40), 0.10, DARK)
@@ -214,7 +215,7 @@ static func hauler(card: Material, seed_v: int, mode := "", start := 0.0) -> Rig
 	var load := rig.part(_mesh("tub_load", func(b: PaperKit.Builder) -> void:
 		b.skin = PaperKit.ROCK
 		for k in 16:
-			Folds.lathe(b, Folds.at(-1.7 + (k % 4) * 1.14, 0.95 + 0.35 * sin(k * 2.0), -0.1 + (k / 4) * 1.5, k), [[1.0, 0.0], [0.94, 0.7], [0.4, 1.15], [0.0, 1.25]], [STONE[k % 4], STONE[(k + 1) % 4]], 6, 0.14)), Vector3.ZERO, tub, false)
+			Folds.lathe(b, Folds.at(-1.7 + (k % 4) * 1.14, 0.95 + 0.35 * sin(k * 2.0), -0.1 + (k / 4) * 1.5, k), [[1.0, 0.0], [0.94, 0.7], [0.4, 1.15], [0.0, 1.25]], [STONE[k % 4], STONE[(k + 1) % 4]], 6, 0.14), 0.0), Vector3.ZERO, tub, false)
 	if mode == "tip":
 		rig.ram(body, Vector3(-0.7, 1.9, 0.4), tub, Vector3(-0.7, 0.0, 4.4), 0.17, DARK)
 		rig.ram(body, Vector3(0.7, 1.9, 0.4), tub, Vector3(0.7, 0.0, 4.4), 0.17, DARK)
@@ -309,6 +310,7 @@ static func tractor(card: Material, paint: Color, pull: String, loop: PackedVect
 			for e: float in [-1.82, 1.82]:
 				b.box(Vector3(0, 1.45, e), Vector3(2.1, 0.9, 0.08), I, Color("#a87a4c"))
 			b.skin = PaperKit.CARD
+			b.wear = 0.0      # the load is this year's
 			if pull == "bales":
 				for q in 6:
 					Folds.lathe(b, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0.95, 1.62 + 1.05 * (q / 4), -1.2 + (q % 4) * 1.2 if q < 4 else -0.6 + (q - 4) * 1.2)), [[0.0, 0.0], [0.58, 0.02], [0.60, 0.95], [0.58, 1.88], [0.0, 1.9]], [Color("#c99a3e"), Color("#e2bc5e"), Color("#d8ae4e"), Color("#c99a3e")], 10, 0.05)
@@ -474,7 +476,7 @@ static func arena(kind: String, seed_v: int, card: Material, prints: Material, s
 		"camera":
 			rig.watch(rig.part(_mesh("filming", func(b: PaperKit.Builder) -> void: ArenaKit.filming(b)), Vector3(0, 4.08, 0), body))
 		"van":
-			rig.spin(rig.part(_mesh("burger", func(b: PaperKit.Builder) -> void: ArenaKit.burger(b)), Vector3(0, 2.62, -0.9), body), Vector3.UP, 0.9)
+			rig.spin(rig.part(_mesh("burger", func(b: PaperKit.Builder) -> void: ArenaKit.burger(b), 0.0), Vector3(0, 2.62, -0.9), body), Vector3.UP, 0.9)
 		"monster":
 			var axles: Array = []
 			for z: float in [-1.85, 1.85]:

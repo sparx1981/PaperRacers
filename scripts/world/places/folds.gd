@@ -319,6 +319,7 @@ static func clump(seed_v: int, r: float, h: float, cols: Array, n := 7) -> Mesh:
 ## A small open boat, painted, lying along z with its bow at +z. Floats with its waterline at 0.
 static func boat(seed_v: int, long: float, hull: Color, trim: Color, cabin := false) -> Mesh:
 	var b := PaperKit.Builder.new(seed_v)
+	b.wear = 0.55
 	b.skin = PaperKit.PLANKS
 	var wide := long * 0.32
 	var ribs: Array = []

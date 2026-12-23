@@ -254,6 +254,7 @@ func _lift() -> void:
 		b.box(Vector3(0, 3.2, 0), Vector3(6.4, 0.4, 4.6), turn, red)
 	_mesh(b, _world.wood)
 	var c := PaperKit.Builder.new(82)
+	c.wear = 0.4
 	c.box(Vector3(0, -0.9, 0), Vector3(0.09, 1.8, 0.09), Transform3D(), steel)
 	c.box(Vector3(0, -2.2, 0), Vector3(1.7, 0.12, 0.6), Transform3D(), red)
 	c.box(Vector3(0, -1.85, -0.3), Vector3(1.7, 0.7, 0.1), Transform3D(), red)
@@ -268,7 +269,7 @@ func _lift() -> void:
 	_chairs.instance_count = CHAIRS
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = _chairs
-	node.material_override = _world.wood
+	node.material_override = Boards.skin(_chairs.mesh, _world.wood)
 	node.custom_aabb = AABB(Vector3(-20, -5, -40), Vector3(140, 60, 200))
 	add_child(node)
 

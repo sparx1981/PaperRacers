@@ -51,6 +51,7 @@ func make() -> void:
 		return c.lerp(Color("#b98f5e"), smoothstep(-0.05, 0.22, _track.terrain.roll(p * 1.7)) * 0.75))
 	water(-0.9, func(_p: Vector2) -> Color: return Color("#8fe0cc"), "water", Rect2(POOL - Vector2(18, 13), Vector2(36, 26)))
 	var b := PaperKit.Builder.new(3)
+	b.wear = 0.75
 	_belt(b, Vector3(66, 1.6, 34), Vector3(66, 10.0, -30))
 	_belt(b, Vector3(58, 9.0, 30), Vector3(10, 1.8, 34))
 	_belt(b, Vector3(74, 2.0, 40), Vector3(116, 9.5, 58))
@@ -116,7 +117,9 @@ func _belt(b: PaperKit.Builder, a: Vector3, c: Vector3) -> void:
 	var foot := end + Vector2(way.x, way.z) * (1.6 if c.y > a.y else -1.6)
 	if _track.clearance(foot) > 12.0:
 		var y := _track.ground(foot)
+		b.wear = 0.0
 		Folds.lathe(b, Folds.at(foot.x, y, foot.y), [[5.4, -0.4], [4.2, 1.1], [2.0, 3.2], [0.0, 4.6]], [STONE[1], STONE[2], STONE[0]], 11, 0.1)
+		b.wear = 0.75
 		_keeps.append([foot, 6.0])
 	var m := PaperKit.Builder.new(5)
 	Folds.lathe(m, Folds.I, [[0.0, -0.1], [0.48, 0.05], [0.4, 0.4], [0.0, 0.62]], [STONE[2], STONE[0], STONE[2]], 6, 0.16)
@@ -226,6 +229,7 @@ func dress() -> void:
 
 func _tower_light() -> Mesh:
 	var b := PaperKit.Builder.new(70)
+	b.wear = 0.7
 	b.box(Vector3(0, 0.6, 0), Vector3(1.6, 0.9, 2.2), Folds.I, YELLOW)
 	for s: float in [-1.0, 1.0]:
 		ArenaKit.wheel(b, Vector3(s * 0.85, 0.35, 0), 0.35, 0.22)
@@ -242,6 +246,7 @@ func _tower_light() -> Mesh:
 
 func _office() -> Mesh:
 	var b := PaperKit.Builder.new(71)
+	b.wear = 0.5
 	b.skin = PaperKit.TIN
 	for k in 2:
 		var y := 1.4 + k * 2.7
@@ -263,6 +268,7 @@ func _office() -> Mesh:
 
 func _sign() -> Mesh:
 	var b := PaperKit.Builder.new(73)
+	b.wear = 0.6
 	for x: float in [-0.9, 0.9]:
 		b.box(Vector3(x, 1.0, 0), Vector3(0.12, 2.2, 0.12), Folds.I, STEEL)
 	b.box(Vector3(0, 1.7, 0.08), Vector3(2.4, 1.3, 0.08), Folds.I, YELLOW)
@@ -278,6 +284,7 @@ func _sign() -> Mesh:
 ## A steel frame over the haul road hung with warning boards and lamps.
 func _portal() -> Mesh:
 	var b := PaperKit.Builder.new(74)
+	b.wear = 0.8
 	b.skin = PaperKit.TIN
 	for x: float in [-9.0, 9.0]:
 		for z: float in [-0.6, 0.6]:
