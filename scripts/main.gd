@@ -73,6 +73,7 @@ var _bed: Array[LoopPlayer] = []      # the level's own air: birds, wind, traffi
 var _count := 9
 var _unsaved := 0
 var volumes := Mixer.NORMAL.duplicate()
+var engine_choice := EngineSound.BY_CAR     # or one engine for every car, to compare them
 var _auto := false
 var _art_frames := 0
 var _shot_dir := ""
@@ -498,6 +499,9 @@ func _load_settings() -> void:
 		_station = clampi(cfg.get_value("sound", "station", 0), 0, 2)
 		for group: String in volumes:
 			volumes[group] = clampf(cfg.get_value("sound", group, volumes[group]), 0.0, 1.0)
+		engine_choice = cfg.get_value("sound", "engine", engine_choice)
+		if not Engines.PACKS.has(engine_choice):
+			engine_choice = EngineSound.BY_CAR
 		car_id = cfg.get_value("player", "car", car_id)
 		track_id = cfg.get_value("player", "track", track_id)
 	quality = look.scenery()
@@ -538,6 +542,9 @@ func _reset_page(page: String) -> void:
 			volumes[group] = Mixer.NORMAL[group]
 			menu.volumes[group] = volumes[group]
 			Mixer.turn(group, volumes[group])
+		engine_choice = EngineSound.BY_CAR
+		menu.engine = engine_choice
+		_engine.choice = engine_choice
 		_save_settings()
 		menu.settings()
 	elif page == "look":
@@ -554,6 +561,7 @@ func _reset_page(page: String) -> void:
 
 
 func _set_car(id: String) -> void:
+	_engine.stop_show()
 	car_id = id
 	_save_settings()
 
@@ -613,7 +621,19 @@ func _try_volume(group: String) -> void:
 	if group == "World":
 		_sfx.play("splash", -2.0)
 	elif group == "Engine":
-		_engine.taste()
+		_engine.taste(_own_engine())
+
+
+func _own_engine() -> String:
+	return Engines.of(Roster.by_id(car_id)) if engine_choice == EngineSound.BY_CAR else engine_choice
+
+
+func _set_engine(to: String) -> void:
+	engine_choice = to
+	menu.engine = to
+	_engine.choice = to
+	_save_settings()
+	menu.settings()
 
 
 ## Turning it on, or letting go of the slider, gives a taste of it.
@@ -644,6 +664,7 @@ func _save_settings() -> void:
 	cfg.set_value("sound", "pad_way", _feel.way)
 	cfg.set_value("sound", "pad_strikes", _feel.strikes)
 	cfg.set_value("sound", "station", _station)
+	cfg.set_value("sound", "engine", engine_choice)
 	for group: String in volumes:
 		cfg.set_value("sound", group, volumes[group])
 	cfg.set_value("player", "car", car_id)
@@ -949,6 +970,9 @@ func _ui() -> void:
 	menu.haptics_changed.connect(_set_haptics)
 	menu.volume_changed.connect(_set_volume)
 	menu.volume_tried.connect(_try_volume)
+	menu.engine = engine_choice
+	menu.engine_changed.connect(_set_engine)
+	menu.engine_tried.connect(func(pack: String): _engine.show_off(_own_engine() if pack == EngineSound.BY_CAR else pack))
 	menu.haptics_tried.connect(func(what: String): _buzz({"bump": 0.15, "landing": 0.5, "crash": 1.0}[what], true))
 	menu.jump_zoom_changed.connect(_set_jump_zoom)
 	menu.miles_changed.connect(_set_miles)
@@ -1086,13 +1110,17 @@ func _audio() -> void:
 	_engine = EngineSound.new()
 	add_child(_engine)
 	_engine.setup(_sfx)
+	_engine.choice = engine_choice
+	_engine.crackled = func():
+		if mode != "title" and car:
+			_lights.flame(car)
 	_music = Jukebox.new()
 	_music.station = _station
 	touch.show_station((_station + 1) % 3)
 	add_child(_music)
 	_lights.popped = func(c: Car):
 		if c == car and mode != "title":
-			_sfx.play("pop", -9.0, randf_range(0.9, 1.2))
+			_engine.bang(-7.0)
 		elif car and mode != "title":
 			_sfx.play_at("pop", c.pos, car.pos, 40.0, -14.0, randf_range(0.9, 1.2))
 
@@ -1101,7 +1129,7 @@ func _update_audio(delta: float) -> void:
 	var paused := get_tree().paused
 	var quiet := paused or mode == "title"
 	_music.play("title" if mode == "title" else track.def.theme)
-	_music.duck(mode != "title" and menu.visible)
+	_music.duck(mode != "title" and menu.visible or _engine.showing())
 	if quiet:
 		_engine.hush(delta)
 		_feel.hush()

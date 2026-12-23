@@ -24,6 +24,8 @@ signal haptics_changed(on: bool, strength: float)
 signal haptics_tried(what: String)
 signal volume_changed(group: String, k: float)
 signal volume_tried(group: String)
+signal engine_changed(to: String)
+signal engine_tried(pack: String)
 signal car_changed(id: String)
 
 var mode := "race"
@@ -39,6 +41,7 @@ var miles := false
 var popups := true
 var haptic_strength := 0.7
 var volumes := Mixer.NORMAL.duplicate()
+var engine := EngineSound.BY_CAR
 var track_id := "lake"
 var reverse := false     # the lap run the other way round
 var cup: Championship
@@ -392,11 +395,18 @@ func settings() -> void:
 			_touched = ""
 			reset_page.emit(_tab), 300), true)
 	var v := _board(1260 if _tab != "look" else 1400, 92.0 if _tab == "look" else 104.0, 104.0 if _tab == "look" else 122.0)
-	if _tab == "look":
-		v.add_theme_constant_override("separation", 7)
+	if _tab == "look" or _tab == "sound":
+		v.add_theme_constant_override("separation", 7 if _tab == "look" else 10)
 	if _tab == "sound":
 		for k: Array in [["World", "Sound effects", "Weather, water, crowds, birds and crashes"], ["Engine", "Engine", "Your car, its tyres, and rivals close by"], ["Music", "Music", "Two radio stations on every level. Change over or switch off with the radio button"]]:
 			_slider(v, k[1], k[2], volumes[k[0]], true, func(to: float): volume_changed.emit(k[0], to), 0.0, func(): volume_tried.emit(k[0]))
+		var kinds: Array = [[EngineSound.BY_CAR, "By car"]]
+		for id: String in Engines.PACKS:
+			kinds.append([id, Engines.PACKS[id].name])
+		var playing := Engines.of(Roster.by_id(car_id)) if engine == EngineSound.BY_CAR else engine
+		_choice(v, "Engine type", "Tap to hear one, and race with it. Yours: %s" % String(Engines.PACKS[playing].name).to_lower(), kinds, engine, func(o: String):
+			engine_changed.emit(o)
+			engine_tried.emit(o), 830.0, false, 60.0)
 		return
 	if _tab == "more":
 		_choice(v, "Speed", "How your speed is shown", [[false, "km/h"], [true, "mph"]], miles, func(o): miles_changed.emit(o))
@@ -526,7 +536,7 @@ func car_select() -> void:
 	sheet.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 20)
 	info.add_child(sheet)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
+	v.add_theme_constant_override("separation", 8)
 	sheet.add_child(v)
 	var name_l := _big("", 52)
 	v.add_child(name_l)
@@ -539,6 +549,16 @@ func car_select() -> void:
 	desc.custom_minimum_size.y = 80
 	desc.max_lines_visible = 3
 	v.add_child(desc)
+	var motor := HBoxContainer.new()
+	motor.add_theme_constant_override("separation", 14)
+	v.add_child(motor)
+	var motor_l := _text("", 20)
+	motor_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	motor_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	motor.add_child(motor_l)
+	var rev := _button("Rev", func(): engine_tried.emit(Engines.of(Roster.by_id(car_id)) if engine == EngineSound.BY_CAR else engine), 130)
+	rev.custom_minimum_size.y = 52
+	motor.add_child(rev)
 	var bars := {}
 	for stat in [["Top speed", "top"], ["Acceleration", "accel"], ["Grip", "grip"], ["Handling", "steer"], ["Off road", "offroad"]]:
 		var row := HBoxContainer.new()
@@ -578,6 +598,8 @@ func car_select() -> void:
 		name_l.custom_minimum_size.y = 60
 		type_l.text = "%s   •   %s DRIVE" % [String(c["class"]).to_upper().replace("0S", "0s"), {"rwd": "REAR", "fwd": "FRONT", "awd": "FOUR-WHEEL"}[c["drive"]]]
 		desc.text = c["desc"]
+		var pack: Dictionary = Engines.PACKS[Engines.of(c) if engine == EngineSound.BY_CAR else engine]
+		motor_l.text = "%s. %s" % [pack.name, pack.about]
 		for stat in bars.keys():
 			# Scaled between the weakest and strongest car in the garage.
 			var values := cars.map(func(other): return float(Roster.handling(other.id)[stat]))

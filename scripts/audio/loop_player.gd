@@ -43,6 +43,10 @@ func _notification(what: int) -> void:
 		_spare.append(bus)
 
 
+func heard() -> bool:
+	return _now > 0.002
+
+
 func _process(delta: float) -> void:
 	_now = lerpf(_now, db_to_linear(loud) if loud > SILENT else 0.0, 1.0 - exp(-delta * 45.0))
 	var db := maxf(linear_to_db(maxf(_now, 0.0001)), SILENT)
