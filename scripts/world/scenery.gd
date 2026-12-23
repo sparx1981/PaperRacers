@@ -126,6 +126,8 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 		_village(track, mat, _palette(3), rng)
 	else:
 		_set_pieces(track, mat, lake, _palette(3), rng)
+	if track.def.has("canopy"):
+		_canopy(track, mat)
 	PaperKit.lean = false
 	var noise := FastNoiseLite.new()
 	noise.seed = 9
@@ -602,23 +604,6 @@ func _grove(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGener
 		add_child(ring)
 		_add_piece({"node": ring, "up": false, "pos": track.pts[i], "y": ring.position.y, "size": 0.9})
 		_keep_clear.append([track.pts[i], 13.5])
-	for ends: Array in track.def.canopy:
-		var run := track._stretch(ends)
-		if run.y < run.x:
-			run.y += track.length
-		var s := run.x
-		var side := 1.0
-		while s < run.y:
-			var i := track.index_at(s)
-			if track.extra[0 if side > 0.0 else 1][i] > 1.8:    # too far back there to reach the road
-				side = -side
-			var p: Vector2 = track.pts[i] + track.nrm[i] * side * (Track.WIDTH * 0.5 + track.extra[0 if side > 0.0 else 1][i] + 2.3)
-			if track.extra[0 if side > 0.0 else 1][i] < 1.8 and absf(track.ground(p) - track.elev[i]) < 2.6 and track.clearance(p) > Track.WIDTH * 0.5 + 1.0 and not _in_gorge(p):
-				var face := -track.nrm[i] * side
-				_place({"mesh": Forest.overhang(870 + rng.randi() % 6)}, mat, p, atan2(face.x, face.y), rng.randf_range(0.95, 1.2), 0.8)
-				_keep_clear.append([p, 2.2])
-			side = -side
-			s += rng.randf_range(6.5, 9.5)
 	_place({"mesh": Forest.campfire()}, mat, Vector2(38, -14), 0.0, 1.1, 0.4)
 	_keep_clear.append([Vector2(38, -14), 4.0])
 	var spots := [["tent", Vector2(34, -20), 0.4], ["tent", Vector2(42, -21), -0.3], ["tent", Vector2(27, 13), PI], ["logs", Vector2(45, -13), 0.6], ["wood_store", Vector2(45, 16), PI], ["crates", Vector2(17, -11.5), 0.6],
@@ -638,6 +623,49 @@ func _grove(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGener
 			continue
 		_place(_variant(spot[0], pal, rng.randi() % 1000), mat, p, spot[2], 1.0, 0.5)
 	_chevrons(track, mat)
+
+
+## How far p is from the middle of the nearest stretch of road, whatever lies beside it.
+static func _from_road(track: Track, p: Vector2) -> float:
+	var best := 99.0
+	var key := Vector2i((p / Track.CELL).floor())
+	for dx in range(-2, 3):
+		for dz in range(-2, 3):
+			for i: int in track._grid.get(key + Vector2i(dx, dz), PackedInt32Array()):
+				best = minf(best, p.distance_to(track.pts[i]))
+	return best
+
+
+## Trees that lean out over the road, first from one side and then from the other, and hide the cars for a moment.
+func _canopy(track: Track, mat: Material) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 870
+	var apart: Vector2 = {"beach": Vector2(9.0, 13.0), "greek": Vector2(9.0, 14.0)}.get(track.def.theme, Vector2(6.5, 9.5))
+	var kinds: Array = []
+	for k in 6:
+		kinds.append(Boards.leaning(track.def.theme, 870 + k))
+	for ends: Array in track.def.canopy:
+		var run := track._stretch(ends)
+		if run.y < run.x:
+			run.y += track.length
+		var s := run.x
+		var side := 1.0
+		while s < run.y:
+			var i := track.index_at(s)
+			var room: float = track.extra[0 if side > 0.0 else 1][i]
+			if room > 1.8:      # too far back there to reach the road
+				side = -side
+				room = track.extra[0 if side > 0.0 else 1][i]
+			var p: Vector2 = track.pts[i] + track.nrm[i] * side * (Track.WIDTH * 0.5 + room + 2.3)
+			var up := track.ground(p) - track.elev[i]
+			if room < 1.8 and up > -6.5 and up < 3.2 and _from_road(track, p) > Track.WIDTH * 0.5 + 1.0 and not _in_gorge(p) and not track.in_gap(s) and not _keep_clear.any(func(c: Array) -> bool: return p.distance_to(c[0]) < float(c[1]) * 0.8):
+				var face := -track.nrm[i] * side
+				_place({"mesh": kinds[rng.randi() % 6]}, mat, p, atan2(face.x, face.y), rng.randf_range(0.95, 1.2), 0.8)
+				(_pieces[-1].node as Node3D).position.y = maxf(track.ground(p) - 0.1, track.elev[i] - 1.2)      # their trunks go down a long way
+				_pieces[-1].y = (_pieces[-1].node as Node3D).position.y
+				_keep_clear.append([p, 2.2])
+			side = -side
+			s += rng.randf_range(apart.x, apart.y)
 
 
 ## The docks: warehouses with their neon signs, containers stacked wherever there is room, boats and cranes.

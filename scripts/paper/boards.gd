@@ -247,12 +247,19 @@ static func shrub(seed_v: int, r: float, h: float, cols: Array, n := 7) -> Mesh:
 	return b.mesh()
 
 
-## A tree on the verge whose boughs reach out over the road (+z) and hide a car for a moment.
-static func overhang(seed_v: int, leaves: Array, bark: Array) -> Mesh:
+## A tree on the verge whose boughs reach out over the road (+z) and hide a car for a moment. `how` may give the look of
+## its sheets (face, notch, belly), `hang` for longer creepers (how many times as long) and their colours (`strings`).
+static func overhang(seed_v: int, leaves: Array, bark: Array, how := {}) -> Mesh:
 	var b := Boards.new(seed_v)
+	var face: float = how.get("face", PRINT)
+	var notch: float = how.get("notch", 0.68)
+	var belly: float = how.get("belly", 0.7)
+	var hang: float = how.get("hang", 1.0)
+	var strings: Array = how.get("strings", [leaves[1], leaves[2]])
 	var line := [Vector3(0, -0.5, 0), Vector3(b.rng.randf_range(-0.3, 0.3), 3.2, 0.1), Vector3(b.rng.randf_range(-0.5, 0.5), 5.6, 2.0), Vector3(0, 6.9, 4.6)]
 	for k in 3:
 		b.limb(line[k], line[k + 1], [0.58, 0.44, 0.32][k], [0.44, 0.32, 0.18][k], bark, 7)
+	b.limb(Vector3(0, -6.0, 0), Vector3(0, -0.4, 0), 0.62, 0.58, bark, 7)      # in case the bank falls away
 	for q in 4:      # roots gripping the bank
 		var a := q * 1.7 + 0.4
 		b.limb(Vector3(0, 0.7, 0), Vector3(cos(a) * 1.5, -0.4, sin(a) * 1.1 - 0.3), 0.3, 0.1, bark, 5)
@@ -266,7 +273,74 @@ static func overhang(seed_v: int, leaves: Array, bark: Array) -> Mesh:
 			var out := Vector3(cos(a), 0, sin(a) * 1.2)
 			var at := Vector3(out.x * tier[1], tier[2] + b.rng.randf_range(-0.2, 0.2), 4.7 + out.z * tier[1])
 			var r: float = tier[3] * b.rng.randf_range(0.9, 1.15)
-			b.sheet(_lying(at, a, out * 0.22), r, 7, (leaves[tier[4]] as Color).lerp(leaves[mini(tier[4] + 1, leaves.size() - 1)], b.rng.randf_range(0.0, 0.7)), {"face": PRINT, "notch": 0.68, "belly": 0.7, "thick": 0.3, "droop": r * 0.34, "shade": 0.45 if tier[4] < 3 else 1.0})
-			if tier[4] == 0 and k % 2 == 0:
-				b.creeper(at + out * r * 0.55, b.rng.randf_range(0.6, 1.3), [leaves[1], leaves[2]])
+			b.sheet(_lying(at, a, out * 0.22), r, 7, (leaves[tier[4]] as Color).lerp(leaves[mini(tier[4] + 1, leaves.size() - 1)], b.rng.randf_range(0.0, 0.7)), {"face": face, "notch": notch, "belly": belly, "thick": 0.3, "droop": r * 0.34, "shade": 0.45 if tier[4] < 3 else 1.0})
+			if tier[4] == 0 and (k % 2 == 0 or hang > 1.0):
+				b.creeper(at + out * r * 0.55, b.rng.randf_range(0.6, 1.3) * hang, strings)
 	return b.mesh()
+
+
+## A conifer that leans out over the road, its boughs threaded along the trunk, bowed down with snow if there is any.
+static func bowed(seed_v: int, greens: Array, bark: Color, snow := false) -> Mesh:
+	var b := Boards.new(seed_v)
+	var line := [Vector3(0, -0.5, 0), Vector3(b.rng.randf_range(-0.2, 0.2), 3.0, 0.5), Vector3(b.rng.randf_range(-0.4, 0.4), 5.6, 2.4), Vector3(0, 7.4, 5.2), Vector3(b.rng.randf_range(-0.4, 0.4), 8.0, 7.8)]
+	var wood := [bark, bark.darkened(0.2), bark.lightened(0.06)]
+	for k in 4:
+		b.limb(line[k], line[k + 1], [0.5, 0.4, 0.28, 0.17][k], [0.4, 0.28, 0.17, 0.05][k], wood, 6)
+	b.limb(Vector3(0, -6.0, 0), Vector3(0, -0.4, 0), 0.54, 0.5, wood, 6)
+	for q in 4:
+		var a := q * 1.7 + 0.4
+		b.limb(Vector3(0, 0.6, 0), Vector3(cos(a) * 1.3, -0.4, sin(a) - 0.3), 0.26, 0.08, wood, 5)
+	for k in 7:
+		var t := lerpf(1.0, 3.92, k / 6.0)
+		var i := mini(int(t), 3)
+		var at: Vector3 = (line[i] as Vector3).lerp(line[i + 1], t - i)
+		var way: Vector3 = ((line[i + 1] - line[i]) as Vector3).normalized()
+		var r := lerpf(2.7, 0.8, k / 6.0)
+		var lean := Vector3(b.rng.randf_range(-0.08, 0.08), 0, way.z * 0.34)
+		var tone: Color = greens[k % greens.size()]
+		b.sheet(_lying(at, k * 0.7 + seed_v, lean), r, 9 if k < 4 else 7, tone, {"notch": 0.6, "belly": 0.46, "thick": 0.24, "droop": r * 0.42, "shade": 0.4 if k < 6 else 1.0, "ragged": 0.09, "fold": 0.4})
+		if snow:
+			b.sheet(_lying(at + Vector3(0, 0.12, 0), k * 0.7 + seed_v + 0.35, lean), r * 0.68, 7, Color("#eef2fa"), {"notch": 0.62, "belly": 0.72, "thick": 0.14, "droop": r * 0.24, "shade": 0.78, "face": BARK})
+	return b.mesh()
+
+
+## A palm bent over the road by the wind.
+static func palm(seed_v: int, greens: Array, bark: Color) -> Mesh:
+	var b := Boards.new(seed_v)
+	var line: Array = []
+	for k in 8:
+		var t := k / 7.0
+		line.append(Vector3(sin(seed_v * 1.3) * 0.7 * t * t, -0.4 + 7.4 * (1.0 - pow(1.0 - t, 1.7)), 5.4 * pow(t, 1.6)))
+	for k in 7:      # each length of trunk a little cup in the one below
+		b.limb(line[k], line[k + 1], 0.36 - 0.022 * k, 0.27 - 0.018 * k, [bark, bark.darkened(0.22), bark.lightened(0.1)], 7)
+	b.limb(Vector3(0, -6.0, 0), line[0], 0.4, 0.36, [bark, bark.darkened(0.22)], 7)
+	var top: Vector3 = line[7]
+	for ring: Array in [[9, 3.5, 0.0, 0.0], [7, 2.6, 0.34, 0.5], [5, 1.5, 0.66, 0.9]]:
+		b.sheet(_lying(top + Vector3(0, ring[2], 0), ring[3] + seed_v, Vector3(0, 0, 0.12)), ring[1], ring[0], greens[int(ring[2] * 3.0) % greens.size()], {"notch": 0.13, "belly": 0.44, "thick": 0.16, "droop": float(ring[1]) * 0.42, "shade": 0.62 if ring[1] > 2.0 else 1.0, "ragged": 0.16, "fold": 0.55})
+	for k in 4:
+		var at := top + Vector3(cos(k * 1.7) * 0.36, -0.34, sin(k * 1.7) * 0.36)
+		b.limb(at, at - Vector3(0, 0.36, 0), 0.2, 0.13, [Color("#8a5a34"), Color("#74492a")], 6)
+	return b.mesh()
+
+
+## The tree that hangs over the road in each kind of country.
+static func leaning(kind: String, seed_v: int) -> Mesh:
+	var k := seed_v % 3
+	match kind:
+		"lake":
+			return overhang(seed_v, [[Color("#b8561f"), Color("#d9772a"), Color("#ec9a35"), Color("#f7c052")], [Color("#94301f"), Color("#bd4326"), Color("#d8602f"), Color("#ef8a45")], [Color("#a8801f"), Color("#d0a42c"), Color("#e8c145"), Color("#f6dc72")]][k], [Color("#5a4030"), Color("#6b4d3a"), Color("#4c3527")])
+		"blossom":
+			return overhang(seed_v, [[Color("#d98aa6"), Color("#eda9bf"), Color("#f7c6d5"), Color("#fde3ea")], [Color("#c9708f"), Color("#e292ad"), Color("#f2b4c8"), Color("#fbd8e2")], [Color("#e0b0bf"), Color("#f0ccd6"), Color("#f9e2e8"), Color("#fff4f6")]][k], [Color("#4a3634"), Color("#5a4240"), Color("#3f2d2c")], {"hang": 1.5, "strings": [Color("#f2b4c8"), Color("#fbd8e2"), Color("#e292ad")]})
+		"jungle":
+			return overhang(seed_v, [Color("#2c6b2e"), Color("#3f8a36"), Color("#5aa63e"), Color("#86c24e")], [Color("#9a8a70"), Color("#84755e"), Color("#a89a80")], {"face": LEAF, "notch": 0.42, "belly": 0.74, "hang": 2.2, "strings": [Color("#4f9a3a"), Color("#3a7d34"), Color("#7cb848"), Color("#c85a8a")]})
+		"lakes":
+			return overhang(seed_v, [Color("#5f8a35"), Color("#7ba53f"), Color("#98bd50"), Color("#bcd672")], [Color("#c9bfa6"), Color("#a89c82"), Color("#d8d0ba")], {"notch": 0.55, "hang": 2.0, "strings": [Color("#a48ad8"), Color("#8a6cc6"), Color("#c4b0ea")]})
+		"greek":
+			return overhang(seed_v, [Color("#4f7a3c"), [Color("#c02e78"), Color("#d8562f"), Color("#8a3ab0")][k], [Color("#d94a90"), Color("#e87a45"), Color("#a45cc8")][k], [Color("#f07cb2"), Color("#f5a066"), Color("#c488e0")][k]], [Color("#8a705a"), Color("#765e4a"), Color("#9a806a")], {"hang": 1.7, "strings": [[Color("#d94a90"), Color("#c02e78")], [Color("#e87a45"), Color("#d8562f")], [Color("#a45cc8"), Color("#8a3ab0")]][k]})
+		"mountain", "aurora":
+			return bowed(seed_v, [Color("#2b5a46"), Color("#3a6f56"), Color("#336650")], Color("#5b4334"), true)
+		"hill":
+			return bowed(seed_v, [Color("#2f5a34"), Color("#477a3d"), Color("#3a6a36")], Color("#8a5a40"))
+		"beach":
+			return palm(seed_v, [Color("#4c9a3c"), Color("#66b548"), Color("#8acb58")], Color("#a07a50"))
+	return overhang(seed_v, Forest.LEAF, Forest.BARK)

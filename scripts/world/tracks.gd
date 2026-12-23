@@ -76,6 +76,7 @@ const LIST := {
 		"heaps": [[122, 2.5, 1.9], [146, -3.0, 2.2], [184, 1.5, 1.7], [222, 3.5, 2.0], [262, -2.5, 2.3], [300, 2.0, 1.8], [338, -3.5, 2.1], [356, 0.5, 1.5], [394, 3.0, 2.2], [420, -2.0, 2.2], [600, 2.8, 1.9], [640, -3.0, 2.0], [662, 1.0, 1.6], [700, 2.2, 2.3], [748, -2.8, 2.0], [806, 3.0, 1.8], [860, -1.5, 2.3], [930, 2.5, 2.0], [980, -3.0, 1.8]],      # raked-up leaves: distance round, how far left, how wide
 		"ice": [],
 		"cabins": [[92, 48], [12, -18], [-88, 122], [150, 134]],
+		"canopy": [[[190, -22], [236, 10]], [[238, 40], [212, 98]], [[176, 80], [130, 108]], [[-34, 112], [-60, 124]], [[46, 150], [52, 92]], [[-54, 38], [-44, 0]]],
 	},
 	# Up the hairpins from the ski village, through the tunnel and under the timber bridge, round the top,
 	# over the gorge, across the bridge and down in long sweeps.
@@ -110,6 +111,7 @@ const LIST := {
 		"igloos": [[53, 14, 2.9], [112, 16, 2.4], [-28, 130, 3.1]],
 		"tunnel": [[146, 108], [98, 108]],
 		"cabins": [[27, -17], [66, -17], [84, -18], [96, -16.5], [118, -17], [18, 17], [34, 18], [68, 17], [82, 18], [30, -30], [72, -32], [102, -31], [4, -19]],
+		"canopy": [[[110, 0], [166, 10]], [[104, 44], [104, 70]], [[166, 80], [164, 104]], [[16, 108], [-54, 112]], [[-62, 128], [-52, 152]], [[-20, 46], [-54, 14]]],
 	},
 	# A figure of eight in the desert: under the card ramps, round behind the mesas, over them, up on to the
 	# plateau, across the canyon and down through the rock arch.
@@ -298,6 +300,7 @@ const LIST := {
 		"mud": [[[300, 40], [128, 80]], [[-112, 78], [-112, 34]]],
 		"mud_grip": 0.82,
 		"chalk": [[70, -6, 2, 8], [170, -26, 0, 9], [128, 116, 11, 8], [232, -26, 1, 8]],
+		"canopy": [[[84, -20], [230, -26]], [[268, -14], [304, 20]], [[302, 46], [270, 68]], [[-112, 60], [-106, 8]]],
 	},
 	# Hairpins up the moor into the cloud, round the summit tower, then one long way down with two great leaps.
 	"hill": {
@@ -324,6 +327,7 @@ const LIST := {
 		"cabins": [[10, -15], [96, -14]],
 		"hollows": [[80, 98, 46], [110, 150, 44], [0, 152, 40], [-60, 110, 34], [60, 70, 30]],
 		"chalk": [[66, 0, 0, 9], [90, 28, 2, 8], [80, 56, 11, 8], [76, 84, 3, 8], [84, 112, 8, 8], [-62, 58, 1, 8]],
+		"canopy": [[[70, 28], [46, 28]], [[56, 56], [100, 56]], [[84, 84], [46, 84]], [[60, 112], [110, 112]], [[2, 154], [-44, 132]]],
 	},
 	# Along the harbour wall, up through the white village, round the cliff edge and over the cove.
 	"greek": {
@@ -347,6 +351,7 @@ const LIST := {
 		"cabins": [],
 		"paving": [["cobbles", [-44, 126], [62, 92]], ["cobbles", [-12, 0], [40, 0]]],
 		"chalk": [[80, 0, 0, 9], [176, 24, 2, 8], [30, 154, 11, 8], [24, 78, 3, 8], [200, 118, 1, 8]],
+		"canopy": [[[-54, 38], [-60, 8]], [[48, 78], [4, 78]], [[58, 112], [62, 86]], [[-46, 146], [-40, 116]], [[194, 90], [198, 112]]],
 	},
 	# Past the poplars and over the top by the vineyards, round the lake and back across the old stone bridge.
 	"lakes": {
@@ -370,6 +375,7 @@ const LIST := {
 		"cabins": [],
 		"paving": [["cobbles", [-34, 130], [10, 118]], ["pont", [12, 118], [106, 118]], ["cobbles", [-4, 0], [34, 0]]],
 		"chalk": [[70, 0, 0, 9], [220, 66, 2, 8], [100, 214, 11, 8], [-30, 60, 3, 8]],
+		"canopy": [[[150, 14], [204, 36]], [[212, 150], [222, 190]], [[170, 214], [100, 212]], [[-34, 160], [-30, 122]], [[132, 104], [130, 66]], [[-24, 60], [-62, 30]]],
 	},
 	# Whoops, table-tops, a flyover and two mud holes, all inside a bank of shouting people.
 	"mud": {
@@ -419,6 +425,7 @@ const LIST := {
 		"paving": [["flags", [240, 56], [222, 152]], ["flags", [-60, 112], [46, 108]]],
 		"mud": [[[146, -10], [200, -34]], [[34, 54], [-72, 80]]],
 		"chalk": [],
+		"canopy": [[[160, -26], [240, -10]], [[248, 26], [212, 66]], [[206, 88], [222, 116]], [[180, 164], [140, 154]], [[16, 156], [-66, 170]], [[-72, 140], [-50, 112]], [[132, 96], [128, 62]], [[-40, 56], [-104, 40]]],
 	},
 	# Up the black flank of the volcano, over three rivers of fire and back down through the ash.
 	"volcano": {
@@ -466,6 +473,7 @@ const LIST := {
 		"cabins": [],
 		"paving": [["cobbles", [-6, 0], [44, 0]]],
 		"chalk": [[70, 0, 0, 9]],
+		"canopy": [[[176, -22], [226, 2]], [[236, 44], [196, 56]], [[98, 78], [104, 122]], [[222, 140], [214, 188]], [[-22, 166], [-46, 122]], [[30, 120], [56, 78]], [[-34, 66], [-60, 28]]],
 	},
 	# In at the clown's mouth, up on the coaster and round the lights, over the dodgems and under the big wheel.
 	"fair": {
@@ -553,6 +561,7 @@ const LIST := {
 		"snowmen": [[56, 0, 9.4], [112, 0, -9.6], [198, 26, 9.0], [66, 206, 9.6], [30, 119, -9.6], [-12, 54, -8.0], [132, 84, -9.0]],
 		"igloos": [[70, 162, 3.0], [58, 158, 2.4], [30, 26, 2.8]],
 		"cabins": [[20, -17], [40, -18], [92, -17], [64, 18], [-8, 18], [14, 22], [-26, 24], [96, 26]],
+		"canopy": [[[150, 4], [200, 24]], [[-20, 54], [-60, 40]], [[130, 98], [128, 58]]],
 	},
 	# All over a craft table: rulers, books, pencils, scissors, a cutting mat and a puddle of glue.
 	"desk": {
