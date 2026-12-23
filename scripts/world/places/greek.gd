@@ -104,8 +104,46 @@ func _roofs(b: PaperKit.Builder) -> void:
 			var top: float = _track.deck(j.lip + j.gap) - 0.7 - 0.55 * ((k + side) % 3)
 			var xf := Folds.at(p.x, float(j.floor) - 0.5, p.y)
 			_cube(b, xf, 6.2, 6.4, top - float(j.floor) + 0.5, k * 3 + side)
-			if (k * 2 + side) % 4 == 1:
-				_dome(b, xf * Folds.at(0, top - float(j.floor) + 0.4, 0), 1.5)
+			_roof(b, xf * Folds.at(0, top - float(j.floor) + 0.5, 0), k * 3 + side, side != 1)
+
+
+## What people keep on a flat roof. Only the outer ones may stand tall: the cars fly over the middle.
+func _roof(b: PaperKit.Builder, xf: Transform3D, kind: int, tall: bool) -> void:
+	var cloth := [Color("#6fa8c8"), Color("#e2b23c"), Color("#d8503c"), Color("#efe8da"), Color("#c24f9a")]
+	if kind % 2 == 0:      # tiled in two colours
+		for x in 4:
+			for z in 4:
+				if (x + z) % 2 == 0:
+					b.box(Vector3(-2.02 + x * 1.35, 0.02, -2.1 + z * 1.4), Vector3(1.32, 0.05, 1.37), xf, [Color("#a9c6d4"), Color("#d9a27c")][(kind / 2) % 2])
+	for q: Array in [[-2.4, -2.5], [2.45, 2.4], [2.4, -2.4]]:      # pots in the corners
+		Folds.lathe(b, xf * Folds.at(q[0], 0, q[1]), [[0.2, 0.0], [0.32, 0.4], [0.0, 0.38]], [Color("#c0683e"), Color("#6a4a34")], 7)
+		Folds.lathe(b, xf * Folds.at(q[0], 0.35, q[1], q[0]), [[0.18, 0.0], [0.5, 0.26], [0.0, 0.55]], [Color("#5f8f45"), [Color("#d8407a"), Color("#e8553a"), Color("#7ba352")][(kind + int(q[1])) % 3]], 7, 0.14)
+	if not tall:
+		for x: float in [-1.0, 0.2]:      # towels and a cushion in the sun
+			b.box(Vector3(x, 0.09, 0.4), Vector3(0.85, 0.05, 1.8), xf, cloth[(kind + int(x * 2.0)) % 5])
+			b.box(Vector3(x, 0.13, 1.0), Vector3(0.85, 0.05, 0.2), xf, WHITE)
+			b.box(Vector3(x, 0.17, -0.3), Vector3(0.6, 0.14, 0.34), xf, cloth[(kind + 3) % 5])
+		b.box(Vector3(1.6, 0.25, 0.2), Vector3(1.1, 0.5, 1.5), xf, WHITE, Color("#8fc4d8"))      # a skylight
+		b.box(Vector3(1.6, 0.52, 0.2), Vector3(0.08, 0.04, 1.5), xf, BLUE)
+		return
+	match kind % 4:
+		0, 1:
+			_dome(b, xf * Folds.at(0.6, -0.05, -0.4), 1.5)
+			b.box(Vector3(-1.9, 0.3, 1.2), Vector3(0.5, 0.6, 1.6), xf, BLUE, WHITE)
+		2:      # washing, and the hatch with its steps
+			for x: float in [-2.3, 2.3]:
+				b.box(Vector3(x, 0.9, 0.9), Vector3(0.09, 1.8, 0.09), xf, Color("#a87a4c"))
+			b.box(Vector3(0, 1.72, 0.9), Vector3(4.6, 0.04, 0.04), xf, Color("#efe8da"))
+			for n in 5:
+				b.box(Vector3(-1.75 + n * 0.86, 1.28, 0.9 + 0.05 * (n % 2)), Vector3(0.66, 0.86 - 0.14 * (n % 3), 0.05), xf, cloth[n])
+			b.prism([Vector2(-2.4, 0.0), Vector2(-0.7, 0.0), Vector2(-0.7, 0.35), Vector2(-2.4, 1.5)], -0.7, 0.7, xf, WHITE, {2: BLUE})
+		_:      # a parasol over a table, and a water tank
+			b.box(Vector3(-0.8, 1.0, 0.4), Vector3(0.09, 2.0, 0.09), xf, Color("#efe8da"))
+			Folds.lathe(b, xf * Folds.at(-0.8, 0, 0.4), [[1.35, 1.75], [0.75, 2.12], [0.0, 2.36]], [cloth[kind % 3], WHITE], 8, 0.06)
+			Folds.lathe(b, xf * Folds.at(-0.8, 0, 0.4), [[0.55, 0.7], [0.55, 0.78], [0.0, 0.79]], [WHITE, Color("#e8dcc4")], 9)
+			for w: float in [-1.0, 1.0]:
+				b.box(Vector3(-0.8 + w * 0.95, 0.27, 0.4), Vector3(0.42, 0.5, 0.42), xf, BLUE)
+			Folds.lathe(b, xf * Folds.at(1.5, 0, -1.4), [[0.6, 0.0], [0.6, 1.1], [0.0, 1.3]], [Color("#c9d4d8"), Color("#aebcc2")], 10)
 
 
 func _dome(b: PaperKit.Builder, xf: Transform3D, r: float) -> void:
@@ -234,6 +272,18 @@ func biomes() -> Array:
 		{"tall": ["cypress0", "cypress1", "olive2"], "low": ["thyme1", "tuft1", "stone2", "pear0", "thyme0"], "open": -0.08},
 		{"tall": ["olive1", "olive2", "olive0"], "low": ["thyme0", "pear1", "tuft1", "stone1"], "open": -0.15},
 	]
+
+
+## Straw, bleached by the sun, in drifts between the olives.
+func grass() -> Variant:
+	var straw := [Color("#d6b866"), Color("#c9a754"), Color("#b8a75a"), Color("#e0c87c")]
+	return {"gap": 0.8, "tall": 0.75, "wild": 0.95, "tone": func(p: Vector2) -> Color:
+		var h := _track.ground(p)
+		if village(p) or h < 1.2 or _track.terrain.normal(p).y < 0.8:
+			return Color(0, 0, 0, 0)
+		var c := PaperKit.lin(straw[int(absf(p.x * 7.1 + p.y * 3.7)) % 4])
+		c.a = smoothstep(-0.06, 0.12, _track.terrain.roll(p * 2.1 + Vector2(30, 70)))
+		return c}
 
 
 func biome_at(p: Vector2) -> Variant:
