@@ -65,7 +65,8 @@ var _mark_i := 0
 var _mark_prev := {}
 var _mark_mat: StandardMaterial3D
 const BEDS := {"lake": [["birds", -9.0]], "lakes": [], "canyon": [["desert", -8.0]], "mountain": [["wind", -12.0]], "forest": [["forest", -4.0]], "harbour": [["harbour", -9.0]],
-	"city": [["city", -8.0]], "desk": [["desk", -3.0]], "greek": [["cicadas", -12.0]], "hill": [["birds", -13.0]], "airfield": [], "blossom": []}
+	"city": [["city", -8.0]], "desk": [["desk", -3.0]], "greek": [["cicadas", -12.0]], "hill": [["birds", -13.0]], "airfield": [], "blossom": [],
+	"venice": [["harbour", -14.0]], "west": [["desert", -8.0]], "safari": [["cicadas", -11.0], ["birds", -15.0]], "polar": [["wind", -11.0]], "pyramid": [["desert", -9.0]]}
 var _engine: EngineSound
 var _music: Jukebox
 var _station := 0

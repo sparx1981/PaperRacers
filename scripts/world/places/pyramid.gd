@@ -1019,7 +1019,7 @@ func _wall_of_sand() -> void:
 	var spots: Array = []      # sand streaming over the road
 	for q: Array in [[-150, 152], [-190, 150], [-212, 128], [-214, 100], [-210, 74], [-204, 44], [-194, 18], [-172, 2]]:
 		var i := _track.nearest(Vector2(q[0], q[1]))
-		spots.append([Vector3(q[0] - 12.0, _track.elev[i] + 1.4, q[1]), 1.5, 10, 0.8])
+		spots.append([Vector3(q[0] - 12.0, _track.elev[i] + 1.4, q[1]), 1.5, 9, 0.52])
 	plume(spots, [Color("#fff0d0"), Color("#f6e4c0")], {"life": 2.2, "way": Vector3(26, 1.8, -7), "scatter": 3.6, "grow": 2.4, "shade": Vector3(0.93, 0.88, 0.82), "squash": 0.4})
 	var over := CanvasLayer.new()
 	over.layer = 0

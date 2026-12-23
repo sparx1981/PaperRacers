@@ -11,8 +11,10 @@ const LOOP := {
 	"forest_b": 7.6242, "greek": 18.8057, "greek_b": 20.2232, "harbour": 8.4499, "harbour_b": 4.2632,
 	"hill": 7.2658, "hill_b": 28.3632, "jungle": 10.5847, "jungle_b": 6.0832, "lake": 18.3877, "lake_b": 18.7232,
 	"lakes": 20.6847, "lakes_b": 20.3432, "mountain": 11.1651, "mountain_b": 3.8632, "mud": 17.1726,
-	"mud_b": 24.6348, "quarry": 27.8232, "quarry_b": 4.8832, "stadium": 22.1247, "stadium_b": 4.8232,
-	"title": 12.2847, "volcano": 31.2397, "volcano_b": 25.9432,
+	"mud_b": 24.6348, "polar": 26.1432, "polar_b": 4.3632, "pyramid": 6.0032, "pyramid_b": 15.5490,
+	"quarry": 27.8232, "quarry_b": 4.8832, "safari": 3.9232, "safari_b": 28.3632, "stadium": 22.1247,
+	"stadium_b": 4.8232, "title": 12.2847, "venice": 7.4032, "venice_b": 28.6432, "volcano": 31.2397,
+	"volcano_b": 25.9432, "west": 26.5232, "west_b": 26.3432,
 }
 const SHARED := {"aurora": "mountain"}      # levels that borrow another's tune on the first station
 const OFF := 2
@@ -24,6 +26,9 @@ const TITLES := {      # what each tune is called on the radio
 	"hill": "Over the Tops", "hill_b": "Flat Out in Fourth", "greek": "Harbour Dance", "greek_b": "White Walls",
 	"lakes": "Café Musette", "lakes_b": "Riviera Touch", "mud": "Bog Stomp", "mud_b": "Bar Room Boogie",
 	"jungle": "Canopy", "jungle_b": "River Trucks", "volcano": "Pressure", "volcano_b": "Molten",
+	"venice": "Gondola Allegro", "venice_b": "Tarantella Turbo", "west": "High Noon Handbrake", "west_b": "Saloon Stomp",
+	"safari": "Savannah Swing", "safari_b": "Waterhole", "polar": "Thin Ice", "polar_b": "Penguin Shuffle",
+	"pyramid": "Sphinx Nose Dive", "pyramid_b": "Sandstorm Surf",
 	"blossom": "Petal Storm", "blossom_b": "Spring Tuning", "fair": "Round and Round", "fair_b": "Brass Carousel",
 	"quarry": "Hammer and Chain", "quarry_b": "Acid Digger", "airfield": "Sonic Eighty", "airfield_b": "Squadron Swing",
 	"desk": "Paperclip Parade", "desk_b": "Rubber Band", "aurora_b": "Green Fire",

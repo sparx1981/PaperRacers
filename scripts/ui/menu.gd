@@ -785,12 +785,12 @@ static func ordinal(n: int) -> String:
 	return str(n) + ({1: "st", 2: "nd", 3: "rd"}.get(n, "th"))
 
 
-## The four cups: a card for each, with its circuits, how it stands and what it has been won with.
+## The five cups: a card for each, with its circuits, how it stands and what it has been won with.
 func cups() -> void:
 	mode = "cup"
-	_page("Championship", title, "Four cups of five races")
+	_page("Championship", title, "Five cups of five races")
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 20)
+	row.add_theme_constant_override("separation", 14)
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	row.offset_left = EDGE
 	row.offset_right = -EDGE
@@ -804,7 +804,8 @@ func cups() -> void:
 	add_child(hint)
 	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE)
 	hint.position = Vector2(EDGE + 186.0, size.y - 86.0)
-	var room := (size.x - EDGE * 2.0 - 60.0) / 4.0 - 40.0
+	var many := Tracks.GROUPS.size()
+	var room := (size.x - EDGE * 2.0 - 14.0 * (many - 1)) / many - 40.0
 	var fits := 33
 	while fits > 18 and Tracks.GROUPS.any(func(g): return PaperCraft.font("big").get_string_size(String(g[0]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fits).x > room):
 		fits -= 1

@@ -1,6 +1,6 @@
 class_name Championship
 extends RefCounted
-## Four cups of five races, one for each page of the track book. Points add up over a cup, against the same seven
+## Five cups of five races, one for each page of the track book. Points add up over a cup, against the same seven
 ## rivals, and a top three place opens the next cup. Any race can be run again: the better result counts.
 ## Kept on the phone after every race.
 
