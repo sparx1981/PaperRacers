@@ -47,6 +47,7 @@ class Builder:
 					rim.append(Vector2(FAR, FAR))
 					rim2.append(Vector2(FAR, FAR))
 	var aged := false
+	var hearths: Array = []      # tops of chimneys: [where, how big a smoke]
 	var rim := PackedVector2Array()
 	var rim2 := PackedVector2Array()
 	var _rims: Array = []      # what the three corners now being laid down are to be given
@@ -331,6 +332,8 @@ class Builder:
 		var m := ArrayMesh.new()
 		if aged:
 			m.set_meta("worn", true)
+		if not hearths.is_empty():
+			m.set_meta("hearths", hearths)
 		if v.size() > 0:
 			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		return m

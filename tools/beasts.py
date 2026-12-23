@@ -5,6 +5,8 @@ import io, json, struct, sys, os
 import numpy as np
 from PIL import Image
 from scipy.spatial import cKDTree
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components, dijkstra
 import fast_simplification      # pip install fast-simplification
 
 # name: [length or height it is scaled to (metres), "l" or "h", hip height, neck foot (height, forward), throat (how far forward the head begins), quarter turns]
@@ -41,6 +43,43 @@ def glb(path):
     img = j["images"][0]; v = j["bufferViews"][img["bufferView"]]
     pic = Image.open(io.BytesIO(blob[v.get("byteOffset", 0):v.get("byteOffset", 0) + v["byteLength"]])).convert("RGB")
     return np.concatenate(P).astype(float), np.concatenate(U).astype(float), np.concatenate(F), np.asarray(pic.resize((1024, 1024)), float)
+
+
+def legs(v, g, h):
+    """Which leg each corner belongs to (1 hind left, 2 hind right, 3 fore left, 4 fore right), found by walking up from each foot,
+    and how far forward each one hangs. An animal caught in mid-stride has its feet anywhere but under its own side."""
+    e = np.concatenate([g[:, [0, 1]], g[:, [1, 2]], g[:, [2, 0]]])
+    far = np.linalg.norm(v[e[:, 0]] - v[e[:, 1]], axis=1) + 1e-6
+    feet = []
+    for cut in np.arange(0.95, 0.15, -0.04):
+        low = v[:, 1] < h * cut
+        k = low[e].all(1)
+        n, tag = connected_components(coo_matrix((far[k], (e[k, 0], e[k, 1])), shape=(len(v), len(v))), directed=False)
+        now = [np.where((tag == q) & low)[0] for q in np.unique(tag[low])]
+        now = [q for q in now if len(q) > 5 and v[q, 1].min() < h * 0.22 and v[q, 1].max() > h * cut * 0.6]
+        if len(now) > len(feet):
+            feet = now
+        if len(feet) >= 4:
+            break
+    feet = sorted(feet, key=len)[-4:]
+    tops = [v[q[v[q, 1] > np.quantile(v[q, 1], 0.7)]].mean(0) for q in feet]
+    order = np.argsort([t[2] for t in tops])
+    pairs = [order[:2], order[2:]]
+    if len(feet) == 2:
+        pairs = [order, []]
+    whose = np.zeros(len(feet), int)
+    hips = [0.0] * 4
+    for f, pair in enumerate(pairs):
+        for side, q in enumerate(sorted(pair, key=lambda q: tops[q][0])):
+            whose[q] = 1 + side + 2 * f
+            hips[side + 2 * f] = float(tops[q][2])
+    under = v[:, 1] < h
+    k = under[e].all(1)
+    net = coo_matrix((far[k], (e[k, 0], e[k, 1])), shape=(len(v), len(v))).tocsr()
+    away = np.array([dijkstra(net, directed=False, indices=q, min_only=True) for q in feet])
+    near = np.linalg.norm(v[None] - np.array(tops)[:, None], axis=2)
+    away = np.where(np.isfinite(away), away, 50 + near)
+    return np.where(under, whose[np.argmin(away, 0)], 0), hips, len(feet)
 
 
 def make(name, path):
@@ -82,6 +121,9 @@ def make(name, path):
         mid = np.array([c[near == q].mean(0) if (near == q).any() else mid[q] for q in range(14)])
     c = c * 0.35 + mid[near] * 0.65
     c = 26 + c * 0.90      # card is never quite black
+    if hip:
+        whose, hips, found = legs(whole, g, hip * tall)
+        print(name, "legs found:", found)
     n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]); area = np.linalg.norm(n, axis=1); keep = area > 1e-7
     n = n[keep] / area[keep][:, None]; tri = tri[keep]; c = c[keep]
     v = tri.reshape(-1, 3)
@@ -90,8 +132,7 @@ def make(name, path):
     if hip:
         h = hip * tall
         down = np.clip((h - v[:, 1]) / (h * 0.55), 0, 1)
-        front = v[:, 2] > 0
-        leg = np.where(down > 0, 1 + (v[:, 0] > 0) + 2 * front, 0)
+        leg = np.where(down > 0, whose[g[keep]].ravel(), 0)
     ny, nz = neck[0] * tall, neck[1] * long
     ahead = (v[:, 2] - nz) / (0.12 * long) + (v[:, 1] - ny) / (0.18 * tall)
     head = np.clip(ahead * 0.5, 0, 1) * (v[:, 1] > ny - 0.22 * tall)
@@ -106,7 +147,7 @@ def make(name, path):
         down = np.where(tail > 0.3, 0, down)
     return dict(pos=np.round(v, 4).ravel().tolist(), nrm=np.round(np.repeat(n, 3, 0), 3).ravel().tolist(), col=np.round(np.repeat(c / 255, 3, 0), 3).ravel().tolist(),
                 leg=np.round(leg, 1).tolist(), down=np.round(down, 3).tolist(), head=np.round(head, 3).tolist(), tail=np.round(tail, 3).tolist(),
-                hip=round(hip * tall, 3), ny=round(ny, 3), nz=round(nz, 3), tall=round(tall, 3), long=round(long, 3))
+                hip=round(hip * tall, 3), ny=round(ny, 3), nz=round(nz, 3), hips=[round(q, 3) for q in (hips if hip else [0, 0, 0, 0])], tall=round(tall, 3), long=round(long, 3))
 
 
 if __name__ == "__main__":

@@ -481,6 +481,7 @@ static func house(pal: Dictionary, rng: RandomNumberGenerator, cabin: bool, vari
 	# Chimney.
 	b.skin = PaperKit.BRICK
 	b.box(Vector3(w * 0.22, h + rh * 0.8, -d * 0.15), Vector3(0.45, rh * 0.9, 0.45), I, pal["stone"])
+	b.hearths.append([Vector3(w * 0.22, h + rh * 1.28, -d * 0.15), 0.62])
 	# Doorstep flower boxes.
 	b.skin = PaperKit.CARD
 	for xs in [-0.3, 0.3]:

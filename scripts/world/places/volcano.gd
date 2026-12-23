@@ -10,6 +10,7 @@ const BLACK := [Color("#3a3034"), Color("#4a3f43"), Color("#5b4f53")]
 const HOT := Color("#ff6a1e")
 const GLOW := Color("#ff5a16")
 
+var pools: Array = []        # places in the lava near enough to the road to be worth a bubble
 var _bombs: Array = []       # [node, start, velocity, age, wait]
 var _lava_mat: ShaderMaterial
 var _fires: Array = []       # [foot, width, height]
@@ -120,6 +121,9 @@ func _lava() -> void:
 			var gap := y <= floor_y + 0.05
 			var wide := lerpf(4.4, 5.6, smoothstep(10.0, 50.0, run)) if not gap else 15.0
 			rows.append([p, side, wide, y, run])
+			if _track.clearance(p) < 46.0:
+				for go in 2:
+					pools.append(Vector3(p.x, y - 0.1, p.y) + Vector3(side.x, 0, side.y) * _rng.randf_range(-0.7, 0.7) * wide)
 			if int(run) % 14 < 2 and not gap:
 				glow(Vector3(p.x, y + 1.5, p.y), 6.0, HOT, 2.2)
 			elif gap and i % 6 == 0:

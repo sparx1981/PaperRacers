@@ -96,6 +96,9 @@ var _level := 0.0            # height of the ground in view
 ## Card that stands still, for what is built rather than grown.
 var still: Material
 var _track_mat: Material
+var world: World          # for the shows, which need its smoke
+var shows: Shows
+var hearths := Hearths.new()
 var _lake: Lake
 var materials: Array = []      # where the weather finds what it has to light
 var popups := true           # unfold what comes onto the screen; otherwise it already stands when it gets there
@@ -141,6 +144,10 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 		_set_pieces(track, mat, lake, _palette(3), rng)
 	if track.def.has("canopy"):
 		_canopy(track, mat)
+	if world:
+		shows = Shows.new()
+		add_child(shows)
+		shows.build(track, world, self)
 	_graffiti_walls(track)
 	_animals(track)
 	PaperKit.lean = false
@@ -292,6 +299,8 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 				piece["shadow"] = [_shadows[key[0]], list[i][1], _shade[key[0]][list[i][1]]]
 			_add_piece(piece)
 			mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), xf.origin))
+	add_child(hearths)
+	hearths.build(track.def.theme, materials)
 
 
 ## Note a shadow of radius r beside p; returns its number within the square.
@@ -435,6 +444,14 @@ func _igloo(r: float) -> Mesh:
 
 
 func _add_piece(piece: Dictionary) -> void:
+	var node: Node3D = piece.get("node")
+	var mesh: Mesh = piece.batch.mesh if node == null else (node as MeshInstance3D).mesh if node is MeshInstance3D else null
+	var own: Object = mesh if mesh and mesh.has_meta("hearths") else node if node and node.has_meta("hearths") else null
+	if own:
+		var xf: Transform3D = node.transform if node else piece.xf
+		piece["fires"] = []
+		for h: Array in own.get_meta("hearths"):
+			piece.fires.append(hearths.add(xf * (h[0] as Vector3), float(h[1]) * xf.basis.y.length()))
 	var key := Vector2i((piece.pos / CHUNK).floor())
 	if not _cells.has(key):
 		_cells[key] = []
@@ -781,7 +798,7 @@ func _quayside(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGe
 	var mid := deck.get_center().y
 	var tower := MeshInstance3D.new()
 	tower.mesh = Harbour.bridge()
-	tower.material_override = mat
+	tower.material_override = Boards.skin(tower.mesh, mat)
 	_stand(tower, Vector2(deck.end.x - 6.0, mid + 11.0), 0.0, track.terrain.ship_y, 0.8)
 	for side: float in [-1.0, 1.0]:
 		for k in 3:
@@ -790,7 +807,7 @@ func _quayside(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGe
 				var at := Vector2(x, mid + side * (8.9 + line * 2.7))
 				var pile := MeshInstance3D.new()
 				pile.mesh = heaps[(line if rng.randf() < 0.7 else 0) * 4 + rng.randi() % 4].mesh
-				pile.material_override = mat
+				pile.material_override = Boards.skin(pile.mesh, mat)
 				_stand(pile, at, 0.0, track.terrain.ship_y, 0.7)
 	for d: Array in track.def.boats:
 		var at := Vector2(d[1], d[2])
@@ -1198,6 +1215,7 @@ func _chevrons(track: Track, mat: Material) -> void:
 ## Unfold what has come onto the screen, fold what has been left, and move the paper.
 func update(cam: Camera3D, delta: float) -> void:
 	_swell += delta
+	hearths.step(delta)
 	for boat: Array in _afloat:
 		if boat[0].get_parent().visible:
 			var t: float = _swell * 1.1 + boat[2]
@@ -1286,6 +1304,8 @@ func _inside(shape: Dictionary, p: Vector2) -> float:
 
 func _fold(piece: Dictionary, stand: bool, delay: float) -> void:
 	piece.up = stand
+	for k: int in piece.get("fires", []):
+		hearths.light(k, stand)
 	if not piece.has("spring"):
 		piece["spring"] = FlapSpring.new(piece.size, randf_range(-1, 1))
 		piece["moving"] = false
@@ -1320,6 +1340,9 @@ func _hide(piece: Dictionary) -> void:
 
 ## Fold everything flat again, ready for a new race.
 func reset() -> void:
+	if shows:
+		shows.new_race()
+	hearths.dark()
 	_moving.clear()
 	_up.clear()
 	_since = LOOK_EVERY

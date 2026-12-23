@@ -383,15 +383,18 @@ func s_near(x: float, z: float) -> float:
 ## Stand a mesh at p, unfolding with the rest. False if it would be on the road.
 func put(mesh: Variant, p: Vector2, yaw := 0.0, clear := 3.0, flap := 0.6, size := 1.0, mat: Material = null) -> bool:
 	var need := Track.WIDTH * 0.5 + minf(clear, 6.0) * 0.75 + 0.6
+	var wish := p
 	for step in 9:      # shuffled back from the road if it stands too near
 		var i := _track.nearest(p)
 		if i < 0 or _track.clearance(p) >= need:
 			break
 		p += (p - _track.pts[i]).normalized()
-	if _track.clearance(p) < need:
-		if OS.has_feature("editor"):
-			print("%s: no room at %s" % [_track.id, p.round()])
-		return false
+	if _track.clearance(p) < need:      # between two roads: the nearest open ground instead
+		p = _open_ground(wish, need, clear)
+		if p == Vector2.INF:
+			if OS.has_feature("editor"):
+				print("%s: no room at %s" % [_track.id, wish.round()])
+			return false
 	if mesh is Node3D:
 		mesh.scale *= size
 		scenery._stand(mesh, p, yaw, scenery._floor(p, flap * 3.0), flap)
@@ -399,6 +402,19 @@ func put(mesh: Variant, p: Vector2, yaw := 0.0, clear := 3.0, flap := 0.6, size 
 		scenery._place({"mesh": mesh}, mat if mat else scenery_mat, p, yaw, size, flap)
 	scenery._keep_clear.append([p, clear])
 	return true
+
+
+func _open_ground(from: Vector2, need: float, clear: float) -> Vector2:
+	for ring in 12:
+		var r := 4.0 + ring * 3.0
+		for k in 14:
+			var q := from + Vector2.from_angle(TAU * k / 14.0 + ring) * r
+			if _track.clearance(q) < need + 0.5 or _track.over_water(q) or (_track.terrain and (_track.terrain.normal(q).y < 0.93 or absf(_track.ground(q) - _track.ground(from)) > 5.0)):
+				continue
+			if scenery._keep_clear.all(func(c: Array) -> bool: return q.distance_to(c[0]) > float(c[1]) * 0.8 + clear * 0.8):
+				return q
+	return Vector2.INF
+
 
 var scenery_mat: Material
 

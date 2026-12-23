@@ -461,6 +461,7 @@ static func bridge() -> Mesh:
 				b.box(Vector3(lerpf(-float(deck[2]) * 0.5, float(deck[2]) * 0.5, (k + 0.5) / panes), y + float(deck[1]) * 0.55, side * (float(deck[3]) * 0.5 + 0.03)), Vector3(0.9, 0.9, 0.08), Transform3D(), Color("#ffce7a"), Color(-1, 0, 0), k != 2)
 	_drum(b, Vector3(1.6, 7.0, 0), 1.0, 1.5, Color("#c4432f"), Color("#26272c"), 10)
 	_drum(b, Vector3(1.6, 7.5, 0), 1.03, 0.45, white, white, 10)
+	b.hearths.append([Vector3(1.6, 8.6, 0), 1.5])
 	b.box(Vector3(-1.4, 7.9, 0), Vector3(0.16, 1.8, 0.16), Transform3D(), DARK)
 	b.box(Vector3(-1.4, 8.2, 0), Vector3(0.12, 0.12, 2.0), Transform3D(), DARK)
 	for side: float in [-1.0, 1.0]:       # lifeboats

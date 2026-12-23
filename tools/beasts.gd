@@ -35,6 +35,7 @@ func _initialize() -> void:
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, data)
 		mesh.custom_aabb = mesh.get_aabb().grow(0.4)
 		mesh.set_meta("how", Vector4(q.hip, q.ny, q.nz, q.long))
+		mesh.set_meta("hips", Vector4(q.hips[0], q.hips[1], q.hips[2], q.hips[3]))
 		mesh.set_meta("tall", q.tall)
 		ResourceSaver.save(mesh, "res://assets/models/beasts/%s.res" % kind, ResourceSaver.FLAG_COMPRESS)
 		print(kind, " ", pos.size() / 3)

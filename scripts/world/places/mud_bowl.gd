@@ -198,7 +198,7 @@ func dress() -> void:
 	for p: Vector2 in [Vector2(-22, 22), Vector2(34, 22), Vector2(90, 20), Vector2(144, 20), Vector2(20, 92), Vector2(92, 54), Vector2(130, 90), Vector2(-26, 58)]:
 		put(_floodlight(), p, 0.0, 2.2, 0.85)
 		glow(Vector3(p.x, _track.ground(p) + 13.0, p.y), 8.0, Color("#ffe9b8"), 2.8)
-	for t: Array in [[Vector2(6, 48), 0.5, 0], [Vector2(46, 54), -0.6, 1], [Vector2(116, 20), 1.2, 2], [Vector2(-24, 26), 2.2, 3], [Vector2(142, 92), 0.3, 4]]:
+	for t: Array in [[Vector2(-10, 40), 0.5, 0], [Vector2(50, 100), -0.6, 1], [Vector2(180, 50), 1.2, 2], [Vector2(-24, 26), 2.2, 3], [Vector2(50, 30), 0.3, 4]]:
 		var room := _track.clearance(t[0], true) > 17.0
 		stand(kit("monster", t[2], room), t[0], t[1], 8.0 if room else 4.2, 0.8)
 	stand(kit("lorry", 2), Vector2(34, -11.5), PI * 0.5, 4.0, 0.7)

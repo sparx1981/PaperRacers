@@ -274,6 +274,7 @@ func _clear_race() -> void:
 		scenery.still = _scene
 		scenery.materials = _world.materials
 		scenery.popups = popups
+		scenery.world = _world
 		scenery.build(track, _plants, quality, _lake)
 		_world.sow(quality, scenery._keep_clear)
 		_weather.relight()
@@ -723,6 +724,8 @@ func _process(delta: float) -> void:
 			e.car.sync_visual(delta)
 		cam.follow(car, delta)
 		scenery.update(cam, delta)
+		if scenery.shows:
+			scenery.shows.update(delta, car, _sfx, mode == "title")
 		if _world.mountain:
 			_world.mountain.update(delta, car)
 		if _world.harbour:

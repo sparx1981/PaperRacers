@@ -264,6 +264,7 @@ func _chateau() -> Mesh:
 	for x: float in [-9.4, -2.4, 2.4, 9.4]:      # chimneys
 		b.box(Vector3(x, 10.8 if absf(x) < 5.0 else 8.6, -1.6), Vector3(0.9, 4.4, 0.8), Folds.I, Color("#b5684a"))
 		b.box(Vector3(x, 13.0 if absf(x) < 5.0 else 10.8, -1.6), Vector3(1.1, 0.24, 1.0), Folds.I, trim)
+	b.hearths = [[Vector3(-9.4, 11.0, -1.6), 1.0], [Vector3(2.4, 13.2, -1.6), 1.1]]
 	Folds.door(b, Folds.at(0, 0.9, 3.2), 1.7, 2.7, Color("#7a3f32"), trim)
 	for k in 6:
 		b.box(Vector3(0, 0.75 - k * 0.15 - 0.4, 3.7 + k * 0.42), Vector3(4.4 + k * 0.7, 0.9, 0.44), Folds.I, trim.darkened(0.05), trim)

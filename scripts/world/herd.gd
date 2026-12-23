@@ -22,7 +22,7 @@ const LIVES := {
 	"airfield": [["rabbit", 8, "graze"], ["sheep", 7, "graze"], ["fox", 1, "roam"], ["cow", 5, "graze"]],
 	"city": [["cow", 5, "graze"], ["horse", 3, "graze"]]}
 const COATS := {"white": Color(1.0, 1.0, 1.0, 0.12), "sand": Color(1.15, 0.98, 0.78, 0.75), "ginger": Color(0.95, 0.52, 0.26, 0.80), "donkey": Color(0.8, 0.85, 0.95, 0.35), "boar": Color(0.42, 0.30, 0.24, 1.0), "ash": Color(0.78, 0.74, 0.72, 0.62)}
-## Room it needs, how near is too near, its walk and its run (metres a second), strides to a metre, how far the neck turns to eat.
+## Room it needs, how near is too near, its walk and its run (metres a second), hops to a metre (where it has no legs), how far the neck turns to eat.
 const WAYS := {"cow": [1.5, 9.0, 0.8, 5.0, 1.9, 1.35], "horse": [1.5, 13.0, 1.4, 11.0, 1.25, 1.5], "sheep": [0.95, 13.0, 0.8, 6.0, 2.8, 1.1], "goat": [0.95, 13.0, 1.0, 7.0, 2.7, 1.2],
 	"rabbit": [0.5, 19.0, 1.6, 8.0, 3.0, 0.5], "fox": [0.9, 20.0, 1.5, 9.5, 2.8, 0.9], "bear": [1.5, 11.0, 1.0, 6.5, 1.9, 0.7], "stag": [1.2, 18.0, 1.2, 11.0, 1.7, 1.55],
 	"gorilla": [1.2, 10.0, 0.9, 6.0, 2.0, 0.5], "chimp": [0.9, 12.0, 1.2, 6.0, 2.6, 0.35], "flamingo": [0.8, 14.0, 0.5, 4.0, 2.4, 1.7], "pig": [0.9, 11.0, 0.9, 6.5, 2.8, 0.75],
@@ -55,6 +55,7 @@ static func skin(what: String, materials: Array) -> ShaderMaterial:
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://shaders/beast.gdshader")
 		m.set_shader_parameter("how", mesh_of(what).get_meta("how"))
+		m.set_shader_parameter("hips", mesh_of(what).get_meta("hips"))
 		m.set_shader_parameter("nod", WAYS[what][5])
 		_skins[what] = m
 		materials.append(m)
@@ -67,6 +68,14 @@ static func mesh_of(what: String) -> Mesh:
 
 static func big(what: String) -> float:
 	return BIG.get(what, 1.4)
+
+
+## How far round its stride an animal gets in a metre: long legs take fewer steps, and the feet stay where they are put.
+static func stride(what: String, size: float, fast: bool) -> float:
+	if what in HOPS:
+		return WAYS[what][4] / size * (0.62 if fast else 1.0)
+	var leg: Vector4 = mesh_of(what).get_meta("how")
+	return (1.4 if fast else 3.85) / (maxf(leg.x, 0.3) * size)
 
 
 static func tint(coat: String) -> Color:
@@ -174,7 +183,7 @@ func _gallop(delta: float) -> void:
 		b.yaw = atan2(way.x, way.y)
 		b.pace = 2.0
 		b.graze = 0.0
-		b.beat = fposmod(b.beat + delta * WAYS[kind][3] * WAYS[kind][4] * 0.62 / float(b.size), TAU)
+		b.beat = fposmod(b.beat + delta * WAYS[kind][3] * stride(kind, b.size, true), TAU)
 
 
 func _live(b: Dictionary, star: Vector2, delta: float) -> void:
@@ -194,8 +203,8 @@ func _live(b: Dictionary, star: Vector2, delta: float) -> void:
 				break
 		b.wait = 3.0 + 4.0 * b.own
 	elif b.wait < 0.0:
-		b.wait = _rng.randf_range(3.0, 10.0) if _how == "graze" else _rng.randf_range(0.6, 2.5)
-		if b.pace == 0.0 and _rng.randf() < (0.45 if _how == "graze" else 0.95):
+		b.wait = _rng.randf_range(2.0, 6.5) if _how == "graze" else _rng.randf_range(0.6, 2.5)
+		if b.pace == 0.0 and _rng.randf() < (0.7 if _how == "graze" else 0.95):
 			var a := _rng.randf() * TAU
 			var q: Vector2 = _home + Vector2(cos(a), sin(a)) * _range * sqrt(_rng.randf())
 			if _free.call(q) and _all.all(func(o: Dictionary) -> bool: return o == b or q.distance_to(o.aim) > way[0] * big(kind) * 1.7):
@@ -212,7 +221,7 @@ func _live(b: Dictionary, star: Vector2, delta: float) -> void:
 			var speed: float = way[3] if b.pace > 1.5 else way[2]
 			speed *= clampf(cos(angle_difference(b.yaw, want)), 0.15, 1.0) * clampf(left / 1.2, 0.35, 1.0)
 			b.p = p + Vector2(sin(b.yaw), cos(b.yaw)) * minf(speed * delta, left)
-			b.beat = fposmod(b.beat + delta * speed * way[4] / float(b.size) * (0.62 if b.pace > 1.5 else 1.0), TAU)
+			b.beat = fposmod(b.beat + delta * speed * stride(kind, b.size, b.pace > 1.5), TAU)
 	# Heads go down to eat, and come up when an engine is near.
 	var eat := 0.0 if b.pace > 0.0 or off < way[1] * 2.1 or _how != "graze" else (1.0 if sin(b.wait * 0.9 + b.own * 20.0) > -0.55 else 0.0)
 	b.graze = move_toward(b.graze, eat, delta * (3.0 if eat < b.graze else 0.9))

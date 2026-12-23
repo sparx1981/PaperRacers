@@ -138,6 +138,7 @@ func _cabin(k: int) -> Mesh:
 	Folds.door(b, Folds.at(0, 0.2, d * 0.5 + 0.22), 1.1, 2.1, RED if k % 2 else BLUE, CREAM)
 	b.box(Vector3(w * 0.28, 5.0, -0.9), Vector3(0.9, 2.4, 0.9), Folds.I, Color("#8d95a8"))
 	b.box(Vector3(w * 0.28, 6.3, -0.9), Vector3(1.1, 0.24, 1.1), Folds.I, SNOW[0])
+	b.hearths.append([Vector3(w * 0.28, 6.5, -0.9), 0.95])
 	for q in 9:      # icicles, and lamps along the porch
 		var x := -w * 0.5 + q * w / 8.0
 		Folds.lathe(b, Transform3D(Basis(Vector3.RIGHT, PI), Vector3(x, 2.55, d * 0.5 + 2.45)), [[0.09, 0.0], [0.0, 0.5 + 0.25 * sin(q * 2.0)]], [Color("#c4deeb")], 5)

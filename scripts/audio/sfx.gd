@@ -28,6 +28,10 @@ func _ready() -> void:
 		_players.append(p)
 
 
+func has(id: String) -> bool:
+	return _streams.has(id)
+
+
 func play(id: String, db := 0.0, pitch := 1.0) -> void:
 	if db < -45.0:
 		return

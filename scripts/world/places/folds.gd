@@ -173,6 +173,7 @@ static func house(b: PaperKit.Builder, xf: Transform3D, w: float, d: float, floo
 	gable(b, xf * at(0, h, 0), w, d, roof_h, tiles, 0.45, 5, wall)
 	b.box(Vector3(w * 0.28, h + roof_h * 0.75, -d * 0.14), Vector3(0.62, 1.7, 0.62), xf, plinth)
 	b.box(Vector3(w * 0.28, h + roof_h * 0.75 + 0.9, -d * 0.14), Vector3(0.78, 0.16, 0.78), xf, plinth.lightened(0.15))
+	b.hearths.append([xf * Vector3(w * 0.28, h + roof_h * 0.75 + 1.05, -d * 0.14), 0.8])
 	return h + roof_h
 
 
