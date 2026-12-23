@@ -58,6 +58,8 @@ static func bar(b: PaperKit.Builder, a: Vector3, c: Vector3, r0: float, r1: floa
 
 ## A gable roof over a w (x) by d (z) house, ridge along x, with courses of tiles in the given colours.
 static func gable(b: PaperKit.Builder, xf: Transform3D, w: float, d: float, h: float, cols: Array, over := 0.4, rows := 5, ends := Color(-1, 0, 0)) -> void:
+	var was := b.skin
+	b.skin = PaperKit.TILES
 	var hw := w * 0.5 + over
 	var hd := d * 0.5 + over
 	for side: float in [-1.0, 1.0]:
@@ -77,10 +79,13 @@ static func gable(b: PaperKit.Builder, xf: Transform3D, w: float, d: float, h: f
 		for side: float in [-1.0, 1.0]:
 			var c := PaperKit.lin(ends)
 			b.tri3(xf * Vector3(side * w * 0.5, 0, -d * 0.5), xf * Vector3(side * w * 0.5, 0, d * 0.5), xf * Vector3(side * w * 0.5, h * d / (d + over * 2.0), 0), (xf.basis * Vector3(side, 0, 0)).normalized(), c, c, c)
+	b.skin = was
 
 
 ## A hipped roof: four slopes to a short ridge, in courses. `flare` lifts the eaves' corners, as on a temple.
 static func hip(b: PaperKit.Builder, xf: Transform3D, w: float, d: float, h: float, cols: Array, ridge := 0.35, rows := 4, flare := 0.0) -> void:
+	var was := b.skin
+	b.skin = PaperKit.TILES
 	var ring := func(t: float) -> Array:
 		var x := lerpf(w * 0.5, w * 0.5 * ridge, t)
 		var z := lerpf(d * 0.5, 0.02 if ridge > 0.0 else 0.0, t)
@@ -103,10 +108,13 @@ static func hip(b: PaperKit.Builder, xf: Transform3D, w: float, d: float, h: flo
 				var drop := Vector3(0, 0.16, 0)
 				var out: Vector3 = (lo[k] + lo[q]) * Vector3(0.5, 0, 0.5)
 				b.quad(xf * (lo[k] - drop), xf * (lo[q] - drop), xf * lo[q], xf * lo[k], (xf.basis * out).normalized(), PaperKit.lin(col.darkened(0.35)))
+	b.skin = was
 
 
 ## A window on a wall facing +z of xf: frame, pane, glazing bars and a sill. `lit` panes glow after dark.
 static func window(b: PaperKit.Builder, xf: Transform3D, w: float, h: float, frame: Color, lit := true, shutters := Color(-1, 0, 0)) -> void:
+	var was := b.skin
+	b.skin = PaperKit.CARD
 	b.box(Vector3(0, 0, 0.03), Vector3(w + 0.2, h + 0.2, 0.08), xf, frame)
 	b.box(Vector3(0, 0, 0.08), Vector3(w, h, 0.04), xf, Color("#ffdf9e") if lit else Color("#4b6f86"), Color(-1, 0, 0), lit)
 	b.box(Vector3(0, 0, 0.11), Vector3(0.07, h, 0.03), xf, frame)
@@ -117,15 +125,19 @@ static func window(b: PaperKit.Builder, xf: Transform3D, w: float, h: float, fra
 			b.box(Vector3(side * (w * 0.5 + 0.1 + w * 0.24), 0, 0.07), Vector3(w * 0.46, h + 0.12, 0.08), xf, shutters)
 			for k in 3:
 				b.box(Vector3(side * (w * 0.5 + 0.1 + w * 0.24), h * (-0.3 + 0.3 * k), 0.12), Vector3(w * 0.38, 0.06, 0.02), xf, shutters.darkened(0.2))
+	b.skin = was
 
 
 static func door(b: PaperKit.Builder, xf: Transform3D, w: float, h: float, col: Color, frame: Color) -> void:
+	var was := b.skin
+	b.skin = PaperKit.PLANKS
 	b.box(Vector3(0, h * 0.5, 0.03), Vector3(w + 0.24, h + 0.12, 0.08), xf, frame)
 	b.box(Vector3(0, h * 0.5, 0.08), Vector3(w, h, 0.05), xf, col)
 	for k in 3:
 		b.box(Vector3(0, h * (0.2 + 0.3 * k), 0.12), Vector3(w * 0.7, h * 0.2, 0.02), xf, col.lightened(0.12))
 	b.box(Vector3(w * 0.36, h * 0.48, 0.14), Vector3(0.08, 0.08, 0.06), xf, Color("#e8c36a"))
 	b.box(Vector3(0, 0.08, 0.35), Vector3(w + 0.6, 0.16, 0.6), xf, frame.darkened(0.1))
+	b.skin = was
 
 
 ## The four walls of a building as [turn, half depth, width] so windows can be set round it.
@@ -166,6 +178,8 @@ static func house(b: PaperKit.Builder, xf: Transform3D, w: float, d: float, floo
 
 ## A column with a base and a capital, whole or broken off.
 static func column(b: PaperKit.Builder, xf: Transform3D, h: float, r: float, col: Color, broken := false) -> void:
+	var was := b.skin
+	b.skin = PaperKit.CARD
 	b.box(Vector3(0, 0.12, 0), Vector3(r * 2.7, 0.5, r * 2.7), xf, col.darkened(0.08))
 	lathe(b, xf, [[r * 1.2, 0.35], [r, 0.6], [r * 0.86, h]], [col, col.darkened(0.04)], 10, 0.12)
 	if broken:
@@ -173,10 +187,13 @@ static func column(b: PaperKit.Builder, xf: Transform3D, h: float, r: float, col
 	else:
 		lathe(b, xf, [[r * 0.86, h], [r * 1.25, h + 0.3]], [col], 10)
 		b.box(Vector3(0, h + 0.42, 0), Vector3(r * 2.7, 0.26, r * 2.7), xf, col.lightened(0.05))
+	b.skin = was
 
 
 ## A string of lights or lanterns hung between two points: a sagging wire and `n` bulbs.
 static func festoon(b: PaperKit.Builder, a: Vector3, c: Vector3, sag: float, n: int, cols: Array, size := 0.24, wire := Color("#3a3436")) -> void:
+	var was := b.skin
+	b.skin = PaperKit.CARD
 	var prev := a
 	for k in range(1, n * 2 + 1):
 		var t := float(k) / (n * 2)
@@ -185,10 +202,13 @@ static func festoon(b: PaperKit.Builder, a: Vector3, c: Vector3, sag: float, n: 
 		if k % 2 == 1:
 			b.box(p - Vector3(0, size * 0.7, 0), Vector3.ONE * size, I, cols[(k / 2) % cols.size()], Color(-1, 0, 0), true)
 		prev = p
+	b.skin = was
 
 
 ## Bunting: little triangles on a string.
 static func bunting(b: PaperKit.Builder, a: Vector3, c: Vector3, sag: float, n: int, cols: Array) -> void:
+	var was := b.skin
+	b.skin = PaperKit.CARD
 	var way := (c - a).normalized()
 	var face := way.cross(Vector3.UP).normalized()
 	for k in n:
@@ -198,6 +218,7 @@ static func bunting(b: PaperKit.Builder, a: Vector3, c: Vector3, sag: float, n: 
 		var col := PaperKit.lin(cols[k % cols.size()])
 		for f: float in [-1.0, 1.0]:
 			b.tri3(p - way * half, p + way * half, p + Vector3(0, -half * 2.0, 0) + face * 0.12 * f, face * f, col, col, col)
+	b.skin = was
 
 
 ## A slim tree of stacked, ragged cones: a cypress, a poplar or a clipped yew.
@@ -215,6 +236,7 @@ static func heap(seed_v: int, r: float, h: float, cols: Array) -> Mesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_v
 	var b := PaperKit.Builder.new(seed_v)
+	b.skin = PaperKit.ROCK
 	var sides := 11
 	var rings: Array = []
 	for q: Array in [[1.0, -0.1], [0.72, 0.34], [0.36, 0.78], [0.0, 1.0]]:
@@ -243,12 +265,15 @@ static func heap(seed_v: int, r: float, h: float, cols: Array) -> Mesh:
 
 ## A standing figure about 1.7 m tall, simple enough to have hundreds.
 static func person(b: PaperKit.Builder, xf: Transform3D, coat: Color, legs := Color("#3b4252"), skin := Color("#e8bf98"), hat := Color(-1, 0, 0)) -> void:
+	var was := b.skin
+	b.skin = PaperKit.CARD
 	b.box(Vector3(0, 0.38, 0), Vector3(0.34, 0.78, 0.24), xf, legs)
 	b.box(Vector3(0, 1.05, 0), Vector3(0.46, 0.62, 0.28), xf, coat)
 	for s: float in [-1.0, 1.0]:
 		b.box(Vector3(s * 0.29, 1.02, 0.04), Vector3(0.12, 0.56, 0.16), xf, coat.darkened(0.12))
 	b.box(Vector3(0, 1.52, 0), Vector3(0.26, 0.28, 0.26), xf, skin)
 	b.box(Vector3(0, 1.69, 0), Vector3(0.30, 0.12, 0.30), xf, hat if hat.r >= 0.0 else Color("#4a3426"))
+	b.skin = was
 
 
 ## Low springy tufts that grow together: heather, lavender, flowers, moss.
@@ -259,6 +284,7 @@ static func clump(seed_v: int, r: float, h: float, cols: Array, n := 7) -> Mesh:
 ## A small open boat, painted, lying along z with its bow at +z. Floats with its waterline at 0.
 static func boat(seed_v: int, long: float, hull: Color, trim: Color, cabin := false) -> Mesh:
 	var b := PaperKit.Builder.new(seed_v)
+	b.skin = PaperKit.PLANKS
 	var wide := long * 0.32
 	var ribs: Array = []
 	var n := 9
@@ -327,5 +353,8 @@ static func fronds(b: PaperKit.Builder, xf: Transform3D, seed_v: int, n: int, lo
 
 ## A rough block of cut stone, a little out of true, with a paler top.
 static func block(b: PaperKit.Builder, xf: Transform3D, size: Vector3, col: Color, seed_v := 0) -> void:
+	var was := b.skin
+	b.skin = PaperKit.ROCK
 	var tilt := Transform3D(Basis(Vector3.UP, 0.05 * sin(seed_v * 2.3)) * Basis(Vector3.BACK, 0.02 * cos(seed_v * 1.7)), Vector3.ZERO)
 	b.box(Vector3.ZERO, size, xf * tilt, col.darkened(0.06 * (seed_v % 3)), col.lightened(0.08))
+	b.skin = was

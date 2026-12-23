@@ -261,6 +261,7 @@ func _big_top() -> Mesh:
 ## Stalls: hook-a-duck, coconuts, hot dogs, candy floss, each with its own stripes.
 func _stall(k: int) -> Mesh:
 	var b := PaperKit.Builder.new(35 + k % 6)
+	b.skin = PaperKit.PLANKS
 	var a: Color = [RED, BLUE, GREEN, PURPLE, Color("#d86a9a"), GOLD][k % 6]
 	b.box(Vector3(0, 1.4, -1.4), Vector3(6.4, 3.0, 0.2), Folds.I, a.darkened(0.25))
 	for x: float in [-3.1, 3.1]:
@@ -431,6 +432,7 @@ func _teacups(p: Vector2) -> void:
 ## A ghost train: crooked house, bats, boards over the windows and a skull for a door.
 func _haunted() -> Mesh:
 	var b := PaperKit.Builder.new(48)
+	b.skin = PaperKit.PLANKS
 	var wall := Color("#5a4a78")
 	b.box(Vector3(0, 2.6, 0), Vector3(12.0, 5.4, 6.0), Folds.I, wall)
 	for k in 12:

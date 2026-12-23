@@ -11,6 +11,7 @@ const RED := Color("#c23a2a")
 var map: MiniMap
 var fps: Label
 var show_map := true
+var miles := false
 var show_cards := true
 var _time: PanelContainer
 var _sub: PanelContainer
@@ -185,7 +186,7 @@ func drive(car: Car, race: Race, trial: bool, best: float) -> void:
 		_put(_place, "%d/%d" % [race.position_of(p), race.entries.size()])
 		_put(_lap, "LAP %d/%d" % [mini(int(p.laps) + 1, race.laps_total), race.laps_total])
 		_line("LAP %s" % clock(lap_time), "LAST %s" % clock(p.last) if p.last != INF else "", p.last <= float(p.best) + 0.001)
-	_put(_speed, "%d KM/H   %s" % [roundi(car.speed() * Car.PACE * Car.DISPLAY_KPH), "R" if car.vel.dot(car.fwd()) < -0.5 else str(car.gear)])
+	_put(_speed, "%d %s   %s" % [roundi(car.speed() * Car.PACE * Car.DISPLAY_KPH * (0.6214 if miles else 1.0)), "MPH" if miles else "KM/H", "R" if car.vel.dot(car.fwd()) < -0.5 else str(car.gear)])
 	_strip.show_cars(race, _track.length)
 	_card.visible = show_cards
 	if show_cards:

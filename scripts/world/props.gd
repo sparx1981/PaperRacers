@@ -58,6 +58,8 @@ func build(bales: Array, tyres: Array, snowmen: Array, mat: Material, loads := "
 
 ## A fish crate: slats on a frame, open at the top, with something silver in it.
 func _crate(b: PaperKit.Builder) -> void:
+	var was := b.skin
+	b.skin = PaperKit.PLANKS
 	b.box(Vector3(0, -0.1, 0), Vector3(0.8, 0.5, 1.9), Transform3D(), Color("#7c7468"))
 	for y: float in [-0.22, 0.02, 0.26]:
 		for side: float in [-1.0, 1.0]:
@@ -66,6 +68,7 @@ func _crate(b: PaperKit.Builder) -> void:
 	for k in 7:
 		var at := Vector3(0.22 * sin(k * 2.2), 0.2, -0.78 + k * 0.26)
 		b.box(at, Vector3(0.5, 0.08, 0.16), Transform3D(Basis(Vector3.UP, sin(k * 1.7) * 0.7), Vector3.ZERO), Color("#dfe9ee") if k % 2 == 0 else Color("#b9cbd4"))
+	b.skin = was
 
 
 ## A straw bale: a block bristling with stalks, pale and dark, tied with two loops of twine.

@@ -215,6 +215,7 @@ static func plane(kind: String, paint: Color, trim: Color, screw := true) -> Mes
 ## A half-round tin hangar with its doors open. Faces +z.
 func _hangar(k: int) -> Mesh:
 	var b := PaperKit.Builder.new(82 + k)
+	b.skin = PaperKit.TIN
 	var r := 8.6
 	var long := 17.0
 	var tin: Color = [TIN, Color("#7f8f78"), Color("#a08c74")][k % 3]
@@ -260,6 +261,7 @@ func _hangar(k: int) -> Mesh:
 ## What the bombs left of a hangar: bare arched ribs over the road, a few sheets still hanging on.
 func _ribs() -> Mesh:
 	var b := PaperKit.Builder.new(86)
+	b.skin = PaperKit.TIN
 	var r := 10.2
 	var n := 12
 	for z in 7:

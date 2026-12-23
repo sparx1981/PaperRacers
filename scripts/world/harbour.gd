@@ -383,6 +383,7 @@ static func shed(seed_v: int, long: float) -> Mesh:
 	var x := long * 0.5
 	var z := wide * 0.5
 	for side: float in [-1.0, 1.0]:
+		b.skin = PaperKit.BRICK
 		for row in 4:
 			var y0 := lerpf(0.0, eave, row / 4.0)
 			var y1 := lerpf(0.0, eave, (row + 1) / 4.0)
@@ -395,15 +396,18 @@ static func shed(seed_v: int, long: float) -> Mesh:
 		var dark := PaperKit.lin(brick.darkened(0.12))
 		b.quad(Vector3(side * x, 0, -z), Vector3(side * x, 0, z), Vector3(side * x, eave, z), Vector3(side * x, eave, -z), Vector3(side, 0, 0), dark)
 		b.tri3(Vector3(side * x, eave, -z), Vector3(side * x, eave, z), Vector3(side * x, ridge, 0), Vector3(side, 0, 0), dark, dark, dark)
+		b.skin = PaperKit.CARD
 		b.box(Vector3(side * (x + 0.03), 3.6, 0), Vector3(0.08, 1.2, 1.8), Transform3D(), Color("#ffce7a"), Color(-1, 0, 0), true)
 		# The roof, in pleats.
 		var tin: Color = [Color("#56707c"), Color("#6b7a72"), Color("#8a5442")][seed_v % 3]
 		var pleats := int(long / 1.1)
+		b.skin = PaperKit.TIN
 		var n := Vector3(0, z, side * (ridge - eave)).normalized()
 		for k in pleats:
 			var a := lerpf(-x - 0.5, x + 0.5, float(k) / pleats)
 			var c := lerpf(-x - 0.5, x + 0.5, float(k + 1) / pleats)
 			b.quad(Vector3(a, eave - 0.25, side * (z + 0.6)), Vector3(c, eave - 0.25, side * (z + 0.6)), Vector3(c, ridge, 0), Vector3(a, ridge, 0), n, PaperKit.lin(tin.lightened(0.10) if k % 2 == 0 else tin.darkened(0.06)))
+		b.skin = PaperKit.CARD
 		for k in int(long / 6.0):     # skylights, lit from inside
 			var a := -x + 3.0 + k * 6.0
 			var p0 := Vector3(0, lerpf(eave, ridge, 0.35) + 0.07, side * z * 0.65)
@@ -411,6 +415,7 @@ static func shed(seed_v: int, long: float) -> Mesh:
 			b.quad(Vector3(a, p0.y, p0.z), Vector3(a + 1.7, p0.y, p0.z), Vector3(a + 1.7, p1.y, p1.z), Vector3(a, p1.y, p1.z), n, PaperKit.lin(Color("#ffd488"), 0.0 if (k + seed_v) % 3 != 0 else 1.0))
 	b.box(Vector3(0, ridge, 0), Vector3(long + 1.0, 0.16, 0.5), Transform3D(), Color("#39444b"))
 	var doors := int(long / 7.0)
+	b.skin = PaperKit.PLANKS
 	for k in doors:
 		var a := lerpf(-x, x, (k + 0.5) / doors)
 		b.box(Vector3(a, 1.6, z + 0.05), Vector3(3.4, 3.2, 0.12), Transform3D(), [Color("#3d6f86"), Color("#c0803a"), Color("#4c7a58")][(k + seed_v) % 3])
@@ -419,6 +424,7 @@ static func shed(seed_v: int, long: float) -> Mesh:
 		b.box(Vector3(a, 3.65, z + 0.3), Vector3(0.7, 0.2, 0.5), Transform3D(), Color("#ffe0a0"), Color(-1, 0, 0), true)
 		if k < doors - 1:
 			b.box(Vector3(a + long / doors * 0.5, 2.7, z + 0.05), Vector3(1.4, 1.1, 0.1), Transform3D(), Color("#ffcf7d"), Color(-1, 0, 0), true)
+	b.skin = PaperKit.BRICK
 	b.box(Vector3(-x + 2.0, ridge + 0.3, -1.6), Vector3(0.9, 2.2, 0.9), Transform3D(), brick.darkened(0.2))
 	return b.mesh()
 

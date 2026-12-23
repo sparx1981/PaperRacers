@@ -200,6 +200,7 @@ static func grandstand(seed_v: int, wide := 13.0) -> Mesh:
 ## Three garages side by side, open to +z.
 static func pits(seed_v: int) -> Mesh:
 	var b := PaperKit.Builder.new(seed_v)
+	b.skin = PaperKit.TIN
 	var at := Transform3D()
 	for k in 3:
 		var x := (k - 1) * 5.4
@@ -223,6 +224,7 @@ static func arch(span: float) -> Mesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 12
 	var b := PaperKit.Builder.new(12)
+	b.skin = PaperKit.ROCK
 	var rings: Array = []
 	var steps := 14
 	for k in steps + 1:

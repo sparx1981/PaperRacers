@@ -177,6 +177,8 @@ func _hot(st: SurfaceTool, at: Vector3, crust: float, uv: Vector2) -> void:
 
 ## Scorched slabs where the magma meets the land, still glowing at the foot, with a fire here and there.
 func _shore(b: PaperKit.Builder, p: Vector2, side: Vector2, wide: float, y: float, i: int) -> void:
+	var was := b.skin
+	b.skin = PaperKit.ROCK
 	for s: float in [-1.0, 1.0]:
 		var far := 1.5
 		while far < wide + 3.0 and _track.ground(p + side * s * far) < y - 0.05:
@@ -190,10 +192,13 @@ func _shore(b: PaperKit.Builder, p: Vector2, side: Vector2, wide: float, y: floa
 			_fires.append([Vector3(at.x, y + 0.45, at.y), _rng.randf_range(1.2, 1.9), _rng.randf_range(2.0, 3.4)])
 		elif (i + int(s)) % 7 == 3:
 			_steam.append([Vector3(at.x, y + 0.3, at.y), 0.5, 5])
+	b.skin = was
 
 
 ## Six-sided columns of basalt packed together, tall in the middle, with their tops worn paler.
 func _columns(b: PaperKit.Builder, foot: Vector3, n: int, r: float, h: float, seed_v: int, notch := false) -> void:
+	var was := b.skin
+	b.skin = PaperKit.ROCK
 	for k in n:
 		var a := k * 2.39996
 		var far := sqrt(float(k)) * r * 1.02
@@ -202,6 +207,7 @@ func _columns(b: PaperKit.Builder, foot: Vector3, n: int, r: float, h: float, se
 			tall *= 0.35
 		var at := foot + Vector3(cos(a) * far * 1.25, 0, sin(a) * far)
 		Folds.lathe(b, Transform3D(Basis(Vector3.BACK, 0.03 * sin(k + seed_v)), at), [[r * 0.62, 0.0], [r * 0.6, tall * 0.45], [r * 0.64, tall * 0.47], [r * 0.6, tall - 0.12], [r * 0.5, tall], [0.0, tall + 0.03]], [BLACK[k % 3], Color("#57494b"), BLACK[(k + 1) % 3], Color("#83767a"), Color("#74686b")], 6, 0.14)
+	b.skin = was
 
 
 ## Magma pouring off a cliff of columns into a pool.
@@ -543,6 +549,7 @@ func _vent(p: Vector2) -> void:
 ## The watchers' station: a hut on legs with a dish, an aerial and a needle drawing the mountain's mood.
 func _lab() -> Mesh:
 	var b := PaperKit.Builder.new(53)
+	b.skin = PaperKit.TIN
 	var pale := Color("#d8ccc0")
 	for x: float in [-2.6, 2.6]:
 		for z: float in [-1.5, 1.5]:

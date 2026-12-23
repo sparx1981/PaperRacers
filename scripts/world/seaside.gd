@@ -151,6 +151,7 @@ static func shop(seed_v: int) -> Mesh:
 	var wall: Color = PASTEL[seed_v % 6]
 	var col: Color = BRIGHT[(seed_v * 5 + 1) % 6]
 	var w := 8.0
+	b.skin = PaperKit.BRICK if seed_v % 3 == 0 else PaperKit.CARD
 	b.box(Vector3(0, 2.0, -3.0), Vector3(w, 4.0, 5.6), I, wall, wall.lightened(0.1))
 	b.box(Vector3(0, 4.15, -3.0), Vector3(w + 0.3, 0.35, 5.9), I, CREAM)
 	if seed_v % 2 == 0:      # a second floor with a gable
@@ -158,12 +159,14 @@ static func shop(seed_v: int) -> Mesh:
 		for side: float in [-1.5, 1.5]:
 			b.box(Vector3(side, 5.6, -1.57), Vector3(1.1, 1.3, 0.06), I, Color("#ffe2a0"), Color(-1, 0, 0), true)
 			b.box(Vector3(side, 4.9, -1.5), Vector3(1.4, 0.14, 0.24), I, CREAM)
+		b.skin = PaperKit.TILES
 		var roof := [Vector3(0, 8.4, -3.6), Vector3(w * 0.42, 6.7, -3.6)]
 		for side: float in [-1.0, 1.0]:
 			var a := Vector3(0, 8.3, -1.3)
 			var c := Vector3(side * w * 0.42, 6.65, -1.3)
 			var back := Vector3(0, 0, -4.6)
 			b.quad(a, c, c + back, a + back, Vector3(side * 0.6, 0.8, 0).normalized(), PaperKit.lin(Color("#c8553d") if seed_v % 4 == 0 else Color("#4f7f94")))
+		b.skin = PaperKit.CARD
 		var gable := PaperKit.lin(wall)
 		b.tri3(Vector3(-w * 0.36, 6.75, -1.58), Vector3(w * 0.36, 6.75, -1.58), Vector3(0, 8.15, -1.58), Vector3.BACK, gable, gable, gable)
 	else:                    # or its wares in card on a flat roof

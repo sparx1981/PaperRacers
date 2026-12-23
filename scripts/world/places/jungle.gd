@@ -82,6 +82,8 @@ func _foam(at: Array) -> void:
 
 ## The overhang the road runs under: heaped rock on the right with a lip that throws the water clear over the cars.
 func _fall_rock(b: PaperKit.Builder) -> void:
+	var was := b.skin
+	b.skin = PaperKit.ROCK
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
 	for r in 5:
@@ -119,6 +121,7 @@ func _fall_rock(b: PaperKit.Builder) -> void:
 			continue
 		for q in 5:
 			b.box(Vector3(x + 0.15 * sin(q), 6.6 - q * 0.9, 47.1), Vector3(0.5, 0.8, 0.12), Folds.I, LEAF[(k + q) % 3])
+	b.skin = was
 
 
 func _river_head(b: PaperKit.Builder) -> void:
@@ -189,6 +192,8 @@ func library(lib: Dictionary) -> void:
 
 
 static func _pillar(b: PaperKit.Builder, xf: Transform3D, h: float, broken := false) -> void:
+	var was := b.skin
+	b.skin = PaperKit.STONE
 	Folds.block(b, xf * Folds.at(0, 0.25, 0), Vector3(1.5, 0.6, 1.5), STONE[0], 1)
 	var n := int(h / 0.8)
 	for k in n:
@@ -200,6 +205,7 @@ static func _pillar(b: PaperKit.Builder, xf: Transform3D, h: float, broken := fa
 		Folds.block(b, xf * Folds.at(0, 0.7 + n * 0.8, 0), Vector3(1.6, 0.5, 1.6), STONE[2], 3)
 	else:
 		b.box(Vector3(0.1, 0.62 + n * 0.8, 0.1), Vector3(0.7, 0.35, 0.8), xf, MOSS)
+	b.skin = was
 
 
 func dress() -> void:
@@ -230,6 +236,7 @@ func dress() -> void:
 ## A stepped temple with a stair up the front, a carved band on every step and a shrine on top.
 func _pyramid(tiers: int, wide: float) -> Mesh:
 	var b := PaperKit.Builder.new(50 + tiers)
+	b.skin = PaperKit.STONE
 	var y := -0.6
 	var w := wide
 	for t in tiers:
@@ -283,6 +290,7 @@ func _pyramid(tiers: int, wide: float) -> Mesh:
 ## A great stone head, half buried, one side gone green.
 func _head() -> Mesh:
 	var b := PaperKit.Builder.new(60)
+	b.skin = PaperKit.ROCK
 	var s: Color = STONE[0]
 	b.box(Vector3(0, 2.1, 0), Vector3(4.0, 5.2, 3.6), Folds.I, s, MOSS)
 	b.box(Vector3(0, 4.9, -0.1), Vector3(4.6, 1.2, 4.2), Folds.I, STONE[1], MOSS)
@@ -308,6 +316,7 @@ func _head() -> Mesh:
 
 func _gate() -> Mesh:
 	var b := PaperKit.Builder.new(61)
+	b.skin = PaperKit.STONE
 	for x: float in [-8.6, 8.6]:
 		for k in 6:
 			Folds.block(b, Folds.at(x, 0.5 + k * 1.1, 0), Vector3(2.3 - k * 0.1, 1.08, 2.3 - k * 0.1), STONE[k % 3], k)
@@ -332,6 +341,7 @@ func _gate() -> Mesh:
 ## A painted wooden guardian with a feathered crown.
 func _idol(k: int) -> Mesh:
 	var b := PaperKit.Builder.new(62 + k)
+	b.skin = PaperKit.ROCK
 	var paints := [Color("#c4502f"), Color("#e0b03a"), Color("#2f8a86"), Color("#d8c9a0")]
 	Folds.block(b, Folds.at(0, 0.3, 0), Vector3(1.6, 0.8, 1.6), STONE[0], k)
 	for q in 3:

@@ -52,6 +52,8 @@ func make() -> void:
 
 ## The summit tower: rough stone, a parapet, slit windows and a beacon that burns in the murk.
 func _tower(b: PaperKit.Builder) -> void:
+	var was := b.skin
+	b.skin = PaperKit.STONE
 	var y := _track.ground(TOWER) - 0.6
 	var xf := Folds.at(TOWER.x, y, TOWER.y)
 	Folds.lathe(b, xf, [[4.6, -2.0], [4.4, 0.8], [3.5, 1.2], [3.1, 8.6], [3.7, 9.2], [3.7, 10.4]], [STONE[1], STONE[2], STONE[0], STONE[1], STONE[2]], 14, 0.1)
@@ -106,6 +108,7 @@ func _tower(b: PaperKit.Builder) -> void:
 		var rotor := add(r)
 		rotor.transform = head * Transform3D(Basis(), Vector3(0, 0, 0.9))
 		_rotors.append(rotor)
+	b.skin = was
 
 
 ## A beck that runs down off the top and pours into the gap under the first jump.
@@ -234,6 +237,7 @@ func _marquee() -> Mesh:
 
 func _hut() -> Mesh:
 	var b := PaperKit.Builder.new(32)
+	b.skin = PaperKit.STONE
 	b.box(Vector3(0, 1.15, 0), Vector3(3.0, 2.3, 2.2), Folds.I, Color("#3f7a4a"))
 	for k in 6:
 		b.box(Vector3(-1.25 + k * 0.5, 1.15, 1.12), Vector3(0.05, 2.2, 0.04), Folds.I, Color("#336640"))
@@ -283,6 +287,7 @@ func _signpost() -> Mesh:
 ## A turf bank cut into steps, with people in bright anoraks on straw bales.
 func _bank() -> Mesh:
 	var b := PaperKit.Builder.new(35)
+	b.skin = PaperKit.STONE
 	var coats := [Color("#c4302b"), Color("#2f6f8f"), Color("#e8b04a"), Color("#3f7a4a"), Color("#8a5a86"), Color("#e07a35"), Color("#3a4a8a")]
 	for r in 3:
 		var y := 0.55 + r * 0.6
@@ -302,6 +307,7 @@ func _bank() -> Mesh:
 
 func _cairn() -> Mesh:
 	var b := PaperKit.Builder.new(36)
+	b.skin = PaperKit.ROCK
 	for k in 7:
 		var r := 1.15 - k * 0.15
 		Folds.lathe(b, Folds.at(0.06 * sin(k * 2.0), k * 0.34, 0.06 * cos(k * 3.0), k * 0.7), [[r * 0.86, 0.0], [r, 0.14], [r * 0.85, 0.34], [0.0, 0.35]], [STONE[k % 3], STONE[(k + 1) % 3], STONE[(k + 2) % 3]], 7, 0.1)

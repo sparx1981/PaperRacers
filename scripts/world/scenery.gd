@@ -73,6 +73,7 @@ const CHUNK := 40.0
 ## ground shows, so the pop is seen.
 const UP := Rect2(0.03, 0.10, 0.94, 0.76)
 const KEEP := Rect2(-0.10, -0.08, 1.20, 1.0)
+const AHEAD := Rect2(-0.09, -0.07, 1.18, 0.98)      # with no pop-ups: all but what is about to be put away
 const LEAN := 0.67          # how far along the ground a metre of height looks from the tilted camera
 const LOOK_EVERY := 1.0 / 40.0
 
@@ -94,6 +95,7 @@ var _level := 0.0            # height of the ground in view
 
 ## Card that stands still, for what is built rather than grown.
 var still: Material
+var popups := true           # unfold what comes onto the screen; otherwise it already stands when it gets there
 
 
 func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
@@ -379,6 +381,7 @@ func _lump(seed_v: int, r: float, h: float, stone: bool, snow := [Color("#eef3fb
 			if nm.y < 0.0:
 				nm = -nm
 			var low: bool = f[0] == rings[0][k]
+			b.skin = PaperKit.ROCK if stone and low else PaperKit.CARD
 			var c := PaperKit.lin(rock[rng.randi() % 3] if stone and low else snow[rng.randi() % 3])
 			b.tri3(f[0], f[1], f[2], nm, c, c, c)
 	return b.mesh()
@@ -389,6 +392,7 @@ func _igloo(r: float) -> Mesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(r * 10.0)
 	var b := PaperKit.Builder.new(5)
+	b.skin = PaperKit.STONE
 	var cols := [Color("#f3f7fd"), Color("#dce6f4"), Color("#e8eff9"), Color("#cfdcee")]
 	var spot := func(a: float, up: float, out: float) -> Vector3:
 		return Vector3(sin(a) * cos(up), sin(up), cos(a) * cos(up)) * out
@@ -1035,7 +1039,7 @@ func update(cam: Camera3D, delta: float) -> void:
 func _look(cam: Camera3D) -> void:
 	_level = (cam as RaceCamera).ground if cam is RaceCamera else 0.0
 	var loose := 16.0 if _track.terrain else 0.0   # heights shift where a piece is seen
-	var up := _ground_shape(cam, UP)
+	var up := _ground_shape(cam, UP if popups else AHEAD)
 	var keep := _ground_shape(cam, KEEP)
 	for k in range(_up.size() - 1, -1, -1):
 		if _inside(keep, _seen(_up[k], keep)) < 0.0:
@@ -1101,6 +1105,14 @@ func _fold(piece: Dictionary, stand: bool, delay: float) -> void:
 	var spring: FlapSpring = piece.spring
 	spring.set_target(1.0 if stand else 0.0)
 	piece["delay"] = delay
+	if not popups:
+		spring.p = spring.target
+		if piece.has("node"):
+			piece.node.visible = true
+		_pose(piece, spring.p)
+		if not stand:
+			_hide(piece)
+		return
 	if stand and piece.has("node"):
 		piece.node.visible = true
 		_pose(piece, spring.p)

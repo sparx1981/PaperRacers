@@ -326,6 +326,7 @@ func _pagoda(tiers: int) -> Mesh:
 ## A low tea house on a deck, paper walls alight, with a deep curved roof.
 func _teahouse() -> Mesh:
 	var b := PaperKit.Builder.new(60)
+	b.skin = PaperKit.PLANKS
 	b.box(Vector3(0, 0.35, 0), Vector3(9.4, 0.3, 7.4), Folds.I, Color("#a87a4c"), Color("#b58656"))
 	for x in 5:
 		for z: float in [-3.4, 3.4]:
@@ -359,6 +360,7 @@ func _teahouse() -> Mesh:
 
 func _farm() -> Mesh:
 	var b := PaperKit.Builder.new(61)
+	b.skin = PaperKit.PLANKS
 	b.box(Vector3(0, 1.1, 0), Vector3(6.6, 2.6, 4.6), Folds.I, PAPER)
 	for f: Array in Folds.faces(6.6, 4.6):
 		var n := 3 if float(f[2]) > 5.0 else 2
@@ -376,6 +378,7 @@ func _farm() -> Mesh:
 
 func _stone_lantern() -> Mesh:
 	var b := PaperKit.Builder.new(62)
+	b.skin = PaperKit.ROCK
 	var stone := Color("#a89f8d")
 	Folds.lathe(b, Folds.I, [[0.6, -0.1], [0.55, 0.2], [0.2, 0.3], [0.18, 1.1], [0.5, 1.3], [0.5, 1.42]], [stone.darkened(0.1), stone, stone, stone.darkened(0.05)], 6)
 	b.box(Vector3(0, 1.7, 0), Vector3(0.55, 0.5, 0.55), Folds.I, Color("#ffcf7a"), Color(-1, 0, 0), true)
@@ -390,6 +393,7 @@ func _stone_lantern() -> Mesh:
 ## Drummers on a stage under a striped cloth.
 func _drum_stage() -> Mesh:
 	var b := PaperKit.Builder.new(63)
+	b.skin = PaperKit.PLANKS
 	b.box(Vector3(0, 0.4, 0), Vector3(8.0, 1.0, 4.4), Folds.I, Color("#a87a4c"), Color("#b58656"))
 	for k in 16:
 		b.box(Vector3(-3.75 + k * 0.5, 0.35, 2.24), Vector3(0.5, 0.8, 0.05), Folds.I, RED if k % 2 == 0 else PAPER)

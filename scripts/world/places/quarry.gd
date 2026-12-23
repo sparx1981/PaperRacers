@@ -133,6 +133,8 @@ func _belt(b: PaperKit.Builder, a: Vector3, c: Vector3) -> void:
 
 ## The crusher: a tall works of hoppers, stairs and rusty sheet, lit up in the murk.
 func _plant(b: PaperKit.Builder) -> void:
+	var was := b.skin
+	b.skin = PaperKit.TIN
 	var xf := Folds.at(66, _track.ground(Vector2(66, 34)), 34)
 	var rust := Color("#a85a38")
 	for x: float in [-6.0, 0.0, 6.0]:
@@ -154,6 +156,7 @@ func _plant(b: PaperKit.Builder) -> void:
 		b.box(Vector3(x, 8.7, 4.6), Vector3(0.6, 0.4, 0.3), xf, LAMP, Color(-1, 0, 0), true)
 	Folds.bar(b, xf * Vector3(-4.6, 12.6, -2.0), xf * Vector3(-4.6, 17.4, -2.0), 0.55, 0.5, [STEEL, STEEL.lightened(0.1)], 9)
 	glow(Vector3(66, 9, 38), 9.0, LAMP, 1.8)
+	b.skin = was
 
 
 ## A mine truck as big as a house: yellow, a canopy over the cab, a load of stone, wheels taller than a car.
@@ -281,6 +284,7 @@ func _tower_light() -> Mesh:
 
 func _office() -> Mesh:
 	var b := PaperKit.Builder.new(71)
+	b.skin = PaperKit.TIN
 	for k in 2:
 		var y := 1.4 + k * 2.7
 		var paint: Color = [Color("#c9bfae"), Color("#5f86a0")][k]
@@ -332,6 +336,7 @@ func _sign() -> Mesh:
 ## A steel frame over the haul road hung with warning boards and lamps.
 func _portal() -> Mesh:
 	var b := PaperKit.Builder.new(74)
+	b.skin = PaperKit.TIN
 	for x: float in [-9.0, 9.0]:
 		for z: float in [-0.6, 0.6]:
 			b.box(Vector3(x, 3.8, z), Vector3(0.24, 8.2, 0.24), Folds.I, STEEL)

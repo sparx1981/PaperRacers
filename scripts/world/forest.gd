@@ -187,6 +187,7 @@ static func trunk(k: int, count: int, long: float) -> Mesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 60 + k
 	var b := PaperKit.Builder.new(60 + k)
+	b.skin = PaperKit.BARK
 	var steps := 18
 	var whole := k == 0 or k == count - 1
 	var gap := Vector2(48.0 + 9.0 * sin(k * 2.1), 142.0 + 11.0 * cos(k * 1.7))   # degrees lost from the crown

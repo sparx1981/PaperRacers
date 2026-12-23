@@ -150,6 +150,7 @@ func _surf() -> void:
 ## The wide decks the funfair stands on, on legs in the sea.
 func _decks() -> void:
 	var b := PaperKit.Builder.new(6)
+	b.skin = PaperKit.PLANKS
 	var planks := [Color("#8a7059"), Color("#846a54"), Color("#90765e"), Color("#7d644e")]
 	for r: Rect2 in DECKS:
 		var n := int(r.size.y / 0.5)
@@ -241,6 +242,7 @@ static func boulder(seed_v: int, cols: Array) -> Mesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_v
 	var b := PaperKit.Builder.new(seed_v)
+	b.skin = PaperKit.ROCK
 	var top := Vector3(rng.randf_range(-0.2, 0.2), 0.95, rng.randf_range(-0.2, 0.2))
 	var low: Array = []
 	var high: Array = []

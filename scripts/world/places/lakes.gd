@@ -251,6 +251,7 @@ func _rows() -> void:
 ## The chateau: a long pale front, slate roofs, round towers with pointed caps and a double stair.
 func _chateau() -> Mesh:
 	var b := PaperKit.Builder.new(40)
+	b.skin = PaperKit.STONE
 	var trim := Color("#ece4d2")
 	var quoin := Color("#c4b594")
 	for q: Array in [[0.0, 0.0, 7.4, 6.4, 8.4, 4.4], [-8.2, 0.2, 9.4, 5.4, 6.4, 3.4], [8.2, 0.2, 9.4, 5.4, 6.4, 3.4]]:
@@ -295,6 +296,7 @@ func _chateau() -> Mesh:
 
 func _village_church() -> Mesh:
 	var b := PaperKit.Builder.new(41)
+	b.skin = PaperKit.STONE
 	var wall := Color("#cdbd9c")
 	var trim := Color("#ece4d2")
 	b.box(Vector3(0, 2.0, 0), Vector3(5.6, 5.6, 10.0), Folds.I, wall)
@@ -339,6 +341,7 @@ func _swan(grey: bool) -> Mesh:
 
 func _wine_cart() -> Mesh:
 	var b := PaperKit.Builder.new(42)
+	b.skin = PaperKit.PLANKS
 	b.box(Vector3(0, 0.95, 0), Vector3(1.9, 0.2, 3.6), Folds.I, Color("#a06a40"))
 	for s: float in [-1.0, 1.0]:
 		ArenaKit.wheel(b, Vector3(s * 1.1, 0.8, -0.2), 0.8, 0.16, Color("#a06a40"))
@@ -351,12 +354,16 @@ func _wine_cart() -> Mesh:
 
 
 static func _barrel(b: PaperKit.Builder, xf: Transform3D) -> void:
+	var was := b.skin
+	b.skin = PaperKit.PLANKS
 	Folds.lathe(b, xf, [[0.0, 0.02], [0.36, 0.0], [0.42, 0.25], [0.46, 0.5], [0.46, 0.75], [0.42, 1.0], [0.36, 1.25], [0.0, 1.23]], [Color("#c29a6d"), Color("#9a6238"), Color("#5a5f66"), Color("#a86c3e"), Color("#5a5f66"), Color("#9a6238"), Color("#c29a6d")], 10, 0.1)
+	b.skin = was
 
 
 ## A market stall: striped awning, crates of fruit, cheeses and bread.
 func _market() -> Mesh:
 	var b := PaperKit.Builder.new(43)
+	b.skin = PaperKit.PLANKS
 	var stripe := [Color("#a84d4a"), Color("#ece4d2")]
 	for x: float in [-3.4, 0.0, 3.4]:
 		for z: float in [-1.2, 1.2]:

@@ -263,6 +263,7 @@ func _crushed(k: int) -> Mesh:
 ## A plank ramp up to a chequered top, for the show between races.
 func _show_ramp() -> Mesh:
 	var b := PaperKit.Builder.new(26)
+	b.skin = PaperKit.PLANKS
 	b.prism(PackedVector2Array([Vector2(-6.0, 0.0), Vector2(2.0, 3.0), Vector2(4.4, 3.0), Vector2(4.4, 0.0)]), -2.6, 2.6, Folds.I, Color("#8a5a34"))
 	for k in 14:
 		var u := (k + 0.5) / 14.0

@@ -109,12 +109,15 @@ func library(lib: Dictionary) -> void:
 
 
 func _logs(b: PaperKit.Builder, xf: Transform3D, w: float, h: float, d: float) -> void:
+	var was := b.skin
+	b.skin = PaperKit.BARK
 	var rows := int(h / 0.5)
 	for k in rows:
 		var y := 0.25 + k * 0.5
 		for s: float in [-1.0, 1.0]:
 			b.box(Vector3(0, y, s * d * 0.5), Vector3(w + 0.8, 0.46, 0.4), xf, LOG[k % 3])
 			b.box(Vector3(s * w * 0.5, y + 0.12, 0), Vector3(0.4, 0.46, d + 0.8), xf, LOG[(k + 1) % 3])
+	b.skin = was
 
 
 ## A log cabin deep in snow, its windows warm.
@@ -150,6 +153,7 @@ func _cabin(k: int) -> Mesh:
 ## A stave church: roof upon roof of black shingle under snow, dragon heads at the gables.
 func _church() -> Mesh:
 	var b := PaperKit.Builder.new(110)
+	b.skin = PaperKit.PLANKS
 	var tar := Color("#6a4434")
 	var y := 0.0
 	for q: Array in [[11.0, 8.6, 2.4, 2.4], [8.0, 6.0, 2.2, 2.2], [5.0, 4.0, 2.0, 2.2], [2.6, 2.6, 1.8, 3.6]]:
@@ -200,6 +204,7 @@ static func reindeer(b: PaperKit.Builder, xf: Transform3D, coat: Color, harness 
 
 func _sledge(driver := true) -> Mesh:
 	var b := PaperKit.Builder.new(112)
+	b.skin = PaperKit.PLANKS
 	for s: float in [-0.6, 0.6]:
 		Folds.strut(b, Vector3(s, 0.12, -1.3), Vector3(s, 0.12, 1.2), 0.12, LOG[0])
 		Folds.strut(b, Vector3(s, 0.12, 1.2), Vector3(s, 0.8, 1.7), 0.12, LOG[0])
@@ -218,6 +223,7 @@ func _sledge(driver := true) -> Mesh:
 ## A hut on runners over a hole in the ice, someone on a stool outside with a line down.
 func _fishing(k: int) -> Mesh:
 	var b := PaperKit.Builder.new(113 + k)
+	b.skin = PaperKit.PLANKS
 	var paint: Color = [RED, BLUE, GOLD, Color("#4f8a5a")][k % 4]
 	b.box(Vector3(0, 1.5, 0), Vector3(2.8, 2.4, 2.4), Folds.I, paint)
 	for q in 5:
@@ -242,6 +248,7 @@ func _fishing(k: int) -> Mesh:
 ## A tall ship held fast in the ice, sails furled, lanterns lit.
 func _ship() -> Mesh:
 	var b := PaperKit.Builder.new(118)
+	b.skin = PaperKit.PLANKS
 	var rows := [[-7.5, 1.7, 3.6], [-6.0, 2.2, 2.9], [-2.0, 2.6, 1.7], [2.5, 2.5, 2.3], [6.0, 1.6, 2.7], [8.6, 0.12, 3.4]]
 	for k in rows.size() - 1:
 		var p: Array = rows[k]

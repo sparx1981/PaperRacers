@@ -192,6 +192,8 @@ func _lid(s: float, long: float, half: float, k: int) -> Node3D:
 
 ## The stone arch over a mouth of the tunnel.
 func _portal(b: PaperKit.Builder, s: float, way: float, half: float) -> void:
+	var was := b.skin
+	b.skin = PaperKit.STONE
 	var i := _track.index_at(s)
 	var face := Vector3(_track.tang[i].x, 0, _track.tang[i].y) * way
 	var arch: Array = []
@@ -207,6 +209,7 @@ func _portal(b: PaperKit.Builder, s: float, way: float, half: float) -> void:
 		b.quad(at.call(q[0], 0.7), at.call(q[1], 0.7), at.call(q[2], 0.7), at.call(q[3], 0.7), face, stone)
 		var top: Vector3 = (at.call(q[1], 0.0) - _edge(s, 0.0, 0.0)).normalized()
 		b.quad(at.call(q[1], -0.7), at.call(q[2], -0.7), at.call(q[2], 0.7), at.call(q[1], 0.7), (top + Vector3.UP * 0.5).normalized(), PaperKit.lin(Color("#c9c4ba")))
+	b.skin = was
 
 
 # --- the ski lift --------------------------------------------------------------------------------

@@ -42,6 +42,8 @@ var bend_cards := true
 var glow := true             # halos round lights and lens flare
 var haptics := true
 var jump_zoom := true
+var miles := false           # speed in mph
+var popups := true           # scenery unfolds as it comes onto the screen
 var haptic_strength := 0.7
 var _box: BlackBox
 var _hud: Hud
@@ -239,6 +241,7 @@ func _clear_race() -> void:
 		scenery.place = _world.place
 		scenery.prints = _world.prints
 		scenery.still = _scene
+		scenery.popups = popups
 		scenery.build(track, _plants, quality, _lake)
 		_world.sow(quality, scenery._keep_clear)
 		_weather.relight()
@@ -422,6 +425,8 @@ func _load_settings() -> void:
 		glow = cfg.get_value("graphics", "glow", glow)
 		haptics = cfg.get_value("feel", "vibration", haptics)
 		jump_zoom = cfg.get_value("feel", "jump_zoom", jump_zoom)
+		miles = cfg.get_value("graphics", "miles", miles)
+		popups = cfg.get_value("graphics", "popups", popups)
 		haptic_strength = clampf(cfg.get_value("feel", "strength", haptic_strength), 0.05, 1.0)
 		for group: String in volumes:
 			volumes[group] = clampf(cfg.get_value("sound", group, volumes[group]), 0.0, 1.0)
@@ -462,6 +467,24 @@ func _set_glow(on: bool) -> void:
 	_save_settings()
 	menu.glow = on
 	_weather.set_glow(on)
+	menu.settings()
+
+
+func _set_miles(on: bool) -> void:
+	miles = on
+	_save_settings()
+	menu.miles = on
+	if _hud:
+		_hud.miles = on
+	menu.settings()
+
+
+func _set_popups(on: bool) -> void:
+	popups = on
+	_save_settings()
+	menu.popups = on
+	if scenery:
+		scenery.popups = on
 	menu.settings()
 
 
@@ -513,6 +536,8 @@ func _save_settings() -> void:
 	cfg.set_value("graphics", "glow", glow)
 	cfg.set_value("feel", "vibration", haptics)
 	cfg.set_value("feel", "jump_zoom", jump_zoom)
+	cfg.set_value("graphics", "miles", miles)
+	cfg.set_value("graphics", "popups", popups)
 	cfg.set_value("feel", "strength", haptic_strength)
 	for group: String in volumes:
 		cfg.set_value("sound", group, volumes[group])
@@ -715,6 +740,7 @@ func _update_hud() -> void:
 	if _hud.visible:
 		_hud.show_map = minimap
 		_hud.show_cards = bend_cards
+		_hud.miles = miles
 		_hud.drive(car, race, mode != "race", ghost.best_time)
 	_hud.shout(str(int(ceil(-race.time))) if race.time < 0.0 else "GO!" if race.time < 0.8 else _record if _t < _record_until else "")
 
@@ -756,6 +782,8 @@ func _ui() -> void:
 	menu.glow = glow
 	menu.haptics = haptics
 	menu.jump_zoom = jump_zoom
+	menu.miles = miles
+	menu.popups = popups
 	menu.haptic_strength = haptic_strength
 	menu.volumes = volumes.duplicate()
 	menu.car_id = car_id
@@ -775,6 +803,8 @@ func _ui() -> void:
 	menu.volume_tried.connect(_try_volume)
 	menu.haptics_tried.connect(func(what: String): _buzz({"bump": 0.15, "landing": 0.5, "crash": 1.0}[what], true))
 	menu.jump_zoom_changed.connect(_set_jump_zoom)
+	menu.miles_changed.connect(_set_miles)
+	menu.popups_changed.connect(_set_popups)
 	menu.start.connect(_start_race)
 	menu.resume.connect(_resume)
 	menu.restart.connect(func(): _new_race(mode, menu.level, menu.laps))

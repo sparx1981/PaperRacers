@@ -13,6 +13,8 @@ signal map_changed(on: bool)
 signal cards_changed(on: bool)
 signal glow_changed(on: bool)
 signal jump_zoom_changed(on: bool)
+signal miles_changed(on: bool)
+signal popups_changed(on: bool)
 signal haptics_changed(on: bool, strength: float)
 signal haptics_tried(what: String)
 signal volume_changed(group: String, k: float)
@@ -28,6 +30,8 @@ var bend_cards := true
 var glow := true
 var haptics := true
 var jump_zoom := true
+var miles := false
+var popups := true
 var haptic_strength := 0.7
 var volumes := Mixer.NORMAL.duplicate()
 var track_id := "lake"
@@ -366,6 +370,7 @@ func settings() -> void:
 			_slider(v, k[1], k[2], volumes[k[0]], true, func(to: float): volume_changed.emit(k[0], to), 0.0, func(): volume_tried.emit(k[0]))
 		return
 	if _tab == "more":
+		_choice(v, "Speed", "How your speed is shown", [[false, "km/h"], [true, "mph"]], miles, func(o): miles_changed.emit(o))
 		_choice(v, "Mini map", "The whole track and every car on it", [[false, "Off"], [true, "On"]], minimap, func(o): map_changed.emit(o))
 		_choice(v, "Bend cards", "Which way the next bend goes, and how sharp", [[false, "Off"], [true, "On"]], bend_cards, func(o): cards_changed.emit(o))
 		_choice(v, "Jump zoom", "The view closes in on your car as it flies (test)", [[false, "Off"], [true, "On"]], jump_zoom, func(o): jump_zoom_changed.emit(o))
@@ -381,6 +386,7 @@ func settings() -> void:
 	_choice(v, "Graphics", "Scenery, weather and effects" if not paused else "Can only be changed from the main menu", [["low", "Low"], ["medium", "Medium"], ["high", "High"]], quality, func(o):
 		quality = o
 		quality_changed.emit(o), 566.0, paused)
+	_choice(v, "Pop-up scenery", "Trees and buildings unfold as you reach them, or simply stand there", [[false, "Off"], [true, "Standard"]], popups, func(o): popups_changed.emit(o))
 	_choice(v, "Glow and lens flare", "Halos round lights. Turn off for more speed", [[false, "Off"], [true, "On"]], glow, func(o): glow_changed.emit(o))
 
 

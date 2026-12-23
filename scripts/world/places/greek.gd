@@ -81,6 +81,8 @@ func make() -> void:
 
 ## The harbour wall along the start, with steps and mooring posts.
 func _quay(b: PaperKit.Builder) -> void:
+	var was := b.skin
+	b.skin = PaperKit.STONE
 	var x := -62.0
 	while x < 76.0:
 		var z := -11.0
@@ -95,6 +97,7 @@ func _quay(b: PaperKit.Builder) -> void:
 		for k in 4:
 			for s: float in [-1.4, 1.4]:
 				Folds.bar(b, Vector3(jx + s, -5.0, -14.0 - k * 4.0), Vector3(jx + s, -0.4, -14.0 - k * 4.0), 0.16, 0.14, [Color("#7a5538")], 6)
+	b.skin = was
 
 
 ## The white roofs the second jump flies over.
@@ -204,6 +207,8 @@ func _mill(p: Vector2, yaw: float) -> void:
 
 ## What is left of a temple: columns round three sides, some broken, steps, and a corner of the roof.
 func _temple(b: PaperKit.Builder) -> void:
+	var was := b.skin
+	b.skin = PaperKit.STONE
 	var stone := Color("#d6c6a4")
 	var xf := Folds.at(TEMPLE.x, _track.ground(TEMPLE) - 0.1, TEMPLE.y, 0.35)
 	for k in 3:
@@ -225,6 +230,7 @@ func _temple(b: PaperKit.Builder) -> void:
 	b.quad(xf * Vector3(-7.3, 6.0, 4.4), xf * Vector3(-5.9, 6.0, 4.4), xf * Vector3(-5.9, 7.8, 0), xf * Vector3(-7.3, 7.8, 0), xf.basis * Vector3(0, 0.9, 0.4), PaperKit.lin(stone.lightened(0.08)))
 	for q: Array in [[2.0, 6.6, 0.5], [4.2, 7.4, 1.3], [9.6, 1.0, 2.2]]:      # drums fallen in the grass
 		Folds.lathe(b, xf * Transform3D(Basis(Vector3.UP, q[2]) * Basis(Vector3.RIGHT, PI * 0.5), Vector3(q[0], 0.35, q[1])), [[0.0, 0.0], [0.45, 0.0], [0.45, 1.3], [0.0, 1.31]], [stone, stone.darkened(0.08), stone], 9, 0.1)
+	b.skin = was
 
 
 func _dolphin(b: PaperKit.Builder) -> void:

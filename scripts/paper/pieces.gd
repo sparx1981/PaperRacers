@@ -339,6 +339,7 @@ static func heather(pal: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
 
 static func rock(pal: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
 	var b := PaperKit.Builder.new(rng.randi())
+	b.skin = PaperKit.ROCK
 	var s := rng.randf_range(0.9, 1.6)
 	var stone: Color = pal["stone"]
 	for k in 3:
@@ -358,6 +359,7 @@ static func rock(pal: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
 
 static func mesa(pal: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
 	var b := PaperKit.Builder.new(rng.randi())
+	b.skin = PaperKit.ROCK
 	var h := rng.randf_range(4.5, 7.5)
 	var w := h * rng.randf_range(0.8, 1.2)
 	var stone: Color = pal["stone"]
@@ -426,6 +428,7 @@ static func house(pal: Dictionary, rng: RandomNumberGenerator, cabin: bool, vari
 	var roof: Color = pal["roof"]
 	var snow_roof := cabin and Color(pal["ground"]).v > 0.85
 	var I := Transform3D()
+	b.skin = PaperKit.PLANKS if cabin else (PaperKit.BRICK if wall == walls[0] or wall == walls[3] else PaperKit.CARD)
 	b.box(Vector3(0, h * 0.5, 0), Vector3(w, h, d), I, wall)
 	var rh := h * (0.78 if region in ["alpine", "taiga"] else (0.32 if region == "harbour" else 0.55))
 	# Gable ends.
@@ -435,12 +438,14 @@ static func house(pal: Dictionary, rng: RandomNumberGenerator, cabin: bool, vari
 	# Roof planes with overhang.
 	var ov := 0.3
 	var rc: Color = Color("#f3f4f7") if snow_roof else roof
+	b.skin = PaperKit.CARD if snow_roof else PaperKit.TILES
 	for xs in [1.0, -1.0]:
 		var a := Vector3(0, h + rh + 0.05, -d * 0.5 - ov)
 		var bq := Vector3(0, h + rh + 0.05, d * 0.5 + ov)
 		var c := Vector3(xs * (w * 0.5 + ov), h - ov * 0.55, d * 0.5 + ov)
 		var e := Vector3(xs * (w * 0.5 + ov), h - ov * 0.55, -d * 0.5 - ov)
 		b.slab(a, bq, c, e, 0.09, rc)
+	b.skin = PaperKit.CARD
 	# Door and windows on the long sides and ends.
 	var front := Transform3D(Basis(), Vector3(0, 0, d * 0.5 + 0.02))
 	var back := Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, -d * 0.5 - 0.02))
@@ -474,8 +479,10 @@ static func house(pal: Dictionary, rng: RandomNumberGenerator, cabin: bool, vari
 				b.box(Vector3(sx * w, h + rh * 0.31, d * 0.5 + 0.05), Vector3(w * 0.07, rh * 0.38, 0.05), I, pal["wood"])
 			b.box(Vector3(0, h * 0.91, 0), Vector3(w + 0.06, 0.10, d + 0.06), I, pal["wood"])
 	# Chimney.
+	b.skin = PaperKit.BRICK
 	b.box(Vector3(w * 0.22, h + rh * 0.8, -d * 0.15), Vector3(0.45, rh * 0.9, 0.45), I, pal["stone"])
 	# Doorstep flower boxes.
+	b.skin = PaperKit.CARD
 	for xs in [-0.3, 0.3]:
 		b.card(PaperKit.blob(0.22, xs * w, h * 0.3, 4, 0.2, rng.randi(), 12, 0.7), front * Transform3D(Basis(), Vector3(0, 0, 0.05)), pal["accent"], {"thick": 0.03, "edge": 0.02, "lip": 0.0})
 	var out := _out(b, maxf(w, d) * 0.55, true, h + rh, 0.7)
@@ -500,6 +507,7 @@ static func vine_row(pal: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
 ## Open-sided stores share a timber frame. Their contents identify the trade.
 static func open_shed(pal: Dictionary, rng: RandomNumberGenerator, nets: bool) -> Dictionary:
 	var b := PaperKit.Builder.new(rng.randi())
+	b.skin = PaperKit.PLANKS
 	var wood: Color = pal["wood"]
 	var I := Transform3D()
 	for x: float in [-1.9, 1.9]:
@@ -525,6 +533,7 @@ static func open_shed(pal: Dictionary, rng: RandomNumberGenerator, nets: bool) -
 
 static func barn(pal: Dictionary, rng: RandomNumberGenerator, variant: int) -> Dictionary:
 	var b := PaperKit.Builder.new(rng.randi())
+	b.skin = PaperKit.PLANKS
 	var w := rng.randf_range(5.0, 6.0)
 	var d := rng.randf_range(4.0, 5.0)
 	var h := 3.6 if variant == 1 else 3.0
@@ -538,11 +547,13 @@ static func barn(pal: Dictionary, rng: RandomNumberGenerator, variant: int) -> D
 	for zs in [1.0, -1.0]:
 		b.card(gable, Transform3D(Basis(), Vector3(0, h, d * 0.5 * zs - 0.03 * zs)), red, {"thick": 0.06, "edge": 0.04})
 	var rc := Color("#4a4a52")
+	b.skin = PaperKit.TIN
 	for xs in [1.0, -1.0]:
 		b.slab(Vector3(0, h + rh + 0.05, -d * 0.5 - 0.3), Vector3(0, h + rh + 0.05, d * 0.5 + 0.3),
 			Vector3(xs * w * 0.32, h + rh * 0.72, d * 0.5 + 0.3), Vector3(xs * w * 0.32, h + rh * 0.72, -d * 0.5 - 0.3), 0.09, rc)
 		b.slab(Vector3(xs * w * 0.32, h + rh * 0.72, -d * 0.5 - 0.3), Vector3(xs * w * 0.32, h + rh * 0.72, d * 0.5 + 0.3),
 			Vector3(xs * (w * 0.5 + 0.3), h - 0.2, d * 0.5 + 0.3), Vector3(xs * (w * 0.5 + 0.3), h - 0.2, -d * 0.5 - 0.3), 0.09, rc)
+	b.skin = PaperKit.PLANKS
 	var front := Transform3D(Basis(), Vector3(0, 0, d * 0.5 + 0.02))
 	b.card(PaperKit.rect(w * 0.4, h * 0.8), front, PaperKit.CREAM, {"thick": 0.03, "edge": 0.04})
 	b.card(PaperKit.rect(w * 0.34, h * 0.72, 0, h * 0.04), front * Transform3D(Basis(), Vector3(0, 0, 0.03)), red.darkened(0.15), {"thick": 0.02, "edge": 0.02, "lip": 0.0})
@@ -573,6 +584,7 @@ static func bale(pal: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
 
 static func logs(pal: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
 	var b := PaperKit.Builder.new(rng.randi())
+	b.skin = PaperKit.BARK
 	var L := rng.randf_range(2.2, 3.2)
 	var rows := [[-0.42, 0.0, 0.42], [-0.21, 0.21], [0.0]]
 	for row in rows.size():
@@ -606,6 +618,7 @@ static func tent(pal: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
 
 static func crates(pal: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
 	var b := PaperKit.Builder.new(rng.randi())
+	b.skin = PaperKit.PLANKS
 	var wood: Color = pal["wood"].lightened(0.2)
 	var spots := [Vector3(0, 0.45, 0), Vector3(1.0, 0.45, 0.1), Vector3(0.5, 1.35, 0.05)]
 	var n := 2 + rng.randi() % 2
