@@ -42,8 +42,8 @@ func make() -> void:
 		if n.y < 0.62:
 			return [Color("#5d6478"), Color("#6b7287"), Color("#525a6e")][_rng.randi() % 3]
 		return Color("#f0f4fa").darkened(_rng.randf() * 0.08))
-	water(ICE, func(_p: Vector2) -> Color: return Color("#ffffff"), "ice")
-	water(0.16, func(_p: Vector2) -> Color: return Color("#ffffff"), "ice", Rect2(120, 66, 110, 40))
+	water(ICE, func(_p: Vector2) -> Color: return Color("#ffffff"), "lake_ice")
+	water(0.16, func(_p: Vector2) -> Color: return Color("#ffffff"), "lake_ice", Rect2(120, 66, 110, 40))
 	# Curtains of light over the fells and right across the lake.
 	for q: Array in [[Vector3(-60, 9, 128), Vector3(200, 13, 146), 19.0, 1.7], [Vector3(-40, 12, 80), Vector3(150, 9, 82), 17.0, 1.5], [Vector3(-90, 14, 30), Vector3(60, 16, 26), 18.0, 1.5], [Vector3(60, 15, 24), Vector3(220, 20, 10), 20.0, 1.6], [Vector3(-60, 16, 196), Vector3(210, 18, 190), 26.0, 1.8], [Vector3(-40, 17, -34), Vector3(180, 20, -40), 24.0, 1.6]]:
 		_skies.append(_sky(q[0], q[1], q[2], q[3]))
