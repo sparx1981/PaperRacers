@@ -8,7 +8,6 @@ const SLATE := [Color("#4d5c72"), Color("#5a697f"), Color("#435268")]
 const TILE := [Color("#a35a42"), Color("#96503a"), Color("#b0674e")]
 const VILLAGE := Vector2(36, 86)
 
-var _swans: Array = []
 var _spray: Array = []
 
 
@@ -107,9 +106,9 @@ func spacing() -> float:
 
 func biomes() -> Array:
 	return [
-		{"tall": ["oak0", "poplar0", "elm0", "oak1"], "low": ["sward0", "poppy", "hedge0", "daisy", "poppy", "cow0"], "open": 0.18},
+		{"tall": ["oak0", "poplar0", "elm0", "oak1"], "low": ["sward0", "poppy", "hedge0", "daisy", "poppy"], "open": 0.18},
 		{"tall": ["poplar0", "poplar1"], "low": ["sward0", "poppy", "daisy", "bale", "sward1"], "open": 0.26},
-		{"tall": ["oak1", "elm1", "oak0"], "low": ["hedge1", "fern0", "daisy", "cow1", "sward0"], "open": 0.04},
+		{"tall": ["oak1", "elm1", "oak0"], "low": ["hedge1", "fern0", "daisy", "sward0"], "open": 0.04},
 	]
 
 
@@ -125,7 +124,6 @@ func library(lib: Dictionary) -> void:
 	for k in 2:
 		lib["poplar%d" % k] = Folds.spire(600 + k, 8.6 + k * 1.2, 1.15, [Color("#5d8a3a"), Color("#6f9c44"), Color("#86ad4e")], Color("#7a6550"), 1.3)
 		lib["oak%d" % k] = Folds.cloud_tree(610 + k, 4.0 + k * 0.5, 2.5, [Color("#5f8a3a"), Color("#739e42"), Color("#88b04c")] if k == 0 else [Color("#7a9a3c"), Color("#93ad48"), Color("#a8bd58")], Color("#6f543c"), 7, 0.7)
-		lib["cow%d" % k] = cow(k)
 	for k in 2:
 		lib["elm%d" % k] = Folds.cloud_tree(640 + k, 5.0 + k, 2.7, [[Color("#4f7f38"), Color("#5f8f3f"), Color("#75a34a")], [Color("#c4a03c"), Color("#d6b54c"), Color("#b08c34")]][k], Color("#6f543c"), 8, 0.85)
 		lib["hedge%d" % k] = Folds.clump(650 + k, 1.3 + 0.3 * k, 1.1, [Color("#5a8438"), Color("#6f9a42"), Color("#84ac4c"), Color("#4f7834")])
@@ -133,24 +131,6 @@ func library(lib: Dictionary) -> void:
 	lib["poppy"] = Folds.clump(620, 0.7, 0.5, [Color("#d8402c"), Color("#6f9a3e"), Color("#e8553a"), Color("#5f8a3a")], 4)
 	lib["daisy"] = Folds.clump(621, 0.6, 0.42, [Color("#ece3cc"), Color("#6f9a3e"), Color("#f0c23c"), Color("#5f8a3a")], 4)
 	lib["bale"] = _roll()
-
-
-static func cow(k: int) -> Mesh:
-	var b := PaperKit.Builder.new(k)
-	var coat: Color = [Color("#e6dcc8"), Color("#a86a42")][k]
-	var spot: Color = [Color("#3b3533"), Color("#e6dcc8")][k]
-	b.box(Vector3(0, 1.05, 0), Vector3(0.85, 0.85, 2.0), Folds.I, coat)
-	b.box(Vector3(0.02, 1.12, 0.45), Vector3(0.88, 0.74, 0.55), Folds.I, spot)
-	b.box(Vector3(-0.02, 1.2, -0.55), Vector3(0.88, 0.6, 0.45), Folds.I, spot)
-	for x: float in [-0.28, 0.28]:
-		for z: float in [-0.8, 0.8]:
-			b.box(Vector3(x, 0.32, z), Vector3(0.2, 0.7, 0.2), Folds.I, coat.darkened(0.12))
-		b.box(Vector3(x * 1.2, 1.55, 1.12), Vector3(0.24, 0.12, 0.14), Folds.I, coat.darkened(0.15))
-		Folds.strut(b, Vector3(x * 0.6, 1.6, 1.1), Vector3(x * 1.1, 1.82, 1.15), 0.07, Color("#d8cdb0"))
-	b.box(Vector3(0, 1.35, 1.25), Vector3(0.4, 0.45, 0.62), Folds.I, coat)
-	b.box(Vector3(0, 1.25, 1.55), Vector3(0.36, 0.26, 0.16), Folds.I, Color("#dba08c"))
-	Folds.strut(b, Vector3(0, 1.4, -1.0), Vector3(0, 0.6, -1.12), 0.07, coat.darkened(0.2))
-	return b.mesh()
 
 
 func _roll() -> Mesh:
@@ -193,10 +173,7 @@ func dress() -> void:
 		berth.add_child(boat)
 		stand(berth, at, k * 0.9, 0.0, 0.5, LAKE + 0.06)
 		scenery._afloat.append([boat, 0.0, at.x])
-	for k in 9:
-		var swan := node_of(_swan(k % 3 == 2))
-		add_child(swan)
-		_swans.append([swan, [Vector2(38, 134), Vector2(84, 140), Vector2(60, 104)][k / 3], 5.0 + (k / 3) * 1.5, k])
+	add_child(Herd.Swans.new([[Vector2(38, 134), 5.0, 4], [Vector2(84, 140), 6.5, 5], [Vector2(60, 104), 8.0, 4]], LAKE, Herd.skin("swan", scenery.materials)))
 	trackside([[96, -11, 0.0], [146, 12, -PI * 0.5]], [[-24, -9, 0.0, 4, 4.0, 0.0], [44, -9, 0.0, 4, 4.4, 0.0], [120, 128, PI, 3, 4.0, 0.0], [100, 72, PI, 3, 4.0, 0.0]])
 
 
@@ -324,20 +301,6 @@ func _village_church() -> Mesh:
 	return b.mesh()
 
 
-func _swan(grey: bool) -> Mesh:
-	var b := PaperKit.Builder.new(5)
-	var white := Color("#e8e2d6") if not grey else Color("#a9a196")
-	Folds.lathe(b, Transform3D(Basis(Vector3.RIGHT, PI * 0.5) , Vector3(0, 0.22, -0.7)), [[0.0, 0.0], [0.3, 0.3], [0.38, 0.8], [0.22, 1.2], [0.0, 1.35]], [white, white.darkened(0.04), white], 8, 0.1)
-	for s: float in [-1.0, 1.0]:
-		var c := PaperKit.lin(white.lightened(0.04))
-		b.tri3(Vector3(s * 0.16, 0.5, 0.35), Vector3(s * 0.46, 0.35, -0.1), Vector3(s * 0.2, 0.78, -0.75), Vector3(s, 0.6, 0).normalized(), c, c, c)
-	Folds.strut(b, Vector3(0, 0.35, 0.5), Vector3(0, 0.85, 0.72), 0.14, white)
-	Folds.strut(b, Vector3(0, 0.82, 0.72), Vector3(0, 1.2, 0.6), 0.12, white)
-	b.box(Vector3(0, 1.22, 0.7), Vector3(0.17, 0.17, 0.3), Folds.I, white)
-	b.box(Vector3(0, 1.19, 0.92), Vector3(0.09, 0.08, 0.2), Folds.I, Color("#e5842e"))
-	return b.mesh()
-
-
 func _wine_cart() -> Mesh:
 	var b := PaperKit.Builder.new(42)
 	b.skin = PaperKit.PLANKS
@@ -416,12 +379,5 @@ func loops(_kit_sfx: Sfx) -> Array:
 
 
 func move(delta: float, _car: Car, _entries: Array, _dark: float, quiet: bool) -> void:
-	for s: Array in _swans:
-		var a: float = _clock * 0.12 + float(s[3]) * 0.45
-		var c: Vector2 = s[1]
-		var p := c + Vector2(cos(a), sin(a) * 0.7) * float(s[2])
-		var node: Node3D = s[0]
-		node.position = Vector3(p.x, LAKE + 0.03 * sin(_clock * 2.0 + float(s[3])), p.y)
-		node.rotation.y = atan2(-sin(a), cos(a) * 0.7)
 	if _sounds.has("birds"):
 		_sounds.birds.loud = -80.0 if quiet else -9.0

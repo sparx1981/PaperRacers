@@ -10,7 +10,7 @@ const TEMPLE := Vector2(116, 92)
 const MILLS := [[Vector2(-22, 134), 0.4], [Vector2(8, 136), 0.1], [Vector2(36, 134), -0.3]]
 
 var _sails: Array = []
-var _dolphins: Array = []
+var _dolphins: MultiMeshInstance3D
 
 
 static func look() -> Dictionary:
@@ -72,11 +72,6 @@ func make() -> void:
 	add(b)
 	for mill: Array in MILLS:
 		_mill(mill[0], mill[1])
-	for k in 3:
-		var d := PaperKit.Builder.new(40 + k)
-		_dolphin(d)
-		var node := add(d)
-		_dolphins.append(node)
 
 
 ## The harbour wall along the start, with steps and mooring posts.
@@ -233,21 +228,11 @@ func _temple(b: PaperKit.Builder) -> void:
 	b.skin = was
 
 
-func _dolphin(b: PaperKit.Builder) -> void:
-	var back := Color("#5b7f99")
-	var body := [[0.0, -1.3], [0.12, -1.0], [0.3, -0.4], [0.34, 0.1], [0.24, 0.7], [0.1, 1.0], [0.05, 1.3], [0.0, 1.35]]
-	Folds.lathe(b, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO), body, [back, back.lightened(0.05)], 8, 0.2)
-	for q: Array in [[Vector3(0, 0.3, 0.1), Vector3(0, 0.75, -0.3), Vector3(0, 0.26, -0.4)], [Vector3(0, 0.02, -1.15), Vector3(0.55, 0.0, -1.6), Vector3(0, 0.0, -1.35)], [Vector3(0, 0.02, -1.15), Vector3(-0.55, 0.0, -1.6), Vector3(0, 0.0, -1.35)]]:
-		var c := PaperKit.lin(back.darkened(0.12))
-		for f: float in [-1.0, 1.0]:
-			b.tri3(q[0], q[1], q[2], (q[1] - q[0]).cross(q[2] - q[0]).normalized() * f, c, c, c)
-
-
 func biomes() -> Array:
 	return [
-		{"tall": ["olive0", "olive1", "cypress0"], "low": ["thyme0", "agave0", "stone0", "tuft1", "thyme1", "goat"], "open": 0.02},
+		{"tall": ["olive0", "olive1", "cypress0"], "low": ["thyme0", "agave0", "stone0", "tuft1", "thyme1"], "open": 0.02},
 		{"tall": ["cypress0", "cypress1", "olive2"], "low": ["thyme1", "tuft1", "stone2", "pear0", "thyme0"], "open": -0.08},
-		{"tall": ["olive1", "olive2", "olive0"], "low": ["thyme0", "pear1", "tuft1", "stone1", "goat"], "open": -0.15},
+		{"tall": ["olive1", "olive2", "olive0"], "low": ["thyme0", "pear1", "tuft1", "stone1"], "open": -0.15},
 	]
 
 
@@ -271,7 +256,6 @@ func library(lib: Dictionary) -> void:
 		lib["bougain%d" % k] = Folds.clump(450 + k, 1.2, 1.5, [Color("#c22e78"), Color("#d94f92"), Color("#5f8f45"), Color("#a82468")] if k == 0 else [Color("#e07a4a"), Color("#d94f4a"), Color("#5f8f45")], 8)
 	lib["lemon"] = _lemon()
 	lib["table"] = _table()
-	lib["goat"] = _goat()
 
 
 func _amphora(b: PaperKit.Builder, xf: Transform3D, k: float) -> void:
@@ -308,22 +292,11 @@ func _table() -> Mesh:
 	return b.mesh()
 
 
-func _goat() -> Mesh:
-	var b := PaperKit.Builder.new(73)
-	var coat := Color("#d9cdb6")
-	b.box(Vector3(0, 0.72, 0), Vector3(0.42, 0.46, 1.0), Folds.I, coat)
-	b.box(Vector3(0, 0.72, -0.2), Vector3(0.44, 0.47, 0.4), Folds.I, Color("#7a5538"))
-	for x: float in [-0.14, 0.14]:
-		for z: float in [-0.4, 0.4]:
-			b.box(Vector3(x, 0.24, z), Vector3(0.1, 0.55, 0.1), Folds.I, Color("#5a4636"))
-		Folds.strut(b, Vector3(x * 0.5, 1.28, 0.62), Vector3(x * 1.2, 1.62, 0.42), 0.07, Color("#6f6456"))
-	b.box(Vector3(0, 1.0, 0.55), Vector3(0.22, 0.5, 0.24), Folds.I, coat)
-	b.box(Vector3(0, 1.15, 0.78), Vector3(0.22, 0.24, 0.42), Folds.I, coat)
-	b.box(Vector3(0, 0.95, 0.9), Vector3(0.08, 0.2, 0.08), Folds.I, Color("#8a7a66"))
-	return b.mesh()
-
-
 func dress() -> void:
+	if _dolphins:
+		_dolphins.queue_free()
+	_dolphins = Herd.still("dolphin", 5, "", Herd.skin("dolphin", scenery.materials), 320.0)
+	add_child(_dolphins)
 	# The big things first, then houses wherever the lanes leave room, each facing the nearest road.
 	put(_church(), Vector2(24, 60), 0.0, 6.5, 0.85)
 	put(_church(), Vector2(-28, 60), 0.4, 6.5, 0.85, 0.85)
@@ -426,12 +399,12 @@ func loops(_kit: Sfx) -> Array:
 func move(delta: float, car: Car, _entries: Array, _dark: float, quiet: bool) -> void:
 	for k in _sails.size():
 		_sails[k].rotate_object_local(Vector3.BACK, delta * (0.55 + 0.1 * k))
-	for k in _dolphins.size():      # three of them, leaping one after another across the cove and round the point
-		var t := fmod(_clock * 0.42 + k * 0.12, 4.0)
-		var base := Vector3(74, SEA, 196) if int(_clock * 0.42 / 4.0 + k * 0.03) % 2 == 0 else Vector3(268, SEA, 70)
-		var d: MeshInstance3D = _dolphins[k]
-		d.visible = t < 1.0
-		var x := (t - 0.5) * 9.0
-		d.position = base + Vector3(x, sin(PI * t) * 2.8 - 0.7, k * 2.2)
-		d.rotation = Vector3(-cos(PI * t) * 1.0, PI * 0.5, 0)
+	if _dolphins:      # a school of them, leaping one after another across the cove and round the point
+		for k in 5:
+			var t := fposmod(_clock * 0.42 - k * 0.13, 4.0)
+			var base := Vector3(74, SEA, 206) if int(floorf((_clock * 0.42 - k * 0.13) / 4.0)) % 2 == 0 else Vector3(268, SEA, 70)
+			var up := cos(PI * t) * 0.95
+			var turn := Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.RIGHT, -up)
+			var at := base + Vector3((t - 0.5) * 11.0 + (k % 2) * 1.5, sin(PI * t) * 3.4 - 1.1 if t < 1.0 else -40.0, k * 1.7 - 3.0)
+			Herd.pose(_dolphins, k, Transform3D(turn.scaled(Vector3.ONE * (1.25 - 0.1 * (k % 3))), at), t * TAU * 1.5, 1.0, 0.35 - 0.7 * clampf(t, 0.0, 1.0))
 	near_sound("waves", car, Vector2(car.pos.x, -14.0) if car.pos.y < 60.0 else Vector2(74, 176) if car.pos.x < 150.0 else Vector2(250, car.pos.y), 60.0, -15.0, quiet, delta)

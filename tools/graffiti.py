@@ -557,7 +557,7 @@ W = [lambda g: g.piece(["FULL", "SEND"], "tall", 46, "yellow", "red", "sky"),
      lambda g: g.piece(["SEND", "IT"], "round", 40, "pink", "yellow", "blue", lean=0.2),
      lambda g: g.piece(["DRIFT"], "tall", 52, "lime", "teal", INK, edge=WHITE, side="violet", lean=0.25),
      lambda g: g.piece(["PAPER", "KINGS"], "tall", 42, "cream", "orange", "red"),
-     lambda g: g.stencil(["THIS", "WAY UP"], INK, 27),
+     lambda g: g.stencil(["THIS", "WAY UP"], "cream", 27),
      lambda g: g.stencil(["FRAGILE"], "red", 25),
      lambda g: g.tag(["go", "faster!"], "yellow", 46, glow="red"),
      lambda g: g.tag(["hold on"], "sky", 48)]

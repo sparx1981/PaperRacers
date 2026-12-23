@@ -131,14 +131,14 @@ func _beck() -> void:
 
 func biomes() -> Array:
 	return [
-		{"tall": ["gorse0", "spruce1"], "low": ["ling0", "sheep0", "tuft0", "crag3", "gorse1", "tuft1", "fern0", "sheep1", "ling0", "foxglove"], "open": 0.12},
+		{"tall": ["gorse0", "spruce1"], "low": ["ling0", "tuft0", "crag3", "gorse1", "tuft1", "fern0", "ling0", "foxglove"], "open": 0.12},
 		{"tall": ["spruce0", "spruce1", "spruce0"], "low": ["fern0", "rock0", "ling1", "gorse0", "foxglove"], "open": -0.12},
-		{"tall": ["gorse0", "gorse1"], "low": ["ling0", "ling2", "crag3", "tuft0", "rock2", "sheep0", "crag4"], "open": 0.1},
+		{"tall": ["gorse0", "gorse1"], "low": ["ling0", "ling2", "crag3", "tuft0", "rock2", "crag4"], "open": 0.1},
 	]
 
 
 func biome_at(p: Vector2) -> Variant:
-	return {"tall": [], "low": ["ling0", "crag3", "tuft0", "crag4", "ling1", "ling2", "tuft1", "sheep1"], "open": 9.0, "share": 0.9} if p.y > 128.0 else null
+	return {"tall": [], "low": ["ling0", "crag3", "tuft0", "crag4", "ling1", "ling2", "tuft1"], "open": 9.0, "share": 0.9} if p.y > 128.0 else null
 
 
 func library(lib: Dictionary) -> void:
@@ -151,29 +151,10 @@ func library(lib: Dictionary) -> void:
 		Folds.lathe(fg, Transform3D(Basis(Vector3.RIGHT, 0.08 * (k - 2)), p), [[0.05, 0.0], [0.17, tall * 0.4], [0.12, tall * 0.8], [0.0, tall * 1.15]], [Color("#6f9440"), [Color("#d06aa8"), Color("#e6b8d4"), Color("#b04f94")][k % 3], Color("#dc8abc")], 6, 0.14)
 		Folds.lathe(fg, Transform3D(Basis(Vector3.UP, k), p), [[0.3, 0.02], [0.0, 0.22]], [Color("#5f8638")], 5, 0.2)
 	lib["foxglove"] = fg.mesh()
-	lib["sheep0"] = sheep(false)
-	lib["sheep1"] = sheep(true)
 	var pal := scenery._palette(1)
 	for k in 2:
 		lib["gorse%d" % k] = Pieces.area_lod(Pieces.make("bush", {"f_dark": Color("#3f5f2a"), "f_mid": Color("#5c7a30"), "f_light": Color("#e3b824"), "trunk": pal.trunk, "accent": Color("#f4d85a"), "accent2": pal.accent2, "flower": Color("#f4d85a"), "stone": pal.stone, "wood": pal.wood, "wall": pal.wall, "roof": pal.roof, "ground": pal.ground}, 300 + k)["mesh"], 0.01)
 		lib["crag%d" % (3 + k)] = scenery._lump(320 + k, [1.0, 1.5][k], [0.9, 1.5][k], true, [Color("#8d9a5a"), Color("#a39a8c"), Color("#7d8a4a")], [Color("#8f887b"), Color("#a39a8c"), Color("#7a7368")])
-
-
-static func sheep(grazing: bool) -> Mesh:
-	var b := PaperKit.Builder.new(8)
-	var wool := Color("#e2dac8")
-	var face := Color("#3b3533")
-	Folds.lathe(b, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0.72, -0.55)), [[0.0, 0.0], [0.34, 0.1], [0.45, 0.55], [0.38, 1.0], [0.0, 1.15]], [wool, wool.lightened(0.05), wool.darkened(0.06)], 8, 0.12)
-	for x: float in [-0.2, 0.2]:
-		for z: float in [-0.35, 0.35]:
-			b.box(Vector3(x, 0.18, z), Vector3(0.11, 0.5, 0.11), Folds.I, face)
-	var y := 0.35 if grazing else 0.95
-	b.box(Vector3(0, y, 0.78), Vector3(0.26, 0.28, 0.42), Folds.I, face)
-	b.box(Vector3(0, y + 0.16, 0.62), Vector3(0.3, 0.14, 0.24), Folds.I, wool)
-	for x: float in [-0.2, 0.2]:
-		b.box(Vector3(x, y + 0.06, 0.64), Vector3(0.18, 0.07, 0.1), Folds.I, face)
-	b.box(Vector3(0.0, 0.95, -0.2), Vector3(0.3, 0.12, 0.22), Folds.I, Color("#3f77b8") if grazing else Color("#c4302b"))      # the farmer's mark
-	return b.mesh()
 
 
 func grass() -> Variant:

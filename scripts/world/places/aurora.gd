@@ -181,27 +181,6 @@ func _church() -> Mesh:
 	return b.mesh()
 
 
-static func reindeer(b: PaperKit.Builder, xf: Transform3D, coat: Color, harness := true, step := 0.0) -> void:
-	b.prism(PackedVector2Array([Vector2(-0.95, 1.05), Vector2(-0.9, 1.6), Vector2(0.7, 1.68), Vector2(0.95, 1.3), Vector2(0.7, 0.98)]), -0.3, 0.3, xf, coat)
-	b.prism(PackedVector2Array([Vector2(0.6, 1.3), Vector2(0.75, 1.68), Vector2(1.3, 2.2), Vector2(1.45, 1.95), Vector2(1.0, 1.2)]), -0.17, 0.17, xf, CREAM)
-	b.box(Vector3(0, 2.12, 1.62), Vector3(0.3, 0.32, 0.75), xf, coat.darkened(0.08))
-	b.box(Vector3(0, 2.06, 2.02), Vector3(0.18, 0.18, 0.14), xf, Color("#33302f"))
-	b.box(Vector3(0, 1.62, -1.0), Vector3(0.2, 0.26, 0.2), xf, CREAM)
-	for s: float in [-0.2, 0.2]:
-		for z: float in [-0.7, 0.62]:
-			var swing := sin(step + z * 3.0 + s * 8.0) * 0.32 if step != 0.0 else 0.0
-			Folds.strut(b, xf * Vector3(s, 1.1, z), xf * Vector3(s, 0.55, z + swing * 0.6), 0.17, coat)
-			Folds.strut(b, xf * Vector3(s, 0.55, z + swing * 0.6), xf * Vector3(s, 0.0, z + swing), 0.12, coat.darkened(0.2))
-		var root := Vector3(s * 0.5, 2.3, 1.35)      # antlers
-		var mid := Vector3(s * 2.4, 2.95, 1.0)
-		var tip := Vector3(s * 2.8, 3.55, 1.4)
-		for e: Array in [[root, mid], [mid, tip], [mid, Vector3(s * 3.4, 3.2, 0.8)], [root.lerp(mid, 0.5), Vector3(s * 1.5, 3.05, 1.6)]]:
-			Folds.strut(b, xf * (e[0] as Vector3), xf * (e[1] as Vector3), 0.08, Color("#c9b492"))
-	if harness:
-		b.box(Vector3(0, 1.45, 0.55), Vector3(0.66, 0.7, 0.14), xf, RED)
-		b.box(Vector3(0, 1.68, -0.1), Vector3(0.64, 0.1, 0.7), xf, BLUE)
-
-
 func _sledge(driver := true) -> Mesh:
 	var b := PaperKit.Builder.new(112)
 	b.skin = PaperKit.PLANKS
@@ -329,12 +308,6 @@ func dress() -> void:
 		var p: Vector2 = [Vector2(4, 146), Vector2(36, 166), Vector2(0, 184), Vector2(128, 178), Vector2(92, 132), Vector2(30, 152), Vector2(134, 142)][k]
 		put(_fishing(k), p, k * 1.3, 4.2, 0.6)
 		glow(Vector3(p.x, 1.4, p.y), 3.0, Color("#ffc26a"), 2.2)
-	for q: Array in [[Vector2(42, 158), 4], [Vector2(-10, 40), 5], [Vector2(150, 70), 4], [Vector2(-70, 60), 5], [Vector2(140, 82), 3], [Vector2(24, 80), 5], [Vector2(70, 80), 4], [Vector2(232, 60), 4]]:      # herds, grazing
-		for k in int(q[1]):
-			var b := PaperKit.Builder.new(k)
-			reindeer(b, Folds.I, [Color("#9a7a62"), Color("#b39a84"), Color("#7f6452")][k % 3], false)
-			var a := k * 2.1
-			put(b.mesh(), (q[0] as Vector2) + Vector2(cos(a), sin(a)) * (2.0 + k * 0.9), a * 1.7, 1.4, 0.5, 0.9 + 0.1 * (k % 3))
 	for q: Array in [[Vector2(36, -9.8), 0.0], [Vector2(74, 9.8), 1.2], [Vector2(180, 206), 2.0]]:
 		put(_sledge(false), q[0], q[1], 2.0, 0.5)
 	for q: Array in [[8, 0], [70, 0], [-62, 27], [40, 54]]:
@@ -348,12 +321,16 @@ func dress() -> void:
 		add_child(node)
 		var pair := PaperKit.Builder.new(130 + k)
 		for q in 2:
-			reindeer(pair, Folds.at(0, 0, 4.6 + q * 3.2), [Color("#b39a84"), Color("#8a6c56")][q], true, 1.0 + q)
+			var at := Folds.at(0, 0, 4.4 + q * 3.6)      # collar and girth
+			pair.box(Vector3(0, 1.62, 0.62), Vector3(0.86, 0.9, 0.14), at, RED)
+			pair.box(Vector3(0, 1.98, -0.1), Vector3(0.8, 0.1, 0.8), at, BLUE)
 		for s: float in [-0.4, 0.4]:
-			Folds.strut(pair, Vector3(s, 0.8, 1.5), Vector3(s, 1.4, 8.0), 0.05, RED)
+			Folds.strut(pair, Vector3(s * 1.15, 0.8, 1.5), Vector3(s * 1.15, 1.5, 8.6), 0.05, RED)
 		var team := node_of(pair.mesh())
 		node.add_child(team)
-		_herd.append({"node": node, "team": team, "phase": k * PI})
+		var deer := Herd.still("stag", 2, "ash", Herd.skin("stag", scenery.materials), 14.0)
+		node.add_child(deer)
+		_herd.append({"node": node, "team": team, "deer": deer, "phase": k * PI})
 
 
 func _campfire(p: Vector2) -> void:
@@ -414,6 +391,9 @@ func move(delta: float, _car: Car, _entries: Array, _dark: float, quiet: bool) -
 		var node: Node3D = h.node
 		node.position = Vector3(p.x, maxf(_track.ground(p), ICE) + 0.05, p.y)
 		node.rotation.y = atan2(q.x - p.x, q.y - p.y)
-		h.team.position.y = absf(sin(_clock * 6.0 + h.phase)) * 0.22
+		var beat: float = _clock * 8.0 + h.phase
+		h.team.position.y = absf(sin(beat)) * 0.16
+		for k in 2:
+			Herd.pose(h.deer, k, Folds.at(0, 0, 4.4 + k * 3.6).scaled_local(Vector3.ONE * 1.3), beat + k * 0.9, 1.0)
 	if _sounds.has("wind"):
 		_sounds.wind.loud = move_toward(_sounds.wind.loud, -80.0 if quiet else -14.0, delta * 40.0)

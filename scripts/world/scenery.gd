@@ -96,6 +96,7 @@ var _level := 0.0            # height of the ground in view
 ## Card that stands still, for what is built rather than grown.
 var still: Material
 var _track_mat: Material
+var _lake: Lake
 var materials: Array = []      # where the weather finds what it has to light
 var popups := true           # unfold what comes onto the screen; otherwise it already stands when it gets there
 
@@ -104,6 +105,7 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 	_track_mat = mat
 	quality = quality_id
 	_track = track
+	_lake = lake
 	var desert: bool = track.def.theme == "canyon"
 	var woods: bool = track.def.theme == "forest"
 	var docks: bool = track.def.theme == "harbour"
@@ -140,6 +142,7 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 	if track.def.has("canopy"):
 		_canopy(track, mat)
 	_graffiti_walls(track)
+	_animals(track)
 	PaperKit.lean = false
 	var noise := FastNoiseLite.new()
 	noise.seed = 9
@@ -875,6 +878,57 @@ func _desert(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGene
 
 
 ## The seaside: shops and hotels behind the road, the funfair on the pier, a lighthouse, and sails out at sea.
+## Every level's animals, each herd in a clearing of its own near enough to the road to be seen from it.
+func _animals(track: Track) -> void:
+	if quality == "low" and track.def.theme in ["forest"]:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(track.id) + 5
+	var fences := _keep_clear.duplicate()
+	var free := func(p: Vector2) -> bool:
+		return track.clearance(p, true) > Track.WIDTH * 0.5 + 4.6 and not track.over_water(p) and (track.terrain == null or track.terrain.normal(p).y > 0.80 and not _in_gorge(p)) \
+			and _lake.field(p) < -1.0 and not (city and (City.urban(p) or city.built(p))) and not (beach and Beach.paved(p)) and not fences.any(func(c: Array) -> bool: return p.distance_to(c[0]) < float(c[1]) * 0.85 + 0.7)
+	var homes: Array = []
+	for life: Array in Herd.LIVES.get(track.def.theme, []):
+		var way: Array = Herd.WAYS[life[0]]
+		var run: bool = life[2] == "run"
+		var room: float = (way[0] * Herd.big(life[0]) * sqrt(float(life[1])) * 1.7 + (3.0 if life[2] == "roam" else 1.0)) if not run else 10.0
+		var best := Vector2.INF
+		var most := -1.0
+		for go in 260:
+			var i := rng.randi() % track.pts.size()
+			var side := 1.0 if rng.randf() < 0.5 else -1.0
+			var p := track.pts[i] + track.nrm[i] * side * (Track.WIDTH * 0.5 + 6.0 + room * rng.randf_range(0.7, 1.5) + rng.randf() * 6.0)
+			var good := 0
+			for k in 8:
+				var a := TAU * k / 8.0
+				good += 1 if free.call(p + Vector2(cos(a), sin(a)) * room * (0.85 if not run else 1.0)) else 0
+			if good < (8 if run else 6) or not free.call(p) or absf(track.ground(p) - track.elev[i]) > 4.5:
+				continue
+			var apart := 1e9
+			for h: Vector2 in homes:
+				apart = minf(apart, h.distance_to(p))
+			var score := minf(apart, 90.0) + good * 4.0 - (track.ground(p) * 40.0 if life[0] == "flamingo" else 0.0)
+			if apart > room + 8.0 and score > most:
+				most = score
+				best = p
+		if best == Vector2.INF:
+			if OS.has_environment("WHERE"):
+				print("%s: no pasture for %s" % [track.id, life[0]])
+			continue
+		homes.append(best)
+		var herd := Herd.new(life[0], life[1] if quality != "low" else ceili(life[1] * 0.6), life[2], life[3] if life.size() > 3 else "", best, room, func(p: Vector2) -> float: return track.ground(p), free, Herd.skin(life[0], materials))
+		if run:
+			var loop := PackedVector2Array()
+			for k in 10:
+				loop.append(best + Vector2(cos(TAU * k / 10.0), sin(TAU * k / 10.0)) * room)
+			herd.round(loop)
+		add_child(herd)
+		_keep_clear.append([best, room * 0.95])
+		if OS.has_environment("WHERE"):
+			print("%s: %d %s at %s" % [track.id, life[1], life[0], best.round()])
+
+
 ## Walls put up for the painters on the far side of the road, where there is room behind it: bay after bay, so they
 ## unfold one behind the other as the cars come by.
 func _graffiti_walls(track: Track) -> void:

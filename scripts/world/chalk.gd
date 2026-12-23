@@ -162,9 +162,9 @@ func finish(parent: Node3D) -> void:
 static func bay(theme: String, k: int, name: String, card: Material) -> Node3D:
 	var how: Array = WALLS[theme]
 	var b := PaperKit.Builder.new(k + 40)
-	var paint := Color(how[1][k % how[1].size()])
+	var paint := Color(how[1][k % how[1].size()]).lightened(0.12)
 	var high: float = 4.7 + 0.25 * sin(k * 2.3)
-	var back := 1.5
+	var back := 2.4
 	b.skin = {"tin": PaperKit.TIN, "brick": PaperKit.BRICK, "planks": PaperKit.PLANKS, "stone": PaperKit.STONE}.get(how[0], PaperKit.CARD)
 	b.prism(PackedVector2Array([Vector2(0, -0.6), Vector2(-back, high), Vector2(-back - 0.35, high), Vector2(-0.35, -0.6)]), -BAY * 0.5, BAY * 0.5, Transform3D(), paint)
 	b.skin = PaperKit.CARD
