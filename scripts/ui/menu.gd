@@ -26,6 +26,7 @@ signal volume_changed(group: String, k: float)
 signal volume_tried(group: String)
 signal engine_changed(to: String)
 signal engine_tried(pack: String)
+signal photo
 signal car_changed(id: String)
 
 var mode := "race"
@@ -1112,6 +1113,14 @@ func cup_end() -> void:
 	_go("All cups", cups)
 
 
+## Photo mode has the screen to itself.
+func hand_over(to: PhotoMode) -> void:
+	_clear()
+	_page_now = ""
+	_back = to.back
+	add_child(to)
+
+
 func pause() -> void:
 	paused = true
 	_clear()
@@ -1124,6 +1133,7 @@ func pause() -> void:
 	var on := _button("Carry on", func(): resume.emit(), 0, false, true)
 	v.add_child(on)
 	v.add_child(_button("Start again", func(): restart.emit()))
+	v.add_child(_button("Photo mode", func(): photo.emit()))
 	v.add_child(_button("Settings", settings))
 	v.add_child(_button("Main menu", func(): quit_to_title.emit()))
 	on.grab_focus.call_deferred()

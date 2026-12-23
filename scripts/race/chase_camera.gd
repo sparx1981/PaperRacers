@@ -11,6 +11,7 @@ const JUMP_CLOSER := 0.75                 # that much larger at the top of a big
 const TURN_RATE := 2.3                   # how quickly the view catches up with the car's heading
 
 var zoom := 0
+var posing := false       # photo mode has it
 var yaw := 0.0
 var focus := Vector2.ZERO
 var jump_zoom := true     # close in on the car while it flies
@@ -43,7 +44,7 @@ func set_view(n: int) -> void:
 
 ## Is this one of the chases, which things beside the road can get in the way of?
 func low() -> bool:
-	return VIEWS[zoom][1] < 50.0
+	return posing or VIEWS[zoom][1] < 50.0
 
 
 ## About how far from the car things can be seen.

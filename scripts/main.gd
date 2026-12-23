@@ -73,6 +73,9 @@ var _bed: Array[LoopPlayer] = []      # the level's own air: birds, wind, traffi
 var _count := 9
 var _unsaved := 0
 var volumes := Mixer.NORMAL.duplicate()
+var _photo: PhotoMode
+var _looked := 0
+var _held := false       # dust stands still, see _hold_dust()
 var engine_choice := EngineSound.BY_CAR     # or one engine for every car, to compare them
 var _auto := false
 var _art_frames := 0
@@ -705,6 +708,43 @@ func _show_pause() -> void:
 	menu.pause()
 
 
+func _open_photo() -> void:
+	_photo = PhotoMode.new(menu, cam, car, track.def.name, _sfx)
+	_photo.closed.connect(_close_photo)
+	menu.hand_over(_photo)
+	_survey(true)
+
+
+func _close_photo() -> void:
+	_photo.leave()
+	_photo = null
+	_survey(true)
+	_weather.haze_from(RaceCamera.VIEWS[cam.zoom][2])
+	menu.pause()
+
+
+## What depends on where the camera is, while the race stands still for photo mode.
+func _survey(all := false) -> void:
+	_looked += 1
+	if all or _looked % 6 == 0:
+		scenery.survey(cam)
+	_lights.update(0.0, race.entries, cam, track, "snow" if _weather.snowy else weather, night)
+	var far := cam.position.distance_to(Vector3(car.pos.x, car.y, car.pos.y))
+	_weather.haze_from(maxf(far, 30.0))
+	_world.sun.directional_shadow_max_distance = clampf(far * 1.6 + 40.0, 60.0, 170.0)
+
+
+## Dust, spray and sparks hang in the air while the race is paused.
+func _hold_dust(still: bool) -> void:
+	_held = still
+	for p: CPUParticles3D in find_children("*", "CPUParticles3D", true, false):
+		if still:
+			p.set_meta("pace", p.speed_scale)
+			p.speed_scale = 0.0
+		elif p.has_meta("pace"):
+			p.speed_scale = p.get_meta("pace")
+
+
 func _resume() -> void:
 	menu.visible = false
 	touch.visible = _touch_wanted()
@@ -808,6 +848,10 @@ func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("pause") or touch.take_menu():
 		_show_pause()
 	var paused := get_tree().paused
+	if paused != _held:
+		_hold_dust(paused)
+	if _photo:
+		_survey()
 	if not paused:
 		_t += delta
 		if mode != "title" and race.started():
@@ -980,6 +1024,7 @@ func _ui() -> void:
 	menu.start.connect(_start_race)
 	menu.start_cup.connect(_start_cup)
 	menu.resume.connect(_resume)
+	menu.photo.connect(_open_photo)
 	menu.restart.connect(func():
 		if mode == "cup":
 			_start_cup(_cup.round)

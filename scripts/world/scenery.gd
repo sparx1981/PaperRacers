@@ -1287,6 +1287,22 @@ func update(cam: Camera3D, delta: float) -> void:
 			_moving.remove_at(k)
 
 
+## For photo mode, which stops the clock: whatever this camera sees stands at once.
+func survey(cam: Camera3D) -> void:
+	for piece: Dictionary in _moving:
+		var spring: FlapSpring = piece.spring
+		spring.p = spring.target
+		_pose(piece, spring.p)
+		if spring.target == 0.0:
+			_hide(piece)
+		piece.moving = false
+	_moving.clear()
+	var unfold := popups
+	popups = false
+	_look(cam)
+	popups = unfold
+
+
 func _look(cam: Camera3D) -> void:
 	_level = (cam as RaceCamera).ground if cam is RaceCamera else 0.0
 	var loose := 24.0 if _track.terrain else 14.0   # heights shift where a piece is seen, and the broad ones reach in from outside

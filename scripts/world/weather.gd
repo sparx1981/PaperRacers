@@ -59,6 +59,7 @@ var _rain: MultiMeshInstance3D
 var _snow: MultiMeshInstance3D
 var _mists: Array = []
 var _banks: Array = []        # fog lying in the hollows: {node, at, r}
+var _haze := Vector2(100, 400)
 var _thick := 0.0             # how deep in one of them the view is, 0 to 1
 var _field: SnowField
 var _sprays := {}             # car -> CPUParticles3D
@@ -295,6 +296,12 @@ func new_race() -> void:
 	_rumble = -1.0
 
 
+## The mist starts beyond the car, however far off that is.
+func haze_from(reach: float) -> void:
+	_world.env.fog_depth_begin = reach + _haze.x
+	_world.env.fog_depth_end = reach + _haze.y
+
+
 ## Called every frame with the race's entries and the camera.
 func update(delta: float, entries: Array, cam: RaceCamera, player: Car, quiet: bool, paused: bool) -> void:
 	if _field == null:
@@ -319,8 +326,8 @@ func update(delta: float, entries: Array, cam: RaceCamera, player: Car, quiet: b
 			deep = maxf(deep, 1.0 - smoothstep(bank.r * 0.55, bank.r * 1.25, bank.at.distance_to(cam.focus)))
 		_thick = lerpf(_thick, deep, 1.0 - exp(-2.5 * delta))
 		haze = [lerpf(12.0, -8.0, _thick), lerpf(130.0, 30.0, _thick)]
-	_world.env.fog_depth_begin = reach + float(haze[0])
-	_world.env.fog_depth_end = reach + float(haze[1])
+	_haze = Vector2(haze[0], haze[1])
+	haze_from(reach)
 	_lightning(delta)
 	var low := glow and dusk and _quality != "low" and not quiet and kind != "rain"
 	_flare.shine(Vector2(0.95, -0.31), cam.yaw, clampf(1.0 - dark * 2.1, 0.0, 1.0) if low else 0.0, delta)
