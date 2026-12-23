@@ -19,6 +19,7 @@ var _gravel: ShaderMaterial
 var _grass: ShaderMaterial
 var card_ground: ShaderMaterial   # the torn patches of coloured ground
 var armco := Armco.new()
+var _flanks: Flanks      # the walls under the road and along it
 var meadow: Meadow
 var birds: Birds
 var _turf: Callable                # the colour of the turf where the land is flat
@@ -399,6 +400,10 @@ func _road() -> void:
 	var n := track.pts.size()
 	var half := Track.WIDTH * 0.5
 	var under := [Color("#6d6f7a"), Color("#7d7c84")] if not track.dirt else [Color("#b5683f"), Color("#a65b36")]
+	_flanks = Flanks.new(track.def.theme, look)
+	_flanks.mat.set_shader_parameter("leak", mat.get_shader_parameter("leak"))
+	materials.append(_flanks.mat)
+	wintry.append(_flanks.mat)
 	var spills := Spills.new()
 	var stones := _spill(_gravel)
 	var lay: Array = []      # what each stretch is laid with, for the joins between
@@ -555,11 +560,13 @@ func _road() -> void:
 			var inward := Vector3(track.nrm[i].x, 0, track.nrm[i].y) * -side
 			var a := _v(i, side * e0, h0)
 			var c := _v(j, side * e1, h1)
-			_barrier(armco.at(si, mid) if type == Track.ARMCO else wall, type, i, a, c, inward, mid)
+			_barrier(armco.at(si, mid) if type == Track.ARMCO else wall, type, i, a, c, inward, mid, s0)
 			# Below a raised road: a grass bank where there is room, a card face where there is not.
 			var bank: float = track.slope[si][i]
 			var o0 := _v(i, side * (e0 + 0.45), h0)
 			var o1 := _v(j, side * (e1 + 0.45), h1)
+			var n0 := Vector3(track.nrm[i].x, 0, track.nrm[i].y) * side
+			var n1 := Vector3(track.nrm[j].x, 0, track.nrm[j].y) * side
 			if track.on_card(mid):
 				if not civic:
 					_folded_side(wall, o0, o1, -inward, mid)
@@ -588,9 +595,9 @@ func _road() -> void:
 					for r in rows:
 						wall.quad(b0.lerp(o0, float(r) / rows), b1.lerp(o1, float(r) / rows), b1.lerp(o1, float(r + 1) / rows), b0.lerp(o0, float(r + 1) / rows), -inward, PaperKit.lin([Color("#80582f"), Color("#5f4126"), Color("#946a3d")][(r + int(mid / 6.0)) % 3]))
 				else:
-					wall.quad(b0, b1, o1, o0, -inward, PaperKit.lin(under[int(mid / 3.0) % 2]))
+					_flanks.wall(i, o0, o1, b0, b1, n0, n1, s0, under[0])
 			elif type == Track.RAIL and look.get("legs", "") in ["stone", "none"]:
-				_bridge_side(wall, i, o0, o1, -inward, mid)
+				_bridge_side(wall, i, o0, o1, n0, n1, mid)
 			elif type == Track.RAIL:
 				wall.quad(o0 - Vector3(0, 0.55, 0), o1 - Vector3(0, 0.55, 0), o1, o0, -inward, PaperKit.lin(look.get("leg_col", Color("#6f4a2c"))))
 				if track.terrain:
@@ -604,7 +611,7 @@ func _road() -> void:
 					var f1 := _v(j, side * (e1 + 0.45 + track.slope[si][j]), -0.12)
 					_flat(banks, o0, o1, f1, f0, Color("#83913c"))
 				else:
-					wall.quad(Vector3(o0.x, -0.13, o0.z), Vector3(o1.x, -0.13, o1.z), o1, o0, -inward, PaperKit.lin(Color("#77706a")))
+					_flanks.wall(i, o0, o1, Vector3(o0.x, -0.13, o0.z), Vector3(o1.x, -0.13, o1.z), n0, n1, s0, Color("#8a8278"))
 	_fence_off()
 	# End faces of the road slabs at each jump.
 	for jump: Dictionary in track.jumps:
@@ -617,14 +624,14 @@ func _road() -> void:
 				continue      # the buildings under the road have walls of their own
 			if civic:
 				base = -3.6
-			wall.quad(_v(i, -half, base), _v(i, half, base), _v(i, half, top + 0.03), _v(i, -half, top + 0.03), dir, PaperKit.lin(look.ends if look.has("ends") else Color("#3b3734") if not track.terrain else (Color("#b07d4c") if track.dirt else Color("#6f4a2c") if shore else Color("#5b5f6e"))))
-			if (woods or own and not track.dirt) and jump.get("gorge", false):   # beds of rock
-				for r in 5:
-					var y0 := lerpf(base, top - 0.8, r / 5.0)
-					var y1 := lerpf(base, top - 0.8, (r + 1) / 5.0)
-					var lift := dir * 0.04 * (1 + r % 2)
-					wall.quad(_v(i, -half, y0) + lift, _v(i, half, y0) + lift, _v(i, half, y1) + lift, _v(i, -half, y1) + lift, dir, PaperKit.lin(Forest.STONE[r % 4] if woods else (look.get("ends", Color("#7f786c")) as Color).darkened([0.0, 0.14, 0.05, 0.2][r % 4])))
-			if track.dirt and not look.get("plain_ends", false):
+			var folded: bool = track.dirt and not look.get("plain_ends", false)
+			var end: Color = look.ends if look.has("ends") else Color("#3b3734") if not track.terrain else (Color("#b07d4c") if track.dirt else Color("#6f4a2c") if shore else Color("#5b5f6e"))
+			if folded:
+				wall.quad(_v(i, -half, base), _v(i, half, base), _v(i, half, top + 0.03), _v(i, -half, top + 0.03), dir, PaperKit.lin(end))
+			else:
+				var made := PaperKit.ROCK if jump.get("gorge", false) and not track.dirt else PaperKit.PLANKS if shore else -1.0
+				_flanks.face(_v(i, -half, top + 0.03), _v(i, half, top + 0.03), _v(i, -half, base), _v(i, half, base), dir, dir, 0.0, end.lightened(0.08), made)
+			if folded:
 				_folded_end(wall, i, half, base, top, dir)
 			elif not jump.water and not jump.get("gorge", false):   # piers holding up the flyover
 				for side: float in [-1.0, 1.0]:
@@ -650,14 +657,14 @@ func _road() -> void:
 	var kerbs := _paper()
 	materials.append(kerbs)
 	_add(road, false, kerbs)
-	# Barriers get Paper Rally's stone blocks and corrugated Armco. Their own copy, so cars stay plain.
+	# Barriers get Paper Rally's corrugated Armco. Their own copy, so cars stay plain.
 	var barrier := _paper()
 	barrier.set_shader_parameter("relief", 1.0)
-	barrier.set_shader_parameter("stone_relief", 1.0)
 	materials.append(barrier)
 	wintry.append(barrier)
 	for part: PaperKit.Builder in _squares(wall, 72.0):
 		_add(part, true, barrier)
+	_flanks.finish(self)
 	add_child(armco)
 	armco.finish(barrier)
 
@@ -671,16 +678,19 @@ func _paper() -> ShaderMaterial:
 
 
 ## One half-metre of barrier from a to c.
-func _barrier(b: PaperKit.Builder, type: int, i: int, a: Vector3, c: Vector3, inward: Vector3, mid: float) -> void:
+func _barrier(b: PaperKit.Builder, type: int, i: int, a: Vector3, c: Vector3, inward: Vector3, mid: float, s0: float) -> void:
 	var up := Vector3.UP
 	var out := -inward * 0.45
+	var j := (i + 1) % track.pts.size()
+	var side := signf(Vector3(track.nrm[i].x, 0, track.nrm[i].y).dot(inward))
+	var n0 := Vector3(track.nrm[i].x, 0, track.nrm[i].y) * side      # facing the road at either end, so that pieces meet on a bend
+	var n1 := Vector3(track.nrm[j].x, 0, track.nrm[j].y) * side
 	match type:
 		Track.WALL:   # stacked stone card
 			var made_of: Array = track.look.get("wall", [Color("#a39a8c"), Color("#8f887b"), Color("#c9c4ba")])
-			var stone: Color = made_of[int(mid / 2.0) % 2]
-			b.quad(a, c, c + up * 0.75, a + up * 0.75, inward, PaperKit.lin(stone))
-			_flat(b, a + up * 0.75, c + up * 0.75, c + out + up * 0.75, a + out + up * 0.75, made_of[2])
-			b.quad(a + out, c + out, c + out + up * 0.75, a + out + up * 0.75, -inward, PaperKit.lin(Color("#77706a")))
+			_flanks.face(a + up * 0.72, c + up * 0.72, a, c, n0, n1, s0, made_of[0])
+			_flanks.face(a + out + up * 0.72, c + out + up * 0.72, a + out - up * 0.1, c + out - up * 0.1, -n0, -n1, s0, (made_of[1] as Color).darkened(0.06))
+			_coping(b, a, c, n0, n1, out, 0.72, 0.14, made_of[2])
 		Track.ARMCO:   # two silver rails on dark posts
 			for y: float in [0.28, 0.68]:
 				b.quad(a + up * y, c + up * y, c + up * (y + 0.24), a + up * (y + 0.24), inward, PaperKit.lin(Color("#b4b8bb")))
@@ -705,10 +715,11 @@ func _barrier(b: PaperKit.Builder, type: int, i: int, a: Vector3, c: Vector3, in
 		Track.BANK:   # snow thrown up by the plough, in lumps two metres long
 			var lump := func(at_s: float, k: float) -> float: return 0.5 + 0.5 * sin(at_s * 1.9 + k) * cos(at_s * 0.83 + k * 2.0)
 			var prev: Array = []
-			for q: Array in [[a, mid - 0.25], [c, mid + 0.25]]:
+			for q: Array in [[a, mid - 0.25, n0], [c, mid + 0.25, n1]]:
 				var h: float = 0.75 + 0.5 * lump.call(q[1], 0.0)
 				var w: float = 0.55 + 0.35 * lump.call(q[1], 2.0)
-				var row := [q[0] + inward * 0.25 * lump.call(q[1], 4.0), q[0] - inward * w * 0.6 + up * h * 0.8, q[0] - inward * (w + 0.55) + up * h, q[0] - inward * (w + 2.3) - up * 0.9]
+				var to: Vector3 = q[2]
+				var row := [q[0] + to * 0.25 * lump.call(q[1], 4.0), q[0] - to * w * 0.6 + up * h * 0.8, q[0] - to * (w + 0.55) + up * h, q[0] - to * (w + 2.3) - up * 0.9]
 				if not prev.is_empty():
 					for k in 3:
 						var n: Vector3 = (row[k] - prev[k]).cross(prev[k + 1] - prev[k]).normalized()
@@ -744,6 +755,17 @@ func _barrier(b: PaperKit.Builder, type: int, i: int, a: Vector3, c: Vector3, in
 				_flat(b, a + up * (y + 0.16), c + up * (y + 0.16), c + out * 0.4 + up * (y + 0.16), a + out * 0.4 + up * (y + 0.16), Color("#b07d4f"))
 			if i % 5 == 0:
 				b.box(a + out * 0.4 + up * 0.6, Vector3(0.3, 1.25, 0.3), Transform3D(), Color("#5a3b28"))
+
+
+## The flat stones on top of a wall `out` thick, a little wider than it is.
+func _coping(b: PaperKit.Builder, a: Vector3, c: Vector3, n0: Vector3, n1: Vector3, out: Vector3, foot: float, thick: float, col: Color) -> void:
+	var lift := Vector3.UP * foot
+	var top := Vector3.UP * (foot + thick)
+	var l0 := n0 * 0.07
+	var l1 := n1 * 0.07
+	_flat(b, a + l0 + top, c + l1 + top, c + out - l1 + top, a + out - l0 + top, col)
+	b.quad(a + l0 + lift, c + l1 + lift, c + l1 + top, a + l0 + top, n0, PaperKit.lin(col.darkened(0.12)))
+	b.quad(a + out - l0 + lift, c + out - l1 + lift, c + out - l1 + top, a + out - l0 + top, -n0, PaperKit.lin(col.darkened(0.16)))
 
 
 ## Half a metre of rumble strip: cast blocks that rise from the road in saw teeth to a hand's breadth, and stop dead on the outside.
@@ -789,11 +811,9 @@ func _own_rail(b: PaperKit.Builder, i: int, a: Vector3, c: Vector3, inward: Vect
 	var cols: Array = track.look.get("rail_cols", [Color("#b9b4ad"), Color("#aca7a1"), Color("#d6d1c9")])
 	match track.look.rail:
 		"stone":      # a parapet with a coping, thicker every few metres
-			b.quad(a, c, c + up * 0.85, a + up * 0.85, inward, PaperKit.lin(cols[int(mid / 1.5) % 2]))
-			b.quad(a + out - up * 0.1, c + out - up * 0.1, c + out + up * 0.85, a + out + up * 0.85, -inward, PaperKit.lin((cols[1] as Color).darkened(0.12)))
-			var lip := inward * 0.08
-			_flat(b, a + lip + up * 0.93, c + lip + up * 0.93, c + out - lip + up * 0.93, a + out - lip + up * 0.93, cols[2])
-			b.quad(a + lip + up * 0.8, c + lip + up * 0.8, c + lip + up * 0.93, a + lip + up * 0.93, inward, PaperKit.lin((cols[2] as Color).darkened(0.1)))
+			_flanks.face(a + up * 0.82, c + up * 0.82, a, c, inward, inward, mid - 0.25, cols[0], PaperKit.STONE)
+			_flanks.face(a + out + up * 0.82, c + out + up * 0.82, a + out - up * 0.1, c + out - up * 0.1, -inward, -inward, mid - 0.25, (cols[1] as Color).darkened(0.05), PaperKit.STONE)
+			_coping(b, a, c, inward, inward, out, 0.82, 0.14, cols[2])
 			if i % 16 == 0:
 				var turn := Transform3D(Basis(up, atan2(c.x - a.x, c.z - a.z)), a + out * 0.5)
 				b.box(up * 0.55, Vector3(0.85, 1.3, 0.85), turn, cols[0], cols[2])
@@ -822,7 +842,7 @@ func _own_rail(b: PaperKit.Builder, i: int, a: Vector3, c: Vector3, inward: Vect
 
 ## The outer face of a stone or arched bridge: a band of stone, and arches springing from piers that go down to the
 ## water or the ground.
-func _bridge_side(b: PaperKit.Builder, i: int, o0: Vector3, o1: Vector3, out: Vector3, mid: float) -> void:
+func _bridge_side(b: PaperKit.Builder, i: int, o0: Vector3, o1: Vector3, out: Vector3, n1: Vector3, mid: float) -> void:
 	var cols: Array = track.look.get("rail_cols", [Color("#b9b4ad"), Color("#aca7a1"), Color("#d6d1c9")])
 	var base: Color = track.look.get("leg_col", cols[1])
 	var span := 11.0
@@ -836,7 +856,7 @@ func _bridge_side(b: PaperKit.Builder, i: int, o0: Vector3, o1: Vector3, out: Ve
 	var f1: float = foot.call(o1)
 	var y0 := maxf(o0.y - d0, minf(f0, o0.y - 0.3))
 	var y1 := maxf(o1.y - d1, minf(f1, o1.y - 0.3))
-	b.quad(Vector3(o0.x, y0, o0.z), Vector3(o1.x, y1, o1.z), o1, o0, out, PaperKit.lin(base.darkened(0.07 * (int(mid / 1.5) % 2))))
+	_flanks.face(o0, o1, Vector3(o0.x, y0, o0.z), Vector3(o1.x, y1, o1.z), out, n1, mid - 0.25, base, PaperKit.STONE if track.look.legs == "stone" else -1.0)
 	var lift := out * 0.06
 	b.quad(o0 - Vector3(0, 0.35, 0) + lift, o1 - Vector3(0, 0.35, 0) + lift, o1 + lift, o0 + lift, out, PaperKit.lin(cols[2]))
 	# The underside of the arch, seen against the light.

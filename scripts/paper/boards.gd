@@ -54,6 +54,34 @@ func limb(a: Vector3, e: Vector3, ra: float, re: float, cols: Array, sides := 5)
 		tri([a + p * ra, e + q * re, e + p * re], nn, [t, t, t], [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
 
 
+## One unbroken trunk or bough along a smooth curve: `line` is [place, radius] for each point it goes through.
+func trunk(line: Array, cols: Array, sides := 7, cuts := 4) -> void:
+	var rings: Array = []
+	var last := line.size() - 1
+	for k in last:
+		for j in cuts + (1 if k == last - 1 else 0):
+			var t := j / float(cuts)
+			var before: Vector3 = line[k - 1][0] if k > 0 else line[0][0] * 2.0 - line[1][0]
+			var after: Vector3 = line[k + 2][0] if k + 2 <= last else line[last][0] * 2.0 - line[last - 1][0]
+			rings.append([(line[k][0] as Vector3).cubic_interpolate(line[k + 1][0], before, after, t), lerpf(line[k][1], line[k + 1][1], t)])
+	var x := Vector3.RIGHT
+	var prev: Array = []
+	for k in rings.size():
+		var way: Vector3 = (rings[mini(k + 1, rings.size() - 1)][0] - rings[maxi(k - 1, 0)][0]).normalized()
+		x = (x - way * x.dot(way)).normalized()       # carried along, so that it never twists
+		var z := way.cross(x)
+		var ring: Array = []
+		for q in sides + 1:
+			var out := x * cos(TAU * q / sides) + z * sin(TAU * q / sides)
+			ring.append([rings[k][0] + out * rings[k][1], out])
+		for q in (sides if k > 0 else 0):
+			var t := PaperKit.lin(cols[q % cols.size()], BARK)
+			var nn: Vector3 = (prev[q][1] + prev[q + 1][1]).normalized()
+			tri([prev[q][0], prev[q + 1][0], ring[q + 1][0]], nn, [t, t, t], [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+			tri([prev[q][0], ring[q + 1][0], ring[q][0]], nn, [t, t, t], [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+		prev = ring
+
+
 ## One sheet of board lying across the y axis of xf, cut into `points` leaves of length r.
 ##   notch  how deep the cuts between them go (1 not at all)
 ##   belly  how wide each leaf is where it is widest, next to the space it has
@@ -260,9 +288,8 @@ static func overhang(seed_v: int, leaves: Array, bark: Array, how := {}) -> Mesh
 	var hang: float = how.get("hang", 1.0)
 	var strings: Array = how.get("strings", [leaves[1], leaves[2]])
 	var line := [Vector3(0, -0.5, 0), Vector3(b.rng.randf_range(-0.3, 0.3), 3.2, 0.1), Vector3(b.rng.randf_range(-0.5, 0.5), 5.6, 2.0), Vector3(0, 6.9, 4.6)]
-	for k in 3:
-		b.limb(line[k], line[k + 1], [0.58, 0.44, 0.32][k], [0.44, 0.32, 0.18][k], bark, 7)
-	b.limb(Vector3(0, -6.0, 0), Vector3(0, -0.4, 0), 0.62, 0.58, bark, 7)      # in case the bank falls away
+	b.trunk([[line[0], 0.66], [line[1], 0.46], [line[2], 0.32], [line[3], 0.16]], bark)
+	b.limb(Vector3(0, -6.0, 0), Vector3(0, -0.4, 0), 0.70, 0.66, bark, 7)      # in case the bank falls away
 	for q in 4:      # roots gripping the bank
 		var a := q * 1.7 + 0.4
 		b.limb(Vector3(0, 0.7, 0), Vector3(cos(a) * 1.5, -0.4, sin(a) * 1.1 - 0.3), 0.3, 0.1, bark, 5)

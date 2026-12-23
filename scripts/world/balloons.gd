@@ -82,28 +82,28 @@ func _show(what: MultiMesh, m: Material) -> void:
 	add_child(node)
 
 
-## The balloon hangs from its own knot at the end of the string: ten gores, folded alternately, and the string itself.
+## The balloon hangs from its own knot at the end of the string: ten gores, taut and round, a faint crease between each, and the
+## string itself.
 static func _balloon() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rings := [[0.07, -0.05], [0.09, 0.04], [0.36, 0.28], [0.40, 0.52], [0.26, 0.78], [0.0, 0.87]]
-	var sides := 8
+	# [how wide, how high, which way the skin faces there: out, up]
+	var rings := [[0.085, -0.055, 0.5, -0.9], [0.035, -0.005, 0.9, -0.4], [0.15, 0.085, 0.70, -0.71], [0.30, 0.235, 0.80, -0.60], [0.385, 0.41, 0.98, -0.20],
+		[0.385, 0.565, 0.98, 0.20], [0.285, 0.75, 0.68, 0.73], [0.13, 0.85, 0.3, 0.95], [0.0, 0.875, 0.0, 1.0]]
+	var sides := 10
 	for r in rings.size() - 1:
 		for k in sides:
 			var q: Array = []
 			for e: Array in [[r, k], [r, k + 1], [r + 1, k + 1], [r + 1, k]]:
 				var a := TAU * float(e[1]) / sides
-				var wide: float = rings[e[0]][0] * (1.0 if int(e[1]) % 2 == 0 else 0.93)
-				q.append(Vector3(cos(a) * wide, rings[e[0]][1], sin(a) * wide))
-			var n: Vector3 = (q[2] - q[0]).cross(q[1] - q[0] if (q[1] - q[0]).length() > 0.001 else q[3] - q[0]).normalized()
-			var mid: Vector3 = (q[0] + q[1] + q[2] + q[3]) * 0.25 - Vector3(0, 0.42, 0)
-			n = -n if n.dot(mid) < 0.0 else n
-			var tone := Color.WHITE.darkened(0.10 if k % 2 == 0 else 0.0)
-			for v: Vector3 in [q[0], q[1], q[2], q[0], q[2], q[3]]:
-				st.set_normal((n + mid.normalized() * 0.5).normalized())
+				var ring: Array = rings[e[0]]
+				q.append([Vector3(cos(a) * ring[0], ring[1], sin(a) * ring[0]), Vector3(cos(a) * ring[2], ring[3], sin(a) * ring[2]).normalized()])
+			var tone := Color.WHITE.darkened(0.05 if k % 2 == 0 else 0.0)
+			for v: Array in [q[0], q[1], q[2], q[0], q[2], q[3]]:
+				st.set_normal(v[1])
 				st.set_color(tone)
 				st.set_uv(Vector2(1, 1))
-				st.add_vertex(v)
+				st.add_vertex(v[0])
 	for k in 6:      # the string
 		var t0 := k / 6.0
 		var t1 := (k + 1) / 6.0
