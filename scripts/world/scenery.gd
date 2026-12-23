@@ -809,6 +809,7 @@ func _quayside(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGe
 			var heap := {"mesh": Harbour.stack(430 + high * 10 + k, high + 1)}
 			if k != 1:      # somebody has been over the wire at night
 				var ink := Chalk.new()
+				ink.skin = PaperKit.TIN
 				for n in high + 1:
 					var x := -3.4 + 2.3 * ((k * 2 + n * 3) % 4)
 					if (n + k) % 2 == 0 or high == 0:

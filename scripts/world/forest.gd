@@ -30,6 +30,7 @@ func build(world: World, track: Track) -> void:
 		# Under the trees the ground is brown with last year's leaves.
 		return PaperKit.lin(grass.lerp(Color("#80683c"), smoothstep(0.12, 0.42, tone.get_noise_2d(at.z + 300.0, at.x)) * 0.75).darkened(shade)))
 	var ink := Chalk.new()
+	ink.skin = PaperKit.STONE
 	_rock_wall(world, ink)
 	ink.finish(self)
 	_river(world)

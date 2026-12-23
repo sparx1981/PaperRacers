@@ -30,8 +30,9 @@ const WALLS := {"harbour": ["tin", ["#5f7f8c", "#a8543a", "#6b7078"], 4], "city"
 	"blossom": ["planks", ["#b8503c", "#d8c8a4"], 3], "aurora": ["planks", ["#a83c34", "#8f342e"], 3], "desk": ["card", ["#c79f6e", "#b5875a"], 4], "forest": ["planks", ["#6d5238", "#7d6044"], 3]}
 const BAY := 6.0
 
-static var _mat: StandardMaterial3D
+static var _mat: ShaderMaterial      # for walls; new for each level, as it carries that level's weather
 
+var skin := PaperKit.CARD            # what the wall is made of, for the pictures that follow
 var _ink := SurfaceTool.new()
 
 
@@ -39,15 +40,24 @@ func _init() -> void:
 	_ink.begin(Mesh.PRIMITIVE_TRIANGLES)
 
 
-static func material() -> StandardMaterial3D:
-	if not _mat:
-		_mat = StandardMaterial3D.new()
-		_mat.albedo_texture = preload("res://assets/tracks/graffiti.png")
-		_mat.vertex_color_use_as_albedo = true
-		_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_mat.roughness = 0.95
-		_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+static func fresh() -> ShaderMaterial:
+	_mat = ShaderMaterial.new()
+	_mat.shader = preload("res://shaders/graffito.gdshader")
+	_mat.set_shader_parameter("sheet", preload("res://assets/tracks/graffiti.png"))
+	_mat.set_shader_parameter("skins", preload("res://assets/textures/skins.png"))
+	_mat.set_shader_parameter("grain_tex", preload("res://assets/textures/surf_ground.png"))
+	_mat.render_priority = -10      # over spilt gravel, under skid marks, dust and shadows
 	return _mat
+
+
+## Paint for a road: the very surface it lies on, in other colours (shaders/paint.gdshader).
+static func on(surface: ShaderMaterial, loose: bool) -> ShaderMaterial:
+	var m: ShaderMaterial = surface.duplicate()
+	m.shader = preload("res://shaders/paint.gdshader")
+	m.set_shader_parameter("sheet", preload("res://assets/tracks/graffiti.png"))
+	m.set_shader_parameter("firm", 0.0 if loose else 1.0)
+	m.render_priority = -10
+	return m
 
 
 ## An endless run of pictures for a level: two of its own to one of anybody's, words and characters by turns.
@@ -73,7 +83,8 @@ static func run(theme: String, seed_v: int) -> Array:
 
 
 ## Down the road, wherever it runs straight enough: a picture every so often and a warning before each jump.
-func on_road(track: Track) -> void:
+## `beds`: what the road is laid with at each point, or null for boards, steel and card. Gives back the materials it made.
+static func on_road(track: Track, beds: Array, parent: Node3D) -> Array:
 	var theme: String = track.def.theme
 	var spots: Array = []
 	for k in track.jumps.size():
@@ -89,12 +100,24 @@ func on_road(track: Track) -> void:
 			next += 1
 			s += 62.0
 		s += 6.0
+	var inks := {}
 	for q: Array in spots:
 		if _smooth_at(track, q[0]):
-			_lay(track, q[0], q[1], 8.6)
+			var bed: ShaderMaterial = beds[track.index_at(q[0])]
+			if not inks.has(bed):
+				inks[bed] = Chalk.new()
+				inks[bed].skin = PaperKit.PLANKS if bed == null else PaperKit.CARD
+			inks[bed]._lay(track, q[0], q[1], 8.6)
+	var made: Array = []
+	for bed: Variant in inks:
+		var ink: Chalk = inks[bed]
+		if bed:
+			made.append(on(bed, bed.get_shader_parameter("wear") == null))
+		parent.add_child(node(ink.mesh(), made[-1] if bed else null))
+	return made
 
 
-func _smooth_at(track: Track, s: float) -> bool:
+static func _smooth_at(track: Track, s: float) -> bool:
 	var i := track.index_at(s)
 	for d: float in [-6.0, 0.0, 6.0]:
 		var k := track.index_at(s + d)
@@ -123,33 +146,33 @@ func _lay(track: Track, s: float, name: String, size: float) -> void:
 			var u0 := float(a) / cells
 			var v0 := float(b) / cells
 			var one := 1.0 / cells
-			_patch([spot.call(u0, v0), spot.call(u0 + one, v0), spot.call(u0 + one, v0 + one), spot.call(u0, v0 + one)], picture, Rect2(u0, v0, one, one), Vector3.UP, Color(1, 1, 1, 0.86))
+			_patch([spot.call(u0, v0), spot.call(u0 + one, v0), spot.call(u0 + one, v0 + one), spot.call(u0, v0 + one)], picture, Rect2(u0, v0, one, one), Vector3.UP)
 
 
-func _patch(at: Array, picture: int, part: Rect2, normal: Vector3, tint: Color) -> void:
+func _patch(at: Array, picture: int, part: Rect2, normal: Vector3) -> void:
 	var cell := Vector2(picture % ACROSS, picture / ACROSS)
 	for k: int in [0, 2, 1, 0, 3, 2]:
 		var u := part.position.x if k in [0, 3] else part.end.x
 		var v := part.position.y if k < 2 else part.end.y
-		_ink.set_color(tint)
+		_ink.set_color(Color(1, 1, 1, skin))
 		_ink.set_uv((cell + Vector2(lerpf(0.01, 0.99, u), 1.0 - lerpf(0.01, 0.99, v))) / ACROSS)
 		_ink.set_normal(normal)
 		_ink.add_vertex(at[k])
 
 
 ## One picture on a flat place: bottom left, bottom right, top right, top left.
-func quad(at: Array, name: String, normal: Vector3, tint := Color.WHITE) -> void:
-	_patch(at, NAMES.find(name), Rect2(0, 0, 1, 1), normal, tint)
+func quad(at: Array, name: String, normal: Vector3) -> void:
+	_patch(at, NAMES.find(name), Rect2(0, 0, 1, 1), normal)
 
 
 func mesh() -> ArrayMesh:
 	return _ink.commit()
 
 
-static func node(m: Mesh) -> MeshInstance3D:
+static func node(m: Mesh, paint: Material = null) -> MeshInstance3D:
 	var n := MeshInstance3D.new()
 	n.mesh = m
-	n.material_override = material()
+	n.material_override = paint if paint else _mat
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return n
 
@@ -165,7 +188,8 @@ static func bay(theme: String, k: int, name: String, card: Material) -> Node3D:
 	var paint := Color(how[1][k % how[1].size()]).lightened(0.12)
 	var high: float = 4.7 + 0.25 * sin(k * 2.3)
 	var back := 2.4
-	b.skin = {"tin": PaperKit.TIN, "brick": PaperKit.BRICK, "planks": PaperKit.PLANKS, "stone": PaperKit.STONE}.get(how[0], PaperKit.CARD)
+	var skin_of: float = {"tin": PaperKit.TIN, "brick": PaperKit.BRICK, "planks": PaperKit.PLANKS, "stone": PaperKit.STONE}.get(how[0], PaperKit.CARD)
+	b.skin = skin_of
 	b.prism(PackedVector2Array([Vector2(0, -0.6), Vector2(-back, high), Vector2(-back - 0.35, high), Vector2(-0.35, -0.6)]), -BAY * 0.5, BAY * 0.5, Transform3D(), paint)
 	b.skin = PaperKit.CARD
 	b.box(Vector3(0, high + 0.06, -back - 0.17), Vector3(BAY + 0.02, 0.16, 0.6), Transform3D(), paint.darkened(0.3), Color("#e9dcc2"))
@@ -176,6 +200,7 @@ static func bay(theme: String, k: int, name: String, card: Material) -> Node3D:
 	out.mesh = b.mesh()
 	out.material_override = card
 	var ink := Chalk.new()
+	ink.skin = skin_of
 	var up := Vector3(0, high, -back).normalized()
 	var face := Vector3(0, back, high).normalized()
 	var mid := Vector3(sin(k * 4.1) * 0.35, 0, 0) + up * (high * 0.53) + face * 0.09

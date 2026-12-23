@@ -27,6 +27,11 @@ uniform vec3 sky_tint : source_color = vec3(0.55, 0.65, 0.8);
 
 uniform float land = 0.0;       // 1 on hills: COLOR is the turf and UV and UV2 the bare rock's, cut apart where it is steep (terrain.gd)
 
+#ifdef PAINT
+uniform sampler2D sheet : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform float firm = 1.0;       // 0 where the ground is loose
+#endif
+
 varying vec3 wpos;
 varying vec4 rock;
 
@@ -38,6 +43,11 @@ void vertex() {
 void fragment() {
 	vec3 c = COLOR.rgb;
 	vec2 p = wpos.xz;
+#ifdef PAINT
+	vec4 art = texture(sheet, UV);
+	vec2 cut = vec2(0.0);       // how far wheels have been over it, and how much they have thrown on it
+	c = pow(art.rgb, vec3(1.35));
+#endif
 	vec4 t1 = texture(grain_tex, p * relief_scale);
 	vec4 t2 = texture(grain_tex, p * 0.083 + vec2(0.37, 0.61));
 	vec4 broad = texture(grain_tex, p * 0.019 + vec2(0.11, 0.53));
@@ -115,14 +125,19 @@ void fragment() {
 	vec3 glow = vec3(0.0);
 	if (w_snow > 0.5) {
 		// Snow lies over everything; the road keeps a little of its grey showing through.
+#ifndef PAINT
 		float bare = land > 0.5 ? steep : 1.0 - smoothstep(0.66, 0.80, wn.y);   // too steep for it to lie: rock
 		c = mix(snow_tint * (1.0 + d * 0.18) * COLOR.a, c, max(0.04 + wear * 0.12, bare * 0.9));
+#endif
 		bumps *= 0.35;
 	}
 	if (w_groove.x > 0.5 && (w_snow > 0.5 || wear < 0.5)) {
 		// Wheel tracks: cut into the snow everywhere, and into the earth, gravel and grass beside the road.
 		vec2 uv = w_uv(wpos);
 		vec2 g = min(texture(w_grooves, uv).rg, vec2(1.0));
+#ifdef PAINT
+		cut = w_snow > 0.5 ? g : min(g * vec2(2.3, 1.5), vec2(1.0));
+#else
 		if (w_snow > 0.5) {
 			c *= mix(vec3(1.0), mix(vec3(0.62, 0.7, 0.86), vec3(0.42, 0.45, 0.54), wear), g.r);
 			c = mix(c, vec3(0.97, 0.98, 1.0), g.g * (1.0 - g.r) * 0.75);
@@ -132,6 +147,7 @@ void fragment() {
 			c = mix(c, rut * 1.9 * (1.0 + d), g.g * (1.0 - g.r) * 0.6);
 			glow += sky_tint * g.r * g.r * w_wet * 0.10 * (1.0 - w_night * 0.8);   // water lies in them
 		}
+#endif
 		if (w_groove.x > 1.5) {
 			float hx = w_snow_height(uv + vec2(w_groove.y, 0.0)) - w_snow_height(uv - vec2(w_groove.y, 0.0));
 			float hz = w_snow_height(uv + vec2(0.0, w_groove.y)) - w_snow_height(uv - vec2(0.0, w_groove.y));
@@ -177,6 +193,23 @@ void fragment() {
 	wn = normalize(wn + vec3((rl.r - 0.5) * 2.0, 0.0, (rl.g - 0.5) * 2.0) * bumps + lift + crag);
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	c *= 1.0 + (rl.b - 0.5) * 0.9 * bumps;
+#ifdef PAINT
+	// Paint sits on whatever stands proud and misses the hollows. Traffic rubs it off a hard road slowly and in patches;
+	// off loose ground it goes with the stones a wheel turns over, and what the wheel throws aside buries the rest.
+	float blot = texture(grain_tex, p * 0.115 + vec2(0.23, 0.71)).a * 0.6 + t2.a * 0.25 + t1.g * 0.15;
+	float proud = (rl.b - 0.5) * 1.2 * near;
+	float left = mix(0.40 + proud * 1.1 - blot * 0.62 - cut.r * 0.75 - cut.g * 0.42, 0.42 + proud * 0.75 - blot * 0.52, firm);
+	float body = smoothstep(0.22, 0.62, art.a) * mix(0.90, 0.88, firm);
+	if (wear > 0.0) {
+		body *= 1.0 - 0.8 * smoothstep(0.25, 0.7, texture(decal_tex, p * 0.036).r);      // it cracks with the tarmac
+	}
+	body *= mix(0.10, 1.0, smoothstep(-0.03, 0.13, left));
+	if (w_snow > 0.5) {
+		// It was there before the snow: a dusting lies on it, thickest in the hollows, and wheels sweep it clear.
+		float dust = smoothstep(0.36, 0.60, blot - proud * 0.5 - cut.r * 0.5 + cut.g * 0.25);
+		c = mix(c, snow_tint * (1.05 + d * 0.18), 0.22 + dust * 0.62);
+	}
+#endif
 	vec3 ink = pow(max(c, vec3(0.0)), vec3(0.58));   // as paper.gdshader: this renderer shows colour darker than printed
 	ALBEDO = ink * (1.0 - 0.17 * ink * ink);
 	ROUGHNESS = 1.0;
@@ -185,6 +218,9 @@ void fragment() {
 		glow += ALBEDO * night_light(wpos) * w_night;
 	}
 	EMISSION = glow;
+#ifdef PAINT
+	ALPHA = body;
+#endif
 #ifdef SPILL
 	// What wheels drag from one surface on to the next: solid at the join, then tongues, then crumbs. It fills hollows first.
 	float ragged = texture(grain_tex, p * 0.11).r * 0.55 + texture(grain_tex, p * 0.41 + vec2(0.3)).r * 0.30 + (1.0 - rl.b) * 0.15;

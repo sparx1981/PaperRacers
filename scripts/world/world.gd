@@ -36,6 +36,7 @@ var beach: Beach                  # only by the sea
 var place: Place                  # on a level with a script of its own
 var _dirt: ShaderMaterial         # a loose road
 var _setts: ShaderMaterial        # cobbles
+var _beds: Array                  # which of them each step of the road is laid with
 
 
 ## One of the textured surfaces: which relief and grain, how strong, and tarmac wear or grass patches.
@@ -187,6 +188,7 @@ func build(trk: Track, paper: ShaderMaterial) -> void:
 	_light()
 	Crowd._groups.clear()
 	materials.append(Crowd.fresh())
+	materials.append(Chalk.fresh())
 	prints = ShaderMaterial.new()
 	prints.shader = preload("res://shaders/print.gdshader")
 	prints.set_shader_parameter("sheet", preload("res://assets/textures/boards.png"))
@@ -245,9 +247,7 @@ func build(trk: Track, paper: ShaderMaterial) -> void:
 		Dressing.new().build(self, track, mat, _lake)
 	_road()
 	_start_line()
-	var ink := Chalk.new()
-	ink.on_road(track)
-	ink.finish(self)
+	materials.append_array(Chalk.on_road(track, _beds, self))
 	birds = Birds.new()
 	add_child(birds)
 	birds.settle(track)
@@ -635,6 +635,7 @@ func _road() -> void:
 	if _dirt:
 		rank[muck] = [_spill(_dirt), 3, 9.0]
 	_joins(lay, rank, spills)
+	_beds = lay.map(func(what: Variant) -> Variant: return {tarmac: hard, muck: _dirt, paved: _tarmac, setts: _setts}.get(what[0]) if what else null)
 	spills.finish(self)
 	_add(tarmac, false, hard)
 	if not track.mud.is_empty():
