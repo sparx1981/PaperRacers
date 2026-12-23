@@ -444,8 +444,8 @@ func _camp() -> Mesh:
 	return b.mesh()
 
 
-func loops(kit_sfx: Sfx) -> Array:
-	return [["fall", kit_sfx.fall_loop()], ["birds", kit_sfx.birds_loop([[0.1, 0.5, 1500, 500, 5, 0.6], [1.4, 0.18, 2500, -900, 12, 0.5], [1.7, 0.18, 2500, -900, 12, 0.5], [2.6, 0.9, 4100, 60, 32, 0.14], [3.6, 0.4, 900, 900, 7, 0.5], [4.6, 0.8, 4300, 60, 30, 0.14], [5.2, 0.2, 2100, 700, 12, 0.4]])]]
+func loops(_kit_sfx: Sfx) -> Array:
+	return [["fall", Sfx.loop("fall")], ["birds", Sfx.loop("jungle")]]
 
 
 func move(delta: float, car: Car, _entries: Array, _dark: float, quiet: bool) -> void:
@@ -468,4 +468,4 @@ func move(delta: float, car: Car, _entries: Array, _dark: float, quiet: bool) ->
 		b.get_child(1).rotation.z = flap
 	near_sound("fall", car, FALL if car.pos.y < 100.0 else Vector2(76, 180), 75.0, -10.0, quiet, delta)
 	if _sounds.has("birds"):
-		_sounds.birds.loud = -80.0 if quiet else -28.0
+		_sounds.birds.loud = -80.0 if quiet else -12.0

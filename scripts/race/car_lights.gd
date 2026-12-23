@@ -12,6 +12,7 @@ var _flares: MultiMesh
 var _patches: MultiMesh
 var _brake := {}      # car -> how bright its brake lights are
 var _flame := {}      # car -> seconds of flame left
+var popped := Callable()      # called with the car whose exhaust spits a flame
 var _gear := {}
 var _wait := {}       # car -> seconds until it may flame again
 var _n := 0
@@ -80,6 +81,8 @@ func _backfire(c: Car, delta: float) -> void:
 	if c.gear > _gear.get(c, 1) and c.throttle > 0.5 and _wait[c] <= 0.0 and randf() < 0.6:
 		flame(c)
 		_wait[c] = 1.4
+		if popped.is_valid():
+			popped.call(c)
 	_gear[c] = c.gear
 	_flame[c] = maxf(_flame.get(c, 0.0) - delta, 0.0)
 

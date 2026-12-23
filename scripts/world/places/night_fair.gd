@@ -457,8 +457,8 @@ func _haunted() -> Mesh:
 	return b.mesh()
 
 
-func loops(kit_sfx: Sfx) -> Array:
-	return [["organ", kit_sfx.organ_loop()], ["crowd", kit_sfx.crowd_loop()]]
+func loops(_kit_sfx: Sfx) -> Array:
+	return [["organ", Sfx.loop("fair")], ["crowd", Sfx.loop("crowd")]]
 
 
 func move(delta: float, car: Car, _entries: Array, _dark: float, quiet: bool) -> void:
@@ -479,4 +479,4 @@ func move(delta: float, car: Car, _entries: Array, _dark: float, quiet: bool) ->
 			_cups[k].rotation.y = -_clock * (1.6 + 0.4 * (k % 3))
 	near_sound("organ", car, Vector2(4, 40), 110.0, -13.0, quiet, delta)
 	if _sounds.has("crowd"):
-		_sounds.crowd.loud = move_toward(_sounds.crowd.loud, -80.0 if quiet else -28.0, delta * 40.0)
+		_sounds.crowd.loud = move_toward(_sounds.crowd.loud, -80.0 if quiet else -20.0, delta * 40.0)

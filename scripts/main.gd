@@ -56,8 +56,14 @@ var _marks: MultiMesh
 var _mark_i := 0
 var _mark_prev := {}
 var _mark_mat: StandardMaterial3D
-var _engine: LoopPlayer
-var _skid: LoopPlayer
+const BEDS := {"lake": [["birds", -9.0]], "lakes": [], "canyon": [["desert", -8.0]], "mountain": [["wind", -12.0]], "forest": [["forest", -4.0]], "harbour": [["harbour", -9.0]],
+	"city": [["city", -8.0]], "desk": [["desk", -3.0]], "greek": [["cicadas", -12.0]], "hill": [["birds", -13.0]], "airfield": [], "blossom": []}
+var _engine: EngineSound
+var _music: Jukebox
+var _bed: Array[LoopPlayer] = []      # the level's own air: birds, wind, traffic
+var _count := 9
+var _unsaved := 0
+var volumes := Mixer.NORMAL.duplicate()
 var _auto := false
 var _art_frames := 0
 var _shot_dir := ""
@@ -94,6 +100,8 @@ func _ready() -> void:
 		_load_settings()
 	_sfx = Sfx.new()
 	add_child(_sfx)
+	for group: String in volumes:
+		Mixer.turn(group, volumes[group])
 	_build_world()
 	_fx = ImpactFx.new()
 	add_child(_fx)
@@ -141,6 +149,13 @@ func _build_world() -> void:
 	for place: Node in [_world.city, _world.stadium, _world.beach, _world.place]:
 		if place:
 			place.sounds(_sfx)
+	_bed.clear()
+	for spec: Array in BEDS.get(track.def.theme, []):
+		var air := LoopPlayer.new(Sfx.loop(spec[0]))
+		air.set_meta("loud", spec[1])
+		_world.add_child(air)
+		air.play()
+		_bed.append(air)
 
 
 ## Clear one circuit away and build another. Takes a moment, so it is done behind the title picture.
@@ -331,7 +346,7 @@ func _on_knocked(at: Vector3, strength: float, what: String) -> void:
 	_fx.burst(at + Vector3.UP * 0.3, strength, {"straw": "straw", "snow": "snow"}.get(what, "paper"))
 	if car and Vector2(at.x, at.z).distance_to(car.pos) < 6.0:
 		var k := clampf(strength / 25.0, 0.15, 0.7)
-		_sfx.impact(k, what != "tyre")
+		_sfx.impact(k, "tyre" if what == "tyre" else "card")
 		cam.kick(k * 0.6)
 		_buzz(k)
 
@@ -358,7 +373,7 @@ func _on_thumped(entry: Dictionary, at: Vector3, strength: float) -> void:
 	_mark_prev.erase(entry.car)
 	entry.car.add_damage(entry.car.pos + entry.car.fwd() * entry.car.half_len, 10.0)
 	if entry == race.player:
-		_sfx.impact(0.9, true)
+		_sfx.impact(0.9, "card")
 		cam.kick(0.9)
 		_buzz(0.9)
 
@@ -396,6 +411,8 @@ func _load_settings() -> void:
 		haptics = cfg.get_value("feel", "vibration", haptics)
 		jump_zoom = cfg.get_value("feel", "jump_zoom", jump_zoom)
 		haptic_strength = clampf(cfg.get_value("feel", "strength", haptic_strength), 0.05, 1.0)
+		for group: String in volumes:
+			volumes[group] = clampf(cfg.get_value("sound", group, volumes[group]), 0.0, 1.0)
 		car_id = cfg.get_value("player", "car", car_id)
 		track_id = cfg.get_value("player", "track", track_id)
 	if not Scenery.SPACING.has(quality):
@@ -437,6 +454,25 @@ func _set_jump_zoom(on: bool) -> void:
 	menu.settings()
 
 
+## Heard at once, written down when the slider has come to rest.
+func _set_volume(group: String, k: float) -> void:
+	volumes[group] = k
+	menu.volumes[group] = k
+	Mixer.turn(group, k)
+	_unsaved += 1
+	var mine := _unsaved
+	await get_tree().create_timer(0.7).timeout
+	if mine == _unsaved:
+		_save_settings()
+
+
+func _try_volume(group: String) -> void:
+	if group == "World":
+		_sfx.play("splash", -2.0)
+	elif group == "Engine":
+		_engine.taste()
+
+
 ## Turning it on, or letting go of the slider, gives a taste of it.
 func _set_haptics(on: bool, strength: float) -> void:
 	var switched := on != haptics
@@ -458,6 +494,8 @@ func _save_settings() -> void:
 	cfg.set_value("feel", "vibration", haptics)
 	cfg.set_value("feel", "jump_zoom", jump_zoom)
 	cfg.set_value("feel", "strength", haptic_strength)
+	for group: String in volumes:
+		cfg.set_value("sound", group, volumes[group])
 	cfg.set_value("player", "car", car_id)
 	cfg.set_value("player", "track", track_id)
 	cfg.save("user://settings.cfg")
@@ -504,6 +542,7 @@ func _resume() -> void:
 
 func _show_results() -> void:
 	_note("you finished: results page")
+	_sfx.play("fanfare", -4.0)
 	touch.release_all()
 	touch.visible = false
 	var rows: Array = []
@@ -517,6 +556,8 @@ func _show_results() -> void:
 
 
 func _on_lap(entry: Dictionary, time: float) -> void:
+	if entry == race.player and entry.finish == INF:
+		_sfx.play("chime", -9.0)
 	if entry.finish == INF and mode == "race":
 		_note("%s lap %d at %.0f s" % [entry.name, entry.laps, race.time])
 	if mode == "trial" and entry == race.player:
@@ -724,6 +765,7 @@ func _ui() -> void:
 	menu.haptics = haptics
 	menu.jump_zoom = jump_zoom
 	menu.haptic_strength = haptic_strength
+	menu.volumes = volumes.duplicate()
 	menu.car_id = car_id
 	menu.track_id = track.id
 	menu.weather = track.def.weather
@@ -736,6 +778,8 @@ func _ui() -> void:
 	menu.map_changed.connect(_set_map)
 	menu.glow_changed.connect(_set_glow)
 	menu.haptics_changed.connect(_set_haptics)
+	menu.volume_changed.connect(_set_volume)
+	menu.volume_tried.connect(_try_volume)
 	menu.haptics_tried.connect(func(what: String): _buzz({"bump": 0.15, "landing": 0.5, "crash": 1.0}[what], true))
 	menu.jump_zoom_changed.connect(_set_jump_zoom)
 	menu.start.connect(_start_race)
@@ -859,28 +903,38 @@ func _dust(c: Car) -> Color:
 	return Color(col.r * shade, col.g * shade, col.b * shade, 0.55)
 
 
-func _loop(path: String) -> LoopPlayer:
-	var stream: AudioStreamWAV = load(path)
-	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	stream.loop_end = roundi(stream.get_length() * stream.mix_rate) - 1     # the mixer reads one sample on
-	var p := LoopPlayer.new(stream)
-	add_child(p)
-	p.play()
-	return p
-
-
 func _audio() -> void:
-	_engine = _loop("res://audio/compact_power_2.wav")
-	_skid = _loop("res://audio/gravel_scrub.wav")
+	_engine = EngineSound.new()
+	add_child(_engine)
+	_engine.setup(_sfx)
+	_music = Jukebox.new()
+	add_child(_music)
+	_lights.popped = func(c: Car):
+		if c == car and mode != "title":
+			_sfx.play("pop", -9.0, randf_range(0.9, 1.2))
+		elif car and mode != "title":
+			_sfx.play_at("pop", c.pos, car.pos, 40.0, -14.0, randf_range(0.9, 1.2))
 
 
-func _update_audio(_delta: float) -> void:
-	var quiet := get_tree().paused or mode == "title"
-	# Pitch rises through five gears.
-	_engine.pitch_scale = 0.45 + car.rpm / 6900.0 * 0.85 + car.gear * 0.03
-	_engine.loud = -60.0 if quiet else linear_to_db(0.22 + car.throttle * 0.25)
-	var skid := clampf((car.slip - 0.12) * 2.5, 0.0, 1.0) * (0.0 if car.airborne or quiet else 1.0)
-	_skid.loud = linear_to_db(maxf(skid * 0.5, 0.001))
+func _update_audio(delta: float) -> void:
+	var paused := get_tree().paused
+	var quiet := paused or mode == "title"
+	_music.play("title" if mode == "title" else track.def.theme)
+	_music.duck(mode != "title" and menu.visible)
+	if quiet:
+		_engine.hush(delta)
+	else:
+		_engine.update(delta, car, track, race.entries, weather, _weather.snowy)
+	for air in _bed:
+		air.loud = LoopPlayer.SILENT if quiet else float(air.get_meta("loud"))
+	# Three, two, one, go.
+	var left := ceili(-race.time) if race.time < 0.0 else 0
+	if not quiet and left != _count:
+		if left == 0 and _count == 1:
+			_sfx.play("go", -5.0)
+		elif left > 0 and left < 4:
+			_sfx.play("beep", -5.0)
+	_count = left
 
 
 ## Simulates a whole race without drawing, so the levels can be compared.

@@ -346,12 +346,12 @@ func _wheelmark() -> Mesh:
 	return b.mesh()
 
 
-func loops(kit_sfx: Sfx) -> Array:
-	return [["crowd", kit_sfx.crowd_loop()]]
+func loops(_kit_sfx: Sfx) -> Array:
+	return [["crowd", Sfx.loop("crowd")]]
 
 
 func move(delta: float, car: Car, _entries: Array, _dark: float, quiet: bool) -> void:
 	crowd().set_shader_parameter("star", car.pos)
 	crowd().set_shader_parameter("cheer", clampf(car.y - _track.ground(car.pos) - 1.0, 0.0, 1.0) if not quiet else 0.2)
 	if _sounds.has("crowd"):
-		_sounds.crowd.loud = move_toward(_sounds.crowd.loud, -80.0 if quiet else -20.0, delta * 40.0)
+		_sounds.crowd.loud = move_toward(_sounds.crowd.loud, -80.0 if quiet else -15.0, delta * 40.0)

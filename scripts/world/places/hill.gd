@@ -331,8 +331,8 @@ func _arch() -> Mesh:
 	return b.mesh()
 
 
-func loops(kit: Sfx) -> Array:
-	return [["wind", kit.wind_loop()], ["fall", kit.fall_loop()]]
+func loops(_kit: Sfx) -> Array:
+	return [["wind", Sfx.loop("wind")], ["fall", Sfx.loop("fall")]]
 
 
 func move(delta: float, car: Car, _entries: Array, _dark: float, quiet: bool) -> void:
@@ -342,6 +342,6 @@ func move(delta: float, car: Car, _entries: Array, _dark: float, quiet: bool) ->
 	_pennant.rotation.y = 0.5 + 0.25 * sin(_clock * 2.6) + 0.12 * sin(_clock * 6.1)
 	if _sounds.has("wind"):
 		var high: float = clampf(_track.elev[car.ti] / 30.0, 0.0, 1.0)
-		_sounds.wind.loud = move_toward(_sounds.wind.loud, -80.0 if quiet else lerpf(-42.0, -17.0, sqrt(high)), delta * 30.0)
+		_sounds.wind.loud = move_toward(_sounds.wind.loud, -80.0 if quiet else lerpf(-34.0, -9.0, sqrt(high)), delta * 30.0)
 	var j: Dictionary = _track.jumps[0]
 	near_sound("fall", car, _track.pos_at(j.lip + j.gap * 0.5), 60.0, -14.0, quiet, delta)

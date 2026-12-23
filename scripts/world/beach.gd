@@ -303,7 +303,7 @@ func _flock() -> void:
 
 
 func sounds(sfx: Sfx) -> void:
-	for spec: Array in [["waves", sfx.waves_loop()], ["organ", sfx.organ_loop()], ["wade", sfx.rain_loop()]]:
+	for spec: Array in [["waves", Sfx.loop("waves")], ["organ", Sfx.loop("fair")], ["wade", Sfx.loop("wade")]]:
 		var p := LoopPlayer.new(spec[1])
 		add_child(p)
 		p.play()

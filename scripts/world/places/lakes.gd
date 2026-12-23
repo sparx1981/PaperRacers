@@ -405,8 +405,8 @@ func _signpost(_word: String) -> Mesh:
 	return b.mesh()
 
 
-func loops(kit_sfx: Sfx) -> Array:
-	return [["birds", kit_sfx.birds_loop([[0.2, 0.14, 2900, 500, 9, 0.5], [0.42, 0.12, 3200, -400, 9, 0.5], [0.6, 0.2, 2700, 700, 14, 0.4], [2.3, 0.3, 1900, 150, 22, 0.35], [3.7, 0.12, 3500, 600, 9, 0.4], [3.9, 0.12, 3500, 600, 9, 0.4], [4.1, 0.16, 3300, -700, 9, 0.4]])]]
+func loops(_kit_sfx: Sfx) -> Array:
+	return [["birds", Sfx.loop("birds")]]
 
 
 func move(delta: float, _car: Car, _entries: Array, _dark: float, quiet: bool) -> void:
@@ -418,4 +418,4 @@ func move(delta: float, _car: Car, _entries: Array, _dark: float, quiet: bool) -
 		node.position = Vector3(p.x, LAKE + 0.03 * sin(_clock * 2.0 + float(s[3])), p.y)
 		node.rotation.y = atan2(-sin(a), cos(a) * 0.7)
 	if _sounds.has("birds"):
-		_sounds.birds.loud = -80.0 if quiet else -27.0
+		_sounds.birds.loud = -80.0 if quiet else -9.0

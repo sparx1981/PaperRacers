@@ -14,6 +14,8 @@ signal glow_changed(on: bool)
 signal jump_zoom_changed(on: bool)
 signal haptics_changed(on: bool, strength: float)
 signal haptics_tried(what: String)
+signal volume_changed(group: String, k: float)
+signal volume_tried(group: String)
 signal car_changed(id: String)
 
 var mode := "race"
@@ -25,6 +27,7 @@ var glow := true
 var haptics := true
 var jump_zoom := true
 var haptic_strength := 0.7
+var volumes := Mixer.NORMAL.duplicate()
 var track_id := "lake"
 var weather := "clear"   # the track's own to begin with
 var night := false
@@ -341,22 +344,27 @@ func title() -> void:
 	first.grab_focus.call_deferred()
 
 
-## Two pages of settings: what is seen, and what is heard and felt.
+## The pages of settings: what is seen, what is heard, and what is felt.
 func settings() -> void:
 	_page("Settings", pause if paused else title)
-	for k: Array in [["shake", "Vibration", 0], ["feel", "Sound & view", 1], ["look", "Picture", 2]]:
+	for k: Array in [["more", "More", 0], ["shake", "Vibration", 1], ["sound", "Sound", 2], ["look", "Picture", 3]]:
 		var tab := _button(k[1], func():
 			_tab = k[0]
 			_page_now = ""
-			settings(), 230, _tab == k[0])
+			settings(), 200, _tab == k[0])
 		add_child(tab)
 		tab.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-		tab.offset_right = -EDGE - 248.0 * float(k[2])
-		tab.offset_left = tab.offset_right - 230.0
+		tab.offset_right = -EDGE - 214.0 * float(k[2])
+		tab.offset_left = tab.offset_right - 200.0
 		tab.offset_top = 18
 		tab.offset_bottom = 86
 	var v := _board(1260)
-	if _tab == "feel":
+	if _tab == "sound":
+		for k: Array in [["World", "Sound effects", "Weather, water, crowds, birds and crashes"], ["Engine", "Engine", "Your car, its tyres, and rivals close by"], ["Music", "Music", "Every level has a tune of its own"]]:
+			_slider(v, k[1], k[2], volumes[k[0]], true, func(to: float): volume_changed.emit(k[0], to), 0.0, func(): volume_tried.emit(k[0]))
+		return
+	if _tab == "more":
+		_choice(v, "Mini map", "The whole track and every car on it", [[false, "Off"], [true, "On"]], minimap, func(o): map_changed.emit(o))
 		_choice(v, "Jump zoom", "The view closes in on your car as it flies (test)", [[false, "Off"], [true, "On"]], jump_zoom, func(o): jump_zoom_changed.emit(o))
 		var stop := BlackBox.last_stop()
 		if stop != "" and not paused:
@@ -371,11 +379,11 @@ func settings() -> void:
 		quality = o
 		quality_changed.emit(o), 566.0, paused)
 	_choice(v, "Glow and lens flare", "Halos round lights. Turn off for more speed", [[false, "Off"], [true, "On"]], glow, func(o): glow_changed.emit(o))
-	_choice(v, "Mini map", "The whole track and every car on it", [[false, "Off"], [true, "On"]], minimap, func(o): map_changed.emit(o))
 
 
-## A line of a board with a slider from 5 to 100 percent. `pick` is called once the finger lifts.
-func _slider(v: VBoxContainer, heading: String, note: String, value: float, on: bool, pick: Callable) -> void:
+## A line of a board with a slider up to 100 percent. `pick` is called once the finger lifts; with a
+## `let_go`, `pick` is called all the way and that one when the finger lifts.
+func _slider(v: VBoxContainer, heading: String, note: String, value: float, on: bool, pick: Callable, least := 0.05, let_go := Callable()) -> void:
 	v.add_child(TornBox.Strip.new(8))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 18)
@@ -390,7 +398,7 @@ func _slider(v: VBoxContainer, heading: String, note: String, value: float, on: 
 	small.add_theme_color_override("font_color", Color("#5d4a3a"))
 	words.add_child(small)
 	var bar := HSlider.new()
-	bar.min_value = 0.05
+	bar.min_value = least
 	bar.max_value = 1.0
 	bar.step = 0.05
 	bar.value = value
@@ -400,11 +408,15 @@ func _slider(v: VBoxContainer, heading: String, note: String, value: float, on: 
 	figure.custom_minimum_size.x = 86
 	figure.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	figure.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	bar.value_changed.connect(func(k: float): figure.text = "%d%%" % roundi(k * 100.0))
-	bar.drag_ended.connect(func(_changed: bool): pick.call(bar.value))
+	bar.value_changed.connect(func(k: float):
+		figure.text = "%d%%" % roundi(k * 100.0)
+		if let_go.is_valid():
+			pick.call(k))
+	var done := let_go if let_go.is_valid() else func(): pick.call(bar.value)
+	bar.drag_ended.connect(func(_changed: bool): done.call())
 	bar.gui_input.connect(func(e: InputEvent):       # keys and controllers do not drag
 		if e.is_action_released("ui_left") or e.is_action_released("ui_right"):
-			pick.call(bar.value))
+			done.call())
 	row.add_child(bar)
 	row.add_child(figure)
 	if not on:

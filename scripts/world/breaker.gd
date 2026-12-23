@@ -213,7 +213,7 @@ func update(delta: float, car: Car, entries: Array, sfx: Sfx, quiet: bool) -> vo
 		if not quiet and sfx:
 			var far := car.pos.distance_to(_spot.at)
 			if far < 90.0:
-				sfx.play("splash", lerpf(4.0, -16.0, far / 90.0), 0.62)
+				sfx.play("wave", lerpf(2.0, -16.0, far / 90.0), 0.9)
 	elif not _mist.visible:
 		_burst.visible = true
 		_mist.visible = true

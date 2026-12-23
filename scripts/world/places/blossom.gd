@@ -447,8 +447,8 @@ func _parasol(k: int) -> Mesh:
 	return b.mesh()
 
 
-func loops(kit_sfx: Sfx) -> Array:
-	return [["birds", kit_sfx.birds_loop([[0.3, 0.9, 1350, 20, 3, 0.35], [1.25, 0.16, 1900, 900, 6, 0.6], [1.45, 0.3, 2500, -500, 6, 0.5], [3.4, 0.7, 1500, 20, 3, 0.35], [4.15, 0.16, 2100, 900, 6, 0.6], [4.35, 0.3, 2700, -600, 6, 0.5]])]]
+func loops(_kit_sfx: Sfx) -> Array:
+	return [["birds", Sfx.loop("garden")]]
 
 
 func move(_delta: float, _car: Car, _entries: Array, _dark: float, quiet: bool) -> void:
@@ -461,4 +461,4 @@ func move(_delta: float, _car: Car, _entries: Array, _dark: float, quiet: bool) 
 		fish.position = Vector3(POND.x + cos(a) * 10.0 * r + 3.0 * signf(sin(k * 1.7)), WATER + 0.05, POND.y + sin(a) * 6.0 * r)
 		fish.rotation.y = atan2(-sin(a) * 10.0, cos(a) * 6.0) + 0.2 * sin(_clock * 5.0 + k)
 	if _sounds.has("birds"):
-		_sounds.birds.loud = -80.0 if quiet else -28.0
+		_sounds.birds.loud = -80.0 if quiet else -12.0

@@ -670,8 +670,8 @@ func _truck() -> Mesh:
 	return b.mesh()
 
 
-func loops(kit_sfx: Sfx) -> Array:
-	return [["rumble", kit_sfx.rumble_loop()]]
+func loops(_kit_sfx: Sfx) -> Array:
+	return [["rumble", Sfx.loop("volcano")]]
 
 
 func move(delta: float, car: Car, _entries: Array, _dark: float, quiet: bool) -> void:

@@ -392,8 +392,8 @@ func _lights(x: float, z: float) -> void:
 	glow(Vector3(_track.pts[i].x, _track.elev[i] + 5.0, _track.pts[i].y), 5.5, Color("#ffcf7a"), 1.7)
 
 
-func loops(kit_sfx: Sfx) -> Array:
-	return [["wind", kit_sfx.wind_loop()]]
+func loops(_kit_sfx: Sfx) -> Array:
+	return [["wind", Sfx.loop("wind")]]
 
 
 func move(delta: float, _car: Car, _entries: Array, _dark: float, quiet: bool) -> void:
@@ -409,4 +409,4 @@ func move(delta: float, _car: Car, _entries: Array, _dark: float, quiet: bool) -
 		node.rotation.y = atan2(q.x - p.x, q.y - p.y)
 		h.team.position.y = absf(sin(_clock * 6.0 + h.phase)) * 0.22
 	if _sounds.has("wind"):
-		_sounds.wind.loud = move_toward(_sounds.wind.loud, -80.0 if quiet else -26.0, delta * 40.0)
+		_sounds.wind.loud = move_toward(_sounds.wind.loud, -80.0 if quiet else -14.0, delta * 40.0)

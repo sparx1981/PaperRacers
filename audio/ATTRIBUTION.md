@@ -1,12 +1,13 @@
 # Audio
 
-Copied from Paper Rally; both are edits of CC0 recordings.
+Every sound and every piece of music was made for this game with ElevenLabs (Sound Effects v2 and Eleven Music),
+then trimmed, levelled and cut into loops.
 
-- compact_power_2.wav: TheLittleCrow, https://freesound.org/people/TheLittleCrow/sounds/669618/
-- gravel_scrub.wav: UnplugTheFridge, https://freesound.org/people/UnplugTheFridge/sounds/529225/
+- `hits/`: short sounds. A name ending in 2 or 3 is another take of the same sound; the game picks one at random.
+- `loops/`: sounds that go round for ever. The three engine layers were recorded at 136.8, 117.3 and 123.0 Hz and are kept in tune by `scripts/audio/engine_sound.gd`.
+- `music/`: one tune for the menus and one for each level. Where each goes back to at its end is in `scripts/audio/jukebox.gd`.
 
-
-`impact.ogg`, `land.ogg` and `toggle.ogg` are by Kenney (CC0, see KENNEY_LICENSE.txt), by way of Paper Rally.
+# Other things made by others
 
 Fonts in `assets/fonts` (Caveat, Roboto, Roboto Condensed, Saira Stencil One) are under the SIL Open Font License, see the OFL files beside them.
 

@@ -413,8 +413,8 @@ func _taverna() -> Mesh:
 	return b.mesh()
 
 
-func loops(kit: Sfx) -> Array:
-	return [["waves", kit.waves_loop()]]
+func loops(_kit: Sfx) -> Array:
+	return [["waves", Sfx.loop("waves")]]
 
 
 func move(delta: float, car: Car, _entries: Array, _dark: float, quiet: bool) -> void:

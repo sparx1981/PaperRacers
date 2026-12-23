@@ -608,7 +608,7 @@ func _helicopter() -> void:
 
 ## Loops played louder the nearer their source is.
 func sounds(sfx: Sfx) -> void:
-	for spec: Array in [["siren", sfx.siren_loop()], ["rotor", sfx.rotor_loop()], ["train", sfx.train_loop()]]:
+	for spec: Array in [["siren", Sfx.loop("siren")], ["rotor", Sfx.loop("rotor")], ["train", Sfx.loop("train")]]:
 		var p := LoopPlayer.new(spec[1])
 		add_child(p)
 		p.play()

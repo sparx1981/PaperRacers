@@ -502,7 +502,7 @@ func _barrels() -> void:
 
 func sounds(sfx: Sfx) -> void:
 	_sfx = sfx
-	var p := LoopPlayer.new(sfx.crowd_loop())
+	var p := LoopPlayer.new(Sfx.loop("crowd"))
 	add_child(p)
 	p.play()
 	_sounds["crowd"] = p
@@ -522,7 +522,7 @@ func new_race() -> void:
 func _on_burst(at: Vector3) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if _sfx and cam and not _off and at.distance_to(cam.global_position) < 170.0:
-		_sfx.play("boom", -9.0, randf_range(0.8, 1.25))
+		_sfx.play("firework", -8.0, randf_range(0.8, 1.25))
 
 
 func _shell(car: Car, wait: float) -> void:

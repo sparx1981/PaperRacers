@@ -109,7 +109,7 @@ func setup(track: Track, lake: Lake, world: World, sfx: Sfx) -> void:
 	_flare.visible = false
 	_head_mat = _unshaded(Color("#fff3c4"))
 	_tail_mat = _unshaded(Color("#ff3b2a"))
-	_rain_sound = LoopPlayer.new(sfx.rain_loop())
+	_rain_sound = LoopPlayer.new(Sfx.loop("rain"))
 	add_child(_rain_sound)
 	_rain_sound.play()
 
@@ -414,7 +414,7 @@ func _puddle_splash(c: Car, moving: bool, is_player: bool) -> void:
 		p.emission_sphere_radius = 1.2
 		p.restart()
 		if is_player:
-			_sfx.play("splash", -9.0, _rng.randf_range(1.3, 1.6))
+			_sfx.play("puddle", -6.0, _rng.randf_range(0.85, 1.2))
 	_wet_cars[c] = inside
 
 

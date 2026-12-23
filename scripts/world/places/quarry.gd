@@ -350,8 +350,8 @@ func _portal() -> Mesh:
 	return b.mesh()
 
 
-func loops(kit_sfx: Sfx) -> Array:
-	return [["works", kit_sfx.works_loop()]]
+func loops(_kit_sfx: Sfx) -> Array:
+	return [["works", Sfx.loop("works")]]
 
 
 func new_race() -> void:
