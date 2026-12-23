@@ -484,9 +484,7 @@ static func arena(kind: String, seed_v: int, card: Material, prints: Material, s
 			if show:
 				var bangers := rig.part(null)
 				for k in 2:
-					var w := ArenaKit.make("wreck", seed_v + k * 2 + 1)
-					var car := rig.part(w.mesh, Vector3(-1.1 + k * 2.2, 0, 2.6), bangers)
-					car.scale = Vector3(1.0, 0.62, 1.0)
+					var car := rig.part(Parked.flattened(seed_v + k * 2 + 1), Vector3(-1.1 + k * 2.2, 0, 2.6), bangers)
 					car.rotation.y = 0.08 - 0.16 * k
 				# Up onto the bonnets, a bounce, and back. Body and axles follow the same road, each with its own climb.
 				var t := 12.0

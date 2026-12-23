@@ -136,16 +136,6 @@ static func clutter(kind: String, seed_v: int) -> Mesh:
 					b.quad(Vector3(x0, 2.75, 0), Vector3(x1, 2.75, 0), Vector3(x1, 2.2, side * 1.25), Vector3(x0, 2.2, side * 1.25), Vector3(0, 0.92, side * 0.4).normalized(), PaperKit.lin(cloth if k % 2 == 0 else Color("#f0e6d2")))
 			for k in 3:
 				Harbour._drum(b, Vector3(-0.8 + k * 0.8, 0, 1.6), 0.24, 0.55, Color("#c4402f"))
-		"taxi":     # a parked car, folded simply
-			var col: Color = [Color("#e8b030"), Color("#3f7f8c"), Color("#d9d4c8")][seed_v % 3]
-			b.prism(PackedVector2Array([Vector2(2.0, 0.35), Vector2(2.0, 0.85), Vector2(1.0, 1.0), Vector2(-1.7, 1.0), Vector2(-2.0, 0.9), Vector2(-2.0, 0.35)]), -0.85, 0.85, I, col)
-			b.prism(PackedVector2Array([Vector2(0.95, 0.98), Vector2(0.35, 1.5), Vector2(-1.1, 1.5), Vector2(-1.6, 0.98)]), -0.74, 0.74, I, Color("#3a4656"))
-			b.box(Vector3(0, 1.53, -0.37), Vector3(1.4, 0.07, 1.4), I, col.lightened(0.1))
-			for x: float in [-0.8, 0.8]:
-				for z: float in [-1.2, 1.25]:
-					b.box(Vector3(x, 0.32, z), Vector3(0.24, 0.64, 0.64), I, Color("#26252b"))
-			if seed_v % 3 == 0:
-				b.box(Vector3(0, 1.68, -0.3), Vector3(0.6, 0.24, 0.26), I, Color("#fff0c0"), Color(-1, 0, 0), true)
 		"lantern":     # red paper lanterns on a stand
 			b.box(Vector3(0, 1.3, 0), Vector3(0.12, 2.6, 0.12), I, Color("#3a3034"))
 			b.box(Vector3(0, 2.55, 0), Vector3(1.9, 0.1, 0.1), I, Color("#3a3034"))

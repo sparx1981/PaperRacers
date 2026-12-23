@@ -111,7 +111,7 @@ func _hoardings() -> void:
 
 
 func biomes() -> Array:
-	return [{"tall": ["tyres1"], "low": ["tyres0", "clod0", "flag0", "cone", "clod2", "hay", "drum", "plank", "tread", "panel", "jack", "tuft1"], "open": 0.12}, {"tall": ["tyres1"], "low": ["tread", "clod0", "tuft1", "flag1", "clod2", "tuft0", "fern0", "wreck", "panel", "tyres0"], "open": 0.14}]
+	return [{"tall": ["tyres1"], "low": ["tyres0", "clod0", "flag0", "cone", "clod2", "hay", "drum", "plank", "tread", "panel", "jack", "tuft1"], "open": 0.12}, {"tall": ["tyres1"], "low": ["tread", "clod0", "tuft1", "flag1", "clod2", "tuft0", "fern0", "wreck0", "panel", "tyres0", "tread", "clod0", "tuft1", "wreck1", "clod2", "tuft0", "hay", "drum", "panel", "tyres0", "tread", "clod2", "tuft1", "flag1", "wreck2", "tuft0", "fern0", "clod0", "plank", "tyres0"], "open": 0.14}]
 
 
 func biome_at(p: Vector2) -> Variant:
@@ -173,18 +173,8 @@ func library(lib: Dictionary) -> void:
 	Folds.strut(ja, Vector3(1.2, 0.2, 0.6), Vector3(1.2, 0.9, 1.3), 0.07, Color("#c9ced2"))
 	ArenaKit.wheel(ja, Vector3(-0.85, 0.42, 0.1), 0.42, 0.28)
 	lib["jack"] = ja.mesh()
-	var wr := PaperKit.Builder.new(17)      # what is left of an old banger, up to its sills in it
-	wr.wear = 0.15
-	wr.skin = PaperKit.TIN
-	var tilt := Transform3D(Basis.from_euler(Vector3(0.07, 0.0, -0.1)), Vector3(0, 0.3, 0))
-	wr.prism([Vector2(-1.9, 0.0), Vector2(1.9, 0.0), Vector2(1.85, 0.5), Vector2(0.8, 0.62), Vector2(-1.2, 0.62), Vector2(-1.9, 0.55)], -0.8, 0.8, tilt, PAINT[3])
-	wr.prism([Vector2(-1.1, 0.6), Vector2(0.75, 0.6), Vector2(0.2, 1.12), Vector2(-0.8, 1.12)], -0.7, 0.7, tilt, Color("#26242a"), {2: PAINT[3].darkened(0.1)})
-	for x: float in [-0.72, 0.72]:
-		for z: float in [0.75, -1.1]:
-			Folds.strut(wr, tilt * Vector3(x, 0.6, z), tilt * Vector3(x, 1.14, 0.2 if z > 0.0 else -0.8), 0.09, PAINT[3])
-	wr.box(Vector3(0.1, 0.72, 1.3), Vector3(1.4, 0.06, 0.95), tilt * Transform3D(Basis(Vector3.RIGHT, -0.5), Vector3(0, 0.35, -0.35)), PAINT[1])
-	ArenaKit.wheel(wr, Vector3(-0.85, 0.3, 1.2), 0.36, 0.24)
-	lib["wreck"] = wr.mesh()
+	for k in 3:      # what is left of some old bangers, up to their sills in it
+		lib["wreck%d" % k] = Parked.hulk(k * 2)
 
 
 static func _tyre(b: PaperKit.Builder, at: Vector3, col: Color) -> void:
@@ -240,7 +230,7 @@ func dress() -> void:
 	for t: Array in [[Vector2(12, 24), 0.2, 0], [Vector2(-2, 58), -0.3, 2], [Vector2(28, 56), 0.1, 3], [Vector2(132, 21), 0.0, 1], [Vector2(102, 88), 0.3, 4], [Vector2(-24, 52), 1.4, 1], [Vector2(150, 92), -0.4, 2], [Vector2(22, 96), 0.2, 0]]:
 		put(_tent(PAINT[t[2]]), t[0], t[1], 5.0, 0.7)
 	for t: Array in [[Vector2(48, 18), 0.3, 1], [Vector2(12, 40), 1.2, 4], [Vector2(104, 20), -0.4, 2], [Vector2(56, 90), 0.6, 5], [Vector2(-24, 74), 0.0, 3]]:
-		put(_crushed(t[2]), t[0], t[1], 4.0, 0.7)
+		put(Parked.row(t[2]), t[0], t[1], 4.0, 0.7)
 	put(_show_ramp(), Vector2(40, 40), 0.4, 5.0, 0.8)
 	put(_show_ramp(), Vector2(132, 54), -1.2, 5.0, 0.8)
 	put(_wheelmark(), Vector2(38, 91), 0.0, 5.0, 0.9)
@@ -276,22 +266,6 @@ func _tent(col: Color) -> Mesh:
 	Folds.strut(b, Vector3(-3.4, 0, 2.6), Vector3(-3.4, 5.4, 2.6), 0.1, Color("#c9ced2"))
 	b.box(Vector3(-2.7, 4.7, 2.6), Vector3(1.4, 1.2, 0.05), Folds.I, col)
 	b.box(Vector3(-2.7, 4.7, 2.6), Vector3(1.0, 0.3, 0.08), Folds.I, cream)
-	return b.mesh()
-
-
-## A row of flattened bangers for the monster trucks to climb over.
-func _crushed(k: int) -> Mesh:
-	var b := PaperKit.Builder.new(25)
-	b.wear = 1.0
-	for q in 3:
-		var c: Color = PAINT[(k + q * 2) % 5].lerp(Color("#8a7a68"), 0.2)
-		var xf := Folds.at(-2.5 + q * 2.5, 0.06 * q, 0.2 * sin(q * 3.0), 0.08 * sin(q * 2.0 + k))
-		b.prism(PackedVector2Array([Vector2(-2.2, 0.35), Vector2(-2.2, 0.95), Vector2(-1.1, 1.0), Vector2(-0.6, 1.25), Vector2(0.5, 1.12), Vector2(1.0, 0.9), Vector2(2.2, 0.8), Vector2(2.2, 0.35)]), -0.95, 0.95, xf, c)
-		b.box(Vector3(0, 1.13, 0.0), Vector3(1.5, 0.08, 1.0), xf * Transform3D(Basis(Vector3.RIGHT, 0.12), Vector3.ZERO), Color("#2f3a44"))
-		for s: float in [-0.95, 0.95]:
-			for z: float in [-1.4, 1.4]:
-				ArenaKit.wheel(b, xf * Vector3(s, 0.34, z), 0.36, 0.24, Color("#8a8f96"))
-			b.box(Vector3(s * 0.7, 0.75, 2.22), Vector3(0.34, 0.2, 0.06), xf, Color("#f0e2b8"))
 	return b.mesh()
 
 

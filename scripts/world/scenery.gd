@@ -52,7 +52,7 @@ const COUNTRY := [
 	{"tall": ["oak1", "oak0", "spruce0"], "low": ["bloom", "bush5", "rock2", "fern2", "tuft0"], "open": 0.0},
 ]
 const GARDENS := {"tall": ["ash1", "oak2", "ash0"], "low": ["bloom", "bush5", "tuft0", "cushion", "bush5"], "open": 0.10}
-const STREET := {"tall": [], "low": ["ginkgo0", "vend0", "planter", "ginkgo1", "bins", "bike", "vend1", "cones", "lantern", "stall0", "taxi0", "taxi1", "stall1", "taxi2", "ginkgo0"], "open": 9.0}
+const STREET := {"tall": [], "low": ["ginkgo0", "vend0", "planter", "ginkgo1", "bins", "bike", "vend1", "cones", "lantern", "stall0", "taxi0", "taxi1", "stall1", "taxi2", "ginkgo0", "vend1", "planter", "taxi0", "bike", "taxi4", "lantern", "stall0", "taxi5", "ginkgo1", "taxi3"], "open": 9.0}
 var quality := ""
 var total := 0
 ## The arena: whatever has been left by the track, and the car parks and trees outside.
@@ -61,7 +61,7 @@ const ARENA := {"tall": [], "low": ["tuft1", "cones", "stone2", "tuft0", "barrel
 const SANDS := {"tall": ["palm0", "palm1", "palm2"], "low": ["parasol0", "parasol1", "castle0", "parasol2", "tuft1", "ball", "parasol3", "castle1", "stone2", "parasol4", "tuft1", "parasol5"], "open": 0.33}
 const PROMENADE := {"tall": ["palm0", "palm1", "palm2"], "low": ["planter", "bench", "planter", "bench", "bloom"], "open": 0.05}
 const VILLAS := {"tall": ["palm1", "ash1", "oak0", "ash0"], "low": ["bush5", "bloom", "tuft0", "bush5", "cushion"], "open": -0.05}
-const PARKING := {"tall": ["ash1", "oak0", "ash0"], "low": ["taxi0", "taxi1", "taxi2", "taxi1", "bush5"], "open": 0.18}
+const PARKING := {"tall": ["ash1", "oak0", "ash0"], "low": ["taxi3", "taxi1", "taxi2", "taxi4", "taxi5", "bush5", "taxi1", "taxi0"], "open": 0.18}
 var city: City               # where the buildings stand, in town
 var stadium: Stadium
 var beach: Beach
@@ -361,8 +361,10 @@ func _library() -> Dictionary:
 		for spec: Array in [["castle0", "castle", 980], ["castle1", "castle", 981], ["ball", "ball", 982], ["bench", "bench", 983]]:
 			lib[spec[0]] = Seaside.trinket(spec[1], spec[2])
 	if city or stadium or beach:
-		for spec: Array in [["ginkgo0", "ginkgo", 940], ["ginkgo1", "ginkgo", 941], ["vend0", "vend", 942], ["vend1", "vend", 943], ["planter", "planter", 944], ["bins", "bins", 945], ["bike", "bike", 946], ["lantern", "lantern", 947], ["stall0", "stall", 948], ["stall1", "stall", 949], ["taxi0", "taxi", 950], ["taxi1", "taxi", 951], ["taxi2", "taxi", 952]]:
+		for spec: Array in [["ginkgo0", "ginkgo", 940], ["ginkgo1", "ginkgo", 941], ["vend0", "vend", 942], ["vend1", "vend", 943], ["planter", "planter", 944], ["bins", "bins", 945], ["bike", "bike", 946], ["lantern", "lantern", 947], ["stall0", "stall", 948], ["stall1", "stall", 949]]:
 			lib[spec[0]] = Tower.clutter(spec[1], spec[2])
+		for k in Parked.STREET.size():
+			lib["taxi%d" % k] = Parked.street(k)
 	if place:
 		place.library(lib)
 	lib["shroom0"] = Forest.toadstool(850)

@@ -103,8 +103,10 @@ static func burger(b: PaperKit.Builder, xf := I) -> void:
 
 ## `bare`: without the bits that move, which works.gd hangs on hinges of their own.
 static func make(kind: String, seed_v: int, bare := false) -> Dictionary:
+	if kind == "wreck":
+		return {"kind": kind, "mesh": Parked.banger(seed_v)}
 	var b := PaperKit.Builder.new(seed_v)
-	b.wear = {"bus": 0.3, "wreck": 1.0, "monster": 0.35, "lorry": 0.3, "van": 0.35, "camera": 0.4}.get(kind, 0.0)
+	b.wear = {"bus": 0.3, "monster": 0.35, "lorry": 0.3, "van": 0.35, "camera": 0.4}.get(kind, 0.0)
 	var st := Neon.sheet()
 	var paint: Color = PAINT[seed_v % 6]
 	var advert := seed_v % 7
@@ -140,29 +142,6 @@ static func make(kind: String, seed_v: int, bare := false) -> Dictionary:
 			_lamps(b, -4.87, 0.95, 1.1, 0.22, Color("#ff4a30"))
 			b.box(Vector3(0, 1.95, -4.87), Vector3(1.7, 0.7, 0.05), I, GLASS)
 			printed = true
-		"wreck":        # a banger: dented, faded, a number on the roof and doors
-			var worn := paint.lerp(Color("#96694c"), 0.25)
-			b.prism(PackedVector2Array([Vector2(2.08, 0.45), Vector2(2.1, 0.78), Vector2(1.9, 0.94), Vector2(0.95, 1.04), Vector2(-1.55, 1.02), Vector2(-2.02, 0.92), Vector2(-2.05, 0.42)]), -0.86, 0.86, I, worn)
-			b.prism(PackedVector2Array([Vector2(0.92, 1.0), Vector2(0.38, 1.46), Vector2(-0.95, 1.46), Vector2(-1.5, 1.0)]), -0.72, 0.72, I, GLASS)
-			b.box(Vector3(0, 1.49, -0.28), Vector3(1.42, 0.08, 1.36), I, worn.lightened(0.10))
-			for side: float in [-1.0, 1.0]:
-				for e: Array in [[Vector3(0.92, 1.0, 0), Vector3(0.38, 1.46, 0)], [Vector3(-1.5, 1.0, 0), Vector3(-0.95, 1.46, 0)], [Vector3(-0.28, 1.0, 0), Vector3(-0.28, 1.46, 0)]]:
-					Harbour._strut(b, Vector3(side * 0.73, e[0].y, e[0].x), Vector3(side * 0.73, e[1].y, e[1].x), 0.09, worn.lightened(0.05))
-				b.box(Vector3(side * 0.87, 0.80, -0.25), Vector3(0.03, 0.42, 0.62), I, CREAM)
-				b.box(Vector3(side * 0.89, 0.80, -0.32), Vector3(0.03, 0.30, 0.09), I, DARK)
-				b.box(Vector3(side * 0.89, 0.80, -0.12), Vector3(0.03, 0.30, 0.09), I, DARK)
-				b.box(Vector3(side * 0.86, 0.58, 0.0), Vector3(0.04, 0.08, 3.9), I, worn.darkened(0.35))
-				for z: float in [-1.22, 1.27]:
-					b.box(Vector3(side * 0.80, 0.50, z), Vector3(0.14, 0.58, 0.82), I, DARK)
-					wheel(b, Vector3(side * 0.80, 0.33, z), 0.33, 0.2, Color("#8f8b86") if side > 0.0 else Color("#c9ced2"))
-			b.box(Vector3(0, 1.54, -0.28), Vector3(0.86, 0.03, 0.9), I, CREAM)
-			b.box(Vector3(-0.15, 1.565, -0.28), Vector3(0.13, 0.02, 0.62), I, DARK)
-			b.box(Vector3(0.17, 1.565, -0.28), Vector3(0.13, 0.02, 0.62), I, DARK)
-			b.box(Vector3(0.12, 1.07, 1.42), Vector3(1.25, 0.05, 0.85), Transform3D(Basis(Vector3.BACK, 0.10) * Basis(Vector3.RIGHT, -0.16), Vector3(0, 0.24, 0)), worn.darkened(0.12), worn.lightened(0.12))     # a bonnet that will not shut
-			b.box(Vector3(-0.3, 1.03, 1.45), Vector3(0.7, 0.2, 0.7), I, DARK)
-			b.box(Vector3(0.06, 0.50, 2.1), Vector3(1.75, 0.18, 0.14), Transform3D(Basis(Vector3.UP, 0.05), Vector3.ZERO), Color("#a8a39b"))
-			_lamps(b, 2.09, 0.62, 0.74, 0.18, LAMP.darkened(0.25))
-			_lamps(b, -2.05, 0.66, 0.74, 0.16, Color("#d8402c"))
 		"monster":
 			for side: float in [-1.0, 1.0]:
 				for z: float in [-1.85, 1.85]:
