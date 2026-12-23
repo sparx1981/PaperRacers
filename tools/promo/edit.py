@@ -51,7 +51,7 @@ CUT = [
     ("volcano", 7, "lava", "tl", -2.4, "tear"),
     ("t_venice", 4, "venice", "bl", -2.0, "tear"),
     ("t_west", 4, "west", "tr", 2.2, ""),
-    ("t_safari", 4, "safari", "tr", -2.2, ""),
+    ("t_safari", 4, "safari", "tl", -2.2, ""),
     ("t_polar", 4, "polar", "tl", 2.4, ""),
     ("t_pyramid", 4, "pyramid", "tl", -2.0, ""),
     ("row_a", 3, "cars", "tl", 2.0, "tear"),

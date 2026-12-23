@@ -53,7 +53,7 @@ func all() -> Dictionary:
 		"t_venice": {"fps": 600, "track": "venice", "long": _beats(4), "s": 160.0, "speed": 27.0, "warm": 2.6, "pace": [[0.0, 1.0], [0.5, 1.0], [0.9, 0.4], [1.7, 0.4], [2.0, 0.8]], "field": BRIGHT, "cars": TRAIN,
 			"cam": beside_jump.bind(0, -9.5, -1.6, 0.72, 58.0)},
 		"t_west": {"track": "west", "long": _beats(4), "s": 78.0, "speed": 24.0, "warm": 0.6, "field": OLD, "cars": PACK, "cam": chase.bind(13.0, 4.0, -2.0, 1.0, 62.0)},
-		"t_safari": {"track": "safari", "long": _beats(4), "s": 518.0, "speed": 23.0, "warm": 1.6, "field": ["sandhopper", "scorpion", "jackrabbit", "mule", "badger", "drover", "vortex", "marmot"], "cars": TRAIN, "cam": chase.bind(13.0, 4.2, -4.5, -2.0, 66.0)},
+		"t_safari": {"track": "safari", "long": _beats(4), "s": 518.0, "speed": 23.0, "warm": 1.6, "field": ["sandhopper", "scorpion", "jackrabbit", "mule", "badger", "drover", "vortex", "marmot"], "cars": TRAIN, "cam": beside_the_herd.bind(13.5, -4.8, 3.4, 62.0)},
 		"t_polar": {"track": "polar", "long": _beats(4), "s": 669.0, "speed": 24.0, "warm": 0.75, "field": FAST, "cars": TRAIN, "cam": chase.bind(12.0, 2.6, 2.5, -1.5, 74.0, 4.6)},
 		"t_pyramid": {"track": "pyramid", "long": _beats(4), "s": 205.0, "speed": 26.0, "warm": 1.2, "field": BRIGHT, "cars": TRAIN, "cam": before_the_ball},
 		# Night.
@@ -187,6 +187,17 @@ func before_the_ball(f, cam, who: Car, _t: float, dt: float) -> void:
 	_stand(f, cam, f.where(who, 2.2) + fw * (float(f.mem.lead) + 11.0) + off * 0.15)
 	cam.fov = 64.0
 	cam.look_at(f.where(who, 1.0) + fw * 3.0 + off * 0.52)
+
+
+## Over the fence between the car and the herd that runs beside it, looking back at both.
+func beside_the_herd(f, cam, who: Car, _t: float, dt: float, ahead: float, out: float, up: float, fov: float) -> void:
+	var herd = f.m._world.place._herd
+	var at: Vector2 = herd._spot(who.s + ahead, out)
+	_stand(f, cam, Vector3(at.x, f.m.track.ground(at) + up, at.y))
+	var heart: Vector2 = herd.heart()
+	var mid: Vector3 = f.where(who, 0.8).lerp(Vector3(heart.x, f.m.track.ground(heart) + 1.0, heart.y), 0.5)
+	cam.fov = fov
+	_look(f, cam, mid, dt, 8.0)
 
 
 ## Over the line, then up to look at the sky.
