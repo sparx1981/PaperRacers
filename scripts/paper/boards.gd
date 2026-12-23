@@ -282,28 +282,49 @@ static func overhang(seed_v: int, leaves: Array, bark: Array, how := {}) -> Mesh
 	return b.mesh()
 
 
-## A conifer that leans out over the road, its boughs threaded along the trunk, bowed down with snow if there is any.
-static func bowed(seed_v: int, greens: Array, bark: Color, snow := false) -> Mesh:
+## An old pine on the verge. It stands bolt upright, as pines do; what hangs over the road (+z) are its long lower limbs, sagging
+## at the ends, each with a few flat sprays of needles, and a load of snow on them if there is any.
+static func reaching(seed_v: int, greens: Array, bark: Array, snow := false) -> Mesh:
 	var b := Boards.new(seed_v)
-	var line := [Vector3(0, -0.5, 0), Vector3(b.rng.randf_range(-0.2, 0.2), 3.0, 0.5), Vector3(b.rng.randf_range(-0.4, 0.4), 5.6, 2.4), Vector3(0, 7.4, 5.2), Vector3(b.rng.randf_range(-0.4, 0.4), 8.0, 7.8)]
-	var wood := [bark, bark.darkened(0.2), bark.lightened(0.06)]
-	for k in 4:
-		b.limb(line[k], line[k + 1], [0.5, 0.4, 0.28, 0.17][k], [0.4, 0.28, 0.17, 0.05][k], wood, 6)
-	b.limb(Vector3(0, -6.0, 0), Vector3(0, -0.4, 0), 0.54, 0.5, wood, 6)
-	for q in 4:
-		var a := q * 1.7 + 0.4
-		b.limb(Vector3(0, 0.6, 0), Vector3(cos(a) * 1.3, -0.4, sin(a) - 0.3), 0.26, 0.08, wood, 5)
-	for k in 7:
-		var t := lerpf(1.0, 3.92, k / 6.0)
-		var i := mini(int(t), 3)
-		var at: Vector3 = (line[i] as Vector3).lerp(line[i + 1], t - i)
-		var way: Vector3 = ((line[i + 1] - line[i]) as Vector3).normalized()
-		var r := lerpf(2.7, 0.8, k / 6.0)
-		var lean := Vector3(b.rng.randf_range(-0.08, 0.08), 0, way.z * 0.34)
-		var tone: Color = greens[k % greens.size()]
-		b.sheet(_lying(at, k * 0.7 + seed_v, lean), r, 9 if k < 4 else 7, tone, {"notch": 0.6, "belly": 0.46, "thick": 0.24, "droop": r * 0.42, "shade": 0.4 if k < 6 else 1.0, "ragged": 0.09, "fold": 0.4})
+	var tall := b.rng.randf_range(10.6, 12.0)
+	b.limb(Vector3(0, -6.0, 0), Vector3(0, -0.3, 0), 0.62, 0.56, bark, 7)      # in case the bank falls away
+	b.limb(Vector3(0, -0.4, 0), Vector3(0, tall * 0.5, 0), 0.54, 0.34, bark, 8)
+	b.limb(Vector3(0, tall * 0.5, 0), Vector3(0, tall * 0.97, 0), 0.34, 0.07, bark, 6)
+	for q in 5:
+		var a := TAU * q / 5.0 + 0.4
+		b.limb(Vector3(0, 0.7, 0), Vector3(cos(a) * 1.3, -0.4, sin(a) * 1.1), 0.3, 0.09, bark, 5)
+	# [height, how far it reaches, which way: 0 is over the road, sprays on it]
+	var limbs := [[4.7, 6.5, 0.32, 3], [5.5, 6.9, -0.22, 3], [6.5, 5.6, 0.12, 3], [7.4, 4.5, -0.42, 2], [8.1, 3.6, 0.5, 2],
+		[4.1, 2.7, 1.7, 1], [4.9, 3.0, -1.6, 1], [5.7, 2.8, 2.7, 1], [6.7, 2.6, -2.6, 1], [7.5, 2.3, 1.9, 1], [8.3, 2.0, -1.5, 1]]
+	var k := 0
+	for one: Array in limbs:
+		var a: float = one[2] + b.rng.randf_range(-0.12, 0.12)
+		var out := Vector3(sin(a), 0, cos(a))
+		var from := Vector3(0, one[0], 0)
+		var far: float = one[1]
+		var bow := func(t: float) -> Vector3:      # up a little from the trunk, then sagging under its own weight
+			return from + out * far * t + Vector3(0, far * (0.20 * t - 0.27 * t * t), 0)
+		for j in 3:
+			b.limb(bow.call(j / 3.0), bow.call((j + 1) / 3.0), 0.19 - 0.05 * j, 0.14 - 0.05 * j, bark, 5)
+		for j in int(one[3]):
+			var t := 0.98 - j * (0.29 if one[3] > 1 else 0.4)
+			var r := (1.62 if one[3] > 1 else far * 0.6) * b.rng.randf_range(0.92, 1.1) * (1.0 - 0.10 * j)
+			var at: Vector3 = bow.call(t) + Vector3(0, 0.1 + 0.05 * j, 0)
+			var lean := out * (0.34 * t)
+			var tone: Color = greens[k % greens.size()]
+			b.sheet(_lying(at, b.rng.randf() * TAU, lean), r, 7, tone, {"notch": 0.52, "belly": 0.5, "thick": 0.24, "droop": r * 0.40, "shade": 0.55, "ragged": 0.12, "fold": 0.42})
+			if one[3] > 1:
+				b.sheet(_lying(at + Vector3(0, 0.30, 0), b.rng.randf() * TAU, lean), r * 0.62, 5, tone.lightened(0.09), {"notch": 0.5, "belly": 0.5, "thick": 0.18, "droop": r * 0.2, "shade": 0.85, "ragged": 0.12, "fold": 0.42})
+			if snow:
+				b.sheet(_lying(at + Vector3(0, 0.44 if one[3] > 1 else 0.14, 0), b.rng.randf() * TAU, lean), r * 0.60, 5, Color("#eef2fa"), {"notch": 0.74, "belly": 0.85, "thick": 0.16, "droop": r * 0.2, "shade": 0.85, "face": BARK})
+			k += 1
+	for j in 4:      # and the crown
+		var t := j / 3.0
+		var r := lerpf(1.9, 0.6, t)
+		var at := Vector3(0, lerpf(tall * 0.79, tall * 0.98, t), 0)
+		b.sheet(_lying(at, j * 0.7 + seed_v), r, 8 if j < 3 else 6, greens[j % greens.size()], {"notch": 0.58, "belly": 0.46, "thick": 0.24, "droop": r * 0.44, "shade": 0.42 if j < 3 else 1.0, "ragged": 0.08, "fold": 0.4})
 		if snow:
-			b.sheet(_lying(at + Vector3(0, 0.12, 0), k * 0.7 + seed_v + 0.35, lean), r * 0.68, 7, Color("#eef2fa"), {"notch": 0.62, "belly": 0.72, "thick": 0.14, "droop": r * 0.24, "shade": 0.78, "face": BARK})
+			b.sheet(_lying(at + Vector3(0, 0.12, 0), j * 0.7 + seed_v + 0.35), r * 0.64, 6, Color("#eef2fa"), {"notch": 0.62, "belly": 0.75, "thick": 0.12, "droop": r * 0.24, "shade": 0.8, "face": BARK})
 	return b.mesh()
 
 
@@ -341,9 +362,13 @@ static func leaning(kind: String, seed_v: int) -> Mesh:
 		"greek":
 			return overhang(seed_v, [Color("#4f7a3c"), [Color("#c02e78"), Color("#d8562f"), Color("#8a3ab0")][k], [Color("#d94a90"), Color("#e87a45"), Color("#a45cc8")][k], [Color("#f07cb2"), Color("#f5a066"), Color("#c488e0")][k]], [Color("#8a705a"), Color("#765e4a"), Color("#9a806a")], {"hang": 1.7, "strings": [[Color("#d94a90"), Color("#c02e78")], [Color("#e87a45"), Color("#d8562f")], [Color("#a45cc8"), Color("#8a3ab0")]][k]})
 		"mountain", "aurora":
-			return bowed(seed_v, [Color("#2b5a46"), Color("#3a6f56"), Color("#336650")], Color("#5b4334"), true)
+			if k == 2:      # a birch still wearing its last leaves, bowed over by the snow as birches are
+				return overhang(seed_v, [Color("#b98a2e"), Color("#d6a83c"), Color("#e9eef8"), Color("#f4f7fd")], [Color("#e4e0d6"), Color("#c9c4b8"), Color("#4a4540"), Color("#efece4")], {"notch": 0.56, "hang": 0.4, "strings": [Color("#d6a83c"), Color("#e9eef8")]})
+			return reaching(seed_v, [Color("#2b5a46"), Color("#3a6f56"), Color("#336650")], [Color("#5b4334"), Color("#4a362a"), Color("#6a5040")], true)
 		"hill":
-			return bowed(seed_v, [Color("#2f5a34"), Color("#477a3d"), Color("#3a6a36")], Color("#8a5a40"))
+			if k == 2:
+				return overhang(seed_v, [Color("#4c7a33"), Color("#66953c"), Color("#86b04a"), Color("#a9c862")], [Color("#6e5a44"), Color("#5c4a38"), Color("#7e6a52")])
+			return reaching(seed_v, [Color("#2f5a34"), Color("#477a3d"), Color("#3a6a36")], [Color("#9a5f3c"), Color("#7c4a30"), Color("#ad7148")])
 		"beach":
 			return palm(seed_v, [Color("#4c9a3c"), Color("#66b548"), Color("#8acb58")], Color("#a07a50"))
 	return overhang(seed_v, Forest.LEAF, Forest.BARK)
