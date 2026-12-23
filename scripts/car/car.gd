@@ -67,6 +67,8 @@ var rear_lock := 0.0
 var half_wid := 0.95
 var half_len := 2.0
 var progress := 0.0     # metres driven forward round the lap since the last line crossing
+var _was: Array = []     # [pos, y, h, s, lat] one step ago, and while a picture is drawn, what they really are
+var _real: Array = []
 
 var _accel := 0.0
 var _reverse_hold := 0.0
@@ -125,7 +127,36 @@ func place(at_s: float, at_lat := 0.0) -> void:
 	slip = 0.0
 	tilt = 0.0
 	roll = 0.0
+	_was = []
+	_real = []
 	sync_visual(0.0)
+
+
+## The race moves in even steps, pictures come when they come. Between `lend` and `take_back` the car is where it would be at the
+## moment of the picture: `f` of the way from the last step but one to the last. Without it cars twitch in the close views.
+func remember() -> void:
+	_was = [pos, y, h, s, lat]
+
+
+func lend(f: float) -> void:
+	if _was.is_empty() or pos.distance_squared_to(_was[0]) > 9.0:      # set down somewhere else
+		return
+	_real = [pos, y, h, s, lat]
+	pos = (_was[0] as Vector2).lerp(pos, f)
+	y = lerpf(_was[1], y, f)
+	h = lerp_angle(_was[2], h, f)
+	s = fposmod(_was[3] + wrapf(s - _was[3], -track.length * 0.5, track.length * 0.5) * f, track.length)
+	lat = lerpf(_was[4], lat, f)
+
+
+func take_back() -> void:
+	if not _real.is_empty():
+		pos = _real[0]
+		y = _real[1]
+		h = _real[2]
+		s = _real[3]
+		lat = _real[4]
+		_real = []
 
 
 func fwd() -> Vector2:

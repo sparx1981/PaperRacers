@@ -407,7 +407,7 @@ func settings() -> void:
 			pad_way_changed.emit(o)
 			pad_feel.taste(), 390.0)
 		_choice(v, "Driving", "Stick or D-pad steers. Right trigger or A goes, left trigger or X brakes, B is the handbrake, Y puts you back on the track", [], null, Callable(), 0.0)
-		_choice(v, "Other buttons", "Menu pauses, View changes the camera, right shoulder changes the radio. In these pages A chooses, B goes back, and the shoulders turn the page", [], null, Callable(), 0.0)
+		_choice(v, "Other buttons", "Menu pauses, the left shoulder changes the camera and the right one the radio. In these pages A chooses, B goes back, and the shoulders turn the page", [], null, Callable(), 0.0)
 		return
 	if _tab == "shake":
 		_choice(v, "Vibration", "The phone shakes with bumps, landings and crashes", [[false, "Off"], [true, "On"]], haptics, func(o): haptics_changed.emit(o, haptic_strength))

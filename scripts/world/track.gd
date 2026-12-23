@@ -409,27 +409,33 @@ func ground(p: Vector2) -> float:
 
 ## Something else that goes over the road there: a railway, say.
 func roof(s: float) -> void:
-	covered(0.0, 1.0, 1.0)
+	_know_roofs()
 	_roofs.append(s)
 
 
-## Is another stretch of the lap, or anything else named with `roof`, overhead anywhere from `behind` to `ahead` of here?
-func covered(s: float, behind: float, ahead: float) -> bool:
-	if not _roofs_known:
-		_roofs_known = true
-		var n := pts.size()
-		var each := length / n
-		var stride := ceili(3.0 / each)
-		for i in range(0, n, stride):
-			for j in range(0, n, stride):
-				if pts[i].distance_squared_to(pts[j]) < 64.0 and absf(wrapf((i - j) * each, -length * 0.5, length * 0.5)) > 30.0 and not in_gap(j * each) and deck(j * each) > deck(i * each) + 3.0:
-					_roofs.append(i * each)
-					break
+func _know_roofs() -> void:
+	if _roofs_known:
+		return
+	_roofs_known = true
+	var n := pts.size()
+	var each := length / n
+	var stride := ceili(3.0 / each)
+	for i in range(0, n, stride):
+		for j in range(0, n, stride):
+			if pts[i].distance_squared_to(pts[j]) < 64.0 and absf(wrapf((i - j) * each, -length * 0.5, length * 0.5)) > 30.0 and not in_gap(j * each) and deck(j * each) > deck(i * each) + 3.0:
+				_roofs.append(i * each)
+				break
+
+
+## How near is another stretch of the lap, or anything else named with `roof`, overhead? 1 below it and close by, falling away
+## to 0 at `from` metres before it and `to` metres after.
+func shelter(s: float, from: float, to: float) -> float:
+	_know_roofs()
+	var most := 0.0
 	for r in _roofs:
 		var d := wrapf(r - s, -length * 0.5, length * 0.5)
-		if d > -behind and d < ahead:
-			return true
-	return false
+		most = maxf(most, smoothstep(from, 14.0, d) if d > 0.0 else smoothstep(-to, -24.0, d))
+	return most
 
 
 func on_ice(at_s: float, at_lat: float) -> bool:

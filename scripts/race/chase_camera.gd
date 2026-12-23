@@ -90,8 +90,10 @@ func follow(car: Car, dt: float) -> void:
 	var target := Vector3(focus.x, ground + (high - ground) * lerpf(0.85, 0.4, _air), focus.y) + fw * d * float(view[4])   # car sits a little below centre
 	var pitch := deg_to_rad(view[1])
 	if low():
-		var under := 1.0 if car.track.covered(car.s, 20.0, 10.0) else 0.0
-		_duck = lerpf(_duck, under, 1.0 - exp(-5.0 * dt)) if dt > 0.0 else under
+		# One long sweep: it sets off about three seconds before the bridge and takes as long to come up again.
+		var run := clampf(car.speed() * Car.PACE * 3.0, 60.0, 130.0)
+		var under := car.track.shelter(car.s, run, run)
+		_duck = lerpf(_duck, under, 1.0 - exp(-4.0 * dt)) if dt > 0.0 else under
 		d = lerpf(d, 17.0, _duck)
 		pitch = lerpf(pitch, deg_to_rad(12.0), _duck)
 	position = target - fw * cos(pitch) * d + Vector3.UP * sin(pitch) * d

@@ -1,5 +1,6 @@
 package com.paperracers.pad;
 
+import android.app.Activity;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
@@ -16,7 +17,12 @@ import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.view.InputDevice;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.Window;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -32,6 +38,10 @@ import java.util.List;
  * game then asked again, two threads of messages ran side by side, and a controller given twice what it can play seized up,
  * buttons and all. So there is one beat, frames are never sent faster than they last, answers are fetched as they come, and
  * no more is sent while they stay away.
+ *
+ * It also has ears of its own. What the player presses is heard here as it comes in at the app's window, before the engine
+ * gets to it, so that the game can tell a controller that has gone silent from an engine that no longer listens, and can go
+ * by these presses instead. And should the controller itself have gone silent, wake() starts it afresh.
  */
 public final class PadMotor {
     private static final int RAZER = 0x1532;
@@ -75,7 +85,141 @@ public final class PadMotor {
     private static long askedAt;
     private static String askedFor = "";
 
+    // What the controller is doing, as heard at the window. The buttons are numbered as the engine numbers them.
+    private static final int[] KEYS = {KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y,
+        KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BUTTON_MODE, KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_THUMBL,
+        KeyEvent.KEYCODE_BUTTON_THUMBR, KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_DPAD_UP,
+        KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT};
+    private static volatile int held, hat, stick = 127, heardAt, moves;       // `heardAt` counts whatever comes in, `moves` what the game goes by
+    private static boolean listening;
+    private static volatile boolean easy;                        // no shaking for now, but it is kept
+    private static boolean wakes;
+
     private PadMotor() {}
+
+    static {
+        try {
+            System.loadLibrary("padwake");
+            wakes = true;
+        } catch (Throwable e) {
+            wakes = false;
+        }
+    }
+
+    /** Resets a USB device by the number of its open file. See padwake.c. */
+    private static native int reset(int file);
+
+    // --- ears -----------------------------------------------------------------------------------
+
+    /** Listen at the app's window. Everything is passed on just as it came. */
+    public static synchronized void listenAt(final Activity app) {
+        if (listening || app == null) return;
+        listening = true;
+        app.runOnUiThread(() -> {
+            try {
+                final Window w = app.getWindow();
+                final Window.Callback to = w.getCallback();
+                w.setCallback((Window.Callback) Proxy.newProxyInstance(PadMotor.class.getClassLoader(), new Class<?>[] {Window.Callback.class}, (p, what, with) -> {
+                    try {
+                        overhear(what.getName(), with);
+                    } catch (Throwable e) {
+                        // nobody else's concern
+                    }
+                    try {
+                        return what.invoke(to, with);
+                    } catch (InvocationTargetException e) {
+                        throw e.getCause();
+                    }
+                }));
+                note("listening at the window");
+            } catch (Throwable e) {
+                note("listenAt: " + e);
+            }
+        });
+    }
+
+    private static void overhear(String what, Object[] with) {
+        if (with == null || with.length != 1) return;
+        if (what.equals("dispatchKeyEvent")) {
+            KeyEvent e = (KeyEvent) with[0];
+            if (e.getRepeatCount() > 0) return;
+            for (int k = 0; k < KEYS.length; k++) {
+                if (KEYS[k] != e.getKeyCode()) continue;
+                held = e.getAction() == KeyEvent.ACTION_DOWN ? held | 1 << k : held & ~(1 << k);
+                heardAt++;
+                moves++;
+            }
+        } else if (what.equals("dispatchGenericMotionEvent")) {
+            MotionEvent e = (MotionEvent) with[0];
+            if (!e.isFromSource(InputDevice.SOURCE_JOYSTICK)) return;
+            float x = e.getAxisValue(MotionEvent.AXIS_X);
+            float go = Math.max(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS));
+            float stop = Math.max(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE));
+            float side = e.getAxisValue(MotionEvent.AXIS_HAT_X), up = e.getAxisValue(MotionEvent.AXIS_HAT_Y);
+            hat = (up < -0.5f ? 1 << 11 : 0) | (up > 0.5f ? 1 << 12 : 0) | (side < -0.5f ? 1 << 13 : 0) | (side > 0.5f ? 1 << 14 : 0);
+            int was = stick;
+            stick = Math.round((x + 1f) * 127f) & 255 | (Math.round(go * 255f) & 255) << 8 | (Math.round(stop * 255f) & 255) << 16;
+            if (stick != was) moves++;
+            heardAt++;
+        } else if (what.equals("onWindowFocusChanged")) {
+            note("the window " + (Boolean.TRUE.equals(with[0]) ? "has" : "has lost") + " the focus");
+        }
+    }
+
+    /** How many presses and moves have come in at the window. */
+    public static int heard() {
+        return heardAt;
+    }
+
+    /** And how many of those the game goes by. */
+    public static int moves() {
+        return moves;
+    }
+
+    /** The buttons held down, one bit each. */
+    public static int buttons() {
+        return held | hat;
+    }
+
+    /** Left stick sideways (0 to 254, 127 in the middle), right trigger and left trigger (0 to 255), one byte each. */
+    public static int sticks() {
+        return stick;
+    }
+
+    /** Stop shaking for the time being, without letting go. */
+    public static void rest(boolean yes) {
+        easy = yes;
+    }
+
+    /** The controller says nothing any more: let go of it and start it afresh, as pulling it out and putting it back would. */
+    public static synchronized void wake() {
+        if (hand == null) return;
+        hand.post(() -> {
+            try {
+                letGo();
+                UsbManager m = (UsbManager) context.getSystemService(Context.USB_SERVICE);
+                for (UsbDevice d : m.getDeviceList().values()) {
+                    if (d.getVendorId() != RAZER) continue;
+                    if (!wakes || !m.hasPermission(d)) {
+                        note("cannot wake it: " + (wakes ? "not allowed" : "no means"));
+                        return;
+                    }
+                    UsbDeviceConnection to = m.openDevice(d);
+                    if (to == null) {
+                        note("cannot wake it: it would not open");
+                        return;
+                    }
+                    int said = reset(to.getFileDescriptor());
+                    to.close();
+                    note("started it afresh: " + said);
+                    return;
+                }
+                note("cannot wake it: not there");
+            } catch (Throwable e) {
+                note("wake: " + e);
+            }
+        });
+    }
 
     /** Look for a controller. `ask` is whether Android may put up its question about using the USB device; `by` is the way. */
     public static synchronized void start(Context from, boolean ask, int by) {
@@ -134,7 +278,7 @@ public final class PadMotor {
 
     public static String report() {
         synchronized (log) {
-            return log + "frames " + frames + ", answers " + answers + ", rests " + resting + ", now " + (SystemClock.uptimeMillis() - born) / 1000 + " s";
+            return log + "heard " + heardAt + " presses and moves, frames " + frames + ", answers " + answers + ", rests " + resting + ", now " + (SystemClock.uptimeMillis() - born) / 1000 + " s";
         }
     }
 
@@ -356,7 +500,7 @@ public final class PadMotor {
     private static void tick() {
         try {
             long now = SystemClock.uptimeMillis();
-            boolean fresh = now - told < 200;      // the game has stopped, or is busy: so does the shaking
+            boolean fresh = now - told < 200 && !easy;      // the game has stopped, or is busy: so does the shaking
             int l = fresh ? low : 0, h = fresh ? high : 0;
             if (state == ANDROID) {
                 buzz(l, h, now);
