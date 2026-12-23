@@ -991,7 +991,7 @@ func _graffiti_walls(track: Track) -> void:
 	var next := 0
 	var card: Material = still if still else _track_mat
 	var pitch := Chalk.BAY + 0.1
-	for bays: int in [how[3], how[3] - 1, 3]:
+	for bays: int in [2, 1]:      # one or two pictures together, no more
 		var s := 24.0
 		while s < track.length - 20.0 and used.size() < how[2]:
 			s += 6.0

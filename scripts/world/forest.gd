@@ -88,7 +88,7 @@ func _rock_wall(world: World, ink: Chalk) -> void:
 		var ta := Vector3(a.x, tops[k], a.z) + out * 1.9
 		var tc := Vector3(c.x, tops[k + 1], c.z) + out * 1.9
 		b.quad(ta, tc, tc + out * 3.0, ta + out * 3.0, Vector3.UP, PaperKit.lin(MOSS[k % 3]))
-		if k % 2 == 0 and k < n - 1:   # a drawing on every other bay, standing clear of the blocks
+		if k % 4 == 1 and k < n - 1:   # a drawing on every fourth bay, standing clear of the blocks
 			var e: Vector3 = foot.call(k + 1)
 			var g := (a + e) * 0.5
 			var high: float = (tops[k] + tops[k + 1]) * 0.5
@@ -96,7 +96,7 @@ func _rock_wall(world: World, ink: Chalk) -> void:
 			var along := Vector3(e.x - a.x, 0, e.z - a.z).normalized()
 			var at := Vector3(g.x, lerpf(g.y, high, 0.52), g.z) + out * (0.25 + 0.52 * 1.7 - 0.36)
 			var up := (Vector3.UP * (high - g.y) + out * 1.7).normalized() * size
-			ink.quad([at - along * size - up, at + along * size - up, at + along * size + up, at - along * size + up], pictures[k / 2], (-out + Vector3.UP * 0.25).normalized())
+			ink.quad([at - along * size - up, at + along * size - up, at + along * size + up, at - along * size + up], pictures[k / 4], (-out + Vector3.UP * 0.25).normalized())
 	for end: int in [0, n]:
 		var f: Vector3 = foot.call(end)
 		var way := Vector3(_track.tang[mid_i].x, 0, _track.tang[mid_i].y) * (-1.0 if end == 0 else 1.0)

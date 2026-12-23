@@ -6,7 +6,7 @@ extends RefCounted
 
 const SKIN := [Color("#e8c4a0"), Color("#c99470"), Color("#8f5f42"), Color("#f0d2b4")]
 ## Fictional sponsors (no real brands).
-const SPONSORS := [["Polyform Studio", "#c8553d", "#efe3c8"], ["Paper Rally", "#2b2b2b", "#e8b04a"], ["REPOSHELF.CO.UK", "#3f6fa8", "#efe3c8"],
+const SPONSORS := [["Polymorphic Studio", "#c8553d", "#efe3c8"], ["Paper Rally", "#2b2b2b", "#e8b04a"], ["REPOSHELF.CO.UK", "#3f6fa8", "#efe3c8"],
 	["PLASMORA", "#2f8a8a", "#efe3c8"], ["MARBLIX", "#e8b04a", "#2b2b2b"], ["MARBLIX", "#efe3c8", "#c8553d"]]
 const CLOTHES := [Color("#c8553d"), Color("#3f6fa8"), Color("#e8b04a"), Color("#2f8a8a"), Color("#7a3b3b"), Color("#e2763a"), Color("#5f7f4a")]
 
@@ -729,7 +729,7 @@ static func text_width(text: String, size: int) -> float:
 
 
 ## Sponsors that have printed artwork (res://assets/sponsors/<key>_billboard.png / _banner.png).
-const SPONSOR_ART := {"REPOSHELF.CO.UK": "reposhelf", "PLASMORA": "plasmora", "MARBLIX": "marblix", "Paper Rally": "paperrally", "Polyform Studio": "polyform"}
+const SPONSOR_ART := {"REPOSHELF.CO.UK": "reposhelf", "PLASMORA": "plasmora", "MARBLIX": "marblix", "Paper Rally": "paperrally", "Polymorphic Studio": "polymorphic"}
 
 
 ## Sponsor A-frame banner leaning back so its print faces the sky and the camera. Long names get

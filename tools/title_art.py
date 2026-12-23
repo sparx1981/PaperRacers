@@ -5,15 +5,23 @@ which the "Paper Racers" title and the loading label are cut.
     assets/title/title.jpg   art and title (the game adds "Tap to start" and the version)
     assets/title/boot.png    the loading screen: the same with "Folding the track..." and the version
 """
+import random
 import re
+import sys
 from pathlib import Path
+import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+from studio import mark  # noqa: E402
 OUT = ROOT / "assets" / "title"
 LOGO = (60, 40, 940, 610)          # boxes holding each piece of lettering, in picture pixels
 FOLD = (40, 1068, 452, 1166)
+TAG = [(555, 495), (873, 463), (881, 540), (562, 572)]      # inside the frame of the small card on the logo
+WORDS = ["PAPER RALLY'S", "CRAZIER SIBLING"]
 VERSION = (2336, 1076, 2530, 1152)
+STUDIO = (100, 574)                # where the maker's card hangs, by its top left corner
 
 
 def cut(lettered, clean, box):
@@ -43,12 +51,71 @@ def lay(picture, piece, at):
     picture.alpha_composite(piece, at)
 
 
+def reword(piece):
+    """New words on the small card under the title: the old ones are filled in with the card round them."""
+    k = 4
+    inside = Image.new("L", piece.size, 0)
+    ImageDraw.Draw(inside).polygon([(x - LOGO[0], y - LOGO[1]) for x, y in TAG], fill=255)
+    old = ImageChops.multiply(piece.convert("L").point(lambda v: 255 if v < 176 else 0), inside).filter(ImageFilter.MaxFilter(9))
+    old = ImageChops.multiply(old, inside)
+    rgb = piece.convert("RGB")
+    pixels = np.asarray(rgb, dtype=float)
+    keep = np.asarray(ImageChops.subtract(inside, old), dtype=float) / 255.0
+    bell = np.exp(-(np.arange(-40, 41) / 15.0) ** 2)
+    def soft(v):
+        for axis in (0, 1):
+            v = np.apply_along_axis(np.convolve, axis, v, bell / bell.sum(), "same")
+        return v
+    weight = np.maximum(soft(keep), 1e-6)
+    filled = np.stack([soft(pixels[..., c] * keep) / weight for c in range(3)], axis=-1)
+    paper = Image.fromarray(np.clip(filled, 0, 255).astype("uint8"))
+    alpha = piece.getchannel("A")
+    rgb.paste(paper, mask=old.filter(ImageFilter.GaussianBlur(0.8)))
+    font = ImageFont.truetype(str(ROOT / "assets" / "fonts" / "RobotoCondensed.ttf"), 42 * k)
+    font.set_variation_by_axes([800])
+    lines = Image.new("L", (340 * k, 100 * k), 0)
+    draw = ImageDraw.Draw(lines)
+    for n, words in enumerate(WORDS):
+        draw.text((170 * k, (30 + n * 41) * k), words, font=font, fill=255, anchor="mm")
+    lines = lines.rotate(5.5, Image.BICUBIC, expand=True)
+    lines = lines.resize((lines.width // k, lines.height // k), Image.LANCZOS)
+    middle = (sum(p[0] for p in TAG) / 4 - LOGO[0], sum(p[1] for p in TAG) / 4 - LOGO[1])
+    rgb.paste((49, 38, 32), (round(middle[0] - lines.width / 2), round(middle[1] - lines.height / 2)), lines)
+    out = rgb.convert("RGBA")
+    out.putalpha(alpha)
+    return out
+
+
+def makers():
+    """The studio's name on a torn card, with its badge."""
+    k = 3
+    font = ImageFont.truetype(str(ROOT / "assets" / "fonts" / "RobotoCondensed.ttf"), 41 * k)
+    font.set_variation_by_axes([800])
+    words = "POLYMORPHIC STUDIO"
+    w, h = int(font.getlength(words)) + 118 * k, 76 * k
+    card = Image.new("RGBA", (w + 24 * k, h + 24 * k), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(card)
+    rng = random.Random(5)
+    def torn(inset):
+        x0, y0, x1, y1 = 12 * k + inset, 12 * k + inset, 12 * k + w - inset, 12 * k + h - inset
+        top = [(x, y0 + rng.uniform(-1.6, 1.6) * k) for x in range(x0, x1, 15 * k)]
+        low = [(x, y1 + rng.uniform(-1.6, 1.6) * k) for x in range(x1, x0, -15 * k)]
+        return top + [(x1, y0), (x1 + rng.uniform(-2, 2) * k, (y0 + y1) / 2)] + low + [(x0, y1), (x0 + rng.uniform(-2, 2) * k, (y0 + y1) / 2)]
+    draw.polygon(torn(0), fill=(112, 86, 62, 255))
+    draw.polygon(torn(5 * k), fill=(244, 232, 205, 255))
+    mark(draw, 60 * k, 12 * k + h / 2, 25 * k)
+    draw.text((98 * k, 12 * k + h / 2 + k), words, font=font, fill=(52, 38, 28), anchor="lm")
+    card = card.resize((card.width // k, card.height // k), Image.LANCZOS)
+    return card.rotate(2.2, Image.BICUBIC, expand=True)
+
+
 def main():
     version = re.search(r'config/version="([^"]+)"', (ROOT / "project.godot").read_text()).group(1)
     source = Image.open(ROOT / "tools" / "title_source.jpg").convert("RGB")
     clean = Image.open(ROOT / "tools" / "title_clean.jpg").convert("RGB")
     title = Image.open(ROOT / "tools" / "title_base.jpg").convert("RGBA")
-    lay(title, cut(source, clean, LOGO), LOGO[:2])
+    lay(title, makers(), STUDIO)
+    lay(title, reword(cut(source, clean, LOGO)), LOGO[:2])
     OUT.mkdir(parents=True, exist_ok=True)
     title.convert("RGB").save(OUT / "title.jpg", quality=92)
 

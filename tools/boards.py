@@ -40,7 +40,7 @@ class Board:
         sheet.paste(self.img.resize((1024, 256), Image.LANCZOS), (self.n % 2 * 1024, self.n // 2 * 256))
 
 
-SPONSORS = ["polyform", "paperrally", "reposhelf", "plasmora", "marblix"]
+SPONSORS = ["polymorphic", "paperrally", "reposhelf", "plasmora", "marblix"]
 for n in range(7):                                  # sponsors, two of them twice
     art = Image.open(f"tools/sponsors/{SPONSORS[n % 5]}_banner.png")
     sheet.paste(art, (n % 2 * 1024, n // 2 * 256), art)

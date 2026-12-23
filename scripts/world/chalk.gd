@@ -23,11 +23,11 @@ const SETS := {
 	"aurora": ["brrr", "deer", "yeti", "snow", "owl", "bolt"], "desk": ["bend", "scissors", "fold", "kings", "fragile", "corners"]}
 const ANY := ["send", "turbo", "fold", "corners", "bolt", "wheel", "crown", "faster", "drift", "bomb", "cat", "car", "kings", "sendit", "skull"]
 ## Walls put up for the painters: what they are made of, their colours, how many, and how many bays long.
-const WALLS := {"harbour": ["tin", ["#5f7f8c", "#a8543a", "#6b7078"], 2, 4], "city": ["brick", ["#8a4a3a", "#6f5560", "#9a6a4a"], 4, 4], "stadium": ["card", ["#8d8a84", "#7a7872"], 3, 5],
-	"beach": ["planks", ["#6fa8b0", "#e0c79a", "#d88a72"], 2, 4], "mud": ["tin", ["#8a7a68", "#a86a3c", "#6d6a66"], 3, 4], "quarry": ["card", ["#9a958c", "#87827a"], 2, 5], "airfield": ["tin", ["#7c8468", "#8f9288", "#6a7258"], 2, 5],
-	"fair": ["planks", ["#a8453c", "#3f6f9a", "#c9973c"], 3, 4], "lake": ["planks", ["#a87a4c", "#946a42"], 1, 4], "mountain": ["planks", ["#8a5f3a", "#a5784c"], 1, 4], "hill": ["stone", ["#8f8a80", "#a39c8e"], 1, 5],
-	"greek": ["card", ["#f0ece2", "#e4ded0"], 2, 4], "lakes": ["stone", ["#c9b893", "#b5a47e"], 1, 5], "jungle": ["stone", ["#8a8a6c", "#76785c"], 2, 4], "volcano": ["tin", ["#5a4c4a", "#7a4a3a"], 2, 4],
-	"blossom": ["planks", ["#b8503c", "#d8c8a4"], 1, 4], "aurora": ["planks", ["#a83c34", "#8f342e"], 1, 4], "desk": ["card", ["#c79f6e", "#b5875a"], 2, 5], "forest": ["planks", ["#6d5238", "#7d6044"], 1, 4]}
+const WALLS := {"harbour": ["tin", ["#5f7f8c", "#a8543a", "#6b7078"], 4], "city": ["brick", ["#8a4a3a", "#6f5560", "#9a6a4a"], 5], "stadium": ["card", ["#8d8a84", "#7a7872"], 4],
+	"beach": ["planks", ["#6fa8b0", "#e0c79a", "#d88a72"], 4], "mud": ["tin", ["#8a7a68", "#a86a3c", "#6d6a66"], 4], "quarry": ["card", ["#9a958c", "#87827a"], 4], "airfield": ["tin", ["#7c8468", "#8f9288", "#6a7258"], 4],
+	"fair": ["planks", ["#a8453c", "#3f6f9a", "#c9973c"], 4], "lake": ["planks", ["#a87a4c", "#946a42"], 3], "mountain": ["planks", ["#8a5f3a", "#a5784c"], 3], "hill": ["stone", ["#8f8a80", "#a39c8e"], 3],
+	"greek": ["card", ["#f0ece2", "#e4ded0"], 4], "lakes": ["stone", ["#c9b893", "#b5a47e"], 3], "jungle": ["stone", ["#8a8a6c", "#76785c"], 4], "volcano": ["tin", ["#5a4c4a", "#7a4a3a"], 4],
+	"blossom": ["planks", ["#b8503c", "#d8c8a4"], 3], "aurora": ["planks", ["#a83c34", "#8f342e"], 3], "desk": ["card", ["#c79f6e", "#b5875a"], 4], "forest": ["planks", ["#6d5238", "#7d6044"], 3]}
 const BAY := 6.0
 
 static var _mat: StandardMaterial3D

@@ -32,7 +32,7 @@ func build(world: World, track: Track) -> void:
 	_graffiti(world)
 
 
-## Card walls beside the road, painted from end to end.
+## Card walls beside the road, with a drawing here and there.
 func _graffiti(world: World) -> void:
 	var ink := Chalk.new()
 	var b := PaperKit.Builder.new(9)
@@ -45,7 +45,7 @@ func _graffiti(world: World) -> void:
 	ink.finish(self)
 
 
-## A high card wall on the left of the road, leaning back from it, with a drawing on every bay.
+## A high card wall on the left of the road, leaning back from it, with a drawing on every third bay.
 func _wall(b: PaperKit.Builder, ink: Chalk, ends: Array, shift: int) -> void:
 	var from := _track.nearest(Vector2(ends[0][0], ends[0][1]))
 	var to := _track.nearest(Vector2(ends[1][0], ends[1][1]))
@@ -78,7 +78,8 @@ func _wall(b: PaperKit.Builder, ink: Chalk, ends: Array, shift: int) -> void:
 		var mid := (a + c) * 0.5 + rise * 0.52 + face * 0.08
 		var up := rise.normalized() * 2.35
 		var side := along * 2.35
-		ink.quad([mid - side - up, mid + side - up, mid + side + up, mid - side + up], pictures[k], face)
+		if k % 3 == 1:
+			ink.quad([mid - side - up, mid + side - up, mid + side + up, mid - side + up], pictures[k], face)
 	for end: int in [0, n]:
 		var a: Vector3 = foot.call(end)
 		var c: Vector3 = foot.call(end + 1)
