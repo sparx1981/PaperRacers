@@ -46,6 +46,11 @@ const HOMES := {
 	"fair": [["sit", "pigeon", 11, 0.25, 11.5, 3.5], ["sit", "dove", 8, 0.7, -11.5, 3.5], ["round", "bat", 9, 0.5, 9.0, [26, 20], 8.0, "loose"]],
 	"airfield": [["sit", "crow", 9, 0.15, 1.5, 3.5], ["sit", "gull", 9, 0.5, 13.0, 5.0], ["round", "goose", 7, 0.7, 16.0, [70, 45], 9.0, "vee"], ["sit", "pigeon", 9, 0.8, -12.0, 4.0]],
 	"desk": [["round", "crane", 5, 0.4, 14.0, [44, 30], 7.0, "vee"], ["round", "dove", 5, 0.8, 12.0, [30, 24], 6.5, "loose"]],
+	"venice": [["sit", "pigeon", 14, 0.405, 1.0, 4.5], ["sit", "pigeon", 14, 0.43, -1.5, 5.0], ["sit", "pigeon", 12, 0.385, 9.5, 4.0], ["round", "pigeon", 12, 0.42, 15.0, [34, 28], 9.0, "loose"], ["round", "gull", 8, 0.1, 13.0, [50, 26], 7.0, "loose"], ["sit", "gull", 7, 0.03, 10.0, 2.0]],
+	"west": [["round", "vulture", 5, 0.5, 18.0, [30, 26], 5.5, "wheel"], ["sit", "vulture", 4, 0.72, 12.5, 4.0], ["sit", "crow", 8, 0.2, 1.5, 3.0], ["sit", "crow", 7, 0.9, -11.5, 4.0]],
+	"safari": [["round", "vulture", 5, 0.75, 18.0, [30, 26], 5.5, "wheel"], ["round", "heron", 5, 0.3, 13.0, [40, 30], 6.0, "loose"], ["sit", "vulture", 5, 0.6, 12.0, 4.0], ["sit", "parakeet", 12, 0.15, 1.5, 3.5], ["round", "parakeet", 12, 0.9, 11.0, [28, 30], 9.0, "loose"], ["round", "eagle", 2, 0.45, 19.0, [30, 24], 6.0, "wheel"]],
+	"polar": [["round", "gull", 9, 0.3, 13.0, [48, 30], 7.0, "loose"], ["sit", "gull", 9, 0.6, 12.0, 4.0], ["round", "goose", 7, 0.8, 16.0, [64, 50], 8.5, "vee"]],
+	"pyramid": [["round", "vulture", 4, 0.5, 19.0, [32, 28], 5.5, "wheel"], ["sit", "dove", 9, 0.12, 11.5, 4.0], ["round", "eagle", 2, 0.85, 18.0, [30, 24], 6.0, "wheel"], ["sit", "crow", 6, 0.35, 1.5, 3.0], ["round", "heron", 4, 0.2, 13.0, [40, 30], 6.0, "loose"]],
 }
 const BIGGER := 1.1
 const SCARE := 24.0      # metres at which a car puts them up

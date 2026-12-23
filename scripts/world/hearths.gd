@@ -4,8 +4,8 @@ extends MultiMeshInstance3D
 ## One draw for the whole level, and nothing to do for a chimney but to say when its house stands up.
 
 const PUFFS := 13
-const COLD := ["mountain", "aurora", "forest", "hill"]      # most of the fires are lit
-const HOT := ["beach", "greek", "canyon", "jungle"]         # only the stove, now and then
+const COLD := ["mountain", "aurora", "forest", "hill", "polar"]      # most of the fires are lit
+const HOT := ["beach", "greek", "canyon", "jungle", "west", "safari", "pyramid", "venice"]         # only the stove, now and then
 
 var _spots: Array = []      # [where, own number, how much of the time it is lit, size]
 var _mat: ShaderMaterial

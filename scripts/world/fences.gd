@@ -32,6 +32,11 @@ const LEVELS := {
 	"quarry": [["pallets", "rails_grey"], ["field_grey", "hoarding"]],
 	"airfield": [["hoarding", "ranch_white"], ["hoarding"]],
 	"desk": [["lolly", "pencils"], ["lolly"]],
+	"venice": [["paling", "picket_red"], ["garden_red"]],
+	"west": [["corral", "split_grey", "ranch_grey"], ["ranch", "field_grey"]],
+	"safari": [["wattle", "corral", "cane"], ["ranch", "cane"]],
+	"polar": [["rails_grey", "pallets"], ["field_grey"]],
+	"pyramid": [["wattle", "cane_cross", "pallets"], ["cane"]],
 }
 const CANDY := [Color("#e8453c"), Color("#f4ede0"), Color("#3f9fd0"), Color("#f4ede0"), Color("#f2b53a"), Color("#f4ede0")]
 

@@ -169,7 +169,7 @@ func _build_world() -> void:
 	_world.wintry.append(Boards.worn)
 	_props = Props.new()
 	add_child(_props)
-	_props.build(_world.bales, _world.tyres, _world.snowmen, _scene, "crate" if _world.harbour else "chair" if _world.beach else track.look.get("props", "straw"), _world.beach.huts if _world.beach else [], _world.fences)
+	_props.build(_world.bales, _world.tyres, _world.snowmen, _scene, "crate" if _world.harbour else "chair" if _world.beach else track.look.get("props", "straw"), _world.beach.huts if _world.beach else [], _world.fences, _world.place.smash if _world.place else [])
 	_props.knocked.connect(_on_knocked)
 	_heaps = null
 	if track.def.has("heaps"):
@@ -1077,7 +1077,7 @@ func _update_effects(delta: float) -> void:
 		var off := absf(c.lat) > Track.WIDTH * 0.5 + 0.3
 		var loose := track.loose(c.s)
 		var muddy := loose and not track.dirt and not off
-		var dusty := (off or loose) and track.paving_at(c.s) != "wash" and not c.airborne and c.speed() > 5.0 and not _weather.snowy and not e.has("rescue") and not (track.dirt and not off and weather == "rain")
+		var dusty := (off or loose) and not track.awash(c.s) and not c.airborne and c.speed() > 5.0 and not _weather.snowy and not e.has("rescue") and not (track.dirt and not off and weather == "rain")
 		# On a dirt road everyone trails dust, thickest when sliding and thin for cars far from the player.
 		var dust := 1.0 if off or not loose else (0.30 + clampf(c.slip * 2.0, 0.0, 0.7)) * (1.0 if c == car else 0.6)
 		if c.smoking > 0.0 and randf() < delta * 16.0 * c.smoking:

@@ -3,7 +3,7 @@ extends RefCounted
 ## Which script dresses which theme, for the levels built on Place.
 
 const FILES := {"hill": "hill", "greek": "greek", "lakes": "lakes", "mud": "mud_bowl", "jungle": "jungle", "volcano": "volcano", "blossom": "blossom",
-	"fair": "night_fair", "quarry": "quarry", "airfield": "airfield", "aurora": "aurora", "desk": "desk"}
+	"fair": "night_fair", "quarry": "quarry", "airfield": "airfield", "aurora": "aurora", "desk": "desk", "venice": "venice"}
 
 
 static func script_of(theme: String) -> GDScript:

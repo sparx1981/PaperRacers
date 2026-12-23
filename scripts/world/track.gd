@@ -463,6 +463,12 @@ func paving_at(s: float) -> String:
 	return ""
 
 
+## Does shallow water lie over the road here? A paving says so with "water": true.
+func awash(s: float) -> bool:
+	var what := paving_at(s)
+	return what == "wash" or what != "" and look.has("paving") and look.paving.has(what) and look.paving[what].get("water", false)
+
+
 ## Grip on that surface, next to the usual one.
 func slick(s: float) -> float:
 	if look.has("paving") and look.paving.has(paving_at(s)):

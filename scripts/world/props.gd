@@ -17,13 +17,16 @@ var _panel_grid := {}
 const SQUARE := 56.0
 
 
-func build(bales: Array, tyres: Array, snowmen: Array, mat: Material, loads := "straw", huts := [], fences := []) -> void:
+func build(bales: Array, tyres: Array, snowmen: Array, mat: Material, loads := "straw", huts := [], fences := [], sets := []) -> void:
 	_fences(fences, mat)
+	_sets(sets, mat)
 	var b := PaperKit.Builder.new(31)
 	if loads == "crate":
 		_crate(b)
 	elif loads == "chair":
 		Seaside.deckchair(b)
+	elif loads != "straw":
+		SmashKit.load(b, loads)
 	else:
 		_bale(b)
 	var homes: Array = []
@@ -38,6 +41,8 @@ func build(bales: Array, tyres: Array, snowmen: Array, mat: Material, loads := "
 		homes.append(x)
 		if loads == "chair":
 			tints.append(Seaside.BRIGHT[i % 6])
+		elif loads != "straw" and loads != "crate":
+			tints.append(SmashKit.TINTS[loads][i % SmashKit.TINTS[loads].size()])
 		elif loads == "crate":
 			tints.append([Color("#c99a62"), Color("#b58350"), Color("#5f8fa3")][i % 3])
 		else:
@@ -184,6 +189,35 @@ func _huts(at: Array, mat: Material) -> void:
 			piece.group = group
 
 
+## Furniture and stores: [kind, place, turn] each. What a kind is made of is in smash_kit.gd.
+func _sets(all: Array, mat: Material) -> void:
+	var kinds := {}
+	for one: Array in all:
+		if not kinds.has(one[0]):
+			kinds[one[0]] = []
+		kinds[one[0]].append(one)
+	for kind: String in kinds:
+		var list: Array = kinds[kind]
+		var parts := SmashKit.parts(kind)
+		var first := _items.size()
+		for part: Array in parts:      # [mesh, where it is, how high its middle lies once it is down, colours]
+			var homes: Array = []
+			var floors: Array = []
+			var tints: Array = []
+			for n in list.size():
+				homes.append(Transform3D(Basis(Vector3.UP, list[n][2]), list[n][1]) * (part[1] as Transform3D))
+				floors.append((list[n][1] as Vector3).y + float(part[2]))
+				tints.append(part[3][n % part[3].size()] if part.size() > 3 else Color.WHITE)
+			_pool(part[0], mat, homes, tints, floors, "wood")
+		if parts.size() > 1:
+			for n in list.size():
+				var group: Array = []
+				for k in parts.size():
+					group.append(_items[first + k * list.size() + n])
+				for piece: Dictionary in group:
+					piece.group = group
+
+
 ## Every panel is a handful of loose pieces. Only the first of them is looked for when a car comes by, until they lie about.
 func _fences(panels: Array, mat: Material) -> void:
 	var pools := {}      # style -> for each of its meshes [homes, tints, floors, [group, part]...]
@@ -327,6 +361,7 @@ func reset() -> void:
 		item.xf = item.home
 		item.live = false
 		item.hit = false
+		item.erase("was")
 		item.mm.set_instance_transform(item.idx, item.home)
 		if not item.has("panel"):
 			_file(item)
@@ -353,7 +388,7 @@ func collide(car: Car) -> void:
 				var speed := car.speed()
 				if speed < 2.0:
 					continue
-				if item.what in ["snow", "hut"] and not item.hit:
+				if not item.group.is_empty() and not item.hit:
 					_burst(item, car, rel, speed)
 					continue
 				_launch(item, car.vel * 0.75 + rel.normalized() * speed * 0.3, speed)
@@ -411,8 +446,8 @@ func _burst(item: Dictionary, car: Car, rel: Vector2, speed: float) -> void:
 		if part.live:
 			continue
 		var wide := Vector2.from_angle(randf() * TAU) * speed * randf_range(0.06, 0.2)
-		_launch(part, car.vel * [0.55, 0.8, 0.95, 0.6][k] + rel.normalized() * speed * 0.15 + wide, speed)
-		part.vel.y += [0.0, 1.0, 2.5, 6.0][k]
+		_launch(part, car.vel * [0.55, 0.8, 0.95, 0.6][k % 4] + rel.normalized() * speed * 0.15 + wide, speed)
+		part.vel.y += [0.0, 1.0, 2.5, 6.0][k % 4]
 		part.hit = true
 	car.vel *= 0.95
 
@@ -452,6 +487,7 @@ func step(dt: float) -> void:
 		var v: Vector3 = item.vel
 		v.y -= 22.0 * dt
 		var x: Transform3D = item.xf
+		item.was = x
 		x.origin += v * dt
 		x.basis = Basis(item.axis, item.spin * dt) * x.basis
 		var floor_y: float = item.floor
@@ -470,7 +506,16 @@ func step(dt: float) -> void:
 				x.origin.y = floor_y
 		item.vel = v
 		item.xf = x
-		item.mm.set_instance_transform(item.idx, x)
 		if not item.live:
+			item.erase("was")
+			item.mm.set_instance_transform(item.idx, x)
 			_moving.remove_at(i)
 			_file(item)
+
+
+## Whatever is in the air is drawn between its last two steps, as the cars are.
+func _process(_delta: float) -> void:
+	var part := Engine.get_physics_interpolation_fraction()
+	for item: Dictionary in _moving:
+		if item.has("was"):
+			item.mm.set_instance_transform(item.idx, (item.was as Transform3D).interpolate_with(item.xf, part))

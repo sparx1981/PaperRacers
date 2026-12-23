@@ -371,8 +371,8 @@ func update(delta: float, entries: Array, cam: RaceCamera, player: Car, quiet: b
 	for e: Dictionary in entries:
 		var c: Car = e.car
 		var moving := not c.airborne and not e.has("rescue") and c.speed() > 6.0
-		var wading := _track.paving_at(c.s) == "wash" and not snowy
-		if (kind == "rain" and not snowy) or (snowy and _quality == "high") or wading or (_world.beach and _sprays.has(c)):
+		var wading := _track.awash(c.s) and not (snowy and _track.paving_at(c.s) == "wash")
+		if (kind == "rain" and not snowy) or (snowy and _quality == "high") or wading or _sprays.has(c):
 			_spray(c, moving and (kind != "clear" and kind != "fog" or wading))
 		if wading and moving:
 			_wade(c, delta, c == player)

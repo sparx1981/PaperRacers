@@ -72,7 +72,7 @@ func update(entries: Array, track: Track) -> void:
 		var shell: MeshInstance3D = parts[0]
 		if (shell.material_overlay != null) != on:
 			varnish(car)
-		var mirrored: bool = on and wet and not car.airborne and not e.has("rescue") and not track.loose(car.s) and absf(car.lat) < Track.WIDTH * 0.5 + 0.5
+		var mirrored: bool = on and (wet or track.awash(car.s) and track.paving_at(car.s) != "wash") and not car.airborne and not e.has("rescue") and not track.loose(car.s) and absf(car.lat) < Track.WIDTH * 0.5 + 0.5
 		if not mirrored:
 			if _mirrors.has(car):
 				_mirrors[car][0].visible = false

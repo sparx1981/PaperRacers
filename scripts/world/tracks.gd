@@ -52,6 +52,7 @@ const GROUPS := [
 	["Mountains", ["pass", "hill", "volcano", "quarry", "aurora"]],
 	["Far Shores", ["canyon", "beach", "greek", "jungle", "harbour"]],
 	["Town and Show", ["city", "stadium", "fair", "airfield", "desk"]],
+	["World Tour", ["venice"]],
 ]
 
 const LIST := {
@@ -567,6 +568,28 @@ const LIST := {
 		"ice": [],
 		"cabins": [],
 		"paving": [["ruler", [62, 0], [81.6, 0]], ["ruler", [108, 0], [126, 0]], ["book", [76, 114], [156, 142]], ["mat", [-66, 132], [16, 60]]],
+	},
+	# Along the lagoon, over the Grand Canal, across St Mark's Square, three humpback bridges, a street under water, and the
+	# Rialto home.
+	"venice": {
+		"name": "Venice Canals", "blurb": "Leap the Grand Canal, scatter the pigeons and splash down a drowned street.", "weather": "clear", "theme": "venice",
+		"verts": [
+			[-132, 0, 26], [228, 0, 28], [228, 132, 26], [176, 132, 32], [134, 201, 32], [-36, 201, 25], [-36, 141, 23], [-132, 141, 24],
+		],
+		"elev": [
+			[14, 0, 0.0], [69, 0, 0.0], [84, 0, 2.7], [99, 0, 0.0], [186, 0, 0.0], [228, 40, 0.0], [228, 90, 0.0], [176, 132, 0.0], [116, 201, 0.0], [99, 201, 0.0], [84, 201, 2.9], [69, 201, 0.0], [54, 201, 2.9], [39, 201, 0.0], [24, 201, 2.9], [9, 201, 0.0],
+			[-36, 172, 0.0], [-52, 141, -0.3], [-104, 141, -0.3], [-132, 118, 0.0], [-132, 103, 0.0], [-132, 65, 5.2], [-132, 29, 0.0], [-100, 0, 0.0],
+		],
+		"jumps": [
+			{"at": [228, 50.5], "gap": 28.0, "ramp_h": 4.4, "ramp_len": 18.0, "water": true, "floor": -1.5, "bed": -3.6, "gorge": true, "reach": [9, 9]},
+		],
+		"barriers": [
+			[-60, 0, D, W], [-20, 0, W, A], [52, 0, D, W], [72, 0, R, R], [96, 0, W, W], [130, 0, D, O], [182, 0, T, W], [216, 10, A, W], [228, 34, W, W], [228, 84, W, W], [226, 118, T, O], [200, 132, O, O], [156, 165, O, O], [128, 199, T, O], [106, 201, W, W], [92, 201, R, R], [76, 201, W, W], [62, 201, R, R], [46, 201, W, W], [32, 201, R, R], [16, 201, W, W], [-10, 201, T, O],
+			[-34, 188, T, W], [-36, 166, W, O], [-52, 141, O, O], [-114, 141, W, T], [-132, 120, W, T], [-132, 96, W, W], [-132, 90, R, R], [-132, 40, W, W], [-126, 8, T, O], [-100, 0, D, O],
+		],
+		"ice": [],
+		"cabins": [],
+		"paving": [["riva", [-104, 0], [70, 0]], ["ponte", [71, 0], [97, 0]], ["riva", [98, 0], [198, 0]], ["square", [198, 132], [130, 199]], ["ponte", [97, 201], [11, 201]], ["flood", [-50, 141], [-110, 141]], ["ponte", [-132, 97], [-132, 33]]],
 	},
 }
 

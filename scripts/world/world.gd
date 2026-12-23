@@ -132,6 +132,9 @@ const GROUND := {
 	"harbour": [["moss", 0.17, 0.6], ["setts", 0.22, 0.9]], "city": [["moss", 0.17, 0.8], ["dirt", 0.22, 0.4]],
 	"stadium": [["dirt", 0.20, 0.5], ["pebbles", 0.26, 0.5]], "fair": [["moss", 0.17, 0.6], ["setts", 0.22, 0.8]],
 	"airfield": [["moss", 0.17, 0.8], ["dirt", 0.22, 0.5]],
+	"venice": [["setts", 0.22, 0.8], ["moss", 0.17, 0.5]], "west": [["dirt", 0.20, 0.5], ["cracked", 0.11, 0.8]],
+	"safari": [["dirt", 0.20, 0.5], ["cracked", 0.12, 0.7]], "polar": [["drift", 0.06, 1.5], ["crust", 0.08, 0.35]],
+	"pyramid": [["ripples", 0.10, 0.45], ["dirt", 0.20, 0.3]],
 }
 
 
