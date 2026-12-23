@@ -268,3 +268,54 @@ The radio (`jukebox.gd`) has two stations for each level and off. No tune has si
 Cars standing about in the scenery (`parked.gd`) are the garage's own cars with the smallest folds left out.
 
 The app is built for 64-bit phones only, which saves about 25 MB.
+
+## Closer cameras, closer looks (since 0.22.0)
+
+**Picture settings.** `look.gd` knows Low, Medium and High as fixed mixes and Custom as anything else. Each effect has a switch of
+its own: colour mood, soft glow, sun flare and rays, shiny reflections, wavering heat. Low has none, Medium colour and glow, High all.
+Colour mood is on every level, soft glow wherever it is dark, the sun flare on every level with a sun, sunbeams on the six wooded
+ones, reflections on every car and on any wet road, heat over the volcano's magma. They are `grade`, `halo`, `lens_flare.gd`,
+`sunbeams.gd` and `shine.gd`, each with a small shader of its own; none uses the engine's glow or colour adjustments (see
+"When the game stops by itself").
+
+**Movement.** Cars are drawn between two steps of the physics, or a chase view shakes although the game runs fast. The chase camera
+looks ahead along the lap for bridges and comes down in one long sweep.
+
+**Controllers.** `pad_feel.gd` and `tools/pad_motor` feel for the motors over USB without taking the buttons away, and wake the
+controller in steps if its buttons fall silent. What it saw is in `user://pad_report.txt` and behind "Copy report".
+
+**Engines.** `engines.gd` has four, made by `tools/engines.py` out of ElevenLabs takes: flat four, five-cylinder, twin cam, modern
+rally. The car decides, or the player does in the sound settings. Nine loops of each run together in step and only their loudness
+and speed change.
+
+**Paint on the road.** `chalk.gd` cuts a picture into the road's own half-metre strips, so it goes over every hump. `paint.gdshader`
+is the road's surface shader with the picture on top: it takes the relief of the ground, breaks up on loose ground, wears off
+under wheels and lies under a dusting of snow.
+
+**Where surfaces meet.** After Paper Rally's `road_patch`: the looser one lies over the harder and thins out unevenly over 6 to 15
+metres (`_joins`, `spill.gdshader`; the noise only bends the middle of the fade, so it never starts or ends in a line). Two kinds
+of the same surface drift into each other's colour (`_ease`).
+
+**Fences.** `fences.gd` makes twenty styles of fence and eleven gates out of loose boards; `props.gd` lets a car smash any panel.
+The card of a kerb is raised, so it shows from behind the car.
+
+**Beside and under the road.** `flanks.gd` builds what a raised road stands on: masonry, sleepers, piling, rock or concrete, with
+buttresses. Loose rocks are cut by planes (`Folds.hewn`) and heaps are gullied (`Folds.heap`). Mist lies along the land.
+
+**People.** `folk.gd` folds everybody who is not in a stand; nobody is made of boxes any more. `crowd.gd` has the stands.
+
+**Fire and smoke.** Every fire that burns all the time is `blaze.gd`; aeroplanes leave `smoke_trail.gd`, which hangs and fades.
+
+**Photo mode** (`photo_mode.gd`) is on the pause page: free camera, looks, frames, and saving to the phone's gallery.
+
+**What far things cost.** A bed of plants (one MultiMesh for each 40 m square and kind) is only drawn while something in it stands:
+folded plants are drawn as nothing but still have to be worked out by the phone. Grass stops at 210 m and loose props at 240 m,
+further than any view but a chase dipping under a bridge. The worst moment (City, after the metro bridge) went from 1,650,000
+triangles to 660,000.
+
+## Next
+
+- Marketing video, widescreen, about a minute: splash screen at both ends, the Google Play badge on the last, words in the title
+  style, title music and no other sound (chosen by the owner). After Paper Rally's `tools/promo_*`.
+- World tour, five tracks: Venice canals, Wild West town, safari, polar ice shelf, pyramids (chosen by the owner). Ask before
+  release whether they make a fifth cup.

@@ -107,6 +107,7 @@ func sow(track: Track, quality: String, keep: Array, tones: Callable, how: Varia
 		node.multimesh = mm
 		node.material_override = mat
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.visibility_range_end = 210.0      # further than the widest view reaches: only a chase under a bridge looks out this far
 		add_child(node)
 
 

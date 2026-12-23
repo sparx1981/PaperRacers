@@ -87,6 +87,7 @@ var prints: Material              # for whatever has an advert on it
 var _keep_clear: Array = []  # [centre, radius] around the landmarks
 var _shade := {}             # Vector2i -> [transform] of the soft shadows in that square
 var _shadows := {}           # Vector2i -> their MultiMesh
+var _beds := {}              # MultiMesh -> [its node, how many of its pieces are up]
 var _track: Track
 var _afloat: Array = []      # [boat, height, phase]: they rock on the swell
 var _swell := 0.0
@@ -269,7 +270,9 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var corner: Vector2 = Vector2(key[0]) * CHUNK
 		node.custom_aabb = AABB(Vector3(corner.x - 5.0, -1.0, corner.y - 5.0), Vector3(CHUNK + 10.0, 70.0 if track.terrain else 14.0, CHUNK + 10.0))
+		node.visible = false
 		add_child(node)
+		_beds[mm] = [node, 0]
 		batches[key] = [mm, list]
 	# Soft printed shadows under the plants: far cheaper than casting real ones. Each grows with its plant.
 	var dark := StandardMaterial3D.new()
@@ -294,7 +297,9 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var corner: Vector2 = Vector2(chunk) * CHUNK
 		node.custom_aabb = AABB(Vector3(corner.x - 6.0, -1.0, corner.y - 6.0), Vector3(CHUNK + 12.0, 60.0 if track.terrain else 2.0, CHUNK + 12.0))
+		node.visible = false
 		add_child(node)
+		_beds[mm] = [node, 0]
 		_shadows[chunk] = mm
 		for i in mm.instance_count:
 			mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), _shade[chunk][i].origin))
@@ -1387,6 +1392,8 @@ func _in_way(cam: Camera3D, piece: Dictionary, spare: float) -> bool:
 
 func _fold(piece: Dictionary, stand: bool, delay: float) -> void:
 	piece.up = stand
+	if stand:
+		_wake(piece, true)
 	for k: int in piece.get("fires", []):
 		hearths.light(k, stand)
 	if not piece.has("spring"):
@@ -1411,7 +1418,20 @@ func _fold(piece: Dictionary, stand: bool, delay: float) -> void:
 		_moving.append(piece)
 
 
+## A bed of plants is only drawn while something in it stands: folded flat they are still work for the phone.
+func _wake(piece: Dictionary, on: bool) -> void:
+	if piece.get("awake", false) == on:
+		return
+	piece["awake"] = on
+	for mm: MultiMesh in [piece.get("batch"), piece.shadow[0] if piece.has("shadow") else null]:
+		if mm and _beds.has(mm):
+			var bed: Array = _beds[mm]
+			bed[1] += 1 if on else -1
+			bed[0].visible = bed[1] > 0
+
+
 func _hide(piece: Dictionary) -> void:
+	_wake(piece, false)
 	if piece.has("node"):
 		piece.node.visible = false
 	else:

@@ -297,6 +297,7 @@ func _pool(mesh: Mesh, mat: Material, homes: Array, tints: Array, floors: Array,
 		node.multimesh = mm
 		node.material_override = mat
 		node.custom_aabb = AABB(Vector3(key.x * SQUARE - 16.0, low - 14.0, key.y * SQUARE - 16.0), Vector3(SQUARE + 32.0, high - low + 30.0, SQUARE + 32.0))      # room to be thrown about in
+		node.visibility_range_end = 240.0
 		add_child(node)
 	for i in homes.size():
 		var x: Transform3D = homes[i]
