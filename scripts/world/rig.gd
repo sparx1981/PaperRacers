@@ -19,6 +19,7 @@ var _curve: Curve2D
 var _speed := 0.0
 var _ground: Callable
 var _long := 0.0
+var _set := false             # put in its first pose, wherever the player is
 
 
 func _init(mat: Material, start := 0.0) -> void:
@@ -95,13 +96,14 @@ func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
 	if _drive.is_empty():
-		if Vector2(global_position.x, global_position.z).distance_to(star) > REACH:
+		if _set and Vector2(global_position.x, global_position.z).distance_to(star) > REACH:
 			return
 	else:
 		var head := _curve.sample_baked(fposmod(clock * _speed, _long))
-		if head.distance_to(star) > REACH:
+		if _set and head.distance_to(star) > REACH:
 			return
 		_go(delta)
+	_set = true
 	for s: Array in _spins:
 		(s[0] as Node3D).rotate_object_local(s[1], s[2] * delta)
 	for m: Array in _anims:

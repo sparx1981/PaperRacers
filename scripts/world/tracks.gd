@@ -18,7 +18,6 @@ extends RefCounted
 ##   cliff     [[from], [to]]: a rock wall on the left of the road, with drawings on it
 ##   trunk     [[from], [to]]: a fallen tree the road runs through
 ##   canopy    [[from], [to]]: stretches where trees hang over the road
-##   chalk     [x, z, picture, size]: graffiti on the road, by its place on the graffiti sheet
 ##   night     true where the level is usually raced after dark
 ##   quays     [x0, z0, x1, z1]: the land, with open sea everywhere else
 ##   ship      [x0, z0, x1, z1, height]: the deck of the cargo ship the road runs along
@@ -141,7 +140,6 @@ const LIST := {
 		"flats": [[20, -14, 13], [37, -14, 13], [53, -14, 13], [30, 14, 12], [34, 82, 10]],
 		"arch": [-80, 52],
 		"walls": [[[152, 0], [160, 34]], [[-10, 118], [-10, 158]]],
-		"chalk": [[60, 0, 0, 9], [135, 92, 0, 9], [109, 92, 2, 8], [88, 46, 3, 8], [-10, 104, 11, 8], [-82, 152, 0, 9], [-86, 38, 1, 8]],
 		"cabins": [[24, -16], [44, -16], [30, 15]],
 	},
 	# Deep woods: three humps off the line, a climb through the mud, a log ramp over the river, a hollow tree,
@@ -171,7 +169,6 @@ const LIST := {
 		"trunk": [[58, 154], [32, 154]],
 		"canopy": [[[-44, 0], [-6, 0]], [[128, 0], [200, 7]], [[136, 61], [128, 103]], [[228, 119], [226, 162]], [[82, 154], [64, 154]], [[16, 154], [-30, 170]], [[-46, 184], [-92, 196]], [[-114, 38], [-114, 22]]],
 		"flats": [[24, -17, 17], [54, -17, 14], [36, 16, 13]],
-		"chalk": [[42, 0, 0, 9], [150, 0, 11, 8], [180, 112, 2, 8], [160, 60, 3, 8], [-114, 72, 0, 9], [-60, 0, 1, 8]],
 		"cabins": [[24, -17], [52, -18], [36, 17], [-24, -17], [168, 84]],
 	},
 	# Along the quay under the crane, up the cobbled street, over the containers and through the yard, along the
@@ -212,7 +209,6 @@ const LIST := {
 		"glows": [[140, 50, 16, "#ffcf8a"], [116, 50, 16, "#ffcf8a"], [94, 50, 13, "#ffcf8a"], [140, 114, 17, "#ffcf8a"], [113, 0, 14, "#8a7a5a"],
 			[146, 172, 15, "#bfe0ff"], [124, 172, 17, "#ffd9a0"], [100, 172, 17, "#bfe0ff"], [80, 172, 13, "#ffb060"], [38, 172, 15, "#ffcf8a"],
 			[-31, 146, 12, "#ffbe72"], [-46, 134, 12, "#ffbe72"], [-66, 132, 12, "#ffbe72"], [-86, 132, 12, "#ffbe72"], [-110, 52, 15, "#ffcf8a"]],
-		"chalk": [],
 	},
 	# Out of the country over the opening bridge, through the suburbs and the avenue, up over the rooftops, down the
 	# neon street into the underpass, then back over it all on the raised motorway and out of town again.
@@ -243,7 +239,6 @@ const LIST := {
 		"river": [91, 73, 13],
 		"metro": 62,
 		"police": [214, -44, 214, 27],
-		"chalk": [],
 	},
 	# Past the main stand, flat out round the bowl, under the flyover and over a row of parked cars, up the card ramp to
 	# leap the track itself with the big screen dead ahead, then the back straight and the whoops.
@@ -274,7 +269,6 @@ const LIST := {
 		"mud": [[[-14, 100], [-14, 36]], [[-20, 132], [-46, 158]]],
 		"mud_grip": 0.80,
 		"glows": [],
-		"chalk": [[58, 0, 0, 9], [96, 100, 2, 8], [-74, 40, 11, 8], [44, 158, 3, 8]],
 	},
 	# Along the promenade, down to the sand and over the dunes, out along the fairground pier and off the end of it to
 	# the breakwater, then back through the edge of the waves.
@@ -299,7 +293,6 @@ const LIST := {
 		"paving": [["wash", [-12, 98], [-92, 98]]],
 		"mud": [[[300, 40], [128, 80]], [[-112, 78], [-112, 34]]],
 		"mud_grip": 0.82,
-		"chalk": [[70, -6, 2, 8], [170, -26, 0, 9], [128, 116, 11, 8], [232, -26, 1, 8]],
 		"canopy": [[[84, -20], [230, -26]], [[268, -14], [304, 20]], [[302, 46], [270, 68]], [[-112, 60], [-106, 8]]],
 	},
 	# Hairpins up the moor into the cloud, round the summit tower, then one long way down with two great leaps.
@@ -326,7 +319,6 @@ const LIST := {
 		"ice": [],
 		"cabins": [[10, -15], [96, -14]],
 		"hollows": [[80, 98, 46], [110, 150, 44], [0, 152, 40], [-60, 110, 34], [60, 70, 30]],
-		"chalk": [[66, 0, 0, 9], [90, 28, 2, 8], [80, 56, 11, 8], [76, 84, 3, 8], [84, 112, 8, 8], [-62, 58, 1, 8]],
 		"canopy": [[[70, 28], [46, 28]], [[56, 56], [100, 56]], [[84, 84], [46, 84]], [[60, 112], [110, 112]], [[2, 154], [-44, 132]]],
 	},
 	# Along the harbour wall, up through the white village, round the cliff edge and over the cove.
@@ -350,7 +342,6 @@ const LIST := {
 		"ice": [],
 		"cabins": [],
 		"paving": [["cobbles", [-44, 126], [62, 92]], ["cobbles", [-12, 0], [40, 0]]],
-		"chalk": [[80, 0, 0, 9], [176, 24, 2, 8], [30, 154, 11, 8], [24, 78, 3, 8], [200, 118, 1, 8]],
 		"canopy": [[[-54, 38], [-60, 8]], [[48, 78], [4, 78]], [[58, 112], [62, 86]], [[-46, 146], [-40, 116]], [[194, 90], [198, 112]]],
 	},
 	# Past the poplars and over the top by the vineyards, round the lake and back across the old stone bridge.
@@ -374,7 +365,6 @@ const LIST := {
 		"ice": [],
 		"cabins": [],
 		"paving": [["cobbles", [-34, 130], [10, 118]], ["pont", [12, 118], [106, 118]], ["cobbles", [-4, 0], [34, 0]]],
-		"chalk": [[70, 0, 0, 9], [220, 66, 2, 8], [100, 214, 11, 8], [-30, 60, 3, 8]],
 		"canopy": [[[150, 14], [204, 36]], [[212, 150], [222, 190]], [[170, 214], [100, 212]], [[-34, 160], [-30, 122]], [[132, 104], [130, 66]], [[-24, 60], [-62, 30]]],
 	},
 	# Whoops, table-tops, a flyover and two mud holes, all inside a bank of shouting people.
@@ -400,7 +390,6 @@ const LIST := {
 		"card": [[126, 73], [46, 73]],
 		"mud": [[[172, 14], [150, 37]], [[34, 73], [0, 98]], [[-46, 40], [-46, 12]]],
 		"mud_grip": 0.78,
-		"chalk": [],
 	},
 	# Along the river, up the temple steps, across the rope bridge, over the gorge and behind the falling water.
 	"jungle": {
@@ -424,7 +413,6 @@ const LIST := {
 		"cabins": [],
 		"paving": [["flags", [240, 56], [222, 152]], ["flags", [-60, 112], [46, 108]]],
 		"mud": [[[146, -10], [200, -34]], [[34, 54], [-72, 80]]],
-		"chalk": [],
 		"canopy": [[[160, -26], [240, -10]], [[248, 26], [212, 66]], [[206, 88], [222, 116]], [[180, 164], [140, 154]], [[16, 156], [-66, 170]], [[-72, 140], [-50, 112]], [[132, 96], [128, 62]], [[-40, 56], [-104, 40]]],
 	},
 	# Up the black flank of the volcano, over three rivers of fire and back down through the ash.
@@ -449,7 +437,6 @@ const LIST := {
 		"ice": [],
 		"cabins": [],
 		"glows": [],
-		"chalk": [],
 	},
 	# In and out of the terraces under cherry blossom, by red gates and arched bridges.
 	"blossom": {
@@ -472,7 +459,6 @@ const LIST := {
 		"ice": [],
 		"cabins": [],
 		"paving": [["cobbles", [-6, 0], [44, 0]]],
-		"chalk": [[70, 0, 0, 9]],
 		"canopy": [[[176, -22], [226, 2]], [[236, 44], [196, 56]], [[98, 78], [104, 122]], [[222, 140], [214, 188]], [[-22, 166], [-46, 122]], [[30, 120], [56, 78]], [[-34, 66], [-60, 28]]],
 	},
 	# In at the clown's mouth, up on the coaster and round the lights, over the dodgems and under the big wheel.
@@ -494,7 +480,6 @@ const LIST := {
 		"ice": [],
 		"cabins": [],
 		"paving": [["coaster", [54, 58], [152, 98]], ["boards", [-2, 0], [44, 0]]],
-		"chalk": [[80, 0, 0, 9], [8, 96, 2, 8]],
 	},
 	# Up the haul road from terrace to terrace, off the top, under the belts and over the back of a truck.
 	"quarry": {
@@ -517,7 +502,6 @@ const LIST := {
 		"ice": [],
 		"cabins": [],
 		"hollows": [[60, 60, 40], [30, 158, 36], [216, 110, 34], [-50, 40, 28], [200, -30, 26]],
-		"chalk": [],
 	},
 	# Flat out down the wet runway, over a parked plane, through the old hangar and over a bomber.
 	"airfield": {
@@ -539,7 +523,6 @@ const LIST := {
 		"ice": [],
 		"cabins": [],
 		"paving": [["slabs", [-108, 0], [-2, 0]], ["slabs", [2, 0], [270, 0]], ["slabs", [170, 172], [-6, 172]]],
-		"chalk": [[150, 172, 2, 8], [180, 0, 0, 9]],
 	},
 	# From the lit cabins over the fell, off the edge on to the frozen lake, twice across the ice and home.
 	"aurora": {
@@ -583,7 +566,6 @@ const LIST := {
 		"ice": [],
 		"cabins": [],
 		"paving": [["ruler", [62, 0], [81.6, 0]], ["ruler", [108, 0], [126, 0]], ["book", [76, 114], [156, 142]], ["mat", [-66, 132], [16, 60]]],
-		"chalk": [[30, 166, 2, 8], [-60, 124, 0, 9]],
 	},
 }
 

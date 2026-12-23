@@ -30,7 +30,6 @@ func build(world: World, track: Track) -> void:
 		# Under the trees the ground is brown with last year's leaves.
 		return PaperKit.lin(grass.lerp(Color("#80683c"), smoothstep(0.12, 0.42, tone.get_noise_2d(at.z + 300.0, at.x)) * 0.75).darkened(shade)))
 	var ink := Chalk.new()
-	ink.on_road(track)
 	_rock_wall(world, ink)
 	ink.finish(self)
 	_river(world)
@@ -62,7 +61,7 @@ func _rock_wall(world: World, ink: Chalk) -> void:
 	for k in n + 1:
 		var f: Vector3 = foot.call(k)
 		tops.append(clampf(lerpf(top_y, f.y + 5.0, 0.35), f.y + 4.4, f.y + 9.0) + _rng.randf_range(-0.25, 0.25))
-	var pictures := [10, 1, 6, 7, 5, 4, 0]
+	var pictures := Chalk.run("forest", 3)
 	for k in n:
 		var a: Vector3 = foot.call(k)
 		var c: Vector3 = foot.call(k + 1)
@@ -97,7 +96,7 @@ func _rock_wall(world: World, ink: Chalk) -> void:
 			var along := Vector3(e.x - a.x, 0, e.z - a.z).normalized()
 			var at := Vector3(g.x, lerpf(g.y, high, 0.52), g.z) + out * (0.25 + 0.52 * 1.7 - 0.36)
 			var up := (Vector3.UP * (high - g.y) + out * 1.7).normalized() * size
-			ink.quad([at - along * size - up, at + along * size - up, at + along * size + up, at - along * size + up], pictures[(k / 2) % pictures.size()], 0.0, 1.0, (-out + Vector3.UP * 0.25).normalized())
+			ink.quad([at - along * size - up, at + along * size - up, at + along * size + up, at - along * size + up], pictures[k / 2], (-out + Vector3.UP * 0.25).normalized())
 	for end: int in [0, n]:
 		var f: Vector3 = foot.call(end)
 		var way := Vector3(_track.tang[mid_i].x, 0, _track.tang[mid_i].y) * (-1.0 if end == 0 else 1.0)

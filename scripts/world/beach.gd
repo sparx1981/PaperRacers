@@ -40,9 +40,6 @@ func build(world: World, track: Track) -> void:
 	for x in 5:
 		glows.append([Vector2(118 - x * 10.0, 192), 10.0, Color(1.0, 0.78, 0.48) * 0.5])
 	glows.append([LIGHTHOUSE, 22.0, Color(1.0, 0.9, 0.7) * 0.6])
-	var ink := Chalk.new()
-	ink.on_road(track)
-	ink.finish(self)
 
 
 ## Paving and gardens, as against sand.

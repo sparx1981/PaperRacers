@@ -63,7 +63,27 @@ func furnish() -> void:
 	dress()
 	if _track.def.theme in ["fair", "lakes", "airfield"]:
 		balloons(34.0 if _track.def.theme == "fair" else 85.0)
+	_workers()
 	_light_halos()
+
+
+## Whoever is busy in the fields, on the slopes or about the hangars.
+func _workers() -> void:
+	match _track.def.theme:
+		"lakes":
+			scenery.rounds([[Vector2(188, 86), 0.0], [Vector2(192, 78), 0.0], [Vector2(118, 42), 0.0], [Vector2(-26, 84), 0.0], [Vector2(-44, 78), 0.0]], 11.0, 6.0, func(loop: PackedVector2Array, ground: Callable, card: Material) -> Rig:
+				return Works.tractor(card, Color("#2f6fa8"), "cart", loop, 2.6, ground))
+			scenery.rounds([[Vector2(-50, 78), 0.0], [Vector2(-32, 102), 0.0], [Vector2(4, 216), 0.0], [Vector2(238, 42), 0.0], [Vector2(-68, -18), 0.0]], 12.0, 6.5, func(loop: PackedVector2Array, ground: Callable, card: Material) -> Rig:
+				return Works.tractor(card, Color("#3f8a4a"), "sprayer", loop, 2.2, ground, 6.0))
+		"hill":
+			scenery.rounds([[Vector2(16, -19), 0.0], [Vector2(-8, -19), 0.0], [Vector2(-20, -19), 0.0], [Vector2(46, -19), 0.0], [Vector2(-32, 36), 0.0]], 10.0, 5.0, func(loop: PackedVector2Array, ground: Callable, card: Material) -> Rig:
+				return Works.tractor(card, Color("#c8402f"), "bales", loop, 2.6, ground), 0.3)
+		"blossom":
+			scenery.rounds([[Vector2(18, -17), 0.0], [Vector2(6, -17), 0.0], [Vector2(-12, 103), 0.0], [Vector2(-24, 103), 0.0], [Vector2(-30, 91), 0.0]], 9.0, 5.0, func(loop: PackedVector2Array, ground: Callable, card: Material) -> Rig:
+				return Works.tractor(card, Color("#e07a34"), "cart", loop, 2.2, ground))
+		"aurora":
+			scenery.rounds([[Vector2(118, -18), 0.0], [Vector2(-14, -18), 0.0], [Vector2(34, 72), 0.0], [Vector2(184, 66), 0.0], [Vector2(112, 18), 0.0]], 10.0, 5.2, func(loop: PackedVector2Array, ground: Callable, card: Material) -> Rig:
+				return Works.groomer(card, Color("#d8402f"), loop, 2.4, ground), 0.35)
 
 
 # --- for each level to fill in ---------------------------------------------------------------------------

@@ -95,11 +95,13 @@ var _level := 0.0            # height of the ground in view
 
 ## Card that stands still, for what is built rather than grown.
 var still: Material
+var _track_mat: Material
 var materials: Array = []      # where the weather finds what it has to light
 var popups := true           # unfold what comes onto the screen; otherwise it already stands when it gets there
 
 
 func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
+	_track_mat = mat
 	quality = quality_id
 	_track = track
 	var desert: bool = track.def.theme == "canyon"
@@ -137,6 +139,7 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 		_set_pieces(track, mat, lake, _palette(3), rng)
 	if track.def.has("canopy"):
 		_canopy(track, mat)
+	_graffiti_walls(track)
 	PaperKit.lean = false
 	var noise := FastNoiseLite.new()
 	noise.seed = 9
@@ -492,6 +495,8 @@ func _place(v: Dictionary, mat: Material, p: Vector2, yaw: float, size: float, f
 	add_child(node)
 	if v.has("poster"):
 		node.add_child(Neon.node(v.poster, prints))
+	if v.has("ink"):
+		node.add_child(Chalk.node(v.ink))
 	_add_piece({"node": node, "up": false, "pos": p, "y": maxf(node.position.y, 0.0), "size": flap})
 
 
@@ -524,6 +529,8 @@ func _set_pieces(track: Track, mat: Material, lake: Lake, pal: Dictionary, rng: 
 			var i := track.index_at(jump.lip - 9.0 + k * 11.0)
 			for side: float in [-1.0, 1.0]:
 				spots.append(["flag", track.pts[i] + track.nrm[i] * side * 8.6, 0.0 if side > 0.0 else PI])
+	rounds([[Vector2(164, 108), 0.4], [Vector2(200, 60), 0.0], [Vector2(-60, 168), 0.0], [Vector2(150, 122), 0.6], [Vector2(-46, -24), 0.0]], 10.0, 5.0, func(loop: PackedVector2Array, ground: Callable, card: Material) -> Rig:
+		return Works.tractor(card, Color("#c8402f"), "bales", loop, 2.6, ground))
 	for spot: Array in spots:
 		var p: Vector2 = spot[1]
 		if track.clearance(p) < Track.WIDTH * 0.5 + 1.4 or lake.field(p) > -0.5:
@@ -574,6 +581,8 @@ func _village(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGen
 	# The lift's line is cut through the trees.
 	for k in 40:
 		_keep_clear.append([Mountain.LIFT_FROM.lerp(Mountain.LIFT_TO, k / 39.0), 3.4])
+	rounds([[Vector2(124, 19), 0.0], [Vector2(112, 19), 0.0], [Vector2(118, -19), 0.0], [Vector2(40, -19), 0.0], [Vector2(-20, -19), 0.0], [Vector2(-2, 66), 0.0]], 10.0, 4.6, func(loop: PackedVector2Array, ground: Callable, card: Material) -> Rig:
+		return Works.groomer(card, Color("#d8402f"), loop, 2.4, ground), 0.35)
 	var spots := [["tent", Vector2(39, -12.5), 0.2], ["tent", Vector2(106, -12.5), -0.2], ["crates", Vector2(74, -11.5), 0.6], ["crates", Vector2(36, 11), 1.6],
 		["board", Vector2(88, -10.5), 0.0], ["board", Vector2(128, -10.5), 0.0], ["board", Vector2(-20, 118.5), PI], ["warn", Vector2(-30, 141.5), PI], ["warn", Vector2(-24, 162), 0.0]]
 	for k in 12:
@@ -729,9 +738,21 @@ func _quayside(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGe
 	var taken := _keep_clear.duplicate()
 	# Containers in rows with alleys between, end to end along x, as high as they can be without hiding a car.
 	var heaps: Array = []
+	var tags := Chalk.run("harbour", 5)
 	for high in 3:
 		for k in 4:
-			heaps.append(Harbour.stack(430 + high * 10 + k, high + 1))
+			var heap := {"mesh": Harbour.stack(430 + high * 10 + k, high + 1)}
+			if k != 1:      # somebody has been over the wire at night
+				var ink := Chalk.new()
+				for n in high + 1:
+					var x := -3.4 + 2.3 * ((k * 2 + n * 3) % 4)
+					if (n + k) % 2 == 0 or high == 0:
+						var y := Harbour.BOX.y * n
+						for way: float in [-1.0, 1.0]:
+							var z := way * (Harbour.BOX.z * 0.5 + 0.14)
+							ink.quad([Vector3(way * (x - 1.4), y + 0.05, z), Vector3(way * (x + 1.4), y + 0.05, z), Vector3(way * (x + 1.4), y + 2.75, z), Vector3(way * (x - 1.4), y + 2.75, z)], tags[high * 5 + k + n], Vector3(0, 0, way))
+				heap.ink = ink.mesh()
+			heaps.append(heap)
 	for y: Array in track.def.yards:
 		var row := 0
 		var z: float = y[1] + 1.4
@@ -747,7 +768,7 @@ func _quayside(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGe
 				if room < 8.9 or not inside or rng.randf() < 0.14 or taken.any(func(c): return absf(at.x - c[0].x) < float(c[1]) + 6.2 and absf(at.y - c[0].y) < float(c[1]) + 1.3):
 					continue
 				var high := mini(rng.randi_range(1, 3), int(((room - 3.3) * 1.35) / Harbour.BOX.y))
-				_place({"mesh": heaps[(maxi(high, 1) - 1) * 4 + rng.randi() % 4]}, mat, at, 0.0 if rng.randf() < 0.5 else PI, 1.0, 0.7)
+				_place(heaps[(maxi(high, 1) - 1) * 4 + rng.randi() % 4], mat, at, 0.0 if rng.randf() < 0.5 else PI, 1.0, 0.7)
 				_keep_clear.append([at - Vector2(3.6, 0), 3.2])
 				_keep_clear.append([at + Vector2(3.6, 0), 3.2])
 			z += 3.0 if row % 3 != 2 else 7.0
@@ -765,7 +786,7 @@ func _quayside(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGe
 			for line in 2:
 				var at := Vector2(x, mid + side * (8.9 + line * 2.7))
 				var pile := MeshInstance3D.new()
-				pile.mesh = heaps[(line if rng.randf() < 0.7 else 0) * 4 + rng.randi() % 4]
+				pile.mesh = heaps[(line if rng.randf() < 0.7 else 0) * 4 + rng.randi() % 4].mesh
 				pile.material_override = mat
 				_stand(pile, at, 0.0, track.terrain.ship_y, 0.7)
 	for d: Array in track.def.boats:
@@ -854,6 +875,83 @@ func _desert(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGene
 
 
 ## The seaside: shops and hotels behind the road, the funfair on the pier, a lighthouse, and sails out at sea.
+## Walls put up for the painters on the far side of the road, where there is room behind it: bay after bay, so they
+## unfold one behind the other as the cars come by.
+func _graffiti_walls(track: Track) -> void:
+	if not Chalk.WALLS.has(track.def.theme):
+		return
+	var how: Array = Chalk.WALLS[track.def.theme]
+	var pictures := Chalk.run(track.def.theme, 7)
+	var used: Array = []
+	var next := 0
+	var card: Material = still if still else _track_mat
+	var pitch := Chalk.BAY + 0.1
+	for bays: int in [how[3], how[3] - 1, 3]:
+		var s := 24.0
+		while s < track.length - 20.0 and used.size() < how[2]:
+			s += 6.0
+			if used.any(func(u: float) -> bool: return absf(wrapf(s - u, -track.length * 0.5, track.length * 0.5)) < track.length / (how[2] + 1.0)):
+				continue
+			for side in 2:
+				var row: Array = []
+				for k in bays:
+					var i := track.index_at(s + k * pitch)
+					var out := track.nrm[i] * (1.0 if side == 0 else -1.0)
+					# Each bay is turned toward the cars coming to it: square on round the outside of a bend, a saw-tooth down a straight.
+					var far: float = Track.WIDTH * 0.5 + track.extra[side][i] + track.soft[side][i] + 2.0
+					var p := track.pts[i] + out * far
+					var face := (-out * 0.62 + (track.pos_at(s + k * pitch - 24.0) - p).normalized()).normalized()
+					var turned := absf(face.dot(track.tang[i]))
+					far += 2.4 * turned
+					p = track.pts[i] + out * far
+					if track.in_gap(s + k * pitch) or track.over_water(p) or track.over_water(p + out * 3.0) \
+							or absf(track.ground(p) - track.elev[i]) > 0.7 or absf(track.ground(p + out * 2.0) - track.ground(p)) > 0.9 or track.clearance(p + out * 1.6, true) < far + 0.9 or track.clearance(p - face * 5.0, true) < 9.0 or track.clearance(p + out * 6.0, true) < 8.5 \
+							or _keep_clear.any(func(c: Array) -> bool: return (p + out * 0.8).distance_to(c[0]) < float(c[1]) * 0.8 + 2.4):
+						break
+					row.append([p, face])
+				if row.size() < bays:
+					continue
+				for q: Array in row:
+					var p: Vector2 = q[0]
+					_stand(Chalk.bay(track.def.theme, next, pictures[next % pictures.size()], card), p, atan2(q[1].x, q[1].y), _floor(p, 1.5), 0.7)
+					_keep_clear.append([p - q[1] * 1.0, 3.4])
+					next += 1
+				used.append(s + bays * pitch * 0.5)
+				break
+	if OS.has_environment("WHERE"):
+		print("%s: painted walls at %s" % [track.id, used.map(func(u: float) -> String: return "%d %s" % [u, track.pos_at(u).round()])])
+
+
+## Something that drives round and round an oval of its own, at the first of these spots with room for it.
+## `make` is given the loop and a function for the height of the ground, and gives the vehicle back.
+func rounds(spots: Array, rx: float, rz: float, make: Callable, slope := 0.22) -> bool:
+	for spot: Array in spots:       # [centre, turn]
+		var loop := PackedVector2Array()
+		for k in 12:
+			loop.append(spot[0] + Vector2(cos(TAU * k / 12.0) * rx, sin(TAU * k / 12.0) * rz).rotated(-float(spot[1])))
+		var ok := true
+		for k in 12:
+			var p := loop[k]
+			var q := loop[(k + 1) % 12]
+			if _track.clearance(p, true) < Track.WIDTH * 0.5 + 2.4 or _track.over_water(p) or absf(_track.ground(p) - _track.ground(q)) > slope * p.distance_to(q) \
+					or _keep_clear.any(func(c: Array) -> bool: return p.distance_to(c[0]) < float(c[1]) * 0.7 + 1.2):
+				ok = false
+				break
+		if not ok:
+			continue
+		var card: Material = still if still else _track_mat
+		if OS.has_environment("WHERE"):
+			print("%s: rounds at %s" % [_track.id, spot[0]])
+		add_child(make.call(loop, func(p: Vector2) -> float: return _track.ground(p), card))
+		for k in 12:
+			_keep_clear.append([loop[k], 2.6])
+			_keep_clear.append([(loop[k] + loop[(k + 1) % 12]) * 0.5, 2.6])
+		return true
+	if OS.has_feature("editor"):
+		print("%s: nowhere for it to drive" % _track.id)
+	return false
+
+
 func _balloons(track: Track, gap: float) -> void:
 	var all := Balloons.new()
 	add_child(all)

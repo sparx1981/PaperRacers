@@ -76,9 +76,6 @@ func build(world: World, track: Track) -> void:
 	fireworks = Fireworks.new()
 	add_child(fireworks)
 	fireworks.burst.connect(_on_burst)
-	var ink := Chalk.new()
-	ink.on_road(track)
-	ink.finish(self)
 
 
 ## Within the arena, as against the car parks round it.

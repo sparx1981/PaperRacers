@@ -32,10 +32,9 @@ func build(world: World, track: Track) -> void:
 	_graffiti(world)
 
 
-## Chalk drawings on the road, and on card walls beside it.
+## Card walls beside the road, painted from end to end.
 func _graffiti(world: World) -> void:
 	var ink := Chalk.new()
-	ink.on_road(_track)
 	var b := PaperKit.Builder.new(9)
 	_wall(b, ink, _track.def.walls[0], 0)
 	_wall(b, ink, _track.def.walls[1], 5)
@@ -59,7 +58,7 @@ func _wall(b: PaperKit.Builder, ink: Chalk, ends: Array, shift: int) -> void:
 	var lean := func(k: int) -> Vector3:      # the same for both bays that meet there, so no gap opens on a bend
 		var i := from + int(k * bay / Track.STEP)
 		return Vector3(_track.nrm[i].x, 0, _track.nrm[i].y)
-	var pictures := [6, 1, 7, 5, 9, 4, 10, 3, 8]
+	var pictures := Chalk.run("canyon", 4 + shift)
 	for k in n:
 		var a: Vector3 = foot.call(k)
 		var c: Vector3 = foot.call(k + 1)
@@ -79,7 +78,7 @@ func _wall(b: PaperKit.Builder, ink: Chalk, ends: Array, shift: int) -> void:
 		var mid := (a + c) * 0.5 + rise * 0.52 + face * 0.08
 		var up := rise.normalized() * 2.35
 		var side := along * 2.35
-		ink.quad([mid - side - up, mid + side - up, mid + side + up, mid - side + up], pictures[(k + shift) % pictures.size()], 0.0, 1.0, face)
+		ink.quad([mid - side - up, mid + side - up, mid + side + up, mid - side + up], pictures[k], face)
 	for end: int in [0, n]:
 		var a: Vector3 = foot.call(end)
 		var c: Vector3 = foot.call(end + 1)

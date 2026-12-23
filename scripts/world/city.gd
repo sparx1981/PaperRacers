@@ -498,12 +498,19 @@ func _railway() -> void:
 	var skin: ShaderMaterial = walls.duplicate()
 	skin.set_shader_parameter("number", 0.37)
 	_world.materials.append(skin)
+	var tags := Chalk.run("city", 9)
 	for k in CARS:
 		var car := MeshInstance3D.new()
 		car.mesh = mesh
 		car.material_override = skin
 		car.position.x = (k - (CARS - 1) * 0.5) * CAR_LONG
 		_train.add_child(car)
+		var ink := Chalk.new()      # painted from the platform, one end to the other
+		for n in 3:
+			for side: float in [-1.0, 1.0]:
+				var c := side * (n - 1) * 3.9
+				ink.quad([Vector3(c - side * 1.35, 0.4, side * 1.46), Vector3(c + side * 1.35, 0.4, side * 1.46), Vector3(c + side * 1.35, 3.1, side * 1.46), Vector3(c - side * 1.35, 3.1, side * 1.46)], tags[k * 3 + n], Vector3(0, 0, side))
+		ink.finish(car)
 	var lamp := Harbour._plain(Color("#fff4cf"))
 	for way: float in [-1.0, 1.0]:
 		var end := PaperKit.Builder.new(72)
