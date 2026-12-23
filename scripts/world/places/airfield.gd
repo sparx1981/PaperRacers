@@ -523,4 +523,4 @@ func move(delta: float, car: Car, _entries: Array, _dark: float, quiet: bool) ->
 	_prop.rotation.z = _clock * 31.0
 	near_sound("prop", car, Vector2(p.x, p.z), 90.0, -14.0, quiet, delta)
 	if _sounds.has("wind"):
-		_sounds.wind.volume_db = move_toward(_sounds.wind.volume_db, -80.0 if quiet else -30.0, delta * 40.0)
+		_sounds.wind.loud = move_toward(_sounds.wind.loud, -80.0 if quiet else -30.0, delta * 40.0)

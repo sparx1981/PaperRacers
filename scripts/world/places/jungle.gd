@@ -468,4 +468,4 @@ func move(delta: float, car: Car, _entries: Array, _dark: float, quiet: bool) ->
 		b.get_child(1).rotation.z = flap
 	near_sound("fall", car, FALL if car.pos.y < 100.0 else Vector2(76, 180), 75.0, -10.0, quiet, delta)
 	if _sounds.has("birds"):
-		_sounds.birds.volume_db = -80.0 if quiet else -28.0
+		_sounds.birds.loud = -80.0 if quiet else -28.0

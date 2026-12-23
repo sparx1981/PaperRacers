@@ -418,4 +418,4 @@ func move(delta: float, _car: Car, _entries: Array, _dark: float, quiet: bool) -
 		node.position = Vector3(p.x, LAKE + 0.03 * sin(_clock * 2.0 + float(s[3])), p.y)
 		node.rotation.y = atan2(-sin(a), cos(a) * 0.7)
 	if _sounds.has("birds"):
-		_sounds.birds.volume_db = -80.0 if quiet else -27.0
+		_sounds.birds.loud = -80.0 if quiet else -27.0

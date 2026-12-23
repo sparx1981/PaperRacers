@@ -118,9 +118,7 @@ func update(delta: float, car: Car, entries: Array, dark: float, quiet: bool) ->
 func sounds(sfx: Sfx) -> void:
 	_sfx = sfx
 	for spec: Array in loops(sfx):
-		var p := AudioStreamPlayer.new()
-		p.stream = spec[1]
-		p.volume_db = -80.0
+		var p := LoopPlayer.new(spec[1])
 		add_child(p)
 		p.play()
 		_sounds[spec[0]] = p
@@ -131,8 +129,8 @@ func near_sound(name: String, car: Car, at: Vector2, reach: float, loud: float, 
 	if not _sounds.has(name):
 		return
 	var want := -80.0 if quiet else lerpf(-60.0, loud, sqrt(clampf(1.0 - car.pos.distance_to(at) / reach, 0.0, 1.0)))
-	var p: AudioStreamPlayer = _sounds[name]
-	p.volume_db = move_toward(p.volume_db, want, delta * 60.0)
+	var p: LoopPlayer = _sounds[name]
+	p.loud = move_toward(p.loud, want, delta * 60.0)
 
 
 func show_halos(on: bool) -> void:

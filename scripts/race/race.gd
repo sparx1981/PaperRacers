@@ -48,6 +48,7 @@ func setup(trk: Track, mat: Material, level_id: String, laps: int, field: int, a
 		car.setup(stats, track, mat)
 		var entry := {"car": car, "driver": null, "name": display, "laps": 0, "lap_start": 0.0, "best": INF, "finish": INF, "falls": 0, "resets": 0, "last": INF}
 		if not is_player:
+			car.ramp_share = Car.RAMP_SHARE_RIVAL
 			entry.driver = AIDriver.new(car, level_id, rng.randf_range(0.9, 1.05), rng.randf() * TAU)
 		else:
 			player = entry

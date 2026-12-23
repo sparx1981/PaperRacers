@@ -304,9 +304,7 @@ func _flock() -> void:
 
 func sounds(sfx: Sfx) -> void:
 	for spec: Array in [["waves", sfx.waves_loop()], ["organ", sfx.organ_loop()], ["wade", sfx.rain_loop()]]:
-		var p := AudioStreamPlayer.new()
-		p.stream = spec[1]
-		p.volume_db = -80.0
+		var p := LoopPlayer.new(spec[1])
 		add_child(p)
 		p.play()
 		_sounds[spec[0]] = p
@@ -331,9 +329,9 @@ func update(delta: float, car: Car, quiet: bool) -> void:
 	if _sounds.is_empty():
 		return
 	var sea := clampf(1.0 - (92.0 - car.pos.y) / 95.0, 0.0, 1.0)
-	(_sounds["waves"] as AudioStreamPlayer).volume_db = -80.0 if quiet else lerpf(-34.0, -14.0, sea)
+	(_sounds["waves"] as LoopPlayer).loud = -80.0 if quiet else lerpf(-34.0, -14.0, sea)
 	var near := clampf(1.0 - car.pos.distance_to(SOUND_AT) / 120.0, 0.0, 1.0)
-	(_sounds["organ"] as AudioStreamPlayer).volume_db = -80.0 if quiet or near <= 0.0 else lerpf(-42.0, -13.0, sqrt(near))
+	(_sounds["organ"] as LoopPlayer).loud = -80.0 if quiet or near <= 0.0 else lerpf(-42.0, -13.0, sqrt(near))
 	var wading := not car.airborne and _track.paving_at(car.s) == "wash" and car.speed() > 4.0
-	var player := _sounds["wade"] as AudioStreamPlayer
-	player.volume_db = -80.0 if quiet else move_toward(player.volume_db, -12.0 + minf(car.speed() / 6.0, 5.0) if wading else -60.0, delta * 160.0)
+	var player := _sounds["wade"] as LoopPlayer
+	player.loud = -80.0 if quiet else move_toward(player.loud, -12.0 + minf(car.speed() / 6.0, 5.0) if wading else -60.0, delta * 160.0)

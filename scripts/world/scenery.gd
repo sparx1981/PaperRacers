@@ -76,7 +76,6 @@ const KEEP := Rect2(-0.10, -0.08, 1.20, 1.0)
 const LEAN := 0.67          # how far along the ground a metre of height looks from the tilted camera
 const LOOK_EVERY := 1.0 / 40.0
 
-var bouncy := false   # the "big bouncy" setting: taller overshoot, slower spring, rolls out from the road
 
 var _pieces: Array = []      # landmarks: {node, up, pos, size}; batched plants: {batch, index, xf, up, pos, size}
 var _cells := {}             # Vector2i -> the pieces standing in that square
@@ -1010,8 +1009,7 @@ func _look(cam: Camera3D) -> void:
 					continue
 				var across := _inside(up, _seen(piece, up))
 				if across >= 0.0:
-					# Bouncy rolls out from the middle of the view; otherwise all but together.
-					_fold(piece, true, across * 0.22 + randf() * 0.04 if bouncy else randf() * 0.1)
+					_fold(piece, true, randf() * 0.1)
 					_up.append(piece)
 
 
@@ -1060,13 +1058,6 @@ func _fold(piece: Dictionary, stand: bool, delay: float) -> void:
 		piece["spring"] = FlapSpring.new(piece.size, randf_range(-1, 1))
 		piece["moving"] = false
 	var spring: FlapSpring = piece.spring
-	if stand and bouncy:
-		spring.k_up *= 0.7
-		spring.c_up *= 0.6
-		spring.z_l *= 0.5
-		spring.drag_l *= 0.35
-		spring.fric_l *= 0.4
-		spring.w_l = TAU * 3.0
 	spring.set_target(1.0 if stand else 0.0)
 	piece["delay"] = delay
 	if stand and piece.has("node"):
@@ -1102,20 +1093,12 @@ func reset() -> void:
 
 func _pose(piece: Dictionary, p: float) -> void:
 	var tip := (1.0 - p) * -PI * 0.5
-	var grow := Vector3.ONE
-	if bouncy:
-		# Grows out of the page as it lifts, and stretches on the overshoot.
-		var s := lerpf(0.45, 1.12, clampf(p, 0.0, 1.0))
-		grow = Vector3(s, s + clampf(p - 1.0, -0.3, 0.3) * 2.2, s)
 	if piece.has("node"):
 		var node := piece.node as Node3D
 		node.rotation.x = tip
-		if not piece.has("scale"):
-			piece["scale"] = node.scale
-		node.scale = piece.scale * grow
 	else:
 		var xf: Transform3D = piece.xf
-		piece.batch.set_instance_transform(piece.index, Transform3D(xf.basis * Basis(Vector3.RIGHT, tip) * Basis().scaled(grow), xf.origin))
+		piece.batch.set_instance_transform(piece.index, Transform3D(xf.basis * Basis(Vector3.RIGHT, tip), xf.origin))
 	if piece.has("shadow"):
 		var sh: Array = piece.shadow
 		var full: Transform3D = sh[2]

@@ -479,4 +479,4 @@ func move(delta: float, car: Car, _entries: Array, _dark: float, quiet: bool) ->
 			_cups[k].rotation.y = -_clock * (1.6 + 0.4 * (k % 3))
 	near_sound("organ", car, Vector2(4, 40), 110.0, -13.0, quiet, delta)
 	if _sounds.has("crowd"):
-		_sounds.crowd.volume_db = move_toward(_sounds.crowd.volume_db, -80.0 if quiet else -28.0, delta * 40.0)
+		_sounds.crowd.loud = move_toward(_sounds.crowd.loud, -80.0 if quiet else -28.0, delta * 40.0)

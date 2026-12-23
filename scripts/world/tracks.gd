@@ -3,7 +3,8 @@ extends RefCounted
 ## The circuits, as data. scripts/world/track.gd turns one of these into a drivable lap.
 ##   verts     [x, z, corner radius]; the first straight runs along z = 0 toward +x
 ##   elev      [x, z, metres] height keys in lap order
-##   jumps     take-off point, gap, ramp height and length, water below, and how far down the bottom is
+##   jumps     take-off point, gap, ramp height and length, water below, and how far down the bottom is; "ease" (under 1)
+##             where the bend before it keeps every car slow
 ##   barriers  [x, z, left side, right side]: each holds until the next one
 ##   ice       [x, z, side offset, half length, half width]: slippery patches on the road
 ##   snowmen   [x, z, side offset]: knocked to pieces by any car that touches one
@@ -67,8 +68,8 @@ const LIST := {
 			[4, 68, 0.0], [-14, 55, 0.2], [-40, 34, 2.4], [-40, 16, 2.4], [-24, 0, 0.0],
 		],
 		"jumps": [
-			{"at": [82, 0], "gap": 25.0, "ramp_h": 4.6, "ramp_len": 19.0, "water": true, "floor": 0.03},
-			{"at": [65, 112], "gap": 26.0, "ramp_h": 3.0, "ramp_len": 16.0, "water": false, "floor": 0.03},
+			{"at": [82, 0], "gap": 29.0, "ramp_h": 4.6, "ramp_len": 19.0, "water": true, "floor": 0.03},
+			{"at": [65, 112], "gap": 27.0, "ramp_h": 3.0, "ramp_len": 16.0, "water": false, "floor": 0.03},
 		],
 		"barriers": [
 			[14, 0, A, O], [118, 0, T, O], [145, 20, O, O], [135, 60, O, O], [100, 48, T, T],
@@ -94,7 +95,7 @@ const LIST := {
 			[42, 152, 16.4], [75, 134, 17.6], [75, 92, 16.6], [66, 65, 13.6], [34, 47, 10.4], [-8, 49, 6.6], [-48, 28, 2.6], [-50, 8, 0.6], [-34, 0, 0.0],
 		],
 		"jumps": [
-			{"at": [-2, 152], "gap": 25.0, "ramp_h": 3.6, "ramp_len": 17.0, "water": false, "floor": 2.0, "gorge": true},
+			{"at": [-2, 152], "gap": 26.0, "ramp_h": 3.6, "ramp_len": 17.0, "water": false, "floor": 2.0, "gorge": true},
 		],
 		"barriers": [
 			[-20, 0, A, A], [60, 0, S, S], [140, 0, T, S], [170, 20, T, S], [150, 40, S, S], [112, 40, S, S], [100, 57, S, A], [116, 74, S, S],
@@ -127,7 +128,7 @@ const LIST := {
 			[36, 92, 3.0], [6, 92, 0.0], [-10, 114, 0.5], [-10, 121, 1.3], [-10, 145, 7.0], [-10, 158, 7.2], [-46, 180, 7.4], [-85, 158, 7.6], [-81, 128, 7.6], [-76, 98, 7.0], [-73, 78, 6.0], [-86, 40, 1.2], [-92, 14, 0.0],
 		],
 		"jumps": [
-			{"at": [75, 92], "gap": 26.0, "ramp_h": 3.7, "ramp_len": 17.0, "water": false, "floor": 0.03},
+			{"at": [75, 92], "gap": 28.0, "ramp_h": 3.7, "ramp_len": 17.0, "water": false, "floor": 0.03},
 			{"at": [-80.6, 128], "gap": 26.0, "ramp_h": 3.4, "ramp_len": 17.0, "water": false, "floor": -5.0, "gorge": true, "reach": [200, 44]},
 		],
 		"barriers": [
@@ -160,7 +161,7 @@ const LIST := {
 			[-114, 90, 14.6], [-114, 84, 14.4], [-114, 52, 0.8], [-114, 40, 0.0], [-94, 0, 0.0],
 		],
 		"jumps": [
-			{"at": [118, 154], "gap": 25.0, "ramp_h": 3.7, "ramp_len": 17.0, "water": true, "floor": 0.0, "gorge": true, "reach": [19, 9999], "logs": true},
+			{"at": [118, 154], "gap": 27.0, "ramp_h": 3.7, "ramp_len": 17.0, "water": true, "floor": 0.0, "gorge": true, "reach": [19, 9999], "logs": true},
 		],
 		"barriers": [
 			[14, 0, A, A], [56, 0, F, O], [126, 0, T, F], [150, 0, T, O], [172, 30, T, O], [146, 53, F, O], [116, 51, O, T], [92, 64, O, T], [92, 78, O, F],
@@ -191,8 +192,8 @@ const LIST := {
 			[-60, 132, 0.0], [-100, 0, 0.0],
 		],
 		"jumps": [
-			{"at": [74, 172], "gap": 28.0, "ramp_h": 2.2, "ramp_len": 14.0, "water": true, "floor": -3.0},
-			{"at": [-110, 84], "gap": 26.0, "ramp_h": 3.2, "ramp_len": 16.0, "water": true, "floor": -3.0},
+			{"at": [74, 172], "gap": 29.0, "ramp_h": 2.2, "ramp_len": 14.0, "water": true, "floor": -3.0},
+			{"at": [-110, 84], "ease": 0.95, "gap": 26.0, "ramp_h": 3.2, "ramp_len": 16.0, "water": true, "floor": -3.0},
 		],
 		"barriers": [
 			[14, 0, A, A], [62, 0, A, O], [96, 0, W, W], [130, 0, T, W], [186, 4, T, W], [190, 30, W, W], [152, 50, A, A], [82, 50, T, T],
@@ -230,8 +231,8 @@ const LIST := {
 			[222, 130, 0.0], [262, 152, 0.0], [212, 160, 6.5], [52, 107, 6.5], [35, 107, 3.4], [25, 107, 3.4], [8, 107, 0.0], [-50, 60, 0.0],
 		],
 		"jumps": [
-			{"at": [78, 0], "gap": 26.0, "ramp_h": 3.6, "ramp_len": 17.0, "water": true, "floor": -3.0},
-			{"at": [195, 84], "gap": 22.0, "ramp_h": 2.4, "ramp_len": 13.0, "water": false, "floor": 0.03},
+			{"at": [78, 0], "gap": 27.0, "ramp_h": 3.6, "ramp_len": 17.0, "water": true, "floor": -3.0},
+			{"at": [195, 84], "ease": 0.85, "gap": 22.0, "ramp_h": 2.4, "ramp_len": 13.0, "water": false, "floor": 0.03},
 		],
 		"barriers": [
 			[14, 0, F, O], [58, 0, A, A], [106, 0, O, A], [146, 0, T, W], [170, 22, W, T], [186, 40, A, O], [230, 40, T, W], [250, 56, A, A],
@@ -261,8 +262,8 @@ const LIST := {
 			[-74, 138, 0.0], [-74, 128, 1.8], [-74, 118, 0.1], [-74, 108, 1.9], [-74, 98, 0.1], [-74, 88, 1.8], [-74, 77, 0.0], [-60, 0, 0.0],
 		],
 		"jumps": [
-			{"at": [36, 100], "gap": 21.0, "ramp_h": 3.2, "ramp_len": 16.0, "water": false, "floor": 0.03},
-			{"at": [70, 87], "gap": 26.0, "ramp_h": 3.6, "ramp_len": 15.0, "water": false, "floor": 0.03},
+			{"at": [36, 100], "gap": 24.0, "ramp_h": 3.2, "ramp_len": 16.0, "water": false, "floor": 0.03},
+			{"at": [70, 87], "ease": 0.96, "gap": 28.0, "ramp_h": 3.6, "ramp_len": 15.0, "water": false, "floor": 0.03},
 		],
 		"barriers": [
 			[-60, 0, W, O], [2, 0, W, A], [60, 0, W, O], [118, 0, W, F], [172, 50, W, F], [128, 100, F, O], [84, 100, F, F], [60, 100, A, A], [8, 100, O, O], [-12, 100, T, O],
@@ -318,7 +319,7 @@ const LIST := {
 		],
 		"jumps": [
 			{"at": [60, 154], "gap": 26.0, "ramp_h": 2.4, "ramp_len": 15.0, "water": false, "floor": 24.0, "gorge": true, "reach": [40, 26]},
-			{"at": [-62, 86], "gap": 25.0, "ramp_h": 2.6, "ramp_len": 15.0, "water": false, "floor": 11.0, "gorge": true, "reach": [30, 60]},
+			{"at": [-62, 86], "gap": 23.0, "ramp_h": 2.6, "ramp_len": 15.0, "water": false, "floor": 11.0, "gorge": true, "reach": [30, 60]},
 		],
 		"barriers": [
 			[-40, 0, W, O], [2, 0, W, W], [66, 0, O, O], [118, 0, T, W], [138, 24, W, O], [112, 28, O, W], [54, 28, W, T], [34, 34, O, T], [54, 56, W, D], [108, 56, O, W],
@@ -341,8 +342,8 @@ const LIST := {
 			[-46, 134, 15.0], [-24, 114, 13.4], [6, 114, 13.4], [32, 114, 11.0], [62, 96, 9.4], [40, 78, 8.6], [14, 78, 6.6], [-10, 60, 5.0], [-34, 42, 3.4], [-62, 24, 1.0], [-50, 0, 0.0],
 		],
 		"jumps": [
-			{"at": [86, 154], "gap": 24.0, "ramp_h": 3.1, "ramp_len": 16.0, "water": true, "floor": -2.4, "bed": -5.0, "gorge": true, "reach": [30, 200]},
-			{"at": [2, 114], "gap": 22.0, "ramp_h": 2.6, "ramp_len": 14.0, "water": false, "floor": 8.4, "gorge": true, "reach": [11, 12]},
+			{"at": [86, 154], "gap": 26.0, "ramp_h": 3.1, "ramp_len": 16.0, "water": true, "floor": -2.4, "bed": -5.0, "gorge": true, "reach": [30, 200]},
+			{"at": [2, 114], "gap": 25.0, "ramp_h": 2.6, "ramp_len": 14.0, "water": false, "floor": 8.4, "gorge": true, "reach": [11, 12]},
 		],
 		"barriers": [
 			[-40, 0, D, A], [-6, 0, W, W], [70, 0, D, O], [110, 0, W, W], [160, 28, W, W], [170, 56, D, W], [170, 104, W, O], [150, 132, D, O], [104, 154, W, F],
@@ -366,7 +367,7 @@ const LIST := {
 		],
 		"jumps": [
 			{"at": [46, 118], "gap": 24.0, "ramp_h": 3.0, "ramp_len": 15.0, "water": true, "floor": -1.0},
-			{"at": [84, 60], "gap": 22.0, "ramp_h": 2.8, "ramp_len": 14.0, "water": true, "floor": -1.0, "bed": -3.0, "gorge": true, "reach": [15, 200]},
+			{"at": [84, 60], "gap": 23.0, "ramp_h": 2.8, "ramp_len": 14.0, "water": true, "floor": -1.0, "bed": -3.0, "gorge": true, "reach": [15, 200]},
 		],
 		"barriers": [
 			[-34, 0, W, O], [0, 0, A, A], [62, 0, O, O], [124, 0, T, W], [168, 28, T, O], [172, 60, O, O], [172, 150, F, F], [160, 180, T, F], [124, 184, O, O], [60, 184, A, O],
@@ -389,7 +390,7 @@ const LIST := {
 			[-46, 92, 0.0], [-46, 78, 1.6], [-46, 68, 0.1], [-46, 56, 1.8], [-46, 44, 0.0], [-46, 14, 0.0],
 		],
 		"jumps": [
-			{"at": [86, 73], "gap": 26.0, "ramp_h": 3.6, "ramp_len": 17.0, "water": false, "floor": 0.03},
+			{"at": [86, 73], "gap": 28.0, "ramp_h": 3.6, "ramp_len": 17.0, "water": false, "floor": 0.03},
 		],
 		"barriers": [
 			[-28, 0, W, O], [2, 0, W, A], [60, 0, W, O], [152, 0, W, T], [172, 26, W, O], [146, 37, F, O], [100, 37, O, F], [76, 40, T, O], [72, 54, F, F], [72, 94, O, T], [90, 108, F, W], [148, 108, O, W],
@@ -413,7 +414,7 @@ const LIST := {
 			[4, 108, 9.6], [48, 108, 9.6], [80, 108, 7.0], [120, 102, 5.4], [126, 80, 4.2], [112, 54, 3.0], [50, 54, 2.6], [30, 54, 1.0], [10, 54, 3.2], [-10, 54, 1.0], [-42, 34, 0.4], [-36, 0, 0.0],
 		],
 		"jumps": [
-			{"at": [52, 108], "gap": 24.0, "ramp_h": 2.9, "ramp_len": 15.0, "water": true, "floor": -1.6, "bed": -4.0, "gorge": true, "reach": [44, 60]},
+			{"at": [52, 108], "gap": 26.0, "ramp_h": 2.9, "ramp_len": 15.0, "water": true, "floor": -1.6, "bed": -4.0, "gorge": true, "reach": [44, 60]},
 		],
 		"barriers": [
 			[-30, 0, F, O], [0, 0, W, A], [60, 0, O, F], [122, 0, W, O], [166, 26, T, O], [170, 54, W, W], [170, 112, O, W], [160, 148, T, F], [120, 154, F, F], [98, 154, R, R], [54, 154, W, W], [10, 154, O, F],
@@ -436,9 +437,9 @@ const LIST := {
 			[-22, 180, 11.4], [-60, 152, 9.4], [-64, 122, 8.0], [-40, 104, 7.0], [-12, 92, 6.0], [-12, 66, 4.0], [-34, 54, 2.6], [-52, 36, 1.0], [-42, 0, 0.0],
 		],
 		"jumps": [
-			{"at": [84, 0], "gap": 23.0, "ramp_h": 3.4, "ramp_len": 16.0, "water": true, "floor": -1.4, "bed": -3.0, "gorge": true, "reach": [44, 60]},
-			{"at": [188, 72], "gap": 21.0, "ramp_h": 3.0, "ramp_len": 15.0, "water": true, "floor": 3.0, "bed": 1.6, "gorge": true, "reach": [60, 70]},
-			{"at": [94, 184], "gap": 26.0, "ramp_h": 2.6, "ramp_len": 15.0, "water": true, "floor": 10.0, "bed": 8.6, "gorge": true, "reach": [70, 40]},
+			{"at": [84, 0], "gap": 26.0, "ramp_h": 3.4, "ramp_len": 16.0, "water": true, "floor": -1.4, "bed": -3.0, "gorge": true, "reach": [44, 60]},
+			{"at": [188, 72], "gap": 24.0, "ramp_h": 3.0, "ramp_len": 15.0, "water": true, "floor": 3.0, "bed": 1.6, "gorge": true, "reach": [60, 70]},
+			{"at": [94, 184], "gap": 27.0, "ramp_h": 2.6, "ramp_len": 15.0, "water": true, "floor": 10.0, "bed": 8.6, "gorge": true, "reach": [70, 40]},
 		],
 		"barriers": [
 			[-36, 0, O, O], [2, 0, A, A], [58, 0, W, W], [116, 0, O, O], [166, 14, T, O], [188, 48, W, W], [188, 104, O, W], [178, 154, T, O], [146, 184, O, W], [120, 184, W, W], [58, 184, D, O], [4, 184, O, O], [-40, 172, T, O], [-64, 134, D, F],
@@ -460,7 +461,7 @@ const LIST := {
 			[-50, 142, 3.6], [-20, 120, 2.6], [-8, 120, 2.4], [4, 120, 4.8], [16, 120, 2.4], [44, 120, 2.4], [58, 92, 1.8], [44, 66, 1.4], [16, 66, 1.2], [4, 66, 3.6], [-8, 66, 1.0], [-46, 40, 0.4], [-40, 0, 0.0],
 		],
 		"jumps": [
-			{"at": [94, 166], "gap": 25.0, "ramp_h": 3.0, "ramp_len": 16.0, "water": true, "floor": -1.2, "bed": -3.4, "gorge": true, "reach": [90, 60]},
+			{"at": [94, 166], "gap": 26.0, "ramp_h": 3.0, "ramp_len": 16.0, "water": true, "floor": -1.2, "bed": -3.4, "gorge": true, "reach": [90, 60]},
 		],
 		"barriers": [
 			[-30, 0, F, O], [0, 0, F, F], [60, 0, O, O], [118, 0, T, F], [156, 28, O, O], [160, 60, T, F], [134, 74, F, O], [108, 84, O, T], [104, 106, F, T], [126, 116, W, O], [158, 124, O, T], [160, 150, O, T], [140, 166, F, F], [56, 166, F, O], [16, 166, R, R], [-13, 166, O, F],
@@ -482,7 +483,7 @@ const LIST := {
 			[14, 96, 0.0], [-46, 70, 0.0], [-46, 58, 1.7], [-46, 48, 0.1], [-46, 36, 1.7], [-46, 26, 0.0], [-46, 14, 0.0],
 		],
 		"jumps": [
-			{"at": [112, 96], "gap": 25.0, "ramp_h": 4.2, "ramp_len": 17.0, "water": false, "floor": -0.05},
+			{"at": [112, 96], "gap": 28.0, "ramp_h": 4.2, "ramp_len": 17.0, "water": false, "floor": -0.05},
 		],
 		"barriers": [
 			[-28, 0, A, O], [0, 0, A, A], [70, 0, O, O], [142, 0, T, A], [162, 22, A, O], [148, 58, O, F], [74, 58, F, T], [46, 62, R, R], [172, 108, R, R], [160, 97, T, T], [140, 96, A, A], [76, 96, O, O], [54, 96, A, A], [22, 96, O, O], [-26, 96, T, A], [-46, 76, O, T], [-46, 40, O, O], [-46, 14, T, O],
@@ -503,8 +504,8 @@ const LIST := {
 			[10, 130, 9.0], [40, 130, 9.0], [50, 130, 10.8], [60, 130, 8.6], [72, 130, 10.6], [84, 130, 8.2], [132, 112, 6.2], [110, 92, 5.0], [76, 92, 4.6], [48, 92, 3.0], [0, 92, 1.4], [-44, 70, 0.6], [-44, 40, 0.0],
 		],
 		"jumps": [
-			{"at": [96, 168], "gap": 26.0, "ramp_h": 2.6, "ramp_len": 15.0, "water": false, "floor": 8.0, "gorge": true, "reach": [16, 50]},
-			{"at": [74, 92], "gap": 25.0, "ramp_h": 3.4, "ramp_len": 16.0, "water": false, "floor": -1.0, "gorge": true, "reach": [14, 11]},
+			{"at": [96, 168], "gap": 29.0, "ramp_h": 2.6, "ramp_len": 15.0, "water": false, "floor": 8.0, "gorge": true, "reach": [16, 50]},
+			{"at": [74, 92], "gap": 27.0, "ramp_h": 3.4, "ramp_len": 16.0, "water": false, "floor": -1.0, "gorge": true, "reach": [14, 11]},
 		],
 		"barriers": [
 			[-30, 0, O, O], [0, 0, A, A], [54, 0, O, O], [140, 0, T, O], [176, 24, T, O], [184, 54, W, W], [184, 108, T, D], [184, 146, T, O], [150, 168, W, D], [60, 168, D, O], [20, 168, W, D], [-10, 156, T, O], [-10, 134, O, W], [24, 130, W, D], [96, 130, W, O], [128, 126, O, T],
@@ -525,8 +526,8 @@ const LIST := {
 			[14, 0, 0.0], [204, 0, 0.0], [222, 34, 0.0], [222, 50, 3.2], [222, 66, 0.0], [190, 98, 0.0], [172, 98, 2.0], [160, 98, 0.1], [148, 98, 2.0], [136, 98, 0.0], [118, 122, 0.0], [118, 135, 3.0], [118, 148, 0.0], [90, 172, 0.0], [-40, 146, 0.0], [-40, 132, 1.8], [-40, 118, 0.0], [-80, 64, 0.0], [-86, 6, 0.0],
 		],
 		"jumps": [
-			{"at": [116, 0], "gap": 27.0, "ramp_h": 4.4, "ramp_len": 19.0, "water": false, "floor": -0.05},
-			{"at": [48, 172], "gap": 27.0, "ramp_h": 4.4, "ramp_len": 19.0, "water": false, "floor": -0.05},
+			{"at": [116, 0], "gap": 29.0, "ramp_h": 4.4, "ramp_len": 19.0, "water": false, "floor": -0.05},
+			{"at": [48, 172], "gap": 28.0, "ramp_h": 4.4, "ramp_len": 19.0, "water": false, "floor": -0.05},
 		],
 		"barriers": [
 			[-64, 0, O, O], [-20, 0, A, O], [44, 0, O, O], [94, 0, A, A], [146, 0, O, O], [206, 6, T, O], [222, 32, O, O], [204, 96, T, O], [180, 98, O, O], [122, 104, O, T], [118, 130, O, O], [112, 168, T, O], [92, 172, A, A], [12, 172, O, O], [-32, 168, T, O], [-40, 140, O, O], [-44, 88, O, T], [-60, 74, O, O], [-90, 50, T, O], [-88, 6, T, O],
@@ -546,8 +547,8 @@ const LIST := {
 			[14, 0, 0.0], [116, 0, 0.6], [170, 34, 5.0], [176, 60, 7.6], [176, 72, 8.2], [176, 98, 4.6], [164, 130, 1.8], [128, 156, 0.0], [116, 100, 0.0], [118, 84, 1.8], [116, 60, 4.0], [94, 54, 4.6], [84, 54, 4.6], [56, 54, 3.0], [36, 54, 1.8], [26, 54, 3.2], [16, 54, 1.4], [-46, 34, 0.2], [-40, 0, 0.0],
 		],
 		"jumps": [
-			{"at": [176, 70], "gap": 25.0, "ramp_h": 3.0, "ramp_len": 15.0, "water": false, "floor": 0.0, "gorge": true, "reach": [14, 60]},
-			{"at": [82, 54], "gap": 24.0, "ramp_h": 2.8, "ramp_len": 15.0, "water": true, "floor": -1.6, "bed": -3.0, "gorge": true, "reach": [16, 14]},
+			{"at": [176, 70], "gap": 27.0, "ramp_h": 3.0, "ramp_len": 15.0, "water": false, "floor": 0.0, "gorge": true, "reach": [14, 60]},
+			{"at": [82, 54], "ease": 0.84, "gap": 18.0, "ramp_h": 2.8, "ramp_len": 15.0, "water": true, "floor": -1.6, "bed": -3.0, "gorge": true, "reach": [16, 14]},
 		],
 		"barriers": [
 			[-30, 0, S, O], [0, 0, W, W], [60, 0, S, S], [130, 0, T, S], [172, 28, T, S], [176, 58, W, W], [176, 108, S, S], [160, 134, T, O], [126, 156, O, O], [16, 156, S, O], [4, 140, S, O], [10, 110, O, S], [30, 106, O, O], [104, 106, O, S], [118, 98, S, S], [118, 66, S, T], [100, 54, W, W], [44, 54, S, O], [-34, 54, S, T], [-46, 40, S, S], [-42, 2, S, T],
@@ -570,7 +571,7 @@ const LIST := {
 			[-46, 140, 0.0], [-46, 126, 0.0], [-20, 106, 0.2], [14, 90, 0.4], [14, 66, 0.2], [-10, 52, 0.0], [-46, 30, 0.0], [-40, 0, 0.0],
 		],
 		"jumps": [
-			{"at": [82, 0], "gap": 25.0, "ramp_h": 4.4, "ramp_len": 19.0, "water": false, "floor": -0.05},
+			{"at": [82, 0], "gap": 29.0, "ramp_h": 4.4, "ramp_len": 19.0, "water": false, "floor": -0.05},
 			{"at": [104, 166], "gap": 27.0, "ramp_h": 2.8, "ramp_len": 16.0, "water": false, "floor": -0.05, "gorge": true, "reach": [20, 60]},
 		],
 		"barriers": [

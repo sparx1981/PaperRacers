@@ -461,4 +461,4 @@ func move(_delta: float, _car: Car, _entries: Array, _dark: float, quiet: bool) 
 		fish.position = Vector3(POND.x + cos(a) * 10.0 * r + 3.0 * signf(sin(k * 1.7)), WATER + 0.05, POND.y + sin(a) * 6.0 * r)
 		fish.rotation.y = atan2(-sin(a) * 10.0, cos(a) * 6.0) + 0.2 * sin(_clock * 5.0 + k)
 	if _sounds.has("birds"):
-		_sounds.birds.volume_db = -80.0 if quiet else -28.0
+		_sounds.birds.loud = -80.0 if quiet else -28.0

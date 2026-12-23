@@ -71,7 +71,7 @@ var _flash := 0.0
 var _rumble := -1.0
 var _sun := 0.95
 var _ambient := 0.38
-var _rain_sound: AudioStreamPlayer
+var _rain_sound: LoopPlayer
 var _rng := RandomNumberGenerator.new()
 
 
@@ -109,9 +109,7 @@ func setup(track: Track, lake: Lake, world: World, sfx: Sfx) -> void:
 	_flare.visible = false
 	_head_mat = _unshaded(Color("#fff3c4"))
 	_tail_mat = _unshaded(Color("#ff3b2a"))
-	_rain_sound = AudioStreamPlayer.new()
-	_rain_sound.stream = sfx.rain_loop()
-	_rain_sound.volume_db = -60.0
+	_rain_sound = LoopPlayer.new(sfx.rain_loop())
 	add_child(_rain_sound)
 	_rain_sound.play()
 
@@ -291,7 +289,7 @@ func new_race() -> void:
 func update(delta: float, entries: Array, cam: RaceCamera, player: Car, quiet: bool, paused: bool) -> void:
 	if _field == null:
 		return
-	_rain_sound.volume_db = -60.0 if kind != "rain" or paused else (-17.0 if quiet else -11.0)
+	_rain_sound.loud = -60.0 if kind != "rain" or paused else (-17.0 if quiet else -11.0)
 	if paused:
 		return
 	var reach: float = RaceCamera.DISTANCES[cam.zoom]

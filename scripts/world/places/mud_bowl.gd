@@ -354,4 +354,4 @@ func move(delta: float, car: Car, _entries: Array, _dark: float, quiet: bool) ->
 	crowd().set_shader_parameter("star", car.pos)
 	crowd().set_shader_parameter("cheer", clampf(car.y - _track.ground(car.pos) - 1.0, 0.0, 1.0) if not quiet else 0.2)
 	if _sounds.has("crowd"):
-		_sounds.crowd.volume_db = move_toward(_sounds.crowd.volume_db, -80.0 if quiet else -20.0, delta * 40.0)
+		_sounds.crowd.loud = move_toward(_sounds.crowd.loud, -80.0 if quiet else -20.0, delta * 40.0)

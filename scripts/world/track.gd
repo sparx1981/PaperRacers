@@ -32,6 +32,7 @@ var nrm := PackedVector2Array()
 var elev := PackedFloat32Array()
 var length := 0.0
 var bounds := Rect2()
+const EDGE := 0.35          # how far below the far edge a landing car may be
 var jumps: Array = []       # {lip, gap, ramp_h, ramp_len, water} in lap distance
 var kind := [PackedByteArray(), PackedByteArray()]        # barrier type, [left, right]
 var extra := [PackedFloat32Array(), PackedFloat32Array()] # run-off width beyond the road edge
@@ -88,6 +89,8 @@ func _init(track_id := "lake") -> void:
 		ice_at[i] = minf(ice_at[i], slick(i * length / pts.size())) * (1.0 + absf(tilt[i]) * LEAN_GRIP)
 	if def.theme != "lake":
 		terrain = Terrain.new(self)
+	for j: Dictionary in jumps:
+		j["need"] = _need(j)
 
 
 func _build_line() -> void:
@@ -306,6 +309,36 @@ func height(s: float) -> float:
 		if past > 0.0 and past < j.gap:
 			return j.floor
 	return deck(v)
+
+
+## Is a car at height y over a gap sure to come down short? It has to reach the far edge, give or take a wheel.
+func misses(s: float, y: float) -> bool:
+	for j: Dictionary in jumps:
+		var d := past_lip(s, j)
+		if d > 0.0 and d < j.gap:
+			return y < deck(s) - (EDGE if d > j.gap - 0.7 else 1.4 if terrain else 99.0)
+	return false
+
+
+## The least speed at the lip that carries a car over: the flight is worked out as in Car.step().
+func _need(j: Dictionary) -> float:
+	var top := deck(j.lip - 0.02)
+	var rise := (top - deck(j.lip - 0.4)) / 0.38
+	for q in range(56, 160):
+		var v := q * 0.25
+		var vy := minf(v * rise, 11.0)
+		var y := top
+		var x := 0.0
+		while x < j.gap:
+			v *= 1.0 - 0.001
+			vy -= Car.GRAVITY / 120.0
+			y += vy / 120.0
+			x += v / 120.0
+			if y <= j.floor or misses(j.lip + x, y):
+				break
+		if x >= j.gap:
+			return q * 0.25
+	return 26.0
 
 
 ## The road's own height, ramps included, taking no notice of gaps.

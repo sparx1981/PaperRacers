@@ -606,9 +606,7 @@ func _helicopter() -> void:
 ## Loops played louder the nearer their source is.
 func sounds(sfx: Sfx) -> void:
 	for spec: Array in [["siren", sfx.siren_loop()], ["rotor", sfx.rotor_loop()], ["train", sfx.train_loop()]]:
-		var p := AudioStreamPlayer.new()
-		p.stream = spec[1]
-		p.volume_db = -60.0
+		var p := LoopPlayer.new(spec[1])
 		add_child(p)
 		p.play()
 		_sounds[spec[0]] = p
@@ -617,7 +615,7 @@ func sounds(sfx: Sfx) -> void:
 func _hear(what: String, far: float, reach: float, loud: float, quiet: bool) -> void:
 	if _sounds.has(what):
 		var k := 0.0 if quiet else clampf(1.0 - far / reach, 0.0, 1.0)
-		(_sounds[what] as AudioStreamPlayer).volume_db = lerpf(-46.0, loud, sqrt(k)) if k > 0.0 else -80.0
+		(_sounds[what] as LoopPlayer).loud = lerpf(-46.0, loud, sqrt(k)) if k > 0.0 else -80.0
 
 
 func _ahead(s: float, car: Car) -> float:

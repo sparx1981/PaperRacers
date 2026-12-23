@@ -8,9 +8,9 @@ signal popped
 const RPM := [1100.0, 2400.0, 4000.0, 5600.0, 7200.0]   # engine speeds the loops were made at
 const LOUD := 0.6
 
-var _on: Array[AudioStreamPlayer] = []
-var _off: Array[AudioStreamPlayer] = []
-var _skid: AudioStreamPlayer
+var _on: Array[LoopPlayer] = []
+var _off: Array[LoopPlayer] = []
+var _skid: LoopPlayer
 var _shots: Array[AudioStreamPlayer] = []
 var _pops: Array = []
 var _flutter: AudioStream
@@ -37,21 +37,19 @@ func _ready() -> void:
 		_shots.append(p)
 
 
-func _looped(path: String) -> AudioStreamPlayer:
+func _looped(path: String) -> LoopPlayer:
 	var stream: AudioStreamWAV = load(path)
 	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	stream.loop_end = roundi(stream.get_length() * stream.mix_rate)
-	var p := AudioStreamPlayer.new()
-	p.stream = stream
-	p.volume_db = -80.0
+	stream.loop_end = roundi(stream.get_length() * stream.mix_rate) - 1
+	var p := LoopPlayer.new(stream)
 	add_child(p)
 	p.play()
 	return p
 
 
 func silence() -> void:
-	for p: AudioStreamPlayer in _on + _off + [_skid]:
-		p.volume_db = -80.0
+	for p: LoopPlayer in _on + _off + [_skid]:
+		p.loud = -80.0
 	for p in _shots:
 		p.stop()
 	_later.clear()
@@ -81,6 +79,7 @@ func update(car: Car, delta: float) -> void:
 		if _later[k][0] <= 0.0:
 			var p := _shots[_next]
 			_next = (_next + 1) % _shots.size()
+			p.stop()      # see LoopPlayer
 			p.stream = _later[k][1]
 			p.volume_db = _later[k][2]
 			p.pitch_scale = _later[k][3]
@@ -99,8 +98,8 @@ func update(car: Car, delta: float) -> void:
 		var pitch := clampf(rpm / RPM[n], 0.5, 2.0)
 		_on[n].pitch_scale = pitch
 		_off[n].pitch_scale = pitch
-		_on[n].volume_db = linear_to_db(maxf(level * near * sin(_load * PI * 0.5), 0.0001))
-		_off[n].volume_db = linear_to_db(maxf(level * near * cos(_load * PI * 0.5), 0.0001))
+		_on[n].loud = linear_to_db(maxf(level * near * sin(_load * PI * 0.5), 0.0001))
+		_off[n].loud = linear_to_db(maxf(level * near * cos(_load * PI * 0.5), 0.0001))
 	var skid := 0.0 if car.airborne else clampf((car.slip - 0.12) * 2.5, 0.0, 1.0)
-	_skid.volume_db = linear_to_db(maxf(skid * 0.22, 0.0001))
+	_skid.loud = linear_to_db(maxf(skid * 0.22, 0.0001))
 	_skid.pitch_scale = 0.85 + clampf(car.speed() / 30.0, 0.0, 1.0) * 0.3

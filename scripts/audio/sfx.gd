@@ -29,6 +29,7 @@ func _ready() -> void:
 func play(id: String, db := 0.0, pitch := 1.0) -> void:
 	var p := _players[_next]
 	_next = (_next + 1) % _players.size()
+	p.stop()      # so that nothing is playing when its volume changes: see LoopPlayer
 	p.stream = _streams[id]
 	p.volume_db = db
 	p.pitch_scale = pitch
@@ -60,7 +61,7 @@ func _wav(samples: PackedFloat32Array, loop: bool) -> AudioStreamWAV:
 	if loop:
 		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		w.loop_begin = 0
-		w.loop_end = samples.size()
+		w.loop_end = samples.size() - 1     # the mixer reads one sample on
 	return w
 
 

@@ -432,9 +432,7 @@ func _flames() -> void:
 
 func sounds(sfx: Sfx) -> void:
 	_sfx = sfx
-	var p := AudioStreamPlayer.new()
-	p.stream = sfx.crowd_loop()
-	p.volume_db = -60.0
+	var p := LoopPlayer.new(sfx.crowd_loop())
 	add_child(p)
 	p.play()
 	_sounds["crowd"] = p
@@ -484,7 +482,7 @@ func update(delta: float, car: Car, race: Race, mode: String) -> void:
 	crowd.set_shader_parameter("cheer", _cheer)
 	crowd.set_shader_parameter("star", car.pos)
 	if _sounds.has("crowd"):
-		(_sounds["crowd"] as AudioStreamPlayer).volume_db = -80.0 if _off else lerpf(-24.0, -10.0, _cheer)
+		(_sounds["crowd"] as LoopPlayer).loud = -80.0 if _off else lerpf(-24.0, -10.0, _cheer)
 
 
 ## What the screens say, how loud the crowd is, and when the fireworks go up.

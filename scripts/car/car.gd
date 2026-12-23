@@ -21,10 +21,10 @@ const MU := 17.0
 const BRAKE := 28.0
 const HANDBRAKE_DRAG := 3.6
 const GRAVITY := 19.0
-## Ramps help slow cars over: with the throttle held, a car is brought up to RAMP_SPEED by the lip. One
-## crawling slower than RAMP_MIN (after a crash on the run-up) still drops in.
-const RAMP_SPEED := 26.0
-const RAMP_MIN := 9.0
+## Ramps help slow cars over, but not slow driving. A car that comes up the ramp at a fair share of its own top
+## speed is brought up to just enough for the gap; one that braked, slid or was knocked on the run-up drops in.
+const RAMP_SHARE := 0.72          # of the car's top speed, for the player
+const RAMP_SHARE_RIVAL := 0.55    # rivals get more leeway, so that a bump does not end every fight in the water
 ## Closing speed, in metres a second, from which a hit breaks things rather than denting them.
 const BIG_HIT := 9.0
 const DISPLAY_KPH := 4.6
@@ -37,6 +37,8 @@ var era: Dictionary
 var gear := 1
 var rpm := 900.0
 var _ratio := 1.0
+var ramp_share := RAMP_SHARE
+var helped := true
 var boost := 1.0         # a rival's catch-up: a little more power and speed
 var surface_grip := 1.0  # less than 1 on a wet or snowy road
 var tilt := 0.0          # nose-down angle while falling, sinking or hanging
@@ -139,17 +141,19 @@ func speed() -> float:
 
 
 func _ramp_help(dt: float) -> void:
-	if airborne or frozen or throttle < 0.5:
+	if airborne or frozen or throttle < 0.5 or not helped:
 		return
 	var going := vel.dot(fwd())
-	if going < RAMP_MIN or going >= RAMP_SPEED:
-		return
 	for jump: Dictionary in track.jumps:
 		var to_lip: float = -track.past_lip(s, jump)
-		var along := (track.pts[(ti + 1) % track.pts.size()] - track.pts[ti]).normalized()
-		if to_lip > 0.0 and to_lip < float(jump.ramp_len) + 8.0 and fwd().dot(along) > 0.7:
-			var need := (RAMP_SPEED * RAMP_SPEED - going * going) / (2.0 * maxf(to_lip, 1.5))
-			vel += fwd() * minf(need, 40.0) * dt
+		if to_lip <= 0.0 or to_lip > float(jump.ramp_len):
+			continue
+		var enough: float = jump.need + 0.8
+		if going >= enough or going < TOP * float(stats["top"]) * ramp_share * float(jump.get("ease", 1.0)):
+			return
+		if fwd().dot(track.tang[ti]) > 0.7:
+			vel += fwd() * minf((enough * enough - going * going) / (2.0 * maxf(to_lip, 1.5)), 40.0) * dt
+		return
 
 
 ## Does the road fall away over a brow faster than the car would drop? Ramps have their own lip to leave from.
@@ -195,7 +199,7 @@ func step(dt: float) -> void:
 		vel *= 1.0 - 0.12 * dt
 		vy -= GRAVITY * dt
 		y += vy * dt
-		if track.terrain and y < track.deck(s) - 1.4:   # short of the far side of a gorge
+		if track.misses(s, y):   # short of the far side
 			fell.emit()
 			return
 		if y <= gh:

@@ -409,4 +409,4 @@ func move(delta: float, _car: Car, _entries: Array, _dark: float, quiet: bool) -
 		node.rotation.y = atan2(q.x - p.x, q.y - p.y)
 		h.team.position.y = absf(sin(_clock * 6.0 + h.phase)) * 0.22
 	if _sounds.has("wind"):
-		_sounds.wind.volume_db = move_toward(_sounds.wind.volume_db, -80.0 if quiet else -26.0, delta * 40.0)
+		_sounds.wind.loud = move_toward(_sounds.wind.loud, -80.0 if quiet else -26.0, delta * 40.0)

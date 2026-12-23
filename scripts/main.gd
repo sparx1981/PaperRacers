@@ -30,7 +30,6 @@ var _lake: Lake
 var quality := "high"
 var car_sound := "original"   # or "rally": the test sounds
 var _rally: RallyEngine
-var popup := "normal"   # how the scenery unfolds: "normal" or "bouncy"
 var car_id := "comet"
 var _props: Props
 var _heaps: LeafHeaps          # only where leaves have been raked up
@@ -57,8 +56,8 @@ var _marks: MultiMesh
 var _mark_i := 0
 var _mark_prev := {}
 var _mark_mat: StandardMaterial3D
-var _engine: AudioStreamPlayer
-var _skid: AudioStreamPlayer
+var _engine: LoopPlayer
+var _skid: LoopPlayer
 var _auto := false
 var _art_frames := 0
 var _shot_dir := ""
@@ -219,7 +218,6 @@ func _clear_race() -> void:
 		_weather.relight()
 	else:
 		scenery.reset()
-	scenery.bouncy = popup == "bouncy"
 	_props.reset()
 	if _heaps:
 		_heaps.reset()
@@ -365,8 +363,8 @@ func _on_thumped(entry: Dictionary, at: Vector3, strength: float) -> void:
 		_buzz(0.9)
 
 
-func _buzz(k: float) -> void:
-	if haptics and DisplayServer.is_touchscreen_available():
+func _buzz(k: float, always := false) -> void:
+	if (haptics or always) and DisplayServer.is_touchscreen_available():
 		Input.vibrate_handheld(int(30 + k * 90), clampf(haptic_strength * (0.45 + 0.55 * k), 0.02, 1.0))
 
 
@@ -388,7 +386,6 @@ func _load_settings() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load("user://settings.cfg") == OK:
 		quality = cfg.get_value("graphics", "scenery", quality)
-		popup = cfg.get_value("graphics", "popup", popup)
 		car_sound = cfg.get_value("sound", "car", car_sound)
 		minimap = cfg.get_value("graphics", "map", minimap)
 		glow = cfg.get_value("graphics", "glow", glow)
@@ -411,17 +408,6 @@ func _set_quality(q: String) -> void:
 func _set_car(id: String) -> void:
 	car_id = id
 	_save_settings()
-
-
-func _set_popup(style: String) -> void:
-	popup = style
-	_save_settings()
-	menu.popup = style
-	# Fold the scenery flat so the new style can be watched straight away.
-	if scenery:
-		scenery.reset()
-		scenery.bouncy = style == "bouncy"
-	menu.settings()
 
 
 func _set_car_sound(which: String) -> void:
@@ -470,7 +456,6 @@ func _set_haptics(on: bool, strength: float) -> void:
 func _save_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("graphics", "scenery", quality)
-	cfg.set_value("graphics", "popup", popup)
 	cfg.set_value("graphics", "map", minimap)
 	cfg.set_value("graphics", "glow", glow)
 	cfg.set_value("feel", "vibration", haptics)
@@ -737,7 +722,6 @@ func _ui() -> void:
 	layer.add_child(touch)
 	menu = Menu.new()
 	menu.quality = quality
-	menu.popup = popup
 	menu.car_sound = car_sound
 	menu.minimap = minimap
 	menu.glow = glow
@@ -753,11 +737,11 @@ func _ui() -> void:
 	layer.add_child(menu)
 	menu.car_changed.connect(_set_car)
 	menu.quality_changed.connect(_set_quality)
-	menu.popup_changed.connect(_set_popup)
 	menu.car_sound_changed.connect(_set_car_sound)
 	menu.map_changed.connect(_set_map)
 	menu.glow_changed.connect(_set_glow)
 	menu.haptics_changed.connect(_set_haptics)
+	menu.haptics_tried.connect(func(what: String): _buzz({"bump": 0.15, "landing": 0.5, "crash": 1.0}[what], true))
 	menu.jump_zoom_changed.connect(_set_jump_zoom)
 	menu.start.connect(_start_race)
 	menu.resume.connect(_resume)
@@ -880,14 +864,11 @@ func _dust(c: Car) -> Color:
 	return Color(col.r * shade, col.g * shade, col.b * shade, 0.55)
 
 
-func _loop(path: String) -> AudioStreamPlayer:
+func _loop(path: String) -> LoopPlayer:
 	var stream: AudioStreamWAV = load(path)
 	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	var bytes := (2 if stream.format == AudioStreamWAV.FORMAT_16_BITS else 1) * (2 if stream.stereo else 1)
-	stream.loop_end = stream.data.size() / bytes
-	var p := AudioStreamPlayer.new()
-	p.stream = stream
-	p.volume_db = -60.0
+	stream.loop_end = roundi(stream.get_length() * stream.mix_rate) - 1     # the mixer reads one sample on
+	var p := LoopPlayer.new(stream)
 	add_child(p)
 	p.play()
 	return p
@@ -904,8 +885,8 @@ func _audio() -> void:
 func _update_audio(delta: float) -> void:
 	var quiet := get_tree().paused or mode == "title"
 	if car_sound == "rally":
-		_engine.volume_db = -80.0
-		_skid.volume_db = -80.0
+		_engine.loud = -80.0
+		_skid.loud = -80.0
 		if quiet:
 			_rally.silence()
 		else:
@@ -914,9 +895,9 @@ func _update_audio(delta: float) -> void:
 	_rally.silence()
 	# Pitch rises through five gears.
 	_engine.pitch_scale = 0.45 + car.rpm / 6900.0 * 0.85 + car.gear * 0.03
-	_engine.volume_db = -60.0 if quiet else linear_to_db(0.22 + car.throttle * 0.25)
+	_engine.loud = -60.0 if quiet else linear_to_db(0.22 + car.throttle * 0.25)
 	var skid := clampf((car.slip - 0.12) * 2.5, 0.0, 1.0) * (0.0 if car.airborne or quiet else 1.0)
-	_skid.volume_db = linear_to_db(maxf(skid * 0.5, 0.001))
+	_skid.loud = linear_to_db(maxf(skid * 0.5, 0.001))
 
 
 ## Simulates a whole race without drawing, so the levels can be compared.
