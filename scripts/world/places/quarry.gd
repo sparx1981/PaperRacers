@@ -9,7 +9,7 @@ const STEEL := Color("#5d6873")
 const DARK := Color("#2f2f36")
 const LAMP := Color("#ffe9b8")
 const POOL := Vector2(24, 56)
-const FACES := [Vector2(116, 196), Vector2(30, 194), Vector2(212, 70), Vector2(-76, 60), Vector2(80, -34), Vector2(60, 150)]
+const FACES := [Vector2(116, 196), Vector2(30, 194), Vector2(266, 84), Vector2(-90, 60), Vector2(80, -34), Vector2(60, 150)]
 
 var _belts: Array = []       # [from, to, multimesh, count, offset]
 var _trucks: Array = []
@@ -249,18 +249,18 @@ func dress() -> void:
 		put(MudBowl.excavator(YELLOW if t[2] > 1.6 else Color("#d8702c"), t[2]), t[0], t[1], 5.0, 0.8)
 	for q: Array in [[Vector2(-12, 74), 4.6], [Vector2(94, 26), 5.0], [Vector2(128, 74), 4.4], [Vector2(-14, 26), 4.6], [Vector2(46, 76), 5.0], [Vector2(20, 112), 3.6], [Vector2(116, 150), 4.0], [Vector2(-74, 20), 6.0]]:
 		put(Folds.heap(730 + int(q[1] * 3.0), q[1], q[1] * 0.75, STONE), q[0], 0.0, q[1], 0.6)
-	for p: Vector2 in [Vector2(6, 18), Vector2(48, 18), Vector2(94, 16), Vector2(146, 22), Vector2(-28, 40), Vector2(150, 76), Vector2(24, 80), Vector2(104, 80), Vector2(168, 158), Vector2(4, 150), Vector2(90, 146), Vector2(198, 100)]:
+	for p: Vector2 in [Vector2(6, 18), Vector2(48, 18), Vector2(94, 16), Vector2(146, 22), Vector2(-28, 40), Vector2(150, 76), Vector2(24, 80), Vector2(104, 80), Vector2(188, 152), Vector2(4, 150), Vector2(90, 146), Vector2(206, 108)]:
 		put(_tower_light(), p, p.x * 0.4, 1.6, 0.7)
 		glow(Vector3(p.x, _track.ground(p) + 7.6, p.y), 5.5, LAMP, 2.2)
 	put(_office(), Vector2(20, -13.5), 0.0, 5.0, 0.7)
-	put(_office(), Vector2(-66, 88), 1.2, 5.0, 0.7)
+	put(_office(), Vector2(-70, 88), 1.2, 5.0, 0.7)
 	put(_drill(), Vector2(110, 186), 0.0, 3.0, 0.8)
-	put(_drill(), Vector2(204, 56), -1.0, 3.0, 0.8)
-	for s: Array in [[Vector2(120, -11), 0.0], [Vector2(172, 60), -PI * 0.5], [Vector2(112, 156), 0.0], [Vector2(96, 104), PI], [Vector2(-4, 140), 1.0]]:
+	put(_drill(), Vector2(264, 50), -1.0, 3.0, 0.8)
+	for s: Array in [[Vector2(120, -11), 0.0], [Vector2(192, 80), -PI * 0.5], [Vector2(112, 156), 0.0], [Vector2(96, 104), PI], [Vector2(-4, 140), 1.0]]:
 		put(_sign(), s[0], s[1], 1.4, 0.5)
-	over_road(_portal(), 184, 128)
-	over_road(_portal(), 0, 92)
-	trackside([[44, -11, 0.0], [152, -8, -0.6]], [[-22, -9.6, 0.0, 3, 4.0, 0.0], [60, 104, PI, 0, 4.0, 0.0], [46, 9.6, PI, 3, 4.0, 0.0]])
+	over_road(_portal(), 233, 122)
+	over_road(_portal(), 28, 92)
+	trackside([[44, -11, 0.0], [158, -32, -0.4]], [[-22, -9.6, 0.0, 3, 4.0, 0.0], [60, 104, PI, 0, 4.0, 0.0], [46, 9.6, PI, 3, 4.0, 0.0]])
 
 
 func _tower_light() -> Mesh:

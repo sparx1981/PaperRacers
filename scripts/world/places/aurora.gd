@@ -10,7 +10,7 @@ const CREAM := Color("#d9d3c6")
 const SNOW := [Color("#dfe7f2"), Color("#cdd9ea"), Color("#e6ecf5")]
 const LAMP := Color("#ffce7a")
 const ICE := -0.32
-const LAKE := Vector2(66, 134)
+const LAKE := Vector2(56, 162)
 
 var _herd: Array = []
 var _fires: Array = []
@@ -25,7 +25,7 @@ static func look() -> Dictionary:
 
 ## Above nought on land, below it out on the lake.
 static func shore(p: Vector2, t: Terrain) -> float:
-	var d := (p - LAKE) / Vector2(92.0, 49.0)
+	var d := (p - LAKE) / Vector2(106.0, 62.0)
 	return pow(pow(absf(d.x), 2.6) + pow(absf(d.y), 2.6), 1.0 / 2.6) - 1.0 + t.fine(p) * 0.10 + t.roll(p) * 0.10
 
 
@@ -33,7 +33,7 @@ static func land(p: Vector2, t: Terrain) -> float:
 	var h := smoothstep(20.0, 110.0, t.out(p)) * (20.0 + t.roll(p) * 18.0) + maxf(t.roll(p), 0.0) * 4.0 + t.fine(p) * 0.7
 	h += smoothstep(100.0, 176.0, p.x) * smoothstep(125.0, 60.0, p.y) * smoothstep(-20.0, 40.0, p.y) * 7.0
 	var wet := shore(p, t)
-	var isle := smoothstep(20.0, 7.0, p.distance_to(Vector2(64, 132)))      # an islet with the tents on it
+	var isle := smoothstep(20.0, 7.0, p.distance_to(Vector2(64, 162)))      # an islet with the tents on it
 	return lerpf(lerpf(-1.4, h, smoothstep(0.0, 0.16, wet)), 0.6, isle)
 
 
@@ -43,9 +43,9 @@ func make() -> void:
 			return [Color("#5d6478"), Color("#6b7287"), Color("#525a6e")][_rng.randi() % 3]
 		return Color("#f0f4fa").darkened(_rng.randf() * 0.08))
 	water(ICE, func(_p: Vector2) -> Color: return Color("#ffffff"), "lake_ice")
-	water(0.16, func(_p: Vector2) -> Color: return Color("#ffffff"), "lake_ice", Rect2(120, 66, 110, 40))
+	water(0.16, func(_p: Vector2) -> Color: return Color("#ffffff"), "lake_ice", Rect2(150, 70, 110, 46))
 	# Curtains of light over the fells and right across the lake.
-	for q: Array in [[Vector3(-60, 9, 128), Vector3(200, 13, 146), 19.0, 1.7], [Vector3(-40, 12, 80), Vector3(150, 9, 82), 17.0, 1.5], [Vector3(-90, 14, 30), Vector3(60, 16, 26), 18.0, 1.5], [Vector3(60, 15, 24), Vector3(220, 20, 10), 20.0, 1.6], [Vector3(-60, 16, 196), Vector3(210, 18, 190), 26.0, 1.8], [Vector3(-40, 17, -34), Vector3(180, 20, -40), 24.0, 1.6]]:
+	for q: Array in [[Vector3(-60, 9, 152), Vector3(210, 13, 170), 19.0, 1.7], [Vector3(-40, 12, 80), Vector3(150, 9, 82), 17.0, 1.5], [Vector3(-90, 14, 30), Vector3(60, 16, 26), 18.0, 1.5], [Vector3(60, 15, 24), Vector3(220, 20, 10), 20.0, 1.6], [Vector3(-60, 16, 236), Vector3(230, 18, 230), 26.0, 1.8], [Vector3(-40, 17, -34), Vector3(180, 20, -40), 24.0, 1.6]]:
 		_skies.append(_sky(q[0], q[1], q[2], q[3]))
 		var from: Vector3 = q[0]
 		var to: Vector3 = q[1]
@@ -304,35 +304,35 @@ func dress() -> void:
 		glow(Vector3(p.x, 2.6, p.y + (3.6 if p.y < 0.0 else -3.6)), 4.6, Color("#ffb45a"), 2.0)
 	for g: Array in _track.def.igloos:
 		var p := Vector2(g[0], g[1])
-		put(scenery._igloo(g[2]), p, atan2(64.0 - p.x, 140.0 - p.y) if p.y > 100.0 else PI, float(g[2]) + 1.6, 0.6)
+		put(scenery._igloo(g[2]), p, atan2(64.0 - p.x, 170.0 - p.y) if p.y > 100.0 else PI, float(g[2]) + 1.6, 0.6)
 		glow(Vector3(p.x, _track.ground(p) + 1.4, p.y), 3.4, Color("#ffb45a"), 1.8)
 	for m: Array in _track.def.snowmen:
 		keep(Vector2(m[0], m[1] + m[2]), 1.6)
 	put(_church(), Vector2(56, 32), PI, 8.5, 0.85)
 	glow(Vector3(56, 4.0, 25), 8.0, Color("#ffb45a"), 1.7)
-	put(_ship(), Vector2(98, 132), 1.2, 9.0, 1.0)
-	glow(Vector3(98, 4.0, 132), 9.0, Color("#ffb45a"), 1.8)
-	for q: Array in [[Vector2(64, 126), 0], [Vector2(57, 133), 1], [Vector2(70, 137), 1], [Vector2(-22, 96), 0], [Vector2(-34, 78), 1], [Vector2(146, 40), 0]]:
-		put(_tent(q[1]), q[0], atan2(64.0 - q[0].x, 132.0 - q[0].y), 3.2, 0.7)
+	put(_ship(), Vector2(92, 160), 1.2, 9.0, 1.0)
+	glow(Vector3(92, 4.0, 160), 9.0, Color("#ffb45a"), 1.8)
+	for q: Array in [[Vector2(64, 156), 0], [Vector2(57, 163), 1], [Vector2(70, 167), 1], [Vector2(-22, 96), 0], [Vector2(-34, 78), 1], [Vector2(146, 40), 0]]:
+		put(_tent(q[1]), q[0], atan2(64.0 - q[0].x, 162.0 - q[0].y), 3.2, 0.7)
 		glow(Vector3(q[0].x, _track.ground(q[0]) + 1.6, q[0].y), 4.0, Color("#ff9a4a"), 2.0)
 	_fires.clear()
-	for p: Vector2 in [Vector2(63.5, 132), Vector2(30, 18), Vector2(-27, 87)]:
+	for p: Vector2 in [Vector2(63.5, 162), Vector2(30, 18), Vector2(-27, 87)]:
 		_campfire(p)
 	for k in 7:
-		var p: Vector2 = [Vector2(16, 119), Vector2(38, 137), Vector2(18, 148), Vector2(112, 147), Vector2(82, 123), Vector2(35, 127), Vector2(118, 121)][k]
+		var p: Vector2 = [Vector2(4, 146), Vector2(36, 166), Vector2(0, 184), Vector2(128, 178), Vector2(92, 132), Vector2(30, 152), Vector2(134, 142)][k]
 		put(_fishing(k), p, k * 1.3, 4.2, 0.6)
 		glow(Vector3(p.x, 1.4, p.y), 3.0, Color("#ffc26a"), 2.2)
-	for q: Array in [[Vector2(44, 128), 4], [Vector2(-10, 40), 5], [Vector2(150, 70), 4], [Vector2(-70, 60), 5], [Vector2(140, 82), 3], [Vector2(24, 80), 5], [Vector2(70, 80), 4], [Vector2(200, 60), 4]]:      # herds, grazing
+	for q: Array in [[Vector2(42, 158), 4], [Vector2(-10, 40), 5], [Vector2(150, 70), 4], [Vector2(-70, 60), 5], [Vector2(140, 82), 3], [Vector2(24, 80), 5], [Vector2(70, 80), 4], [Vector2(232, 60), 4]]:      # herds, grazing
 		for k in int(q[1]):
 			var b := PaperKit.Builder.new(k)
 			reindeer(b, Folds.I, [Color("#9a7a62"), Color("#b39a84"), Color("#7f6452")][k % 3], false)
 			var a := k * 2.1
 			put(b.mesh(), (q[0] as Vector2) + Vector2(cos(a), sin(a)) * (2.0 + k * 0.9), a * 1.7, 1.4, 0.5, 0.9 + 0.1 * (k % 3))
-	for q: Array in [[Vector2(36, -9.8), 0.0], [Vector2(74, 9.8), 1.2], [Vector2(150, 156), 2.0]]:
+	for q: Array in [[Vector2(36, -9.8), 0.0], [Vector2(74, 9.8), 1.2], [Vector2(180, 206), 2.0]]:
 		put(_sledge(false), q[0], q[1], 2.0, 0.5)
-	for q: Array in [[8, 0], [70, 0], [-46, 28], [40, 54]]:
+	for q: Array in [[8, 0], [70, 0], [-62, 27], [40, 54]]:
 		_lights(q[0], q[1])
-	trackside([[52, -10.6, 0.0], [110, -10.6, 0.0]], [[14, -9.6, 0.0, 4, 3.4, 0.0], [26, 9.4, PI, 3, 3.4, 0.0], [80, 172, PI, 3, 4.0, 0.0]])
+	trackside([[52, -10.6, 0.0], [110, -10.6, 0.0]], [[14, -9.6, 0.0, 4, 3.4, 0.0], [26, 9.4, PI, 3, 3.4, 0.0], [80, 218, PI, 3, 4.0, 0.0]])
 	for h: Dictionary in _herd:
 		h.node.queue_free()
 	_herd.clear()
@@ -400,7 +400,7 @@ func move(delta: float, _car: Car, _entries: Array, _dark: float, quiet: bool) -
 	for k in _fires.size():
 		_fires[k].set_shader_parameter("power", 0.85 + 0.15 * sin(_clock * 7.0 + k * 2.0))
 	for h: Dictionary in _herd:
-		var at := func(u: float) -> Vector2: return Vector2(64.0 + cos(u) * 45.0, 132.0 + sin(u) * 17.5)
+		var at := func(u: float) -> Vector2: return Vector2(64.0 + cos(u) * 50.0, 162.0 + sin(u) * 22.0)
 		var u: float = -_clock * 0.17 + h.phase
 		var p: Vector2 = at.call(u)
 		var q: Vector2 = at.call(u - 0.02)

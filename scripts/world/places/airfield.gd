@@ -12,7 +12,7 @@ const TIN := Color("#8d9a9c")
 const GLASS := Color("#2f4a60")
 const LAMP := Color("#ffe6a8")
 const CONCRETE := [Color("#8f9290"), Color("#9a9c98"), Color("#858886"), Color("#a3a49e")]
-const APRON := [Rect2(-60, 14, 190, 46), Rect2(-88, -20, 286, 11), Rect2(-88, 9, 286, 9), Rect2(-20, 181, 130, 11), Rect2(-20, 152, 130, 11), Rect2(130, 14, 70, 24), Rect2(128, 116, 60, 50)]
+const APRON := [Rect2(-60, 14, 190, 46), Rect2(-112, -20, 396, 11), Rect2(-112, 9, 396, 9), Rect2(-20, 181, 130, 11), Rect2(-20, 152, 130, 11), Rect2(130, 14, 150, 24), Rect2(128, 116, 60, 50)]
 
 var _biplane: Node3D
 var _prop: Node3D
@@ -66,8 +66,8 @@ func make() -> void:
 		for side: float in [-1.0, 1.0]:
 			var z := side * (10.2 + k * 1.1)
 			if absf(z) < 17.6 and k < 6:
-				m.quad(Vector3(-84, 0.12, z), Vector3(-66, 0.12, z), Vector3(-66, 0.12, z + 0.6), Vector3(-84, 0.12, z + 0.6), Vector3.UP, white)
-	var taxi := [Vector2(-54, 36), Vector2(-10, 36), Vector2(20, 26), Vector2(72, 26), Vector2(100, 40), Vector2(126, 40)]
+				m.quad(Vector3(-108, 0.12, z), Vector3(-90, 0.12, z), Vector3(-90, 0.12, z + 0.6), Vector3(-108, 0.12, z + 0.6), Vector3.UP, white)
+	var taxi := [Vector2(-54, 36), Vector2(-10, 36), Vector2(20, 26), Vector2(72, 26), Vector2(100, 40), Vector2(126, 40), Vector2(168, 28), Vector2(272, 28)]
 	for k in taxi.size() - 1:      # the yellow line the planes follow to their stands
 		var way: Vector2 = (taxi[k + 1] - taxi[k]).normalized()
 		var side := Vector2(-way.y, way.x) * 0.16
@@ -419,31 +419,31 @@ func grass() -> Variant:
 
 
 func dress() -> void:
-	for k in 2:      # the planes to be jumped
+	for k in 3:      # the planes to be jumped
 		var j: Dictionary = _track.jumps[k]
 		var s: float = j.lip + j.gap * 0.5
 		var i := _track.index_at(s)
 		var p := _track.pos_at(s)
-		var node := node_of(plane("transport" if k == 0 else "bomber", SILVER if k == 0 else OLIVE, RED if k == 0 else CREAM))
-		node.scale = Vector3.ONE * (0.98 if k == 0 else 0.9)
+		var node := node_of(plane(["transport", "fighter", "bomber"][k], [SILVER, GOLD, OLIVE][k], [RED, BLUE, CREAM][k]))
+		node.scale = Vector3.ONE * [0.98, 1.3, 0.9][k]
 		stand(node, p, atan2(_track.nrm[i].x, _track.nrm[i].y), 12.0, 0.8, float(j.floor))
 	for q: Array in [["fighter", Vector2(-34, 28), 0.5, OLIVE, CREAM, 1.15], ["transport", Vector2(0, 46), PI - 0.4, SILVER, BLUE, 0.9], ["fighter", Vector2(36, 42), PI, SILVER, RED, 1.15], ["biplane", Vector2(66, 44), PI + 0.4, GOLD, BLUE, 1.2], ["fighter", Vector2(112, 28), 2.4, BLUE, CREAM, 1.15],
-			["bomber", Vector2(166, 134), -0.6, OLIVE, GOLD, 1.0], ["biplane", Vector2(178, 26), 0.3, RED, CREAM, 1.2], ["fighter", Vector2(140, 122), 0.6, OLIVE, RED, 1.15], ["transport", Vector2(48, 136), 0.2, CREAM, RED, 0.95], ["fighter", Vector2(8, 134), -0.5, OLIVE, CREAM, 1.15], ["biplane", Vector2(86, 132), 0.4, BLUE, GOLD, 1.2]]:
+			["bomber", Vector2(166, 134), -0.6, OLIVE, GOLD, 1.0], ["biplane", Vector2(178, 26), 0.3, RED, CREAM, 1.2], ["fighter", Vector2(140, 122), 0.6, OLIVE, RED, 1.15], ["transport", Vector2(48, 136), 0.2, CREAM, RED, 0.95], ["bomber", Vector2(222, 34), PI + 0.3, SILVER, BLUE, 1.0], ["fighter", Vector2(262, 30), PI - 0.4, OLIVE, RED, 1.15], ["biplane", Vector2(286, 56), -1.2, BLUE, CREAM, 1.2], ["transport", Vector2(230, 66), 1.5, OLIVE, CREAM, 0.9], ["fighter", Vector2(-108, 42), 1.0, SILVER, GOLD, 1.15], ["fighter", Vector2(8, 134), -0.5, OLIVE, CREAM, 1.15], ["biplane", Vector2(86, 132), 0.4, BLUE, GOLD, 1.2]]:
 		put(plane(q[0], q[3], q[4]), q[1], q[2], 9.0 if q[0] in ["transport", "bomber"] else 6.0, 0.75, q[5])
-	for q: Array in [[Vector2(-44, -32), 0], [Vector2(-22, -32), 1], [Vector2(84, -32), 2], [Vector2(106, -32), 0], [Vector2(172, -34), 1], [Vector2(20, 72), 2], [Vector2(74, 74), 1], [Vector2(-4, 206), 0], [Vector2(74, 206), 2], [Vector2(188, 146), 1]]:
+	for q: Array in [[Vector2(-44, -32), 0], [Vector2(-22, -32), 1], [Vector2(84, -32), 2], [Vector2(106, -32), 0], [Vector2(172, -34), 1], [Vector2(20, 72), 2], [Vector2(74, 74), 1], [Vector2(-4, 206), 0], [Vector2(74, 206), 2], [Vector2(150, 118), 1], [Vector2(216, -32), 0], [Vector2(244, -32), 2], [Vector2(182, 74), 0], [Vector2(-96, 118), 1]]:
 		put(_hangar(q[1]), q[0], PI if q[0].y > 190.0 or q[0].x < 80.0 and q[0].y > 60.0 else -PI * 0.5 if q[0].x > 180.0 else 0.0, 11.0, 0.85)
 	stand(_tower(), Vector2(34, -25), 0.0, 8.0, 0.8)
 	over_road(_ribs(), -6, 172, 0.8)
-	for p: Vector2 in [Vector2(12, 13), Vector2(150, 16), Vector2(-60, 46), Vector2(118, 80), Vector2(30, 156), Vector2(204, 130)]:
+	for p: Vector2 in [Vector2(12, 13), Vector2(150, 16), Vector2(-60, 46), Vector2(118, 80), Vector2(30, 156), Vector2(196, 130), Vector2(282, 16), Vector2(-120, 24)]:
 		stand(_sock(), p, 0.0, 1.6, 0.8)
 	var b := PaperKit.Builder.new(91)      # a fuel bowser and a fire engine
 	for q: Array in [[Vector2(18, 32), 1.2, "fuel"], [Vector2(52, 24), 0.1, "fire"], [Vector2(-12, 24), 1.9, "fuel"], [Vector2(130, 52), 0.8, "fire"], [Vector2(150, 142), 0.2, "fuel"], [Vector2(26, 140), 0.4, "fire"]]:
 		put(_truck(q[2]), q[0], q[1], 3.6, 0.7)
 	put(_dart(), Vector2(-66, 26), 0.8, 6.0, 0.9)
-	put(_dart(), Vector2(206, 146), -2.2, 6.0, 0.9)
-	for q: Array in [[Vector2(-58, -14), 0.0], [Vector2(140, -14), 0.0], [Vector2(-30, 154), PI], [Vector2(112, 184), 0.0], [Vector2(206, 30), PI * 0.5]]:
+	put(_dart(), Vector2(244, 148), -2.2, 6.0, 0.9)
+	for q: Array in [[Vector2(-58, -14), 0.0], [Vector2(140, -14), 0.0], [Vector2(-30, 154), PI], [Vector2(112, 184), 0.0], [Vector2(300, 48), PI * 0.5]]:
 		put(_caravan(), q[0], q[1], 3.0, 0.6)
-	trackside([[52, -13, 0.0], [148, -12, 0.0], [90, 160, PI]], [[8, -9.6, 0.0, 3, 4.0, 0.0], [66, -9.6, 0.0, 3, 4.0, 0.0], [70, 181, 0.0, 2, 4.0, 0.0]])
+	trackside([[52, -13, 0.0], [176, -12, 0.0], [260, -12, 0.0], [90, 160, PI]], [[8, -9.6, 0.0, 3, 4.0, 0.0], [66, -9.6, 0.0, 3, 4.0, 0.0], [70, 181, 0.0, 2, 4.0, 0.0]])
 
 
 func _truck(what: String) -> Mesh:

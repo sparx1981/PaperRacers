@@ -21,7 +21,7 @@ static func look() -> Dictionary:
 
 static func coast(p: Vector2, t: Terrain) -> float:
 	var rag := t.roll(p) * 9.0 + t.fine(p) * 4.0
-	return minf(minf(p.y + 13.0 + maxf(rag, 0.0) * 0.3, 174.0 + rag - p.y), minf(p.x + 82.0 + rag, 189.0 + rag * 0.7 - p.x))
+	return minf(minf(p.y + 13.0 + maxf(rag, 0.0) * 0.3, 174.0 + 18.0 * smoothstep(112.0, 146.0, p.x) + rag - p.y), minf(p.x + 82.0 + rag, 250.0 + rag * 0.7 - p.x))
 
 
 static func land(p: Vector2, t: Terrain) -> float:
@@ -42,7 +42,7 @@ static func land(p: Vector2, t: Terrain) -> float:
 	var d := coast(p, t)
 	h = lerpf(-9.0, h, smoothstep(-3.5, 1.0, d))
 	# Stacks of rock standing out in the sea.
-	for s: Array in [[214, 40, 7, 9.0], [226, 96, 9, 13.0], [208, 150, 6, 7.0], [150, 214, 9, 10.0], [96, 226, 7, 8.0], [-20, 214, 8, 11.0], [-116, 120, 9, 9.0], [-112, 40, 6, 6.0], [30, -62, 7, 5.0], [140, -48, 8, 7.0]]:
+	for s: Array in [[276, 40, 7, 9.0], [288, 96, 9, 13.0], [270, 150, 6, 7.0], [150, 232, 9, 10.0], [96, 226, 7, 8.0], [-20, 214, 8, 11.0], [-116, 120, 9, 9.0], [-112, 40, 6, 6.0], [30, -62, 7, 5.0], [140, -48, 8, 7.0]]:
 		h = maxf(h, float(s[3]) + t.fine(p) * 3.0 - maxf(p.distance_to(Vector2(s[0], s[1])) - float(s[2]) + t.fine(p * 1.7) * 3.0, 0.0) * 6.0)
 	return maxf(h, -9.0)
 
@@ -344,13 +344,13 @@ func dress() -> void:
 			put(kinds[n % 6], p, snappedf(atan2(way.x, way.y), PI * 0.5), 4.2, 0.65)
 			n += 1
 	for k in 9:
-		var at: Vector2 = [Vector2(9, -20), Vector2(-1, -25), Vector2(39, -19), Vector2(49, -26), Vector2(26, -34), Vector2(-28, -28), Vector2(84, -26), Vector2(74, 196), Vector2(204, 120)][k]
+		var at: Vector2 = [Vector2(9, -20), Vector2(-1, -25), Vector2(39, -19), Vector2(49, -26), Vector2(26, -34), Vector2(-28, -28), Vector2(84, -26), Vector2(74, 196), Vector2(268, 124)][k]
 		var berth := Node3D.new()
 		var boat := node_of(Folds.boat(80 + k, 5.0 + (k % 3), [BLUE, Color("#c4302b"), WHITE, Color("#3f8a74"), Color("#e8b04a")][k % 5], [WHITE, Color("#e8b04a"), BLUE, WHITE, BLUE][k % 5], k % 2 == 0))
 		berth.add_child(boat)
 		stand(berth, at, k * 1.1, 0.0, 0.6, SEA + 0.1)
 		scenery._afloat.append([boat, 0.0, at.x])
-	trackside([[92, -10, 0.0], [170, 18, -1.2]], [[78, -8.6, 0.0, 4, 4.0, 0.0], [-34, 9.6, PI, 4, 4.0, 0.0], [70, 142, PI, 3, -5.0, 0.0], [118, 166, 0.0, 3, 5.0, 0.0]])
+	trackside([[92, -10, 0.0], [178, 8, -0.4]], [[78, -8.6, 0.0, 4, 4.0, 0.0], [-34, 9.6, PI, 4, 4.0, 0.0], [70, 142, PI, 3, -5.0, 0.0], [112, 168, 0.0, 2, 5.0, 0.0]])
 
 
 ## A chapel with a blue dome, a bell arch and a cross.
@@ -422,10 +422,10 @@ func move(delta: float, car: Car, _entries: Array, _dark: float, quiet: bool) ->
 		_sails[k].rotate_object_local(Vector3.BACK, delta * (0.55 + 0.1 * k))
 	for k in _dolphins.size():      # three of them, leaping one after another across the cove and round the point
 		var t := fmod(_clock * 0.42 + k * 0.12, 4.0)
-		var base := Vector3(74, SEA, 196) if int(_clock * 0.42 / 4.0 + k * 0.03) % 2 == 0 else Vector3(206, SEA, 70)
+		var base := Vector3(74, SEA, 196) if int(_clock * 0.42 / 4.0 + k * 0.03) % 2 == 0 else Vector3(268, SEA, 70)
 		var d: MeshInstance3D = _dolphins[k]
 		d.visible = t < 1.0
 		var x := (t - 0.5) * 9.0
 		d.position = base + Vector3(x, sin(PI * t) * 2.8 - 0.7, k * 2.2)
 		d.rotation = Vector3(-cos(PI * t) * 1.0, PI * 0.5, 0)
-	near_sound("waves", car, Vector2(car.pos.x, -14.0) if car.pos.y < 60.0 else Vector2(74, 176) if car.pos.x < 150.0 else Vector2(188, car.pos.y), 60.0, -15.0, quiet, delta)
+	near_sound("waves", car, Vector2(car.pos.x, -14.0) if car.pos.y < 60.0 else Vector2(74, 176) if car.pos.x < 150.0 else Vector2(250, car.pos.y), 60.0, -15.0, quiet, delta)

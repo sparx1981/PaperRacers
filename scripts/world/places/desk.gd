@@ -564,10 +564,10 @@ func dress() -> void:
 		put(_notes(q[1]), q[0], 0.3 + q[1], 5.2, 0.6)
 	stand(_clockface(), Vector2(38, 128), 0.5, 8.0, 0.8)
 	over_road(_tape(Color("#4fa8a0")), 44, 0, 1.0, 0.0)
-	over_road(_tape(PINK), 4, 166, 1.0, 0.0)
+	over_road(_tape(PINK), 14, 166, 1.0, 0.0)
 	over_road(_gate(), 126, 0, 1.0)
-	over_road(_gate(), -46, 26, 1.0)
-	over_road(_gate(), 14, 92, 1.0)
+	over_road(_gate(), -46, 27, 1.0)
+	over_road(_gate(), 16, 80, 1.0)
 	for q: Array in [[0, 0], [96, 0], [156, 40], [62, 70], [40, 166], [-46, 118]]:
 		var b := PaperKit.Builder.new(181)
 		for s: float in [-9.4, 9.4]:

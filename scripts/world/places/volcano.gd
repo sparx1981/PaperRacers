@@ -209,7 +209,7 @@ func _falls() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var b := PaperKit.Builder.new(11)
-	for f: Array in [[Vector2(36, 26), 0.0], [Vector2(162, 50), 1.2], [Vector2(24, 158), PI], [Vector2(-34, 80), 0.4], [Vector2(120, 206), PI], [Vector2(-84, 40), 1.5]]:
+	for f: Array in [[Vector2(36, 26), 0.0], [Vector2(176, 50), 1.2], [Vector2(24, 176), PI], [Vector2(4, 104), 0.4], [Vector2(120, 230), PI], [Vector2(-90, 76), 1.5]]:
 		var p: Vector2 = f[0]
 		if _track.clearance(p) < 14.0:
 			continue
@@ -472,24 +472,24 @@ func dress() -> void:
 	put(_lab(), Vector2(150, 156), 2.4, 5.0, 0.7)
 	put(_camp(), Vector2(66, -15), 0.3, 4.5, 0.6)
 	put(_camp(), Vector2(-30, 118), 2.0, 4.5, 0.6)
-	put(_camp(), Vector2(204, 92), -1.5, 4.5, 0.6)
+	put(_camp(), Vector2(232, 112), -1.5, 4.5, 0.6)
 	for k in 9:
-		var at: Vector2 = [Vector2(4, 12), Vector2(134, -12), Vector2(172, 100), Vector2(120, 170), Vector2(-4, 198), Vector2(-78, 128), Vector2(-26, 92), Vector2(2, 74), Vector2(-66, 20)][k]
+		var at: Vector2 = [Vector2(4, 12), Vector2(134, -12), Vector2(190, 122), Vector2(120, 192), Vector2(-4, 220), Vector2(-92, 134), Vector2(-46, 84), Vector2(2, 74), Vector2(-76, 22)][k]
 		put(_probe(), at, k * 1.3, 1.6, 0.5)
-	for s: Array in [[Vector2(50, -11), 0.0], [Vector2(72, 11), 2.6], [Vector2(170, 50), -1.4], [Vector2(118, 172), 0.2], [Vector2(-24, 76), 1.4], [Vector2(-76, 130), PI * 0.5]]:
+	for s: Array in [[Vector2(50, -11), 0.0], [Vector2(72, 11), 2.6], [Vector2(198, 56), -1.4], [Vector2(118, 194), 0.2], [Vector2(2, 86), 1.4], [Vector2(-90, 146), PI * 0.5]]:
 		put(_warning(), s[0], s[1], 1.4, 0.5)
 	_jets.clear()
-	for p: Vector2 in [Vector2(-26, 30), Vector2(20, 60), Vector2(150, 40), Vector2(172, 118), Vector2(30, 170), Vector2(-40, 128), Vector2(128, 152), Vector2(4, 118), Vector2(-20, 13), Vector2(8, -13), Vector2(122, 13), Vector2(203, 60), Vector2(174, 88), Vector2(150, 199), Vector2(20, 198), Vector2(-40, 196), Vector2(-79, 110), Vector2(0, 90), Vector2(-26, 68), Vector2(-68, 36)]:
+	for p: Vector2 in [Vector2(-26, 30), Vector2(20, 60), Vector2(150, 40), Vector2(194, 134), Vector2(30, 170), Vector2(-40, 128), Vector2(128, 152), Vector2(4, 118), Vector2(-20, 13), Vector2(8, -13), Vector2(122, 13), Vector2(226, 62), Vector2(192, 100), Vector2(178, 212), Vector2(20, 220), Vector2(-62, 204), Vector2(-92, 108), Vector2(0, 90), Vector2(-46, 82), Vector2(-76, 42)]:
 		_vent(p)
 	if _jet_node:
 		_jet_node.queue_free()
 	_jet_node = plume(_steam + _jets, [Color("#d8cec4"), Color("#c4b8b0"), Color("#e6ddd2")], {"life": 3.4, "way": Vector3(1.8, 8.5, 0.6), "scatter": 0.7, "grow": 3.0})
-	over_road(_ribs(), -12, 80)
-	over_road(_ribs(), -36, 184)
+	over_road(_ribs(), -37, 64)
+	over_road(_ribs(), -60, 181)
 	put(_truck(), Vector2(34, -13), 1.2, 3.0, 0.6)
-	put(_truck(), Vector2(-66, 60), 0.4, 3.0, 0.6)
+	put(_truck(), Vector2(-78, 64), 0.4, 3.0, 0.6)
 	_shimmer()
-	trackside([[128, -10, 0.0], [204, 120, -PI * 0.5]], [[56, 10, PI, 3, -4.4, 0.0], [130, 12, PI, 3, 4.0, 0.0], [130, 172, 0.0, 3, 4.0, 0.0]])
+	trackside([[128, -10, 0.0], [226, 132, -PI * 0.5]], [[56, 10, PI, 3, -4.4, 0.0], [130, 12, PI, 3, 4.0, 0.0], [130, 194, 0.0, 3, 4.0, 0.0]])
 
 
 ## Hot air over the rivers where the road leaps them. It redraws what is behind it, so only on High.

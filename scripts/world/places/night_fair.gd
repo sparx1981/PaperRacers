@@ -140,10 +140,10 @@ func dress() -> void:
 	put(_haunted(), Vector2(-70, 40), PI * 0.5, 7.0, 0.8)
 	over_road(Funfair.gateway(), 100, 0)
 	over_road(Funfair.gateway(), 12, 96)
-	over_road(Funfair.gateway(), -46, 76)
+	over_road(Funfair.gateway(), -46, 66)
 	# Stalls shoulder to shoulder along the lanes.
 	var k := 0
-	for r: Array in [[-24, -11.5, 9.0, 0.0, 9, 0.0], [70, -11.5, 9.0, 0.0, 8, 0.0], [54, 68, 9.0, 0.0, 0, 0.0], [98, 84.5, 9.0, 0.0, 6, PI], [-32, 108, 9.0, 0.0, 7, PI], [126, 122, 9.0, 0.0, 3, 0.0], [54, 122, 9.0, 0.0, 4, 0.0], [48, 108, 9.0, 0.0, 5, PI], [-58, 30, 0.0, 9.0, 6, PI * 0.5], [98, 14, 9.0, 0.0, 2, PI], [174, 10, 0.0, 9.0, 5, -PI * 0.5]]:
+	for r: Array in [[-24, -11.5, 9.0, 0.0, 9, 0.0], [70, -11.5, 9.0, 0.0, 8, 0.0], [54, 68, 9.0, 0.0, 0, 0.0], [98, 84.5, 9.0, 0.0, 6, PI], [-32, 108, 9.0, 0.0, 7, PI], [126, 122, 9.0, 0.0, 3, 0.0], [54, 122, 9.0, 0.0, 4, 0.0], [48, 108, 9.0, 0.0, 5, PI], [-58, 30, 0.0, 9.0, 6, PI * 0.5], [98, 14, 9.0, 0.0, 2, PI], [228, 18, 0.0, 9.0, 6, -PI * 0.5], [150, 27, 9.0, 0.0, 4, 0.0]]:
 		for q in int(r[4]):
 			var p := Vector2(r[0] + q * float(r[2]), r[1] + q * float(r[3]))
 			if put(_stall(k), p, r[5], 3.4, 0.55):
@@ -151,7 +151,7 @@ func dress() -> void:
 			k += 1
 	for s: Array in [["FUNFAIR", Vector2(6, -18), Neon.PINK], ["DODGEMS", Vector2(78, 15), Neon.BLUE], ["CIRCUS", Vector2(4, 88), Neon.GOLD], ["GHOST TRAIN", Vector2(66, 69), Neon.GREEN], ["COASTER", Vector2(120, 146), Neon.RED], ["WALTZER", Vector2(104, 124), Neon.VIOLET]]:
 		_sign(s[0], s[1], s[2])
-	for q: Array in [[60, 0], [140, 0], [-20, 96], [62, 96], [90, 96], [150, 58], [-46, 20]]:
+	for q: Array in [[60, 0], [140, 0], [-20, 96], [62, 96], [90, 96], [150, 66], [-46, 24]]:
 		_bulbs(q[0], q[1])
 	trackside([], [[42, 9.5, PI, 3, 4.0, 0.0], [130, 90, 0.0, 2, 4.0, 0.0]])
 
