@@ -7,6 +7,7 @@
 Pictures come from film.gd and splash.gd, words from labels.gd. `every` 10 makes a quick look with only each tenth picture.
 The badge is Google's own and is used as it comes; it is not kept in this project.
 """
+import multiprocessing
 import os
 import subprocess
 import sys
@@ -191,11 +192,9 @@ def main():
            "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
            "-c:v", "libx264", "-preset", "medium" if every == 1 else "veryfast", "-crf", "17", "-profile:v", "high", "-maxrate", "30M", "-bufsize", "60M",
            "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", out]
-    enc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
-    i = 0
-    for f in range(0, total, every):
-        while i + 1 < len(parts) and f >= parts[i]["to"]:
-            i += 1
+
+    def picture(f):
+        i = max(k for k, p in enumerate(parts) if p["from"] <= f)
         p = parts[i]
         pic = shown(p["dir"], f - p["from"] + p["skip"])
         for j in (i, i + 1):                      # a tear about the start of this scene, or about the start of the next
@@ -221,9 +220,23 @@ def main():
             dark = (total - f) / 24.0             # out with the last of the music
             if dark < 1:
                 pic = (pic * max(dark, 0)).astype(np.uint8)
-        enc.stdin.write(pic.tobytes())
+        return pic.tobytes()
+
+    global _picture
+    _picture = picture
+    enc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+    with multiprocessing.get_context("fork").Pool(os.cpu_count()) as pool:
+        for pic in pool.imap(_one, range(0, total, every), 2):
+            enc.stdin.write(pic)
     enc.stdin.close()
     sys.exit(enc.wait())
+
+
+_picture = None
+
+
+def _one(f):
+    return _picture(f)
 
 
 if __name__ == "__main__":
