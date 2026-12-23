@@ -148,6 +148,8 @@ func _ramp_help(dt: float) -> void:
 		var to_lip: float = -track.past_lip(s, jump)
 		if to_lip <= 0.0 or to_lip > float(jump.ramp_len):
 			continue
+		var across: Vector2 = track.nrm[ti]
+		vel -= across * vel.dot(across) * minf(2.2 * dt, 1.0)      # a car that slides up the ramp leaves it straighter
 		var enough: float = jump.need + 0.8
 		if going >= enough or going < TOP * float(stats["top"]) * ramp_share * float(jump.get("ease", 1.0)):
 			return
