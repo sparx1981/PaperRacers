@@ -20,6 +20,7 @@ BEAT = 60 / 118.0
 FIRST = 0.4934          # when the music's first beat falls
 SPARE = 18              # pictures filmed before and after what a scene needs
 SPLASH = 7              # beats
+LOOP = 12.2847          # where the music goes on from when it has ended, as in jukebox.gd
 
 # scene, beats, words, where they go, tilt, how the scene comes in ("tear" for a new subject, "" for a straight cut)
 CUT = [
@@ -39,11 +40,20 @@ CUT = [
     ("leaves", 4, "mess", "br", -2.0, ""),
     ("play_a", 4, "rivals", "bl", 2.0, "tear"),
     ("play_b", 4, "rivals", "bl", 2.0, ""),
+    ("above_venice", 3, "above", "bl", 2.0, "tear"),
+    ("above_stadium", 3, "above", "bl", 2.0, ""),
+    ("above_pyramid", 3, "above", "bl", 2.0, ""),
+    ("above_volcano", 3, "above", "bl", 2.0, ""),
     ("wave", 5, "weather", "tl", -2.0, "tear"),
     ("fog", 3, "weather", "tl", -2.0, ""),
     ("city", 5, "night", "br", 2.0, "tear"),
     ("fair", 3, "night", "br", 2.0, ""),
     ("volcano", 7, "lava", "tl", -2.4, "tear"),
+    ("t_venice", 4, "venice", "bl", -2.0, "tear"),
+    ("t_west", 4, "west", "tr", 2.2, ""),
+    ("t_safari", 4, "safari", "tr", -2.2, ""),
+    ("t_polar", 4, "polar", "tl", 2.4, ""),
+    ("t_pyramid", 4, "pyramid", "tl", -2.0, ""),
     ("row_a", 3, "cars", "tl", 2.0, "tear"),
     ("row_b", 3, "cars", "tl", 2.0, ""),
     ("cup", 6, "cups", "bl", -2.0, "tear"),
@@ -188,8 +198,9 @@ def main():
     print("length %.2f s, %d pictures, last beat %d" % (length, total, beat))
 
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % (W, H), "-r", str(FPS / every), "-i", "-", "-i", music,
-           "-t", "%.3f" % length, "-map", "0:v", "-map", "1:a", "-af", "afade=t=in:d=0.05,afade=t=out:st=%.2f:d=2.8" % (length - 2.9),
-           "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
+           "-t", "%.3f" % length, "-map", "0:v", "-map", "[a]", "-filter_complex",
+           "[1:a]asplit[a0][a1];[a1]atrim=start=%.4f,asetpts=PTS-STARTPTS[a2];[a0][a2]concat=n=2:v=0:a=1,afade=t=in:d=0.05,afade=t=out:st=%.2f:d=2.8[a]"
+           % (LOOP, length - 2.9), "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
            "-c:v", "libx264", "-preset", "medium" if every == 1 else "veryfast", "-crf", "17", "-profile:v", "high", "-maxrate", "30M", "-bufsize", "60M",
            "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", out]
 

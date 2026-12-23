@@ -50,8 +50,8 @@ func all() -> Dictionary:
 		"above_pyramid": {"track": "pyramid", "own": true, "view": 0, "long": _beats(3), "s": 400.0, "speed": 26.0, "clock": 88.0, "field": OLD, "cars": CLOSE},
 		"above_volcano": {"track": "volcano", "own": true, "view": 0, "long": _beats(3), "s": 402.0, "speed": 27.0, "clock": 95.0, "field": BRIGHT, "cars": CLOSE},
 		# The World Tour.
-		"t_venice": {"fps": 600, "track": "venice", "long": _beats(4), "s": 231.0, "speed": 30.0, "warm": 0.5, "pace": [[0.0, 1.0], [0.3, 1.0], [0.7, 0.4], [1.5, 0.4], [1.8, 0.9]], "field": BRIGHT, "cars": TRAIN,
-			"cam": beside_jump.bind(0, -12.0, -2.4, 0.75, 70.0)},
+		"t_venice": {"fps": 600, "track": "venice", "long": _beats(4), "s": 160.0, "speed": 27.0, "warm": 2.6, "pace": [[0.0, 1.0], [0.5, 1.0], [0.9, 0.4], [1.7, 0.4], [2.0, 0.8]], "field": BRIGHT, "cars": TRAIN,
+			"cam": beside_jump.bind(0, -9.5, -1.6, 0.72, 58.0)},
 		"t_west": {"track": "west", "long": _beats(4), "s": 78.0, "speed": 24.0, "warm": 0.6, "field": OLD, "cars": PACK, "cam": chase.bind(13.0, 4.0, -2.0, 1.0, 62.0)},
 		"t_safari": {"track": "safari", "long": _beats(4), "s": 518.0, "speed": 23.0, "warm": 1.6, "field": ["sandhopper", "scorpion", "jackrabbit", "mule", "badger", "drover", "vortex", "marmot"], "cars": TRAIN, "cam": chase.bind(13.0, 4.2, -4.5, -2.0, 66.0)},
 		"t_polar": {"track": "polar", "long": _beats(4), "s": 669.0, "speed": 24.0, "warm": 0.75, "field": FAST, "cars": TRAIN, "cam": chase.bind(12.0, 2.6, 2.5, -1.5, 74.0, 4.6)},

@@ -160,7 +160,7 @@ Next, the tracks, each with its own weather:
 Also in 0.16.0: settings have two pages. "Sound and feel" holds vibration on or off with a strength slider, and Jump zoom, a test
 setting that closes the camera in on the car while it is in the air. The track page slides sideways, ready for more levels.
 
-## The level queue: about twenty in all
+## The level queue: the first twenty
 
 Asked for on 22 December 2026. "Asked" levels come from the project owner; "idea" levels were suggestions, agreed the same night.
 
@@ -322,8 +322,8 @@ triangles to 660,000.
 - **Dust and tyre smoke** are paler (`_airy` in `main.gd`): they came out nearly black at night, on snow and on the volcano.
 - **Video** (`tools/promo/`): `film.gd` films a scene of `shots.gd` in the real game, picture by picture, with a camera of its own
   (`"own": true` keeps the player's camera and race screen); `labels.gd` draws the words in the title's lettering, `splash.gd` the
-  title picture; `edit.py` cuts it all to the beat of the title music (118 a minute). About an hour of filming for the whole of it on
-  four cores. Slow motion is a scene with `"fps": 600` and a `pace` in tenths, so that every picture is a whole number of steps (at
+  title picture; `edit.py` cuts it all to the beat of the title music (118 a minute; past its end the tune goes on at its loop point, as in the
+  game). 77 seconds. About an hour of filming for the whole of it on four cores; only new scenes need filming again. Slow motion is a scene with `"fps": 600` and a `pace` in tenths, so that every picture is a whole number of steps (at
   240 every fifth picture moved twice as far). The Google Play badge is Google's and is not kept here.
 
 ## World Tour (since 0.23.0)
