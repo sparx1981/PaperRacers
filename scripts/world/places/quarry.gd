@@ -303,7 +303,7 @@ func _office() -> Mesh:
 	b.box(Vector3(2.0, 2.75, 2.1), Vector3(5.0, 0.12, 1.1), Folds.I, STEEL)
 	Folds.strut(b, Vector3(-0.4, 3.7, 2.6), Vector3(4.4, 3.7, 2.6), 0.08, YELLOW)
 	for k in 2:
-		Folds.person(b, Folds.at(-1.6 + k * 1.2, 0, 2.6), Color("#ee6a28"), Color("#38425a"), Color("#e8bf98"), YELLOW)
+		Folds.person(b, Folds.at(-1.6 + k * 1.2, 0, 2.6), Color("#ee6a28"), Color("#38425a"), Folk.SKINS[1 + k], YELLOW, {"hat": "hard", "bib": Color("#d8e84a"), "pose": ["point", "hips"][k]})
 	return b.mesh()
 
 

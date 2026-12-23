@@ -372,8 +372,8 @@ func _camp() -> Mesh:
 		Folds.block(b, Folds.at(3.0 + (k % 2) * 1.0, 0.4 + (0.8 if k == 3 else 0.0), -0.6 + (k / 2) * 1.0, k * 0.3), Vector3(0.9, 0.8, 0.9), Color("#a87a4c"), k)
 	b.box(Vector3(-3.2, 0.8, 0.4), Vector3(1.6, 0.1, 1.0), Folds.I, Color("#8a5a3b"), Color("#e2d3a8"))
 	b.box(Vector3(-3.2, 0.4, 0.4), Vector3(0.2, 0.8, 0.2), Folds.I, Color("#8a5a3b"))
-	Folds.person(b, Folds.at(-3.2, 0, -0.7), Color("#c2a86a"), Color("#8a7a4a"), Color("#e8bf98"), Color("#c2a86a"))
-	Folds.person(b, Folds.at(2.2, 0, 1.6, PI), Color("#7a8f5a"), Color("#8a7a4a"), Color("#b98a62"), Color("#c2a86a"))
+	Folds.person(b, Folds.at(-3.2, 0, -0.7), Color("#c2a86a"), Color("#8a7a4a"), Color("#e8bf98"), Color("#c2a86a"), {"hat": "sun", "pose": "point"})
+	Folds.person(b, Folds.at(2.2, 0, 1.6, PI), Color("#7a8f5a"), Color("#8a7a4a"), Color("#b98a62"), Color("#c2a86a"), {"hat": "sun", "pose": "hips"})
 	return b.mesh()
 
 

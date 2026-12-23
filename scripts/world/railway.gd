@@ -323,7 +323,7 @@ func _loco(paint: Array) -> PaperKit.Builder:
 	b.box(Vector3(0, 2.6, -1.36), Vector3(2.2, 0.3, 0.08), I, paint[0])
 	b.prism(PackedVector2Array([Vector2(-3.6, 3.55), Vector2(-1.05, 3.55), Vector2(-1.05, 3.68), Vector2(-3.6, 3.68)]), -1.4, 1.4, I, DARK)
 	b.box(Vector3(0, 3.76, -2.35), Vector3(1.9, 0.12, 2.2), I, IRON)
-	Folds.person(b, Folds.at(0.5, 1.9, -2.5), Color("#38507a"), Color("#38425a"), Color("#e8bf98"), Color("#38507a"))
+	Folds.person(b, Folds.at(0.5, 1.9, -2.5), Color("#38507a"), Color("#38425a"), Color("#e8bf98"), Color("#38507a"), {"hat": "cap", "pose": "hold"})
 	return b
 
 

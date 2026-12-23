@@ -101,6 +101,10 @@ void vertex() {
 				: mix(mix(vec3(0.045, 0.030, 0.025), vec3(0.24, 0.09, 0.035), fract(who * 53.0)), vec3(0.62, 0.36, 0.12), step(0.78, fract(who * 53.0)));
 			base = part > 5.5 ? trim : skin;
 			print = part > 5.5 ? 0.0 : 11.0;
+			if (UV.y > 1.5) {      // the eyes
+				base = vec3(0.035, 0.025, 0.025);
+				print = 0.0;
+			}
 		} else if (part < 3.5) { // arms, swung from the shoulder
 			v.yz = turn(v.yz, -fore);
 			n.yz = turn(n.yz, -fore);

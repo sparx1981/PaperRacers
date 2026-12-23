@@ -212,7 +212,7 @@ func _marquee() -> Mesh:
 	for k in 4:
 		Folds.lathe(b, Folds.at(-3.0 + k * 0.9, 0.95, 0.6), [[0.14, 0.0], [0.16, 0.28], [0.0, 0.32]], [[Color("#c4302b"), Color("#e8b04a"), Color("#3f7a4a"), Color("#2f6f8f")][k]], 7)
 	for k in 3:
-		Folds.person(b, Folds.at(-2.6 + k * 1.5, 0, -0.5, 0.2 * k), [Color("#2f6f8f"), Color("#e8b04a"), Color("#a8332a")][k])
+		Folds.person(b, Folds.at(-2.6 + k * 1.5, 0, -0.5, 0.2 * k), [Color("#2f6f8f"), Color("#e8b04a"), Color("#a8332a")][k], Color("#4a4438"), Folk.SKINS[k], [Color("#c4302b"), Color("#2f8f8a"), Color("#e8b04a")][k], {"hat": "wool"})
 	return b.mesh()
 
 
@@ -279,7 +279,7 @@ func _bank() -> Mesh:
 			if (k + r) % 4 == 3:
 				b.box(Vector3(x, y + 0.24, -1.2 * r), Vector3(1.0, 0.48, 0.55), Folds.at(0, 0, 0), Color("#c9a043"), Color("#dcb95a"))
 				continue
-			Folds.person(b, Folds.at(x, y, -1.2 * r, 0.3 * sin(k * 2.0 + r)), coats[i], Color("#3b4252"), Color("#e8bf98"), coats[(i + 3) % 7])
+			Folds.person(b, Folds.at(x, y, -1.2 * r, 0.3 * sin(k * 2.0 + r)), coats[i], Color("#3b4252"), Color("#e8bf98"), coats[(i + 3) % 7], {"light": true, "hat": ["wool", "cap", "wool"][k % 3]})
 			if (k + r) % 3 == 0:      # an umbrella
 				Folds.strut(b, Vector3(x + 0.35, y + 1.0, -1.2 * r), Vector3(x + 0.35, y + 2.2, -1.2 * r), 0.05, Color("#33302f"))
 				Folds.lathe(b, Folds.at(x + 0.35, y + 1.9, -1.2 * r), [[0.85, 0.0], [0.5, 0.3], [0.0, 0.45]], [coats[(i + 2) % 7], Color("#efe6d4")], 8, 0.14)

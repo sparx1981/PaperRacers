@@ -105,7 +105,7 @@ func library(lib: Dictionary) -> void:
 	be.box(Vector3(0, 0.85, -0.12), Vector3(1.8, 0.4, 0.07), Folds.I, Color("#a87a4c"))
 	for x: float in [-0.75, 0.75]:
 		be.box(Vector3(x, 0.4, 0.15), Vector3(0.1, 0.8, 0.6), Folds.I, BLUE)
-	Folds.person(be, Folds.at(0.3, 0.1, 0.3), PURPLE, Color("#38425a"))
+	Folds.person(be, Folds.at(0.3, 0.12, 0.2), PURPLE, Color("#38425a"), Folk.SKINS[2], Color(-1, 0, 0), {"sit": true, "pose": "phone"})
 	lib["bench"] = be.mesh()
 	var tu := PaperKit.Builder.new(12)
 	Folds.lathe(tu, Folds.I, [[0.6, 0.0], [0.8, 0.7], [0.0, 0.64]], [RED, Color("#5a3b28")], 10)
@@ -295,7 +295,7 @@ func _stall(k: int) -> Mesh:
 			Folds.lathe(b, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(2.2, 4.25, -0.2)), [[0.0, 0.0], [0.3, 0.2], [0.32, 2.2], [0.3, 4.1], [0.0, 4.4]], [Color("#b5482e"), Color("#c4543a")], 8)
 			for q in 9:
 				b.box(Vector3(-1.8 + q * 0.42, 4.58, -0.2 + 0.12 * (1 if q % 2 else -1)), Vector3(0.44, 0.1, 0.12), Folds.I, GOLD)
-	Folds.person(b, Folds.at(1.2 - (k % 3) * 1.1, 0.0, -0.2), CREAM, Color("#38425a"), Color("#e8bf98"), a)
+	Folds.person(b, Folds.at(1.2 - (k % 3) * 1.1, 0.0, -0.2), CREAM, Color("#38425a"), Folk.SKINS[k % 5], a, {"hat": "cap", "pose": ["wave", "chat", "hips"][k % 3]})
 	return b.mesh()
 
 

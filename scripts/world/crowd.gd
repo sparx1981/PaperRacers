@@ -6,6 +6,7 @@ extends RefCounted
 const CLOTH := [Color("#e85a48"), Color("#3f8fc4"), Color("#f2b63c"), Color("#5fae72"), Color("#9a62bc"), Color("#f4ecdc"), Color("#ef8fb0"), Color("#38a3a0"), Color("#46516b")]
 
 static var _figure: ArrayMesh
+static var _finer: ArrayMesh
 static var _mat: ShaderMaterial
 
 
@@ -32,12 +33,12 @@ static func add(list: Array, xf: Transform3D, rng: RandomNumberGenerator, team: 
 
 
 ## The people of a list as one drawing.
-static func gather(list: Array) -> MultiMesh:
+static func gather(list: Array, fine := false) -> MultiMesh:
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
 	many.use_colors = true
 	many.use_custom_data = true
-	many.mesh = figure()
+	many.mesh = figure(fine)
 	many.instance_count = list.size()
 	var box := AABB((list[0][0] as Transform3D).origin, Vector3.ZERO)
 	for k in list.size():
@@ -89,7 +90,7 @@ static func group(seed_v: int, card: Material) -> Node3D:
 				b.box(Vector3((k - 2) * 0.62, 0.55, -0.75), Vector3(0.60, 0.85, 0.05), Transform3D(), team if k % 2 == 0 else Color("#f4ecdc"))
 			for k in 6:
 				b.box(Vector3((k - 2.5) * 0.62, 0.58, -0.75), Vector3(0.07, 1.16, 0.09), Transform3D(), Color("#a87a4c"))
-		_groups[key] = [gather(list), b.mesh()]
+		_groups[key] = [gather(list, true), b.mesh()]
 	var root := MeshInstance3D.new()
 	root.mesh = _groups[key][1]
 	root.material_override = card
@@ -97,17 +98,21 @@ static func group(seed_v: int, card: Material) -> Node3D:
 	return root
 
 
-## The figure itself, about 80 triangles. Each part hangs from its own hinge at the origin.
-static func figure() -> ArrayMesh:
-	if _figure:
-		return _figure
+## The figure itself, about 80 triangles. Each part hangs from its own hinge at the origin. Those who stand beside the road,
+## where you pass within a few metres, are the finer one: round in the body, with a chin, eyes, hands and shoes.
+static func figure(fine := false) -> ArrayMesh:
+	if fine and _finer or not fine and _figure:
+		return _finer if fine else _figure
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for s: float in [-1.0, 1.0]:
+	if fine:
+		_round_body(st)
+	for s: float in [-1.0, 1.0] if not fine else []:
 		_slab(st, 0, s, 0.19, 0.17, 0.0, -0.80, 0.22, 0.20, true)
 		_slab(st, 3, s, 0.13, 0.11, 0.03, -0.58, 0.14, 0.12, true)
-	_slab(st, 1, 0.0, 0.40, 0.50, 0.0, 0.60, 0.24, 0.27, false)
-	var sides := 6
+	if not fine:
+		_slab(st, 1, 0.0, 0.40, 0.50, 0.0, 0.60, 0.24, 0.27, false)
+	var sides := 6 if not fine else 0
 	for k in sides:      # the head: x of UV2 says how much it faces front
 		var a := TAU * (k + 0.5) / sides
 		var c := TAU * (k + 1.5) / sides
@@ -125,8 +130,45 @@ static func figure() -> ArrayMesh:
 	_quad(st, 5, 0.0, [Vector3(-0.022, -0.12, 0), Vector3(0.022, -0.12, 0), Vector3(0.022, 1.16, 0), Vector3(-0.022, 1.16, 0)], Vector3.BACK, [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
 	for k in 3:          # paper to throw
 		_quad(st, 5, 1.0 + k, [Vector3(-0.07, -0.05, 0), Vector3(0.07, -0.05, 0), Vector3(0.07, 0.05, 0), Vector3(-0.07, 0.05, 0)], Vector3.UP, [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
-	_figure = st.commit()
-	return _figure
+	var made := st.commit()
+	if fine:
+		_finer = made
+	else:
+		_figure = made
+	return made
+
+
+## Rings with eight sides, one over the other: [height, half as wide, half as deep, how far forward, how far along the part].
+static func _round(st: SurfaceTool, part: int, side: float, rings: Array, face := false) -> void:
+	var at := func(r: Array, k: int) -> Vector3:
+		var a := TAU * (k + 0.5) / 8.0
+		return Vector3(sin(a) * r[1] * 1.06, r[0], cos(a) * r[2] * 1.06 + r[3])
+	var uv := func(r: Array, k: int) -> Vector2:
+		var a := TAU * (k + 0.5) / 8.0
+		return Vector2(cos(a), r[4]) if face else Vector2(clampf(sin(a) * 0.54 + 0.5, 0.0, 1.0), r[4])
+	for q in rings.size() - 1:
+		for k in 8:
+			var a := TAU * (k + 1.0) / 8.0
+			var tilt: float = (rings[q][1] - rings[q + 1][1]) / maxf(absf(rings[q + 1][0] - rings[q][0]), 0.01) * signf(rings[q + 1][0] - rings[q][0])
+			var n := Vector3(sin(a), clampf(tilt, -2.0, 2.0), cos(a)).normalized()
+			_quad(st, part, side, [at.call(rings[q], k), at.call(rings[q], k + 1), at.call(rings[q + 1], k + 1), at.call(rings[q + 1], k)], n,
+				[uv.call(rings[q], k), uv.call(rings[q], k + 1), uv.call(rings[q + 1], k + 1), uv.call(rings[q + 1], k)])
+
+
+static func _round_body(st: SurfaceTool) -> void:
+	for s: float in [-1.0, 1.0]:
+		_round(st, 0, s, [[0.02, 0.095, 0.105, 0.0, 0.0], [-0.38, 0.080, 0.088, 0.0, 0.48], [-0.72, 0.066, 0.074, 0.0, 0.84]])
+		_round(st, 0, s, [[-0.71, 0.062, 0.075, 0.0, 0.9], [-0.755, 0.075, 0.125, 0.035, 0.95], [-0.80, 0.078, 0.135, 0.04, 1.0], [-0.80, 0.0, 0.0, 0.04, 1.0]])
+		_round(st, 3, s, [[0.05, 0.035, 0.04, 0.0, 0.0], [0.01, 0.068, 0.068, 0.0, 0.05], [-0.27, 0.055, 0.056, 0.0, 0.40], [-0.47, 0.046, 0.046, 0.0, 0.80]])
+		_round(st, 3, s, [[-0.46, 0.036, 0.040, 0.0, 0.85], [-0.53, 0.042, 0.050, 0.0, 0.95], [-0.59, 0.024, 0.030, 0.0, 1.0], [-0.59, 0.0, 0.0, 0.0, 1.0]])
+	_round(st, 1, 0.0, [[-0.05, 0.195, 0.125, 0.0, 0.0], [0.04, 0.190, 0.125, 0.0, 0.1], [0.20, 0.172, 0.112, 0.0, 0.36], [0.42, 0.212, 0.130, 0.0, 0.72], [0.54, 0.205, 0.115, 0.0, 0.92], [0.60, 0.085, 0.080, 0.0, 1.0], [0.63, 0.060, 0.060, 0.0, 1.0]])
+	_round(st, 2, 0.0, [[0.0, 0.052, 0.055, 0.0, 0.0], [0.045, 0.075, 0.085, 0.012, 0.04], [0.11, 0.108, 0.115, 0.004, 0.25], [0.20, 0.116, 0.124, 0.0, 0.6], [0.27, 0.098, 0.108, -0.004, 0.92], [0.315, 0.045, 0.05, -0.008, 1.0], [0.322, 0.0, 0.0, -0.008, 1.0]], true)
+	for s: float in [-1.0, 1.0]:
+		var x := s * 0.043
+		_quad(st, 2, 2.0, [Vector3(x - 0.012, 0.150, 0.128), Vector3(x + 0.012, 0.150, 0.128), Vector3(x + 0.012, 0.178, 0.128), Vector3(x - 0.012, 0.178, 0.128)], Vector3.BACK, [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+	for q: Array in [[Vector3(-0.018, 0.105, 0.118), Vector3(0.018, 0.105, 0.118), Vector3(0.0, 0.150, 0.120)], [Vector3(-0.018, 0.105, 0.118), Vector3(0.0, 0.110, 0.158), Vector3(0.0, 0.150, 0.120)], [Vector3(0.0, 0.110, 0.158), Vector3(0.018, 0.105, 0.118), Vector3(0.0, 0.150, 0.120)]]:
+		for v: Vector3 in q:
+			_vertex(st, 2, 0.0, v, Vector3(signf(q[1].x + q[0].x) * 0.5, 0.2, 0.8).normalized(), Vector2(1, 0.1))
 
 
 ## A tapered box from y0 to y1 without the end nobody sees. UV2: across the front, and along from y0 to y1.

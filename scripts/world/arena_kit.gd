@@ -67,11 +67,7 @@ static func dish(b: PaperKit.Builder, xf := I) -> void:
 
 ## Whoever is filming, with their camera, looking along +z.
 static func filming(b: PaperKit.Builder, xf := I) -> void:
-	b.box(Vector3(0.1, 0.47, -0.45), Vector3(0.5, 0.95, 0.36), xf, Color("#24508f"))
-	b.box(Vector3(0.1, 1.12, -0.42), Vector3(0.3, 0.32, 0.3), xf, Color("#dba47c"))
-	b.box(Vector3(0.1, 1.30, -0.38), Vector3(0.36, 0.12, 0.44), xf, RED_HOT)
-	for side: float in [-1.0, 1.0]:
-		Harbour._strut(b, xf * Vector3(0.1 + side * 0.28, 0.85, -0.4), xf * Vector3(side * 0.18, 1.0, 0.1), 0.13, Color("#1d4178"))
+	Folk.add(b, xf * Transform3D(Basis(), Vector3(0.05, 0, -0.42)), Color("#24508f"), Color("#38425a"), Color("#dba47c"), {"pose": "hold", "hat": "cap", "hat_col": RED_HOT, "bib": Color("#ee6a28")})
 	for k in 3:      # its three legs
 		var a := TAU * k / 3.0
 		Harbour._strut(b, xf * Vector3(cos(a) * 0.4, -0.02, 0.35 + sin(a) * 0.4), xf * Vector3(0, 0.95, 0.35), 0.07, DARK)

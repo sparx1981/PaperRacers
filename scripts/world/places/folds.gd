@@ -299,17 +299,11 @@ static func heap(seed_v: int, r: float, h: float, cols: Array) -> Mesh:
 	return b.mesh()
 
 
-## A standing figure about 1.7 m tall, simple enough to have hundreds.
-static func person(b: PaperKit.Builder, xf: Transform3D, coat: Color, legs := Color("#3b4252"), skin := Color("#e8bf98"), hat := Color(-1, 0, 0)) -> void:
-	var was := b.skin
-	b.skin = PaperKit.CARD
-	b.box(Vector3(0, 0.38, 0), Vector3(0.34, 0.78, 0.24), xf, legs)
-	b.box(Vector3(0, 1.05, 0), Vector3(0.46, 0.62, 0.28), xf, coat)
-	for s: float in [-1.0, 1.0]:
-		b.box(Vector3(s * 0.29, 1.02, 0.04), Vector3(0.12, 0.56, 0.16), xf, coat.darkened(0.12))
-	b.box(Vector3(0, 1.52, 0), Vector3(0.26, 0.28, 0.26), xf, skin)
-	b.box(Vector3(0, 1.69, 0), Vector3(0.30, 0.12, 0.30), xf, hat if hat.r >= 0.0 else Color("#4a3426"))
-	b.skin = was
+## A person about 1.75 m tall. `how`: see Folk.add.
+static func person(b: PaperKit.Builder, xf: Transform3D, coat: Color, legs := Color("#3b4252"), skin := Color("#e8bf98"), hat := Color(-1, 0, 0), how := {}) -> void:
+	var own := {} if hat.r < 0.0 else {"hat_col": hat}
+	own.merge(how, true)
+	Folk.add(b, xf, coat, legs, skin, own)
 
 
 ## Low springy tufts that grow together: heather, lavender, flowers, moss.

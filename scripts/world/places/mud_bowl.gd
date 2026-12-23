@@ -262,7 +262,7 @@ func _tent(col: Color) -> Mesh:
 		_tyre(b, Vector3(-2.2, k * 0.42, -0.9), Color("#2f2c30"))
 		_tyre(b, Vector3(3.9, k * 0.42, 1.4), Color("#2f2c30"))
 	for k in 2:
-		Folds.person(b, Folds.at(-0.8 + k * 1.8, 0, 0.3 + k * 0.8, k * 1.4), col, Color("#3b4252"), Color("#e8bf98"), cream)
+		Folds.person(b, Folds.at(-0.8 + k * 1.8, 0, 0.3 + k * 0.8, k * 1.4), col, col.darkened(0.3), Folk.SKINS[k], cream, {"hat": "cap", "pose": ["hips", "point"][k]})
 	Folds.strut(b, Vector3(-3.4, 0, 2.6), Vector3(-3.4, 5.4, 2.6), 0.1, Color("#c9ced2"))
 	b.box(Vector3(-2.7, 4.7, 2.6), Vector3(1.4, 1.2, 0.05), Folds.I, col)
 	b.box(Vector3(-2.7, 4.7, 2.6), Vector3(1.0, 0.3, 0.08), Folds.I, cream)

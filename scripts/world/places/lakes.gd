@@ -382,7 +382,7 @@ func _market() -> Mesh:
 		for q in 9:
 			Folds.lathe(b, Folds.at(-3.2 + k * 1.16 + (q % 3) * 0.3, 1.08, 0.22 + (q / 3) * 0.28), [[0.13, 0.0], [0.15, 0.12], [0.0, 0.26]], [goods[k], (goods[k] as Color).lightened(0.12)], 5, 0.1)
 	for k in 2:
-		Folds.person(b, Folds.at(-1.6 + k * 3.0, 0, -0.7), [Color("#5f86a8"), Color("#ece4d2")][k], Color("#3b4252"), Color("#e8bf98"), [Color("#33302f"), Color("#d8b45a")][k])
+		Folds.person(b, Folds.at(-1.6 + k * 3.0, 0, -0.7), [Color("#5f86a8"), Color("#ece4d2")][k], Color("#3b4252"), Color("#e8bf98"), [Color("#33302f"), Color("#d8b45a")][k], {"hat": ["cap", "sun"][k], "pose": ["chat", "wave"][k]})
 	return b.mesh()
 
 
@@ -400,7 +400,7 @@ func _fete() -> Mesh:
 	Folds.lathe(b, Folds.at(0, 3.4, 0), [[4.0, 0.0], [2.2, 1.0], [0.9, 2.0], [0.0, 2.9]], [Color("#5f86a8"), Color("#ece4d2"), Color("#5f86a8")], 8, 0.12)
 	for k in 4:
 		var a := TAU * k / 4.0 + 0.4
-		Folds.person(b, Folds.at(cos(a) * 1.7, 0.7, sin(a) * 1.7, PI * 0.5 - a), Color("#a84d4a"), Color("#ece4d2"), Color("#e8bf98"), Color("#33302f"))
+		Folds.person(b, Folds.at(cos(a) * 1.7, 0.7, sin(a) * 1.7, PI * 0.5 - a), Color("#a84d4a"), Color("#ece4d2"), Folk.SKINS[k], Color("#33302f"), {"hat": "cap", "pose": "phone"})
 		Folds.bar(b, Vector3(cos(a) * 2.0, 1.7, sin(a) * 2.0), Vector3(cos(a) * 2.5, 1.9, sin(a) * 2.5), 0.05, 0.22, [Color("#dcae3c")], 7)
 	return b.mesh()
 

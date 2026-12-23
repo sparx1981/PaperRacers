@@ -665,7 +665,7 @@ func _plane(kind: String) -> void:
 				b.slab(Vector3(s * x0, 0.12 * k, 1.9 - x0 * 0.62), Vector3(s * x1, 0.12 * (k + 1), 1.9 - x1 * 0.62), Vector3(s * x1, 0.12 * (k + 1) + 0.1, -0.9 - x1 * 0.16), Vector3(s * x0, 0.12 * k + 0.1, -0.9 - x0 * 0.16), 0.08, cols[k])
 			Folds.strut(b, Vector3(0, -0.1, 0.3), Vector3(s * 0.7, -1.5, 0.5), 0.07, Color("#33302f"))
 		Folds.strut(b, Vector3(-0.7, -1.5, 0.5), Vector3(0.7, -1.5, 0.5), 0.08, Color("#33302f"))
-		Folds.person(b, Transform3D(Basis(Vector3.RIGHT, PI * 0.46), Vector3(0, -1.25, -1.3)), Color("#2f6fb0"), Color("#38425a"), Color("#e8bf98"), Color("#f6efe0"))
+		Folds.person(b, Transform3D(Basis(Vector3.RIGHT, PI * 0.46), Vector3(0, -1.25, -1.3)), Color("#2f6fb0"), Color("#38425a"), Color("#e8bf98"), Color("#f6efe0"), {"hat": "helmet", "pose": "hold"})
 		_mesh_node(b, node)
 	else:
 		var field := load("res://scripts/world/places/airfield.gd")

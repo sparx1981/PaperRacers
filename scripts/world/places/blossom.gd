@@ -404,7 +404,7 @@ func _drum_stage() -> Mesh:
 		var x := -2.5 + k * 2.5
 		var drum := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(x, 1.9, -0.4))
 		Folds.lathe(b, drum, [[0.0, -0.02], [0.72, 0.0], [0.86, 0.5], [0.72, 1.0], [0.0, 1.02]], [PAPER, Color("#a83226"), Color("#b83a2c"), PAPER], 12, 0.08)
-		Folds.person(b, Folds.at(x, 0.9, -1.2), Color("#2f4a7a"), Color("#33302f"), Color("#e8bf98"), PAPER)
+		Folds.person(b, Folds.at(x, 0.9, -1.2), Color("#2f4a7a"), Color("#33302f"), Color("#e8bf98"), PAPER, {"hat": "wool", "pose": "cheer" if k == 1 else "hold"})
 	for k in 5:
 		_lantern(b, Folds.at(-3.2 + k * 1.6, 3.4, 2.3), [Color("#e8503a"), Color("#f0d9a8")][k % 2], 0.3)
 	return b.mesh()
@@ -446,7 +446,7 @@ func _parasol(k: int) -> Mesh:
 	b.box(Vector3(0, 0.4, 0.9), Vector3(2.2, 0.16, 0.8), Folds.I, RED)
 	for x: float in [-0.9, 0.9]:
 		b.box(Vector3(x, 0.18, 0.9), Vector3(0.14, 0.4, 0.6), Folds.I, DARK)
-	Folds.person(b, Folds.at(0.5, 0.0, -0.7, 0.3), PINK[k % 3], Color("#8a4f6a"), Color("#e8bf98"), Color("#33302f"))
+	Folds.person(b, Folds.at(0.5, 0.0, -0.7, 0.3), PINK[k % 3], Color("#8a4f6a"), Color("#e8bf98"), Color("#33302f"), {"hat": "none", "pose": "chat"})
 	return b.mesh()
 
 

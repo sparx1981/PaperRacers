@@ -195,7 +195,7 @@ func _sledge(driver := true) -> Mesh:
 		b.box(Vector3(q[0], q[1], q[2]), Vector3(0.55, 0.5, 0.55), Folds.I, q[3])
 		b.box(Vector3(q[0], q[1], q[2]), Vector3(0.57, 0.52, 0.12), Folds.I, CREAM)
 	if driver:
-		Folds.person(b, Folds.at(0, 0.7, -0.95), BLUE, Color("#38425a"), Color("#e8bf98"), RED)
+		Folds.person(b, Folds.at(0, 0.7, -0.95), BLUE, Color("#38425a"), Color("#e8bf98"), RED, {"hat": "wool", "pose": "hold"})
 	return b.mesh()
 
 
@@ -215,8 +215,8 @@ func _fishing(k: int) -> Mesh:
 	var hole := Vector3(-3.2, 0.02, 1.4)
 	Folds.lathe(b, Transform3D(Basis(), hole), [[1.0, 0.0], [0.85, 0.16], [0.62, 0.05], [0.0, 0.02]], [SNOW[0], SNOW[1], Color("#17364e")], 12, 0.1)
 	b.box(hole + Vector3(0, 0.3, -1.5), Vector3(0.6, 0.5, 0.6), Folds.I, LOG[2])
-	Folds.person(b, Transform3D(Basis(), hole + Vector3(0, 0.1, -1.4)), paint.darkened(0.1), Color("#38425a"), Color("#e8bf98"), CREAM)
-	Folds.strut(b, hole + Vector3(0.2, 1.1, -1.1), hole + Vector3(0.1, 1.5, 0.2), 0.05, GOLD)
+	Folds.person(b, Transform3D(Basis(), hole + Vector3(0, 0.13, -1.5)), paint.darkened(0.1), Color("#38425a"), Color("#e8bf98"), CREAM, {"sit": true, "hat": "wool", "pose": "hold"})
+	Folds.strut(b, hole + Vector3(0.18, 0.74, -1.2), hole + Vector3(0.1, 1.5, 0.2), 0.05, GOLD)
 	Folds.strut(b, hole + Vector3(0.1, 1.5, 0.2), hole + Vector3(0.05, 0.05, 0.1), 0.02, CREAM)
 	for q in 3:
 		b.box(hole + Vector3(1.3 + q * 0.3, 0.06, 0.1 * q), Vector3(0.16, 0.08, 0.6), Folds.I, Color("#8fb0c4"))
@@ -341,7 +341,9 @@ func _campfire(p: Vector2) -> void:
 			Folds.strut(b, Vector3(cos(a) * 0.7, 0.1, sin(a) * 0.7), Vector3(-cos(a) * 0.1, 0.8, -sin(a) * 0.1), 0.2, LOG[k % 3])
 	for k in 5:
 		var a := TAU * k / 5.0 + 0.3
-		Folds.person(b, Folds.at(cos(a) * 2.5, 0, sin(a) * 2.5, atan2(-cos(a), -sin(a))), [RED, BLUE, GOLD, Color("#4f8a5a"), RED][k], Color("#38425a"), Color("#e8bf98"), [CREAM, GOLD, BLUE][k % 3])
+		if k % 2 == 0:      # a log to sit on
+			Folds.bar(b, Vector3(cos(a) * 2.62 - sin(a) * 0.6, 0.22, sin(a) * 2.62 + cos(a) * 0.6), Vector3(cos(a) * 2.62 + sin(a) * 0.6, 0.22, sin(a) * 2.62 - cos(a) * 0.6), 0.2, 0.2, [LOG[0], LOG[1]], 7)
+		Folds.person(b, Folds.at(cos(a) * 2.5, 0, sin(a) * 2.5, atan2(-cos(a), -sin(a))), [RED, BLUE, GOLD, Color("#4f8a5a"), RED][k], Color("#38425a"), Color("#e8bf98"), [CREAM, GOLD, BLUE][k % 3], {"hat": "wool", "sit": k % 2 == 0, "pose": ["hold", "chat", "folded"][k % 3]})
 	var node := node_of(b.mesh())
 	node.add_child(Blaze.of([[Vector3(0, 0.2, 0), 1.6, 2.5]]))
 	stand(node, p, 0.0, 3.4, 0.5)

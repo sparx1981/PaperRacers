@@ -343,7 +343,7 @@ func _tower() -> Node3D:
 			b.box(Vector3(-wide + k * wide * 0.4, 8.7, half), Vector3(0.16, 1.9, 0.16), xf, Color("#3d4448"))
 	b.box(Vector3(0, 9.9, 0), Vector3(8.4, 0.45, 7.2), Folds.I, Color("#4b5a58"), Color("#6a7c78"))
 	for x: float in [-1.4, 1.2]:
-		Folds.person(b, Folds.at(x, 6.9, 4.0), BLUE, Color("#38425a"), Color("#e8bf98"), BLUE.darkened(0.3))
+		Folds.person(b, Folds.at(x, 6.9, 4.0), BLUE, Color("#38425a"), Folk.SKINS[0 if x < 0.0 else 2], BLUE.darkened(0.3), {"hat": "cap", "pose": "phone" if x < 0.0 else "point"})
 	for q in 12:      # outside stairs
 		b.box(Vector3(5.6, 0.4 + q * 0.55, -3.4 + q * 0.55), Vector3(1.2, 0.12, 0.6), Folds.I, SILVER)
 	Folds.strut(b, Vector3(6.2, 1.4, -3.4), Vector3(6.2, 8.0, 3.0), 0.09, RED)

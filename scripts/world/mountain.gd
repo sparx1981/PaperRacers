@@ -269,9 +269,13 @@ func _lift() -> void:
 	c.box(Vector3(0, -1.85, -0.3), Vector3(1.7, 0.7, 0.1), Transform3D(), red)
 	for x: float in [-0.4, 0.42]:   # two skiers to a chair
 		var coat: Color = Color("#2f6fb0") if x < 0.0 else Color("#e8b04a")
-		c.box(Vector3(x, -1.75, 0), Vector3(0.45, 0.8, 0.35), Transform3D(), coat)
-		c.box(Vector3(x, -1.2, 0), Vector3(0.3, 0.3, 0.3), Transform3D(), Color("#f0c9a0"))
-		c.box(Vector3(x, -2.75, 0.5), Vector3(0.14, 0.05, 1.7), Transform3D(), Color("#f4ede0"))
+		Folk.add(c, Transform3D(Basis(), Vector3(x, -2.56, 0.04)), coat, Color("#38425a") if x < 0.0 else Color("#7a3b30"), Folk.SKINS[0 if x < 0.0 else 1], {"sit": true, "pose": "hold", "hat": "wool" if x < 0.0 else "helmet", "hat_col": Color("#c4302b") if x < 0.0 else Color("#2f8f8a")})
+		for f: float in [-0.12, 0.12]:      # skis, turned up at the tips
+			c.box(Vector3(x + f, -2.62, 0.62), Vector3(0.10, 0.03, 1.6), Transform3D(), Color("#f4ede0") if x < 0.0 else Color("#e8604a"))
+			c.box(Vector3(x + f, -2.56, 1.47), Vector3(0.10, 0.03, 0.2), Transform3D(), Color("#f4ede0"))
+	c.box(Vector3(0, -1.72, 0.36), Vector3(1.7, 0.06, 0.06), Transform3D(), steel)      # the bar across their laps
+	for x: float in [-0.84, 0.84]:
+		c.box(Vector3(x, -1.75, 0.02), Vector3(0.06, 0.06, 0.7), Transform3D(), steel)
 	_chairs = MultiMesh.new()
 	_chairs.transform_format = MultiMesh.TRANSFORM_3D
 	_chairs.mesh = c.mesh()

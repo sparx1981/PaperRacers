@@ -80,10 +80,7 @@ static func parasol(seed_v: int) -> Mesh:
 		b.box(Vector3(0, 0.05, -0.8 + k * 0.4), Vector3(1.0, 0.05, 0.4), towel, tint if k % 2 == 0 else CREAM)
 	if seed_v % 3 != 0:
 		var skin: Color = SKIN[rng.randi() % 4]
-		b.box(Vector3(0, 0.18, 0.62), Vector3(0.26, 0.22, 0.26), towel, skin)
-		b.box(Vector3(0, 0.16, 0.12), Vector3(0.46, 0.2, 0.72), towel, BRIGHT[(seed_v + 4) % 6])
-		for side: float in [-0.13, 0.13]:
-			b.box(Vector3(side, 0.13, -0.58), Vector3(0.17, 0.14, 0.74), towel, skin)
+		Folk.add(b, towel * Transform3D(Basis(Vector3.RIGHT, -PI * 0.5) * Basis(Vector3.UP, PI if seed_v % 2 else 0.0), Vector3(0, 0.19, 0.86)), BRIGHT[(seed_v + 4) % 6], skin, skin, {"pose": "stand", "hat": "sun" if seed_v % 2 == 0 else "none", "hat_col": CREAM})
 	return b.mesh()
 
 
