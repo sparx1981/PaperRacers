@@ -9,7 +9,6 @@ const LEAF := [Color("#3f8a45"), Color("#2f7340"), Color("#5aa04a")]
 const FALL := Vector2(75, 54)
 
 var _veils: Array = []      # [material, x from, x to, z]
-var _flames: Array = []
 
 
 static func look() -> Dictionary:
@@ -355,23 +354,8 @@ func _brazier(p: Vector2) -> void:
 	var b := PaperKit.Builder.new(70)
 	Folds.lathe(b, Folds.I, [[0.5, -0.2], [0.3, 0.3], [0.24, 1.2], [0.75, 1.6], [0.85, 1.85], [0.0, 1.75]], [STONE[1], STONE[0], STONE[2], Color("#b5563a"), Color("#3a3230")], 8)
 	var node := node_of(b.mesh())
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	stand(node, p, 0.0, 1.0, 0.5)
-	var f := PaperKit.Builder.new(71)
-	for k in 5:
-		var a := TAU * k / 5.0
-		var c0 := PaperKit.lin(Color("#ff8a2a"), 0.0)
-		var c1 := PaperKit.lin(Color("#ffd65a"), 0.0)
-		var o := Vector3(cos(a), 0, sin(a)) * 0.42
-		var s := Vector3(-sin(a), 0, cos(a)) * 0.34
-		f.tri3(o - s, o + s, o * 0.2 + Vector3(0, 1.5, 0), o.normalized(), c0, c0, c1)
-		f.tri3(o * 0.4 - s * 0.6, o * 0.4 + s * 0.6, Vector3(0, 1.1, 0), Vector3.UP, c1, c1, c1)
-	var fire := node_of(f.mesh())
-	fire.position = Vector3(0, 1.75, 0)
-	fire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.add_child(fire)
-	_flames.append(fire)
+	node.add_child(Blaze.of([[Vector3(0, 1.7, 0), 1.35, 2.4]]))
 	glow(Vector3(p.x, _track.ground(p) + 2.4, p.y), 3.2, Color("#ff9a3c"), 2.6)
 
 
@@ -400,10 +384,6 @@ func loops(_kit_sfx: Sfx) -> Array:
 func move(delta: float, car: Car, _entries: Array, _dark: float, quiet: bool) -> void:
 	var under := smoothstep(20.0, 9.0, absf(car.pos.x - 74.0)) * smoothstep(22.0, 12.0, absf(car.pos.y - FALL.y))
 	_veils[0].set_shader_parameter("veil", lerpf(1.0, 0.22, under))
-	for k in _flames.size():
-		var f: MeshInstance3D = _flames[k]
-		f.scale = Vector3(1.0 + 0.12 * sin(_clock * 11.0 + k), 1.0 + 0.24 * sin(_clock * 9.0 + k * 2.0) + 0.1 * sin(_clock * 23.0 + k), 1.0)
-		f.rotation.y = _clock * 2.0 + k
 	near_sound("fall", car, FALL if car.pos.y < 100.0 else Vector2(76, 180), 75.0, -10.0, quiet, delta)
 	if _sounds.has("birds"):
 		_sounds.birds.loud = -80.0 if quiet else -12.0

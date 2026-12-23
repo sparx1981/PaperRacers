@@ -13,7 +13,6 @@ const ICE := -0.32
 const LAKE := Vector2(56, 162)
 
 var _herd: Array = []
-var _fires: Array = []
 var _skies: Array = []
 
 
@@ -302,7 +301,6 @@ func dress() -> void:
 	for q: Array in [[Vector2(64, 156), 0], [Vector2(57, 163), 1], [Vector2(70, 167), 1], [Vector2(-22, 96), 0], [Vector2(-34, 78), 1], [Vector2(146, 40), 0]]:
 		put(_tent(q[1]), q[0], atan2(64.0 - q[0].x, 162.0 - q[0].y), 3.2, 0.7)
 		glow(Vector3(q[0].x, _track.ground(q[0]) + 1.6, q[0].y), 4.0, Color("#ff9a4a"), 2.0)
-	_fires.clear()
 	for p: Vector2 in [Vector2(63.5, 162), Vector2(30, 18), Vector2(-27, 87)]:
 		_campfire(p)
 	for k in 7:
@@ -345,23 +343,7 @@ func _campfire(p: Vector2) -> void:
 		var a := TAU * k / 5.0 + 0.3
 		Folds.person(b, Folds.at(cos(a) * 2.5, 0, sin(a) * 2.5, atan2(-cos(a), -sin(a))), [RED, BLUE, GOLD, Color("#4f8a5a"), RED][k], Color("#38425a"), Color("#e8bf98"), [CREAM, GOLD, BLUE][k % 3])
 	var node := node_of(b.mesh())
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for k in 3:
-		var side := Vector3(cos(k * PI / 3.0), 0, sin(k * PI / 3.0)) * 0.9
-		for e: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
-			st.set_uv(e)
-			st.set_normal(Vector3.UP)
-			st.add_vertex(side * (e.x * 2.0 - 1.0) + Vector3(0, 0.2 + e.y * 2.6, 0))
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://shaders/flame.gdshader")
-	m.set_shader_parameter("power", 0.9)
-	var flame := MeshInstance3D.new()
-	flame.mesh = st.commit()
-	flame.material_override = m
-	flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.add_child(flame)
-	_fires.append(m)
+	node.add_child(Blaze.of([[Vector3(0, 0.2, 0), 1.6, 2.5]]))
 	stand(node, p, 0.0, 3.4, 0.5)
 	glow(Vector3(p.x, _track.ground(p) + 1.2, p.y), 7.0, Color("#ff8a3a"), 2.0)
 
@@ -382,8 +364,6 @@ func loops(_kit_sfx: Sfx) -> Array:
 
 
 func move(delta: float, _car: Car, _entries: Array, _dark: float, quiet: bool) -> void:
-	for k in _fires.size():
-		_fires[k].set_shader_parameter("power", 0.85 + 0.15 * sin(_clock * 7.0 + k * 2.0))
 	for h: Dictionary in _herd:
 		var at := func(u: float) -> Vector2: return Vector2(64.0 + cos(u) * 50.0, 162.0 + sin(u) * 22.0)
 		var u: float = -_clock * 0.17 + h.phase

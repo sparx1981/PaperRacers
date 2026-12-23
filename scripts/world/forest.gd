@@ -233,10 +233,6 @@ static func campfire() -> Mesh:
 	for k in 4:
 		var a := TAU * k / 4.0 + 0.3
 		_limb(b, Vector3(cos(a) * 0.75, 0.1, sin(a) * 0.75), Vector3(0, 0.85, 0), 0.13, 0.08, BARK, k)
-	for k in 6:
-		var a := TAU * k / 6.0
-		var flame := PaperKit.lin([Color("#f2a53a"), Color("#e2632b"), Color("#f7d057")][k % 3], 0.0)
-		b.tri3(Vector3(cos(a) * 0.45, 0.25, sin(a) * 0.45), Vector3(cos(a + 0.9) * 0.45, 0.25, sin(a + 0.9) * 0.45), Vector3(cos(a) * 0.1, 1.5 - 0.18 * (k % 3), sin(a) * 0.1), Vector3(cos(a), 0.4, sin(a)).normalized(), flame, flame, flame)
 	for k in 3:   # logs to sit on
 		var a := TAU * k / 3.0 + 0.8
 		var side := Vector3(-sin(a), 0, cos(a)) * 1.1

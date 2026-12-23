@@ -405,8 +405,7 @@ func _burner(places: Array, s: float, before: float, after: float, tall: float) 
 
 ## Oil drums alight on the infield and between the stands.
 func _barrels() -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var fires: Array = []
 	var made: Array = []
 	var s := 6.0
 	while s < _track.length:
@@ -422,23 +421,10 @@ func _barrels() -> void:
 			var at := Folds.at(p.x, y, p.y, s)
 			var paint: Color = [Color("#c4433a"), Color("#2f7f8c"), Color("#4a4d55")][made.size() % 3]
 			Folds.lathe(_pots, at, [[0.62, 0.0], [0.62, 0.5], [0.67, 0.54], [0.62, 0.6], [0.62, 1.05], [0.67, 1.1], [0.62, 1.16], [0.62, 1.6], [0.54, 1.6], [0.52, 1.2], [0.0, 1.2]], [paint, STEEL, STEEL, paint.lightened(0.1), STEEL, STEEL, paint, DARK, DARK, Color("#ff6a1e")], 10, 0.1)
-			for f: Array in [[Vector3(0, 1.3, 0), 1.35, 2.5], [Vector3(0.2, 1.3, 0.15), 0.9, 1.7], [Vector3(-0.2, 1.3, -0.1), 0.85, 1.5]]:
-				st.set_color(Color(_rng.randf(), 0, 0))
-				st.set_uv2(Vector2(f[1], f[2]))
-				st.set_normal(Vector3.UP)
-				for c: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
-					st.set_uv(c)
-					st.add_vertex(at * (f[0] as Vector3))
+			fires.append([at * Vector3(0, 1.25, 0), 1.35, 2.7])
 			glows.append([p, 8.0, Color(1.0, 0.55, 0.2) * 0.9])
 			barrels.append([p, 1.6])
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://shaders/blaze.gdshader")
-	var node := MeshInstance3D.new()
-	node.mesh = st.commit()
-	node.material_override = m
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.extra_cull_margin = 4.0
-	add_child(node)
+	add_child(Blaze.of(fires))
 
 
 func sounds(sfx: Sfx) -> void:

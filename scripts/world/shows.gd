@@ -614,13 +614,9 @@ func _jets() -> void:
 		b.prism(PackedVector2Array([Vector2(-3.7, 0.3), Vector2(-1.6, 0.4), Vector2(-3.2, 2.0), Vector2(-4.0, 2.0)]), -0.07, 0.07, Folds.I, Color("#2f5fb0"))
 		var jet := _mesh_node(b)
 		jet.visible = false
-		var trail := _world.puffs(150, 2.5, 1.9)
-		trail.color = [Color("#e8453a"), Color("#f7f4ee"), Color("#3f7fe0")][k]
-		trail.gravity = Vector3.ZERO
-		trail.spread = 10.0
-		trail.initial_velocity_min = 0.2
-		trail.initial_velocity_max = 1.0
-		flight.append([jet, trail, [Vector3(0, 0, 0), Vector3(-7.5, 0.6, -8.0), Vector3(7.5, 0.6, -8.0)][k]])
+		flight.append([jet, [Color("#e8352a"), Color("#f7f4ee"), Color("#2f72e0")][k], [Vector3(0, 0, 0), Vector3(-7.5, 0.6, -8.0), Vector3(7.5, 0.6, -8.0)][k]])
+	var smoke := SmokeTrail.new(780, 11.0)
+	add_child(smoke)
 	var state := {"t": 6.0, "at": Vector3.ZERO, "way": Vector2.RIGHT, "on": false, "sound": false}
 	_acts.append(func(delta: float, car: Car, sfx: Sfx, quiet: bool) -> void:
 		state.t -= delta
@@ -640,11 +636,14 @@ func _jets() -> void:
 				if sfx and not quiet:
 					sfx.play("jet", -5.0)
 			var turn := Basis(Vector3.UP, atan2(state.way.x, state.way.y))
-			for f: Array in flight:
+			for k in flight.size():
+				var f: Array = flight[k]
 				f[0].visible = not gone
-				f[1].emitting = not gone
 				f[0].transform = Transform3D(turn.scaled(Vector3.ONE * 1.35), state.at + turn * (f[2] as Vector3))
-				f[1].position = f[0].position - turn * Vector3(0, 0, 5.5)
+				if gone:
+					smoke.lift(k)
+				else:
+					smoke.lay(k, f[0].position - turn * Vector3(0, 0, 5.8), f[1])
 			if gone:
 				state.on = false
 				state.t = _rng.randf_range(15.0, 24.0))

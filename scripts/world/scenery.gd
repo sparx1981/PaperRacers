@@ -692,6 +692,8 @@ func _grove(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGener
 		_add_piece({"node": ring, "up": false, "pos": track.pts[i], "y": ring.position.y, "size": 0.9})
 		_keep_clear.append([track.pts[i], 13.5])
 	_place({"mesh": Forest.campfire()}, mat, Vector2(38, -14), 0.0, 1.1, 0.4)
+	var fire := Blaze.of([[Vector3(38, _track.ground(Vector2(38, -14)) + 0.25, -14), 1.35, 2.3]])
+	add_child(fire)
 	_keep_clear.append([Vector2(38, -14), 4.0])
 	var spots := [["tent", Vector2(34, -20), 0.4], ["tent", Vector2(42, -21), -0.3], ["tent", Vector2(27, 13), PI], ["logs", Vector2(45, -13), 0.6], ["wood_store", Vector2(45, 16), PI], ["crates", Vector2(17, -11.5), 0.6],
 		["board", Vector2(64, -10.5), 0.0], ["board", Vector2(-12, -10.5), 0.0], ["warn", Vector2(134, 142.5), PI], ["warn", Vector2(-101, 96), PI]]

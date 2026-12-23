@@ -324,21 +324,11 @@ func curtain(a: Vector3, c: Vector3, throw: Vector3, foot: float, tint := Color(
 	return Waterfall.add(self, _world, a, c, throw, foot, tint, solid, pool)
 
 
-## Fires that never go out, all in one mesh: [[foot, width, height], ...]. Three flames to a fire.
+## Fires that never go out, all in one mesh: [[foot, width, height], ...].
 func blaze(spots: Array) -> MeshInstance3D:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for f: Array in spots:
-		for k in 3:
-			var size: float = [1.0, 0.72, 0.6][k]
-			var a := k * 2.4 + float(f[1])
-			var foot: Vector3 = f[0] + (Vector3(cos(a), 0, sin(a)) * float(f[1]) * 0.3 if k else Vector3.ZERO)
-			st.set_color(Color(_rng.randf(), 0, 0))
-			st.set_uv2(Vector2(float(f[1]), float(f[2])) * size)
-			_card(st, foot)
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://shaders/blaze.gdshader")
-	return _drift(st, m)
+	var node := Blaze.of(spots)
+	add_child(node)
+	return node
 
 
 ## Puffs, sparks or spouts, all in one mesh: [[place, first size, how many, phase], ...]. `how` sets the shader.
