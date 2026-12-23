@@ -898,6 +898,7 @@ func _process(delta: float) -> void:
 		if _world.meadow:
 			_world.meadow.mat.set_shader_parameter("car", Vector3(car.pos.x, car.y, car.pos.y))
 		if _world.place:
+			_world.place.chased = cam.low()
 			_world.place.update(delta, car, race.entries, _weather.dark, mode == "title")
 		var underfoot := "snow" if _weather.snowy else "sand" if _world.beach and weather == "clear" else weather   # no leaves or wet shine on the mountain
 		_lights.update(delta, race.entries, cam, track, underfoot, night)

@@ -20,16 +20,22 @@ const LIVES := {
 	"aurora": [["bear", 2, "roam", "white"], ["stag", 7, "run", "ash"], ["fox", 2, "roam", "white"], ["rabbit", 5, "graze", "white"], ["stag", 5, "graze", "ash"], ["stag", 4, "graze", "ash"]],
 	"quarry": [["goat", 5, "graze", "sand"], ["rabbit", 4, "graze"]],
 	"airfield": [["rabbit", 8, "graze"], ["sheep", 7, "graze"], ["fox", 1, "roam"], ["cow", 5, "graze"]],
-	"city": [["cow", 5, "graze"], ["horse", 3, "graze"]]}
+	"city": [["cow", 5, "graze"], ["horse", 3, "graze"]],
+	"west": [["horse", 4, "graze"], ["cow", 6, "graze", "ginger"], ["horse", 3, "graze", "sand"], ["goat", 4, "graze", "sand"], ["rabbit", 5, "graze"]],
+	"safari": [["giraffe", 4, "graze"], ["elephant", 4, "roam"], ["zebra", 7, "graze"], ["lion", 4, "roam"], ["stag", 7, "graze", "sand"], ["giraffe", 3, "graze"], ["elephant", 3, "roam"], ["zebra", 6, "graze"], ["pig", 5, "roam", "boar"]],
+	"polar": [["penguin", 12, "graze"], ["seal", 6, "graze"], ["penguin", 10, "graze"], ["bear", 2, "roam", "white"], ["seal", 5, "graze"], ["penguin", 9, "graze"], ["fox", 2, "roam", "white"]],
+	"pyramid": [["camel", 5, "graze"], ["goat", 6, "graze", "sand"], ["camel", 4, "graze"], ["horse", 3, "graze", "donkey"]]}
 const COATS := {"white": Color(1.0, 1.0, 1.0, 0.12), "sand": Color(1.15, 0.98, 0.78, 0.75), "ginger": Color(0.95, 0.52, 0.26, 0.80), "donkey": Color(0.8, 0.85, 0.95, 0.35), "boar": Color(0.42, 0.30, 0.24, 1.0), "ash": Color(0.78, 0.74, 0.72, 0.62)}
 ## Room it needs, how near is too near, its walk and its run (metres a second), hops to a metre (where it has no legs), how far the neck turns to eat.
 const WAYS := {"cow": [1.5, 9.0, 0.8, 5.0, 1.9, 1.35], "horse": [1.5, 13.0, 1.4, 11.0, 1.25, 1.5], "sheep": [0.95, 13.0, 0.8, 6.0, 2.8, 1.1], "goat": [0.95, 13.0, 1.0, 7.0, 2.7, 1.2],
 	"rabbit": [0.5, 19.0, 1.6, 8.0, 3.0, 0.5], "fox": [0.9, 20.0, 1.5, 9.5, 2.8, 0.9], "bear": [1.5, 11.0, 1.0, 6.5, 1.9, 0.7], "stag": [1.2, 18.0, 1.2, 11.0, 1.7, 1.55],
 	"gorilla": [1.2, 10.0, 0.9, 6.0, 2.0, 0.5], "chimp": [0.9, 12.0, 1.2, 6.0, 2.6, 0.35], "flamingo": [0.8, 14.0, 0.5, 4.0, 2.4, 1.7], "pig": [0.9, 11.0, 0.9, 6.5, 2.8, 0.75],
-	"swan": [0.0, 0.0, 0.0, 0.0, 0.0, 1.9], "dolphin": [0.0, 0.0, 0.0, 0.0, 0.0, 1.0]}
+	"elephant": [2.6, 10.0, 0.9, 6.0, 1.2, 0.5], "giraffe": [1.8, 12.0, 1.1, 9.0, 1.1, 0.75], "zebra": [1.4, 14.0, 1.2, 11.0, 1.4, 1.4], "lion": [1.4, 9.0, 0.9, 9.0, 1.9, 0.7],
+	"camel": [1.7, 9.0, 0.9, 7.0, 1.3, 1.2], "hippo": [1.9, 8.0, 0.6, 4.0, 1.9, 0.6], "crocodile": [1.6, 0.0, 0.5, 4.0, 2.2, 0.3], "penguin": [0.6, 11.0, 0.7, 2.6, 3.4, 0.4], "seal": [1.0, 9.0, 0.5, 2.0, 2.2, 0.5],
+	"whale": [0.0, 0.0, 0.0, 0.0, 0.0, 0.6], "swan": [0.0, 0.0, 0.0, 0.0, 0.0, 1.9], "dolphin": [0.0, 0.0, 0.0, 0.0, 0.0, 1.0]}
 ## Larger than life, so that they read from the height of the camera.
-const BIG := {"rabbit": 2.1, "flamingo": 1.75, "chimp": 1.6, "fox": 1.6, "goat": 1.5, "sheep": 1.5, "pig": 1.5}
-const HOPS := ["rabbit", "chimp"]      # no legs of their own to move: they go by leaps
+const BIG := {"rabbit": 2.1, "flamingo": 1.75, "chimp": 1.6, "fox": 1.6, "goat": 1.5, "sheep": 1.5, "pig": 1.5, "penguin": 1.7, "seal": 1.5, "lion": 1.5, "giraffe": 1.3, "elephant": 1.2, "whale": 1.6}
+const HOPS := ["rabbit", "chimp", "seal"]      # no legs of their own to move: they go by leaps
 const REACH := 105.0
 
 static var _skins := {}

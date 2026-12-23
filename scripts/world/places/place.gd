@@ -23,6 +23,7 @@ extends Node3D
 
 var glows: Array = []       # [Vector2, radius, Color]: light on the ground after dark
 var smash: Array = []       # [kind, place, turn]: furniture the cars can go through, see smash_kit.gd. `make` fills it
+var chased := false         # the camera is a low one, that drives in under roofs
 var scenery: Scenery
 var _track: Track
 var _world: World

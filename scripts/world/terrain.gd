@@ -210,6 +210,8 @@ func _shape(p: Vector2) -> float:
 	for j: Dictionary in _track.jumps:
 		if j.get("gorge", false):
 			h = minf(h, _gorge(p, j))
+	if _track.def.has("rails"):      # nothing drifts over a railway line
+		h = minf(h, lerpf(-0.03, h, smoothstep(3.8, 8.0, RoadTrain.off(p, _track.def.rails))))
 	return h
 
 

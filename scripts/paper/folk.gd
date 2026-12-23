@@ -21,7 +21,7 @@ const POSES := {
 const EASY := ["stand", "hips", "folded", "chat", "phone", "wave", "point"]
 
 
-## `how`: pose, sit (true), hat ("cap", "hard", "wool", "sun", "helmet", "top", "none"), hat_col, bib (a coloured vest), light (fewer folds, for a throng).
+## `how`: pose, sit (true), hat ("cap", "hard", "wool", "sun", "helmet", "top", "cowboy", "pith", "wrap", "none"), hat_col, bib (a coloured vest), light (fewer folds, for a throng).
 static func add(b: PaperKit.Builder, xf: Transform3D, coat: Color, legs: Color, skin: Color, how := {}) -> void:
 	var was := b.skin
 	var wear := b.wear
@@ -99,6 +99,14 @@ static func add(b: PaperKit.Builder, xf: Transform3D, coat: Color, legs: Color, 
 		"top":
 			_loft(b, head, [[0.238, 0.185, 0.195, 0.0], [0.256, 0.185, 0.195, 0.0]], [felt], many)
 			_loft(b, head, [[0.250, 0.118, 0.122, 0.0], [0.285, 0.118, 0.122, 0.0], [0.46, 0.126, 0.130, 0.0], [0.465, 0.02, 0.02, 0.0]], [Color("#c8a23c"), felt, felt.lightened(0.08)], many)
+		"cowboy":      # a wide brim, a pinched crown and a band
+			_loft(b, head, [[0.236, 0.235, 0.215, 0.0], [0.262, 0.250, 0.225, 0.0], [0.252, 0.125, 0.130, 0.0]], [felt.darkened(0.1), felt], many + 2)
+			_loft(b, head, [[0.250, 0.124, 0.128, 0.0], [0.285, 0.122, 0.126, 0.0], [0.385, 0.088, 0.110, 0.0], [0.365, 0.02, 0.05, 0.0]], [felt.darkened(0.4), felt.lightened(0.05), felt.lightened(0.12)], many)
+		"pith":      # what explorers wear
+			_loft(b, head, [[0.215, 0.180, 0.200, 0.004], [0.258, 0.150, 0.160, 0.0]], [felt.darkened(0.06)], many + 2)
+			_loft(b, head, [[0.255, 0.140, 0.146, 0.0], [0.33, 0.116, 0.120, 0.0], [0.385, 0.05, 0.055, 0.0], [0.41, 0.015, 0.015, 0.0]], [felt.darkened(0.25), felt, felt.lightened(0.1)], many)
+		"wrap":      # cloth wound round and round against the sun
+			_loft(b, head, [[0.200, 0.138, 0.142, 0.0], [0.245, 0.172, 0.176, 0.0], [0.285, 0.150, 0.154, 0.0], [0.330, 0.158, 0.160, 0.0], [0.385, 0.06, 0.065, 0.0]], [felt, felt.lightened(0.14), felt, felt.lightened(0.14)], many)
 		"helmet":
 			_loft(b, head, [[0.09, 0.128, 0.128, -0.022], [0.22, 0.146, 0.146, -0.010], [0.31, 0.118, 0.122, -0.006], [0.36, 0.045, 0.05, -0.006]], [felt, felt.lightened(0.06), felt.lightened(0.12)], many, 0.62)
 			b.box(Vector3(0, 0.205, 0.128), Vector3(0.20, 0.075, 0.03), head, Color("#2f3a46"))

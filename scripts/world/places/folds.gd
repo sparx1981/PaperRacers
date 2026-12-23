@@ -496,3 +496,32 @@ static func block(b: PaperKit.Builder, xf: Transform3D, size: Vector3, col: Colo
 	var tilt := Transform3D(Basis(Vector3.UP, 0.05 * sin(seed_v * 2.3)) * Basis(Vector3.BACK, 0.02 * cos(seed_v * 1.7)), Vector3.ZERO)
 	b.box(Vector3.ZERO, size, xf * tilt, col.darkened(0.06 * (seed_v % 3)), col.lightened(0.08))
 	b.skin = was
+
+
+static var _print: Font
+
+## Words cut out of card and stuck on: their middle at the origin of xf, facing its +z.
+static func letters(b: PaperKit.Builder, xf: Transform3D, text: String, high: float, col: Color, deep := 0.08) -> void:
+	if _print == null:
+		_print = load("res://assets/fonts/Tomorrow-Black.ttf")
+	var t := TextMesh.new()
+	t.font = _print
+	t.text = text
+	t.font_size = 32
+	t.pixel_size = high / 23.0
+	t.curve_step = 6.0
+	t.depth = 0.0
+	var a := t.get_mesh_arrays()
+	if a.is_empty() or a[Mesh.ARRAY_VERTEX] == null:
+		return
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var i: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var n := (xf.basis * Vector3.BACK).normalized()
+	for coat in 2:      # a dark sheet behind, a little to one side, so that the letters stand off the board
+		var ink := PaperKit.lin(col if coat else col.darkened(0.62))
+		var off := Vector3(0, 0, deep) if coat else Vector3(high * 0.06, -high * 0.06, deep * 0.5)
+		for k in range(0, i.size() if i.size() > 0 else v.size(), 3):
+			var p: Array = [k, k + 1, k + 2] if i.is_empty() else [i[k], i[k + 1], i[k + 2]]
+			if v[p[0]].z < -0.0001:
+				continue
+			b.tri3(xf * (v[p[0]] + off), xf * (v[p[1]] + off), xf * (v[p[2]] + off), n, ink, ink, ink)

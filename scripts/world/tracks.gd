@@ -52,7 +52,7 @@ const GROUPS := [
 	["Mountains", ["pass", "hill", "volcano", "quarry", "aurora"]],
 	["Far Shores", ["canyon", "beach", "greek", "jungle", "harbour"]],
 	["Town and Show", ["city", "stadium", "fair", "airfield", "desk"]],
-	["World Tour", ["venice"]],
+	["World Tour", ["venice", "west"]],
 ]
 
 const LIST := {
@@ -590,6 +590,30 @@ const LIST := {
 		"ice": [],
 		"cabins": [],
 		"paving": [["riva", [-104, 0], [70, 0]], ["ponte", [71, 0], [97, 0]], ["riva", [98, 0], [198, 0]], ["square", [198, 132], [130, 199]], ["ponte", [97, 201], [11, 201]], ["flood", [-50, 141], [-110, 141]], ["ponte", [-132, 97], [-132, 33]]],
+	},
+	# Down the main street and through the saloon, beside the railway and over the train, up to the gold mine and out of the
+	# hill with a leap, then along with the wild horses.
+	"west": {
+		"name": "Dusty Gulch", "blurb": "Crash through the saloon, race the steam train and burst out of the gold mine.", "weather": "clear", "theme": "west", "surface": "dirt",
+		"verts": [[-150, 0, 26], [196, 0, 27], [196, 79, 27], [-20, 79, 24], [-20, 165, 24], [-200, 165, 25], [-200, 98, 28], [-150, 52, 30]],
+		"elev": [
+			[108, 0, 0.0], [168, 0, 0.0], [196, 40, 1.2], [160, 79, 2.6], [44, 79, 2.6], [10, 79, 1.0], [-20, 110, 3.6], [-44, 165, 8.8], [-104, 165, 8.8], [-136, 165, 5.6], [-176, 165, 3.2], [-200, 132, 0.6],
+			[-198, 106, 0.0], [-188, 86, 2.4], [-174, 74, 0.0], [-150, 30, 0.0], [-116, 0, 0.0], [-98, 0, 3.0], [-78, 0, 0.0], [-58, 0, 2.6], [-38, 0, 0.0],
+		],
+		"jumps": [
+			{"at": [74, 79], "gap": 26.0, "ramp_h": 4.4, "ramp_len": 18.0, "water": false, "floor": 0.0},
+			{"at": [-108, 165], "gap": 26.0, "ramp_h": 2.8, "ramp_len": 11.0, "water": false, "floor": 0.0, "gorge": true, "reach": [18, 14], "back": {"ramp_h": 6.8, "ramp_len": 25.0, "ease": 0.9}},
+		],
+		"barriers": [
+			[-124, 0, F, O], [-62, 0, O, F], [-30, 0, O, O], [104, 0, F, F], [124, 0, W, W], [153, 0, T, O], [196, 54, T, O], [168, 79, F, O], [92, 79, F, F], [44, 79, F, O], [10, 79, O, T], [-20, 106, F, O], [-20, 138, T, O], [-44, 165, W, W], [-99, 165, A, A],
+			[-133, 165, D, F], [-174, 165, T, O], [-200, 138, F, F], [-200, 116, F, O], [-160, 61, F, T], [-150, 30, T, O], [-128, 0, T, O],
+		],
+		"ice": [],
+		"cabins": [],
+		"tunnel": [[-48, 165], [-97, 165]],
+		"saloon": [[127, 0], [150, 0]],
+		"paving": [["boards", [125, 0], [152, 0]], ["mine", [-45, 165], [-100, 165]]],
+		"rails": [[330, 93], [200, 93], [112, 93], [90, 92.4], [76, 90], [61, 79], [49, 66], [41, 52], [36, 38]],
 	},
 }
 
