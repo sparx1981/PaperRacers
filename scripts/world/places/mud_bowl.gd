@@ -10,7 +10,7 @@ var _mist: Array = []
 
 static func look() -> Dictionary:
 	return {"low": 0.12, "bank": 1.3, "strata": 0.35, "patchy": 0.2, "road": Color("#c4986a"), "loam": Color("#94683f"), "under": [Color("#86603c"), Color("#7a5635")], "ends": Color("#7a5635"), "mud": Color("#6b4527"),
-		"boards": [Color("#a87a4c"), Color("#9a6d42"), Color("#b58656")], "kerb": [Color("#d8402c"), Color("#e8dcc4")], "wall": [Color("#d8402c"), Color("#e8dcc4"), Color("#f0a92e")], "legs": "timber", "rut": Color("#3a2413"), "dust": Color("#a07850"),
+		"boards": [Color("#a87a4c"), Color("#9a6d42"), Color("#b58656")], "kerb": [Color("#d8402c"), Color("#e8dcc4")], "wall": [Color("#d8402c"), Color("#e8dcc4"), Color("#f0a92e")], "legs": "timber", "rut": Color("#3a2413"), "dust": Color("#d9ad7c"),
 		"sky": {"rain": [Color("#f2dcb8"), 0.82, Color("#cfcbd0"), 0.50, Color("#8d8f98"), Color("#6a5a5c")]}}
 
 

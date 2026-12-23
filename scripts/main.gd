@@ -905,6 +905,7 @@ func _process(delta: float) -> void:
 		_update_effects(delta)
 		_update_ghost()
 	_weather.update(delta, race.entries, cam, car, mode == "title", paused)
+	_world.heavens.follow(cam, _world.env, track.look, _weather.dark, weather != "clear")
 	_update_audio(delta)
 	_update_hud()
 	for e: Dictionary in race.entries:
@@ -1103,9 +1104,8 @@ func _update_effects(delta: float) -> void:
 				_mark_i = (_mark_i + 1) % MARK_MAX
 				_mark_prev[c][w] = p
 			if randf() < delta * 24.0:
-				var shade := 0.42 if night else 1.0
 				if weather != "rain":
-					_puff(p + Vector3(randf_range(-0.3, 0.3), 0.3, randf_range(-0.3, 0.3)), Color(0.93 * shade, 0.91 * shade, 0.88 * shade, 0.5), 1.1, 0.9, c)
+					_puff(p + Vector3(randf_range(-0.3, 0.3), 0.3, randf_range(-0.3, 0.3)), _airy(Color("#eef4ff") if _weather.snowy else Color("#f4f0ea"), 0.5), 1.1, 0.9, c)
 	for i in SMOKE_MAX:
 		var d = _smoke_data[i]
 		if d == null:
@@ -1140,16 +1140,22 @@ func _dust(c: Car) -> Color:
 	if track.look.has("dust"):
 		col = track.look.dust
 	elif track.dirt:
-		col = Color("#e3c79c") if _world.stadium == null else Color("#b08a60")
+		col = Color("#e3c79c") if _world.stadium == null else Color("#cfa878")
 	elif _world.beach:
 		col = Color("#f0dcae")
 	elif track.on_mud(c.s):
 		col = Color("#6d4c30")
 	if weather == "rain":
 		col = Color("#5b4633")
-	col = col.srgb_to_linear()
-	var shade := 0.42 if night else 1.0
-	return Color(col.r * shade, col.g * shade, col.b * shade, 0.55)
+	return _airy(col.lightened(0.15), 0.55)       # dust in the air is paler than the ground it came from
+
+
+## The colour of a puff that hangs in the light: brighter than the same colour on the ground, dimmer and bluer at night.
+func _airy(col: Color, thick: float) -> Color:
+	var c := col.srgb_to_linear() * 1.45
+	if night:
+		c *= Color(0.95, 0.9, 0.85) if _world.stadium else Color(0.50, 0.60, 0.70)      # floodlights light the dust too
+	return Color(c.r, c.g, c.b, thick)
 
 
 func _audio() -> void:

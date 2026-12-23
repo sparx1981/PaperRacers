@@ -27,7 +27,7 @@ var _shut: Array = []        # [middle, radius]: no plants here
 static func look() -> Dictionary:
 	return {"dusk": [[Color("#ffc08a"), 1.12, Color("#cfc4d4"), 0.52, Color("#c9704a"), Color("#6a4048")], [Color("#ffa87c"), 0.66, Color("#b4a4ba"), 0.58, Color("#7a3f3c"), Color("#5e3440")], [Color("#f0a890"), 0.44, Color("#a094ac"), 0.56, Color("#33181c"), Color("#50303c")]],
 		"low": 0.2, "splash": [Color("#ffdf7a"), Color("#f07a24"), Color("#ffd05a"), Color("#e8541c"), Color("#ffc24a"), Color("#d8401a")], "bank": 2.0, "ledges": true, "strata": 0.7, "patchy": 0.15, "road": Color("#9a8781"), "loam": Color("#75635e"), "under": [Color("#4a4044"), Color("#554a4d")], "ends": Color("#4a4044"), "mud": Color("#3f3431"),
-		"wall": [Color("#6a5e60"), Color("#584c50"), Color("#7a6d6c")], "kerb": [Color("#e0641e"), Color("#d8ccc0")], "legs": "timber", "rut": Color("#1f1a1c"), "dust": Color("#6f6566"), "line": Color("#d8ccc0"),
+		"wall": [Color("#6a5e60"), Color("#584c50"), Color("#7a6d6c")], "kerb": [Color("#e0641e"), Color("#d8ccc0")], "legs": "timber", "rut": Color("#1f1a1c"), "dust": Color("#a4938c"), "heaven": [Color("#3c2a34"), Color("#d8703c"), Color("#2c2024"), Color("#7a5a56")], "line": Color("#d8ccc0"),
 		"fall": {"speed": 1.5, "size": Vector2(0.13, 0.13), "sway": 0.8, "ink": Color(0.30, 0.27, 0.29, 0.85), "share": 0.55}}
 
 

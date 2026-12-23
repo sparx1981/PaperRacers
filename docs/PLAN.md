@@ -313,9 +313,19 @@ folded plants are drawn as nothing but still have to be worked out by the phone.
 further than any view but a chase dipping under a bridge. The worst moment (City, after the metro bridge) went from 1,650,000
 triangles to 660,000.
 
+## The sky and the marketing video (since 0.22.1)
+
+- **Sky** (`shaders/sky.gdshader`, `scripts/world/heavens.gd`): torn washes of paper, clouds cut from card with shadows, three
+  ridges of far hills, stars at night. Seen only by views that can look up to the horizon: a chase dipping under a bridge, and photo
+  mode. Its colours follow the level's light; a level may give its own with `"heaven"` ([high, low, land, cloud]), leave the hills
+  out with `"open_sea"`, or do without a sky with `"indoors"`.
+- **Dust and tyre smoke** are paler (`_airy` in `main.gd`): they came out nearly black at night, on snow and on the volcano.
+- **Video** (`tools/promo/`): `film.gd` films a scene of `shots.gd` in the real game, picture by picture, with a camera of its own
+  (`"own": true` keeps the player's camera and race screen); `labels.gd` draws the words in the title's lettering, `splash.gd` the
+  title picture; `edit.py` cuts it all to the beat of the title music (118 a minute). About an hour of filming for the whole of it on
+  four cores. Slow motion is a scene with `"fps": 240` and a `pace`. The Google Play badge is Google's and is not kept here.
+
 ## Next
 
-- Marketing video, widescreen, about a minute: splash screen at both ends, the Google Play badge on the last, words in the title
-  style, title music and no other sound (chosen by the owner). After Paper Rally's `tools/promo_*`.
 - World tour, five tracks: Venice canals, Wild West town, safari, polar ice shelf, pyramids (chosen by the owner). Ask before
   release whether they make a fifth cup.

@@ -29,7 +29,7 @@ static func look() -> Dictionary:
 			"ruler": {"cols": [Color("#e0b45c"), Color("#dcae54")], "long": 1.0, "joint": Color("#5a4326"), "card": true, "grip": 1.0},
 			"book": {"cols": [Color("#a83a2c"), Color("#a23628")], "long": 12.0, "joint": GOLD, "card": true, "grip": 1.0},
 			"mat": {"cols": [Color("#3f7d64"), Color("#3a765e")], "long": 5.0, "joint": Color("#a9c48c"), "card": true, "grip": 1.0}},
-		"sky": {"clear": [Color("#ffecd2"), 0.98, Color("#ffeedd"), 0.40, Color("#4a3a34"), Color("#7a4a34")]}}
+		"indoors": true, "sky": {"clear": [Color("#ffecd2"), 0.98, Color("#ffeedd"), 0.40, Color("#4a3a34"), Color("#7a4a34")]}}
 
 
 static func land(p: Vector2, _t: Terrain) -> float:

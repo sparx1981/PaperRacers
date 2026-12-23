@@ -47,6 +47,11 @@ func low() -> bool:
 	return posing or VIEWS[zoom][1] < 50.0
 
 
+## Can it look up as far as the horizon? A chase does when it dips under a bridge, and photo mode may at any time.
+func sees_sky() -> bool:
+	return posing or low() and _duck > 0.02
+
+
 ## About how far from the car things can be seen.
 func spread() -> float:
 	return VIEWS[zoom][5]

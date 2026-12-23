@@ -16,7 +16,7 @@ var _dolphins: MultiMeshInstance3D
 static func look() -> Dictionary:
 	return {"low": 0.2, "bank": 7.0, "sea": SEA, "strata": 0.9, "patchy": 0.0, "road": Color("#6a6765"), "loam": Color("#bfa783"), "under": [Color("#b7a688"), Color("#a99779")], "ends": Color("#a99779"),
 		"wall": [WHITE, SHADE, Color("#efe8da")], "rail": "stone", "rail_cols": [WHITE, SHADE, Color("#efe8da")], "legs": "stone", "edge": Color("#efe8da"), "line": Color("#efe8da"),
-		"kerb": [BLUE, Color("#efe8da")], "lamps": true, "rut": Color("#8a6f4a"), "dust": Color("#d9c7a2")}
+		"kerb": [BLUE, Color("#efe8da")], "lamps": true, "rut": Color("#8a6f4a"), "dust": Color("#d9c7a2"), "open_sea": true}
 
 
 static func coast(p: Vector2, t: Terrain) -> float:

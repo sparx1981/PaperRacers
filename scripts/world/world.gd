@@ -22,6 +22,7 @@ var armco := Armco.new()
 var _flanks: Flanks      # the walls under the road and along it
 var meadow: Meadow
 var birds: Birds
+var heavens: Heavens
 var _turf: Callable                # the colour of the turf where the land is flat
 var snowfield: ShaderMaterial     # hills and rock under snow
 var wood: ShaderMaterial          # card that never gets snowed on
@@ -275,6 +276,8 @@ func build(trk: Track, paper: ShaderMaterial) -> void:
 	_road()
 	_start_line()
 	materials.append_array(Chalk.on_road(track, _beds, self))
+	heavens = Heavens.new()
+	add_child(heavens)
 	birds = Birds.new()
 	add_child(birds)
 	birds.settle(track)
