@@ -863,6 +863,8 @@ func _seafront(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGe
 
 ## The arena: seats, floodlights and screens round the track, the cars under the big jump, and the pits in the middle.
 func _arena(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGenerator) -> void:
+	for q: Array in stadium.barrels:
+		_keep_clear.append(q)
 	for bay: Dictionary in stadium.bays:
 		_stand(stadium.bay(bay.rows, bay.seed, bay.tint, bay.high), bay.at, bay.yaw, bay.y, 0.7)
 		var out := Vector2(-sin(bay.yaw), -cos(bay.yaw))

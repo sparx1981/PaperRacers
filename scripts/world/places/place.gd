@@ -16,6 +16,7 @@ extends Node3D
 ##   paving    {name: {"cols": [...], "long": metres each, "side": colour, "grip": 0 to 1}}
 ##   rut, strata   the ground's own material
 ##   sky       {weather: a row like Weather.SKIES}
+##   dusk      three rows like Weather.DUSK, for a level that starts at sunset
 ##   fall      what drifts down in clear weather: {"speed", "size", "sway", "ink", "share"}
 ##   lamps     false where no lamp posts stand; lamp_col, lamp_glow otherwise
 ##   dust, props, shade
@@ -34,6 +35,8 @@ var _halo_mat: ShaderMaterial
 var _first := [0, 0]        # how many lights there were before the pop-ups
 var _sounds := {}
 var _sfx: Sfx
+var _grass_box: Node3D
+var _grass_mat: ShaderMaterial
 
 
 static func look() -> Dictionary:
@@ -112,6 +115,8 @@ func new_race() -> void:
 
 func update(delta: float, car: Car, entries: Array, dark: float, quiet: bool) -> void:
 	_clock += delta
+	if _grass_mat:
+		_grass_mat.set_shader_parameter("car", Vector3(car.pos.x, car.y, car.pos.y))
 	move(delta, car, entries, dark, quiet)
 
 
@@ -320,6 +325,125 @@ func curtain(a: Vector3, c: Vector3, throw: Vector3, foot: float, tint := Color(
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
 	return m
+
+
+## Fires that never go out, all in one mesh: [[foot, width, height], ...]. Three flames to a fire.
+func blaze(spots: Array) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for f: Array in spots:
+		for k in 3:
+			var size: float = [1.0, 0.72, 0.6][k]
+			var a := k * 2.4 + float(f[1])
+			var foot: Vector3 = f[0] + (Vector3(cos(a), 0, sin(a)) * float(f[1]) * 0.3 if k else Vector3.ZERO)
+			st.set_color(Color(_rng.randf(), 0, 0))
+			st.set_uv2(Vector2(float(f[1]), float(f[2])) * size)
+			_card(st, foot)
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/blaze.gdshader")
+	return _drift(st, m)
+
+
+## Puffs, sparks or spouts, all in one mesh: [[place, first size, how many, phase], ...]. `how` sets the shader.
+func plume(spots: Array, cols: Array, how: Dictionary) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for f: Array in spots:
+		for k in int(f[2]):
+			st.set_color(Color(cols[k % cols.size()], clampf(float(f[3]) if f.size() > 3 else 1.0, 0.05, 1.0)))
+			st.set_uv2(Vector2(float(f[1]) * _rng.randf_range(0.7, 1.3), (k + _rng.randf()) / float(f[2])))
+			_card(st, f[0])
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/plume.gdshader")
+	for key: String in how:
+		m.set_shader_parameter(key, how[key])
+	_world.materials.append(m)
+	return _drift(st, m)
+
+
+## Grass over the land beside the road. `tone(p) -> Color`, or a colour with no alpha where none should grow.
+## `gap` is metres between tufts and `reach` how far from the road it goes.
+func meadow(gap: float, reach: float, tone: Callable) -> void:
+	if _grass_box:
+		_grass_box.queue_free()
+		_grass_box = null
+	if scenery.quality == "low":
+		return
+	if scenery.quality == "medium":
+		gap *= 1.35
+	_grass_box = Node3D.new()
+	add_child(_grass_box)
+	if _grass_mat == null:
+		_grass_mat = ShaderMaterial.new()
+		_grass_mat.shader = preload("res://shaders/grass.gdshader")
+		_world.materials.append(_grass_mat)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in 9:
+		var a := k * 2.4
+		var foot := Vector3(cos(a), 0, sin(a)) * (0.08 + 0.05 * k)
+		var tip := foot * 1.9 + Vector3(0, 0.62 + 0.34 * sin(k * 2.7) * 0.6 + 0.12, 0)
+		var side := Vector3(-sin(a), 0, cos(a)) * 0.085
+		for q: Array in [[foot - side, 0.0], [foot + side, 0.0], [tip, 1.0]]:
+			st.set_uv(Vector2(0.5, q[1]))
+			st.set_color(Color.WHITE)
+			st.set_normal(Vector3.UP)
+			st.add_vertex(q[0] - Vector3(0, 0.05, 0))
+	var tuft := st.commit()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 91
+	var patches := {}
+	var area := _track.terrain.area
+	var z := area.position.y
+	while z < area.end.y:
+		var x := area.position.x
+		while x < area.end.x:
+			var p := Vector2(x + rng.randf_range(-0.5, 0.5) * gap, z + rng.randf_range(-0.5, 0.5) * gap)
+			x += gap
+			var near := _track.clearance(p)
+			if near < Track.WIDTH * 0.5 + 1.0 or near > reach:
+				continue
+			var c: Color = tone.call(p)
+			if c.a <= 0.0:
+				continue
+			var key := Vector2i((p / 28.0).floor())
+			if not patches.has(key):
+				patches[key] = []
+			var size := rng.randf_range(0.9, 1.65) * c.a
+			var lin := PaperKit.lin(c.darkened(rng.randf() * 0.16))
+			lin.a = rng.randf()
+			patches[key].append([Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(size, size, size)), Vector3(p.x, _track.ground(p), p.y)), lin])
+		z += gap
+	for key: Vector2i in patches:
+		var list: Array = patches[key]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = tuft
+		mm.instance_count = list.size()
+		for k in list.size():
+			mm.set_instance_transform(k, list[k][0])
+			mm.set_instance_color(k, list[k][1])
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = mm
+		node.material_override = _grass_mat
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_grass_box.add_child(node)
+
+
+func _card(st: SurfaceTool, at: Vector3) -> void:
+	st.set_normal(Vector3.UP)
+	for c: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+		st.set_uv(c)
+		st.add_vertex(at)
+
+
+func _drift(st: SurfaceTool, m: ShaderMaterial) -> MeshInstance3D:
+	var node := node_of(st.commit(), m)
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.extra_cull_margin = 30.0
+	add_child(node)
+	return node
 
 
 func s_near(x: float, z: float) -> float:

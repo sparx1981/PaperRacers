@@ -30,7 +30,9 @@ var _track: Track
 var _world: World
 var _rng := RandomNumberGenerator.new()
 var _made := {}
-var _jets: Array = []                  # one a jump: {lip, mat, light, burn}
+var barrels: Array = []                # [place, radius]: no plants here
+var _pots: PaperKit.Builder
+var _jets: Array = []                  # {at, before, after, mat, light, nodes, burn}
 var _view: SubViewport
 var _back: ColorRect
 var _small: Label
@@ -385,49 +387,117 @@ func _say(small: String, large: String, back: Color, stay := 0.0) -> void:
 	_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
-## Two jets each side of every ramp, and the light they throw on the ground.
+## Jets of fire in groups that go off together as a car comes by: at the ramps and landings, in pairs down the main
+## straight, along the top of the banking and round the last bend. And fire-barrels that burn all race.
 func _flames() -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for k in 3:
-		var side := Vector3(cos(PI * k / 3.0), 0, sin(PI * k / 3.0)) * 1.25
-		for q: Array in [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]]:
-			st.set_uv(Vector2(q[0] * 0.5 + 0.5, q[1]))
-			st.set_normal(Vector3.UP)
-			st.add_vertex(side * q[0] + Vector3(0, q[1] * 7.0, 0))
-	var jet := st.commit()
-	var pots := PaperKit.Builder.new(8)
+	_pots = PaperKit.Builder.new(8)
 	for jump: Dictionary in _track.jumps:
-		var mat := ShaderMaterial.new()
-		mat.shader = preload("res://shaders/flame.gdshader")
-		var light := ShaderMaterial.new()
-		light.shader = preload("res://shaders/halo.gdshader")
-		light.set_shader_parameter("spread", 6.5)
-		light.set_shader_parameter("w_night", 0.0)
-		for back: float in [0.6, 9.0]:
-			var i := _track.index_at(jump.lip - back)
-			for side: float in [-1.0, 1.0]:
-				var p := _track.pts[i] + _track.nrm[i] * side * (Track.WIDTH * 0.5 + 1.5)
-				var base := Vector3(p.x, _track.height(jump.lip - back), p.y)
-				pots.box(base + Vector3(0, -0.1, 0), Vector3(0.9, 0.7, 0.9), Transform3D(), DARK)
-				if base.y > 1.0:
-					pots.box(base * Vector3(1, 0.5, 1), Vector3(0.4, base.y, 0.4), Transform3D(), STEEL)
-				for spec: Array in [[jet, mat, base + Vector3(0, 0.2, 0)], [glow_card(Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3.ZERO), Vector2(1, 1), Color("#ff8a30"), 6.5), light, base + Vector3(0, 0.35, 0)]]:
-					var node := MeshInstance3D.new()
-					node.mesh = spec[0]
-					node.material_override = spec[1]
-					node.position = spec[2]
-					node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-					node.visible = false
-					add_child(node)
-					if not mat.has_meta("nodes"):
-						mat.set_meta("nodes", [])
-					mat.get_meta("nodes").append(node)
-		_jets.append({"lip": jump.lip, "mat": mat, "light": light, "burn": 0.0})
+		var up: Array = []
+		var down: Array = []
+		for side: float in [-1.0, 1.0]:
+			for back: float in [0.6, 5.0, 9.4]:
+				up.append(_nozzle(jump.lip - back, side, _track.height(jump.lip - back)))
+			for on: float in [2.0, 7.0, 12.0]:
+				down.append(_nozzle(jump.lip + jump.gap + on, side, _track.height(jump.lip + jump.gap + on)))
+		_burner(up, jump.lip, 9.0, 5.0, 7.0)
+		_burner(down, jump.lip + jump.gap + 4.0, 16.0, 6.0, 5.5)
+	for x: float in [24.0, 40.0, 56.0, 72.0, 88.0, 104.0]:      # each pair a beat after the last
+		var s := _track._nearest_s_of(Vector2(x, 0))
+		_burner([_nozzle(s, -1.0), _nozzle(s, 1.0)], s, 9.0, 7.0, 6.0)
+	for z: float in [22.0, 36.0, 50.0, 64.0, 78.0]:
+		var s := _track._nearest_s_of(Vector2(172, z))
+		_burner([_nozzle(s, 1.0)], s, 12.0, 8.0, 7.5)
+	for at: Vector2 in [Vector2(-74, 24), Vector2(-74, 62), Vector2(-74, 104), Vector2(-40, 68)]:
+		var s := _track._nearest_s_of(at)
+		_burner([_nozzle(s, -1.0), _nozzle(s, 1.0)], s, 9.0, 7.0, 6.0)
+	_barrels()
 	var cans := MeshInstance3D.new()
-	cans.mesh = pots.mesh()
+	cans.mesh = _pots.mesh()
 	cans.material_override = _world.mat
 	add_child(cans)
+
+
+## Where a nozzle stands: just outside whatever lines the road there.
+func _nozzle(s: float, side: float, y := -99.0) -> Vector3:
+	var i := _track.index_at(s)
+	var k := 0 if side > 0.0 else 1
+	var p: Vector2 = _track.pts[i] + _track.nrm[i] * side * (Track.WIDTH * 0.5 + 1.5 + _track.extra[k][i] + _track.soft[k][i])
+	if y < -90.0:
+		y = maxf(_track.deck(s), _track.ground(p)) + (0.42 * (Track.WIDTH + 1.5) * 0.5 if _track.pts[i].x > 124.0 else 0.0)
+	return Vector3(p.x, y, p.y)
+
+
+func _burner(places: Array, s: float, before: float, after: float, tall: float) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var lights := SurfaceTool.new()
+	lights.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for base: Vector3 in places:
+		_pots.box(base + Vector3(0, -0.1, 0), Vector3(0.9, 0.7, 0.9), Transform3D(), DARK)
+		_pots.box(base + Vector3(0, 0.28, 0), Vector3(0.62, 0.14, 0.62), Transform3D(), GOLDEN)
+		if base.y > 1.0:
+			_pots.box(base * Vector3(1, 0.5, 1), Vector3(0.4, base.y, 0.4), Transform3D(), STEEL)
+		for k in 3:
+			var side := Vector3(cos(PI * k / 3.0), 0, sin(PI * k / 3.0)) * 1.25
+			for q: Array in [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]]:
+				st.set_uv(Vector2(q[0] * 0.5 + 0.5, q[1]))
+				st.set_normal(Vector3.UP)
+				st.add_vertex(base + Vector3(0, 0.2, 0) + side * q[0] + Vector3(0, q[1] * tall, 0))
+		lights.append_from(glow_card(Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3.ZERO), Vector2(1, 1), Color("#ff8a30"), 6.5), 0, Transform3D(Basis(), base + Vector3(0, 0.35, 0)))
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/flame.gdshader")
+	var light := ShaderMaterial.new()
+	light.shader = preload("res://shaders/halo.gdshader")
+	light.set_shader_parameter("spread", 6.5)
+	light.set_shader_parameter("w_night", 0.0)
+	var nodes: Array = []
+	for spec: Array in [[st.commit(), mat], [lights.commit(), light]]:
+		var node := MeshInstance3D.new()
+		node.mesh = spec[0]
+		node.material_override = spec[1]
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.visible = false
+		add_child(node)
+		nodes.append(node)
+	_jets.append({"at": s, "before": before, "after": after, "mat": mat, "light": light, "nodes": nodes, "burn": 0.0})
+
+
+## Oil drums alight on the infield and between the stands.
+func _barrels() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var made: Array = []
+	var s := 6.0
+	while s < _track.length:
+		var i := _track.index_at(s)
+		s += 13.0
+		for side: float in [-1.0, 1.0]:
+			var k := 0 if side > 0.0 else 1
+			var p: Vector2 = _track.pts[i] + _track.nrm[i] * side * (Track.WIDTH * 0.5 + 4.2 + _track.extra[k][i] + _track.soft[k][i])
+			if not inside(p) or _track.clearance(p) < Track.WIDTH * 0.5 + 3.0 or made.any(func(q): return (q as Vector2).distance_to(p) < 22.0) or bays.any(func(q): return (q.at as Vector2).distance_to(p) < 7.5) or CALM.any(func(r): return r.has_point(p)):
+				continue
+			made.append(p)
+			var y := _track.ground(p)
+			var at := Folds.at(p.x, y, p.y, s)
+			var paint: Color = [Color("#c4433a"), Color("#2f7f8c"), Color("#4a4d55")][made.size() % 3]
+			Folds.lathe(_pots, at, [[0.62, 0.0], [0.62, 0.5], [0.67, 0.54], [0.62, 0.6], [0.62, 1.05], [0.67, 1.1], [0.62, 1.16], [0.62, 1.6], [0.54, 1.6], [0.52, 1.2], [0.0, 1.2]], [paint, STEEL, STEEL, paint.lightened(0.1), STEEL, STEEL, paint, DARK, DARK, Color("#ff6a1e")], 10, 0.1)
+			for f: Array in [[Vector3(0, 1.3, 0), 1.35, 2.5], [Vector3(0.2, 1.3, 0.15), 0.9, 1.7], [Vector3(-0.2, 1.3, -0.1), 0.85, 1.5]]:
+				st.set_color(Color(_rng.randf(), 0, 0))
+				st.set_uv2(Vector2(f[1], f[2]))
+				st.set_normal(Vector3.UP)
+				for c: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+					st.set_uv(c)
+					st.add_vertex(at * (f[0] as Vector3))
+			glows.append([p, 8.0, Color(1.0, 0.55, 0.2) * 0.9])
+			barrels.append([p, 1.6])
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/blaze.gdshader")
+	var node := MeshInstance3D.new()
+	node.mesh = st.commit()
+	node.material_override = m
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.extra_cull_margin = 4.0
+	add_child(node)
 
 
 func sounds(sfx: Sfx) -> void:
@@ -467,15 +537,15 @@ func update(delta: float, car: Car, race: Race, mode: String) -> void:
 	for jet: Dictionary in _jets:
 		var lit := false
 		for e: Dictionary in race.entries:
-			var past := wrapf(e.car.s - float(jet.lip), -_track.length * 0.5, _track.length * 0.5)
-			if past > -9.0 and past < 5.0 and not e.has("rescue"):
+			var past := wrapf(e.car.s - float(jet.at), -_track.length * 0.5, _track.length * 0.5)
+			if past > -float(jet.before) and past < float(jet.after) and not e.has("rescue"):
 				lit = true
-		if lit and jet.burn <= 0.05 and car.pos.distance_to(_track.pos_at(jet.lip)) < 70.0 and _sfx and not _off:
+		if lit and jet.burn <= 0.05 and car.pos.distance_to(_track.pos_at(jet.at)) < 70.0 and _sfx and not _off:
 			_sfx.play("whoosh", -7.0, randf_range(0.9, 1.1))
 		jet.burn = move_toward(jet.burn, 1.0 if lit else 0.0, delta * (7.0 if lit else 1.6))
 		jet.mat.set_shader_parameter("power", jet.burn)
 		jet.light.set_shader_parameter("w_night", 1.0 if jet.burn > 0.3 else 0.0)
-		for node: Node3D in jet.mat.get_meta("nodes"):
+		for node: Node3D in jet.nodes:
 			node.visible = jet.burn > 0.01
 	fireworks.update(delta)
 	_story(delta, car, race, mode)

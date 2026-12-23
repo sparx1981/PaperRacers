@@ -229,8 +229,8 @@ func darken(want: float, delta: float, now := false) -> void:
 		return
 	_shown = dark
 	var part := dark * 2.0
-	var a: Array = DUSK[mini(int(part), 1)]
-	var b: Array = DUSK[mini(int(part), 1) + 1]
+	var a: Array = _dusk()[mini(int(part), 1)]
+	var b: Array = _dusk()[mini(int(part), 1) + 1]
 	var k := clampf(part - mini(int(part), 1), 0.0, 1.0)
 	var dull := 1.0 if kind == "clear" else 0.7
 	# The sun sinks in the east-side sky the race sets off toward; then the moon takes over from where it always is.
@@ -742,3 +742,8 @@ func _stamp(data: PackedByteArray, at: Vector2, radius: float, channel: int, col
 			else:
 				for n in 3:
 					data[o + n] = mini(255, data[o + n] + int([col.r, col.g, col.b][n] * k * 255.0))
+
+
+## The three skies of a sunset: the level's own if it has them.
+func _dusk() -> Array:
+	return _track.look.get("dusk", DUSK)

@@ -174,6 +174,19 @@ static func sheep(grazing: bool) -> Mesh:
 
 
 func dress() -> void:
+	var greens := [Color("#7d9a3e"), Color("#6b8b38"), Color("#93a548"), Color("#5f8036")]
+	meadow(1.15, 34.0, func(p: Vector2) -> Color:
+		if _track.terrain.in_gorge(p) or _track.terrain.normal(p).y < 0.66 or p.distance_to(TOWER) < 5.0:
+			return Color(0, 0, 0, 0)
+		var thick := _track.terrain.fine(p * 1.7) + _track.terrain.roll(p * 3.0) * 0.6      # it grows in drifts, with bare turf between
+		if thick < -0.16:
+			return Color(0, 0, 0, 0)
+		var high := clampf((_track.ground(p) - 14.0) / 20.0, 0.0, 1.0)
+		var c: Color = greens[int(absf(p.x * 7.1 + p.y * 3.7)) % 4]
+		c = c.lerp(Color("#b8a456"), high * 0.65)
+		c = c.lerp(Color("#a8709c"), smoothstep(0.08, 0.26, _track.terrain.roll(p * 2.3 + Vector2(90, 20))) * 0.55)
+		c.a = 0.85 + clampf(thick, 0.0, 0.5)
+		return c)
 	var slate := [Color("#5d6670"), Color("#6a737c"), Color("#525b65")]
 	var cream := Color("#ddd3bd")
 	for h: Array in [[10, -15, 0.0, 7.0, 4.6, 1, cream, Color("#2f6f8f")], [96, -14.5, 0.1, 8.0, 4.8, 2, Color("#b3aa9b"), Color("#a8332a")], [-34, -16, -0.2, 6.4, 4.4, 1, Color("#b3aa9b"), Color("#3f7a4a")], [14, 72, 1.4, 6.0, 4.2, 1, cream, Color("#a8332a")], [156, 100, -1.4, 6.6, 4.4, 1, Color("#b3aa9b"), Color("#2f6f8f")]]:

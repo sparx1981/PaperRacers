@@ -497,10 +497,13 @@ func _railway() -> void:
 	for at: float in [-3.6, 0.0, 3.6]:
 		body.box(Vector3(at, 3.5, 0), Vector3(2.2, 0.4, 1.7), Transform3D(), Color("#8f9596"))
 	var mesh := body.mesh()
+	var skin: ShaderMaterial = walls.duplicate()
+	skin.set_shader_parameter("number", 0.37)
+	_world.materials.append(skin)
 	for k in CARS:
 		var car := MeshInstance3D.new()
 		car.mesh = mesh
-		car.material_override = walls
+		car.material_override = skin
 		car.position.x = (k - (CARS - 1) * 0.5) * CAR_LONG
 		_train.add_child(car)
 	var lamp := Harbour._plain(Color("#fff4cf"))
