@@ -18,6 +18,7 @@ var _grass: ShaderMaterial
 var card_ground: ShaderMaterial   # the torn patches of coloured ground
 var armco := Armco.new()
 var meadow: Meadow
+var birds: Birds
 var _turf: Callable                # the colour of the turf where the land is flat
 var snowfield: ShaderMaterial     # hills and rock under snow
 var wood: ShaderMaterial          # card that never gets snowed on
@@ -176,6 +177,10 @@ func build(trk: Track, paper: ShaderMaterial) -> void:
 		Dressing.new().build(self, track, mat, Lake.new(track))
 	_road()
 	_start_line()
+	birds = Birds.new()
+	add_child(birds)
+	birds.settle(track)
+	materials.append_array(birds.materials)
 	for m: Array in track.def.get("snowmen", []):
 		var i := track.nearest(Vector2(m[0], m[1]))
 		var p := track.pts[i] + track.nrm[i] * float(m[2])

@@ -16,8 +16,6 @@ var huts: Array = []            # [place, turn, tint]: rows of huts to scatter
 var _track: Track
 var _world: World
 var _rng := RandomNumberGenerator.new()
-var _wings: MultiMesh
-var _gulls: Array = []
 var _clock := 0.0
 var _sounds := {}
 
@@ -34,7 +32,6 @@ func build(world: World, track: Track) -> void:
 	fair = Funfair.new()
 	add_child(fair)
 	fair.setup(track, world.mat)
-	_flock()
 	_hut_rows()
 	for f: Array in FAIR:
 		glows.append([f[1], 15.0, Color(1.0, 0.72, 0.42) * 0.85])
@@ -280,28 +277,6 @@ func _hut_rows() -> void:
 
 # --- what moves -------------------------------------------------------------------------------------------
 
-func _flock() -> void:
-	var b := PaperKit.Builder.new(12)
-	var white := PaperKit.lin(Color("#fdfdfa"))
-	var grey := PaperKit.lin(Color("#b9c2c8"))
-	b.quad(Vector3(0, 0, -0.28), Vector3(0, 0, 0.32), Vector3(0.75, 0.05, 0.16), Vector3(0.75, 0.05, -0.14), Vector3.UP, white)
-	b.tri3(Vector3(0.75, 0.05, 0.16), Vector3(0.75, 0.05, -0.14), Vector3(1.45, -0.06, -0.24), Vector3.UP, white, grey, grey)
-	_wings = MultiMesh.new()
-	_wings.transform_format = MultiMesh.TRANSFORM_3D
-	_wings.mesh = b.mesh()
-	_wings.instance_count = 16
-	for k in 8:
-		_gulls.append([[Vector2(0, 150), Vector2(128, 110), Vector2(60, 180), Vector2(-60, 70)][k % 4], 9.0 + 3.1 * k, 8.0 + (k * 37 % 7), k * 1.9, 0.35 + 0.05 * (k % 3)])       # round where, how wide, how high, phase, pace
-	var node := MultiMeshInstance3D.new()
-	node.multimesh = _wings
-	var m := Harbour._plain(Color.WHITE)
-	m.vertex_color_use_as_albedo = true
-	node.material_override = m
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.custom_aabb = AABB(Vector3(-200, 0, -100), Vector3(500, 30, 400))
-	add_child(node)
-
-
 func sounds(sfx: Sfx) -> void:
 	for spec: Array in [["waves", Sfx.loop("waves")], ["organ", Sfx.loop("fair")], ["wade", Sfx.loop("wade")]]:
 		var p := LoopPlayer.new(spec[1])
@@ -317,15 +292,6 @@ func show_halos(_on: bool) -> void:
 func update(delta: float, car: Car, quiet: bool) -> void:
 	_clock += delta
 	fair.update(delta)
-	for k in _gulls.size():
-		var g: Array = _gulls[k]
-		var a: float = _clock * float(g[4]) * (1.0 if k % 2 == 0 else -1.0) + float(g[3])
-		var way := 1.0 if k % 2 == 0 else -1.0
-		var at: Vector3 = Vector3(g[0].x + cos(a) * float(g[1]), float(g[2]) + sin(_clock * 0.7 + k), g[0].y + sin(a) * float(g[1]))
-		var turn := Basis(Vector3.UP, atan2(-sin(a) * way, cos(a) * way)) * Basis(Vector3.BACK, 0.3 * way)
-		var beat := 0.45 * sin(_clock * 7.0 + k * 1.3) * smoothstep(-0.3, 0.5, sin(_clock * 0.6 + k * 2.0)) + 0.12
-		_wings.set_instance_transform(k * 2, Transform3D(turn * Basis(Vector3.BACK, beat), at))
-		_wings.set_instance_transform(k * 2 + 1, Transform3D(turn * Basis(Vector3.UP, PI) * Basis(Vector3.BACK, beat) * Basis.from_scale(Vector3(1, 1, -1)), at))
 	if _sounds.is_empty():
 		return
 	var sea := clampf(1.0 - (92.0 - car.pos.y) / 95.0, 0.0, 1.0)

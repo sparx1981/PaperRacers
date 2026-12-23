@@ -4,10 +4,11 @@ extends Node
 ## the bar in LOOP (seconds), which was picked to sound like the bar that would have come next.
 
 const LOOP := {
-	"airfield": 4.3476, "aurora": 0.0000, "beach": 7.1832, "blossom": 28.1869, "canyon": 11.9632, "city": 19.3232, "desk": 11.0232, "fair": 6.1832,
+	"airfield": 4.3476, "beach": 7.1832, "blossom": 28.1869, "canyon": 11.9632, "city": 19.3232, "desk": 11.0232, "fair": 6.1832,
 	"forest": 25.3032, "greek": 12.0432, "harbour": 26.7632, "hill": 7.9432, "jungle": 6.6432, "lake": 4.8707, "lakes": 6.5032, "mountain": 3.7432, "mud":
 	32.8557, "quarry": 27.8232, "stadium": 22.2232, "title": 12.1632, "volcano": 32.9751,
 }
+const SHARED := {"aurora": "mountain"}      # levels that borrow another's tune
 const LOUD := -3.0
 
 var _now: LoopPlayer
@@ -23,6 +24,7 @@ func _ready() -> void:
 
 ## Change the tune. The old one fades while the new one is read in, so the picture does not stop for it.
 func play(name: String) -> void:
+	name = SHARED.get(name, name)
 	if name == _name or not LOOP.has(name):
 		return
 	_name = name

@@ -666,6 +666,8 @@ func _process(delta: float) -> void:
 		if _world.beach:
 			_world.beach.update(delta, car, mode == "title")
 		_world.sun.directional_shadow_max_distance = cam.reach()
+		_world.birds.sfx = _sfx
+		_world.birds.update(delta, car, race.entries, mode == "title")
 		if _world.meadow:
 			_world.meadow.mat.set_shader_parameter("car", Vector3(car.pos.x, car.y, car.pos.y))
 		if _world.place:

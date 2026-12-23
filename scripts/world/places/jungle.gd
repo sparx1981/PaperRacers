@@ -10,7 +10,6 @@ const FALL := Vector2(75, 54)
 
 var _veils: Array = []      # [material, x from, x to, z]
 var _flames: Array = []
-var _birds: Array = []
 
 
 static func look() -> Dictionary:
@@ -223,10 +222,6 @@ func dress() -> void:
 		_brazier(p)
 	for k in 6:
 		put(_idol(k), [Vector2(62, -11), Vector2(94, -11), Vector2(150, 40), Vector2(182, 122), Vector2(110, 142), Vector2(2, 66)][k], [0.0, 0.0, -1.0, -PI * 0.5, 0.0, PI][k], 1.8, 0.6)
-	for k in 9:
-		var bird := _parrot(k)
-		add_child(bird)
-		_birds.append(bird)
 	put(_camp(), Vector2(66, 12), PI, 3.6, 0.6)
 	trackside([], [[-14, -9, 0.0, 3, 4.0, 0.0], [44, -9.5, 0.0, 3, 4.0, 0.0]])
 
@@ -381,23 +376,6 @@ func _brazier(p: Vector2) -> void:
 	glow(Vector3(p.x, _track.ground(p) + 2.4, p.y), 3.2, Color("#ff9a3c"), 2.6)
 
 
-func _parrot(k: int) -> Node3D:
-	var red: Color = [Color("#e0402c"), Color("#2f8ac0"), Color("#f0b52e")][k % 3]
-	var wing: Color = [Color("#2f8ac0"), Color("#f0b52e"), Color("#3f9a4a")][k % 3]
-	var b := PaperKit.Builder.new(k)
-	Folds.lathe(b, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0, -0.9)), [[0.0, 0.0], [0.08, 0.6], [0.2, 1.0], [0.16, 1.4], [0.0, 1.6]], [wing, red, red], 6, 0.12)
-	b.box(Vector3(0, 0.02, 0.72), Vector3(0.12, 0.12, 0.2), Folds.I, Color("#f0dfb8"))
-	var node := node_of(b.mesh())
-	for s: float in [-1.0, 1.0]:
-		var w := PaperKit.Builder.new(2)
-		for q: Array in [[red, 0.0, 0.7, 0.0], [wing, 0.6, 1.35, -0.12]]:
-			for f: float in [-1.0, 1.0]:
-				w.quad(Vector3(s * q[1], 0.02 * f, 0.3), Vector3(s * q[2], 0.02 * f, 0.15 + q[3]), Vector3(s * q[2], 0.02 * f, -0.35 + q[3]), Vector3(s * q[1], 0.02 * f, -0.3), Vector3(0, f, 0), PaperKit.lin(q[0]))
-		var arm := node_of(w.mesh())
-		node.add_child(arm)
-	return node
-
-
 ## The explorers' camp: a tent, crates, a lantern on a pole and a map table.
 func _camp() -> Mesh:
 	var b := PaperKit.Builder.new(72)
@@ -427,17 +405,6 @@ func move(delta: float, car: Car, _entries: Array, _dark: float, quiet: bool) ->
 		var f: MeshInstance3D = _flames[k]
 		f.scale = Vector3(1.0 + 0.12 * sin(_clock * 11.0 + k), 1.0 + 0.24 * sin(_clock * 9.0 + k * 2.0) + 0.1 * sin(_clock * 23.0 + k), 1.0)
 		f.rotation.y = _clock * 2.0 + k
-	for k in _birds.size():
-		var flock := k / 3
-		var a := _clock * (0.16 + 0.02 * flock) + k * 0.13 + flock * 2.0
-		var c: Vector3 = [Vector3(28, 15, 27), Vector3(120, 22, 100), Vector3(60, 25, 140)][flock]
-		var r := 26.0 + 6.0 * flock
-		var b: Node3D = _birds[k]
-		b.position = c + Vector3(cos(a) * r, 2.0 * sin(_clock * 0.7 + k), sin(a) * r * 0.7)
-		b.rotation.y = atan2(-sin(a), cos(a) * 0.7)
-		var flap := sin(_clock * 9.0 + k * 1.3) * 0.6 + 0.15
-		b.get_child(0).rotation.z = -flap
-		b.get_child(1).rotation.z = flap
 	near_sound("fall", car, FALL if car.pos.y < 100.0 else Vector2(76, 180), 75.0, -10.0, quiet, delta)
 	if _sounds.has("birds"):
 		_sounds.birds.loud = -80.0 if quiet else -12.0
