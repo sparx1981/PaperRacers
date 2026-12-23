@@ -19,6 +19,7 @@ var laps_total := 3           # 0 = time trial: laps for ever
 var time := -COUNTDOWN
 var props: Props
 var player_car := "comet"
+var day := -1                 # in a cup: which race it is. Every rival has better and worse days
 
 
 func setup(trk: Track, mat: Material, level_id: String, laps: int, field: int, auto_player := false) -> void:
@@ -30,6 +31,8 @@ func setup(trk: Track, mat: Material, level_id: String, laps: int, field: int, a
 	var looks := Roster.rivals_of(player_car, FIELD - 1)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
+	var form := RandomNumberGenerator.new()
+	form.seed = 101 + day * 37
 	for i in field:
 		# The player starts at the back of the grid.
 		var is_player := i == field - 1
@@ -49,7 +52,10 @@ func setup(trk: Track, mat: Material, level_id: String, laps: int, field: int, a
 		var entry := {"car": car, "driver": null, "name": display, "laps": 0, "lap_start": 0.0, "best": INF, "finish": INF, "falls": 0, "resets": 0, "last": INF}
 		if not is_player:
 			car.ramp_share = Car.RAMP_SHARE_RIVAL
-			entry.driver = AIDriver.new(car, level_id, rng.randf_range(0.9, 1.05), rng.randf() * TAU)
+			var skill := rng.randf_range(0.9, 1.05)
+			if day >= 0:
+				skill = lerpf(skill, form.randf_range(0.9, 1.05), 0.55)
+			entry.driver = AIDriver.new(car, level_id, skill, rng.randf() * TAU)
 		else:
 			player = entry
 			if auto_player:

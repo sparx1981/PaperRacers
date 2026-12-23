@@ -16,6 +16,7 @@ var cam: RaceCamera
 var scenery: Scenery
 var touch: TouchPad
 var menu: Menu
+var _cup := Championship.new()
 var ghost := Ghost.new()
 var mode := "title"            # title, race, trial
 var _paper: ShaderMaterial
@@ -206,12 +207,24 @@ func set_track(id: String) -> void:
 
 ## From the menus: change circuit first if need be.
 func _start_race(kind: String, level: String, laps: int) -> void:
-	if menu.track_id != track.id:
-		menu.building(Tracks.by_id(menu.track_id).name)
-		for k in 3:
-			await get_tree().process_frame
-		set_track(menu.track_id)
+	await _go_to(menu.track_id + ("~" if menu.reverse else ""))
 	_new_race(kind, level, laps)
+
+
+func _go_to(key: String) -> void:
+	if key == track.key:
+		return
+	menu.building(Tracks.by_id(key).name)
+	for k in 3:
+		await get_tree().process_frame
+	set_track(key)
+
+
+## A race of a cup: always the circuit's own layout, weather and time of day.
+func _start_cup(n: int) -> void:
+	_cup.round = n
+	await _go_to(Championship.track(_cup.cup, n))
+	_new_race("cup", _cup.runs[_cup.cup].level, Championship.LAPS)
 
 
 ## The buttons on the screen are put away while a controller is in use, and come back with a touch.
@@ -311,8 +324,13 @@ func _new_race(kind: String, level: String, laps: int) -> void:
 	add_child(race)
 	race.player_car = car_id
 	race.props = _props
-	_set_weather(menu.weather, menu.night, menu.dusk)
-	if kind == "race":
+	if kind == "cup":
+		race.player_car = _cup.runs[_cup.cup].car
+		race.day = _cup.cup * 10 + _cup.round
+		_set_weather(track.def.weather, track.def.get("night", false), track.def.get("dusk", false))
+	else:
+		_set_weather(menu.weather, menu.night, menu.dusk)
+	if kind != "trial":
 		race.setup(track, _paper, level, laps, Race.FIELD, _auto)
 	else:
 		race.setup(track, _paper, level, 0, 1, _auto)
@@ -640,14 +658,18 @@ func _show_results() -> void:
 		var e: Dictionary = list[i]
 		rows.append(["%d." % (i + 1), e.name, _clock(e.finish) if e.finish != INF else "still racing"])
 	var place := race.position_of(race.player)
-	menu.results("You won!" if place == 1 else "You finished %s" % _ordinal(place), rows, place - 1)
+	var heading := "You won!" if place == 1 else "You finished %s" % _ordinal(place)
+	if mode == "cup":
+		menu.cup_results(heading, rows, place - 1, _cup.record(list.map(func(e): return e.name)))
+	else:
+		menu.results(heading, rows, place - 1)
 	_note("results page is up")
 
 
 func _on_lap(entry: Dictionary, time: float) -> void:
 	if entry == race.player and entry.finish == INF:
 		_sfx.play("chime", -9.0)
-	if entry.finish == INF and mode == "race":
+	if entry.finish == INF and mode != "trial":
 		_note("%s lap %d at %.0f s" % [entry.name, entry.laps, race.time])
 	if mode == "trial" and entry == race.player:
 		var record := time < ghost.best_time
@@ -792,7 +814,7 @@ func _update_hud() -> void:
 		_hud.show_map = minimap
 		_hud.show_cards = bend_cards
 		_hud.miles = miles
-		_hud.drive(car, race, mode != "race", ghost.best_time)
+		_hud.drive(car, race, mode == "trial", ghost.best_time)
 	_hud.shout(str(int(ceil(-race.time))) if race.time < 0.0 else "GO!" if race.time < 0.8 else _record if _t < _record_until else "")
 
 
@@ -847,7 +869,10 @@ func _ui() -> void:
 		_save_settings()
 		menu.settings())
 	menu.car_id = car_id
+	_cup.load_book()
+	menu.cup = _cup
 	menu.track_id = track.id
+	menu.reverse = track.back
 	menu.weather = track.def.weather
 	menu.dusk = track.def.get("dusk", false)
 	menu.mat = _paper
@@ -866,8 +891,13 @@ func _ui() -> void:
 	menu.miles_changed.connect(_set_miles)
 	menu.popups_changed.connect(_set_popups)
 	menu.start.connect(_start_race)
+	menu.start_cup.connect(_start_cup)
 	menu.resume.connect(_resume)
-	menu.restart.connect(func(): _new_race(mode, menu.level, menu.laps))
+	menu.restart.connect(func():
+		if mode == "cup":
+			_start_cup(_cup.round)
+		else:
+			_new_race(mode, menu.level, menu.laps))
 	menu.quit_to_title.connect(_show_title)
 
 

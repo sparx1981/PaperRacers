@@ -50,8 +50,8 @@ const F := Track.FENCE
 const GROUPS := [
 	["Countryside", ["lake", "forest", "lakes", "blossom", "mud"]],
 	["Mountains", ["pass", "hill", "volcano", "quarry", "aurora"]],
-	["Far shores", ["canyon", "beach", "greek", "jungle", "harbour"]],
-	["Town and show", ["city", "stadium", "fair", "airfield", "desk"]],
+	["Far Shores", ["canyon", "beach", "greek", "jungle", "harbour"]],
+	["Town and Show", ["city", "stadium", "fair", "airfield", "desk"]],
 ]
 
 const LIST := {
