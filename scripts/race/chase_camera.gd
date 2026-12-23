@@ -107,7 +107,11 @@ func follow(car: Car, dt: float) -> void:
 		d = lerpf(d, 17.0, _duck)
 		pitch = lerpf(pitch, deg_to_rad(12.0), _duck)
 	position = target - fw * cos(pitch) * d + Vector3.UP * sin(pitch) * d
-	if low():      # never down in the hill behind
+	if low():      # never in the wall of a tunnel, or down in the hill behind
+		var at := car.track.keep_in(Vector2(position.x, position.z))
+		position = Vector3(at.x, position.y, at.y)
+		if not posing:
+			near = lerpf(1.5, 0.5, _duck)
 		position.y = maxf(position.y, car.track.ground(Vector2(position.x, position.z)) + lerpf(5.0, 2.0, _duck))
 	look_at(target.lerp(Vector3(car.pos.x, high, car.pos.y), _air * 0.5), Vector3.UP)
 	if _shake > 0.005:

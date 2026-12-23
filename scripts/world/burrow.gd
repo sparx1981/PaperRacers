@@ -58,6 +58,7 @@ func dig(place: Place, ends: Array, how: Dictionary) -> void:
 			(how.floor as Callable).call(walls, mid, long + 0.06, bay)
 	place.add(walls, how.get("mat"), true, self)
 	_roofs()
+	_track.hall(from, to, _left if _track.hand > 0.0 else _right, _right if _track.hand > 0.0 else _left)
 
 
 func _roofs() -> void:

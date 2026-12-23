@@ -568,7 +568,6 @@ func loops(_kit: Sfx) -> Array:
 
 
 func move(delta: float, car: Car, _entries: Array, _dark: float, quiet: bool) -> void:
-	_clock += delta
 	_tree.chased = chased
 	_tree.update(delta, car)
 	_herd.update(delta, car, quiet)

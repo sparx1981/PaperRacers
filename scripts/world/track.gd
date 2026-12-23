@@ -24,6 +24,7 @@ var hand := 1.0              # which way "left" in tracks.gd now lies: -1 when b
 var def: Dictionary
 var look := {}               # colours and habits of the level, where it has a script of its own: see place.gd
 var terrain: Terrain         # the hills, or null where the land is flat
+var halls: Array = []         # see hall()
 var tunnel := Vector2(-1, -1)  # lap distances of its two mouths
 var dirt := false            # the road itself is loose: it slides, dusts and ruts
 var card := Vector2(-1, -1)  # lap distances between which the road stands on folded card, not on the land
@@ -413,6 +414,27 @@ func ground(p: Vector2) -> float:
 func roof(s: float) -> void:
 	_know_roofs()
 	_roofs.append(s)
+
+
+## Walls close on both sides of the road, from one lap distance to another: how far it is to the one on the left and on the right.
+func hall(from: float, to: float, left: float, right: float) -> void:
+	halls.append([from, to, left, right])
+
+
+## Where a camera at p has to be so as not to stand in such a wall.
+func keep_in(p: Vector2, room := 5.4) -> Vector2:
+	if halls.is_empty():
+		return p
+	var i := nearest(p)
+	if i < 0:
+		return p
+	var s := i * length / pts.size()
+	for h: Array in halls:
+		var k := smoothstep(-12.0, 0.0, wrapf(s - float(h[0]), -length * 0.5, length * 0.5)) * smoothstep(-12.0, 0.0, wrapf(float(h[1]) - s, -length * 0.5, length * 0.5))
+		if k > 0.0:
+			var lat := (p - pts[i]).dot(nrm[i])
+			p += nrm[i] * (clampf(lat, room - float(h[3]), float(h[2]) - room) - lat) * k
+	return p
 
 
 func _know_roofs() -> void:

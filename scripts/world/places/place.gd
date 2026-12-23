@@ -34,6 +34,8 @@ var _halos: MeshInstance3D
 var _halo_list: Array = []  # [place, radius, colour]
 var _halos_on := false
 var _halo_mat: ShaderMaterial
+var _lit: Array = []        # [place, reach, colour] of lanterns in tunnels
+var _lantern_glow: MeshInstance3D
 var _first := [0, 0]        # how many lights there were before the pop-ups
 var _sounds := {}
 var _sfx: Sfx
@@ -54,6 +56,7 @@ func build(world: World, track: Track) -> void:
 	_mat = world.mat
 	_rng.seed = 5
 	make()
+	_light_lantern_glow()
 	_first = [_halo_list.size(), glows.size()]
 	_light_halos()
 
@@ -174,6 +177,30 @@ func glow(at: Vector3, r: float, col: Color, ground := 1.6) -> void:
 	_halo_list.append([at, r, col])
 	if ground > 0.0:
 		glows.append([Vector2(at.x, at.z), r * ground, col])
+
+
+## A lantern somewhere dark, that shines by day as well.
+func lantern(at: Vector3, r: float, col: Color) -> void:
+	_lit.append([at, r, col])
+
+
+func show_lantern_glow(on: bool) -> void:
+	if _lantern_glow:
+		_lantern_glow.visible = on
+
+
+func _light_lantern_glow() -> void:
+	if _lit.is_empty():
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for h: Array in _lit:
+		st.set_color(h[2])
+		st.set_uv2(Vector2(h[1], 0.0))
+		_card(st, h[0], -1.0)
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/lantern.gdshader")
+	_lantern_glow = _drift(st, m)
 
 
 func _light_halos() -> void:
@@ -351,10 +378,10 @@ func plume(spots: Array, cols: Array, how: Dictionary) -> MeshInstance3D:
 	return _drift(st, m)
 
 
-func _card(st: SurfaceTool, at: Vector3) -> void:
+func _card(st: SurfaceTool, at: Vector3, low := 0.0) -> void:
 	st.set_normal(Vector3.UP)
 	for c: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
-		st.set_uv(c)
+		st.set_uv(Vector2(lerpf(low, 1.0, c.x), lerpf(low, 1.0, c.y)))
 		st.add_vertex(at)
 
 

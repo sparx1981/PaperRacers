@@ -141,6 +141,7 @@ func _saloon_wall(b: PaperKit.Builder, xf: Transform3D, long: float, k: int, sid
 		Folds.lathe(b, Transform3D(Basis(), at), [[0.09, 0.0], [0.16, 0.1], [0.12, 0.34], [0.0, 0.36]], [Color("#ffe6a8")], 6, 0.0)
 	if side > 0.0:
 		glow(xf * Vector3(3.0, 3.0, 0), 1.7, Color("#ffcf86"), 1.5)
+		lantern(xf * Vector3(3.0, 3.0, 0), 1.8, Color("#ffb860"))
 
 
 func _cowboy(b: PaperKit.Builder, xf: Transform3D, k: int, pose := "hips") -> void:
@@ -265,6 +266,7 @@ func _mine_wall(b: PaperKit.Builder, xf: Transform3D, long: float, k: int, _side
 	b.box(at + Vector3(0, 0.34, 0), Vector3(0.5, 0.14, 0.5), Folds.I, Color("#33302f"))
 	b.box(at - Vector3(0, 0.3, 0), Vector3(0.46, 0.12, 0.46), Folds.I, Color("#33302f"))
 	glow(at, 1.5, Color("#ffb454"), 2.0)
+	lantern(at, 2.6, Color("#ffa040"))
 
 
 func _mine_lid(b: PaperKit.Builder, wide: float, long: float, k: int) -> void:

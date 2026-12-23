@@ -234,7 +234,7 @@ func wear(look: Look) -> void:
 
 
 func _regrade() -> void:
-	_world.grade.use(Mood.table(kind, night, dusk or (night and _world.city != null)) if colour else null)
+	_world.grade.use(Mood.table(_track.look.get("mood", kind) if kind == "clear" else kind, night, dusk or (night and _world.city != null)) if colour else null)
 
 
 func _lamps_lit() -> void:
@@ -243,6 +243,8 @@ func _lamps_lit() -> void:
 	for place: Node in [_world.city, _world.stadium, _world.beach, _world.place]:
 		if place:
 			place.show_halos(glow and dark > 0.02)
+			if place is Place:
+				place.show_lanterns(glow)
 
 
 ## How far the light has gone, 0 at sunset to 1 at night. `now` jumps there instead of easing.
