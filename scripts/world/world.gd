@@ -183,6 +183,8 @@ func build(trk: Track, paper: ShaderMaterial) -> void:
 	_grass = _land({"grain": 0.6, "patchy": 0.6}, ["litter", 0.21, 0.7])
 	card_ground = _surface("relief_dirt", "surf_ground", Vector4(1, 0, 0, 0), {"grain": 0.35, "relief_k": 0.3, "relief_scale": 0.21})
 	_light()
+	Crowd._groups.clear()
+	materials.append(Crowd.fresh())
 	prints = ShaderMaterial.new()
 	prints.shader = preload("res://shaders/print.gdshader")
 	prints.set_shader_parameter("sheet", preload("res://assets/textures/boards.png"))

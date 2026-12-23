@@ -165,13 +165,19 @@ static func _tyre(b: PaperKit.Builder, at: Vector3, col: Color) -> void:
 func dress() -> void:
 	# The bank: bays of seats on each step, all the way round, facing in.
 	var bays: Array = []
-	for k in 5:
-		bays.append(bleacher(3, 9.4, k, [Color("#8a6a4a"), Color("#6a7480")][k % 2], PAINT[k]))
+	for k in 9:
+		bays.append(bleacher(3, 9.4, k, [Color("#8a6a4a"), Color("#6a7480")][k % 2], PAINT[k % PAINT.size()]))
 	var n := 0
+	var laid := [0]
 	var lay := func(p: Vector2, yaw: float) -> void:
-		var bay: Node3D = bays[n % 5].duplicate()
-		stand(bay, p, yaw, 5.0, 0.7)
-		n += 1
+		var bay: Node3D = bays[laid[0] * 4 % 9].duplicate()
+		var back := -Vector2(sin(yaw), cos(yaw))
+		var y := -99.0      # high enough that no row is under the bank it stands on
+		for r in 4:
+			for x: float in [-4.6, 0.0, 4.6]:
+				y = maxf(y, _track.ground(p + back * r * 0.95 + back.orthogonal() * x) - 0.45 - 0.62 * r)
+		stand(bay, p, yaw, 5.0, 0.7, y)
+		laid[0] += 1
 	for tier in 2:
 		var d := 3.2 + tier * 7.5
 		var x := -58.0 + tier * 4.0
@@ -351,7 +357,5 @@ func loops(_kit_sfx: Sfx) -> Array:
 
 
 func move(delta: float, car: Car, _entries: Array, _dark: float, quiet: bool) -> void:
-	crowd().set_shader_parameter("star", car.pos)
-	crowd().set_shader_parameter("cheer", clampf(car.y - _track.ground(car.pos) - 1.0, 0.0, 1.0) if not quiet else 0.2)
 	if _sounds.has("crowd"):
 		_sounds.crowd.loud = move_toward(_sounds.crowd.loud, -80.0 if quiet else -15.0, delta * 40.0)

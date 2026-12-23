@@ -56,6 +56,27 @@ func new_race() -> void:
 		_rings.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 
 
+var _mood := 0.0
+var _thrown := 99.0
+var _flown := 0.0
+var _was_done := false
+
+
+## How excited the crowds are, and when they throw paper: at a long jump right by them, and at the finish.
+func _crowd(delta: float, entries: Array, player: Car) -> void:
+	var done := false
+	for e: Dictionary in entries:
+		if e.car == player:
+			done = e.get("finish", INF) != INF
+	_flown = _flown + delta if player.airborne else 0.0
+	_mood = lerpf(_mood, 1.0 if done else 0.85 if player.airborne else 0.22, 1.0 - exp(-(5.0 if player.airborne or done else 0.9) * delta))
+	_thrown += delta
+	if (done and not _was_done) or (_thrown > 5.0 and (_flown > 0.35 or done)):
+		_thrown = 0.0
+	_was_done = done
+	RenderingServer.global_shader_parameter_set("crowd_mood", Vector4(_mood, _thrown, 0, 0))
+
+
 ## Rings from something falling into the water.
 func splash(at: Vector3, strength: float) -> void:
 	for k in 3:
@@ -65,6 +86,7 @@ func splash(at: Vector3, strength: float) -> void:
 func update(delta: float, entries: Array, player: Car, cam: RaceCamera, lake: Lake, kind: String, night: bool, quality: String) -> void:
 	# Plants lean away from the player's car.
 	RenderingServer.global_shader_parameter_set("car_push", Vector4(player.pos.x, player.pos.y, 0.0 if player.airborne else clampf(player.speed() / 14.0, 0.0, 1.0), 3.4))
+	_crowd(delta, entries, player)
 	var leafy := (kind == "clear" or kind == "fog") and quality != "low"
 	var reach: float = RaceCamera.DISTANCES[cam.zoom] * 0.7
 	for e: Dictionary in entries:

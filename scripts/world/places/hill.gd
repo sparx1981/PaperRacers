@@ -208,7 +208,7 @@ func dress() -> void:
 	var up := s_near(100, 154)
 	over_road(_arch(), 100, 154)
 	for k in 4:
-		beside(scenery._variant("spectators", scenery._palette(3), 60 + k)["mesh"], up - 12.0 + k * 7.0, k % 2 == 0, 2.6, 1.6, 0.4)
+		beside(Crowd.group(60 + k, scenery_mat), up - 12.0 + k * 7.0, k % 2 == 0, 2.6, 1.6, 0.4)
 	trackside([[60, -11, 0.0], [128, 15, PI * 0.5]], [[52, -10, 0.0, 5, 4.0, 0.0], [-12, 9.6, PI, 4, 4.0, 0.0], [66, 14, PI, 4, 5.0, 0.0], [62, 42, 0.0, 4, 6.0, 0.0], [70, 98, 0.0, 4, 6.0, 0.0]])
 
 

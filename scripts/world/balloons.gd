@@ -78,6 +78,7 @@ func _show(what: MultiMesh, m: Material) -> void:
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = what
 	node.material_override = m
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
 
 
@@ -85,8 +86,8 @@ func _show(what: MultiMesh, m: Material) -> void:
 static func _balloon() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rings := [[0.05, -0.05], [0.10, 0.03], [0.30, 0.20], [0.40, 0.42], [0.38, 0.62], [0.24, 0.80], [0.0, 0.87]]
-	var sides := 10
+	var rings := [[0.07, -0.05], [0.09, 0.04], [0.36, 0.28], [0.40, 0.52], [0.26, 0.78], [0.0, 0.87]]
+	var sides := 8
 	for r in rings.size() - 1:
 		for k in sides:
 			var q: Array = []

@@ -407,10 +407,16 @@ func over_road(mesh: Mesh, x: float, z: float, flap := 0.9, sink := 0.3) -> void
 
 
 ## Beside the road at lap distance s, `off` metres beyond its edge, facing it.
-func beside(mesh: Mesh, s: float, left: bool, off: float, clear := 3.0, flap := 0.6, size := 1.0, turn := 0.0) -> bool:
+func beside(mesh: Variant, s: float, left: bool, off: float, clear := 3.0, flap := 0.6, size := 1.0, turn := 0.0) -> bool:
 	var i := _track.index_at(s)
 	var out := _track.nrm[i] * (1.0 if left else -1.0)
 	var p: Vector2 = _track.pts[i] + out * (Track.WIDTH * 0.5 + _track.extra[0 if left else 1][i] + _track.soft[0 if left else 1][i] + off)
+	if mesh is Node3D:
+		if _track.clearance(p) < Track.WIDTH * 0.5 + 1.0:
+			mesh.free()
+			return false
+		stand(mesh, p, atan2(-out.x, -out.y) + turn, clear, flap)
+		return true
 	return put(mesh, p, atan2(-out.x, -out.y) + turn, clear, flap, size)
 
 
@@ -449,25 +455,14 @@ func _small(v: Dictionary, p: Vector2, yaw: float, clear := 1.6) -> void:
 
 # --- people and vehicles shared between levels --------------------------------------------------------------
 
-var _crowd: ShaderMaterial
 var _crowd_rng := RandomNumberGenerator.new()
-
-
-## The watching crowd's own material, which has them jump up as cars come by.
-func crowd() -> ShaderMaterial:
-	if not _crowd:
-		_crowd = ShaderMaterial.new()
-		_crowd.shader = preload("res://shaders/crowd.gdshader")
-		_world.materials.append(_crowd)
-	return _crowd
 
 
 ## Rows of plank seats on a scaffold with people on them, their backs along z = 0 and climbing toward -z.
 func bleacher(rows: int, wide: float, seed_v: int, seat: Color, team: Color) -> Node3D:
 	_crowd_rng.seed = 700 + seed_v
 	var b := PaperKit.Builder.new(seed_v)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var folk: Array = []
 	for r in rows:
 		var y := 0.7 + r * 0.62
 		var z := -(r + 0.5) * 0.95
@@ -476,7 +471,7 @@ func bleacher(rows: int, wide: float, seed_v: int, seat: Color, team: Color) -> 
 		var x := -wide * 0.5 + 0.4
 		while x < wide * 0.5 - 0.2:
 			if _crowd_rng.randf() < 0.86:
-				Stadium._person(st, Vector3(x + _crowd_rng.randf_range(-0.05, 0.05), y, z), _crowd_rng, team)
+				Crowd.add(folk, Transform3D(Basis(), Vector3(x + _crowd_rng.randf_range(-0.05, 0.05), y - 0.26, z + 0.04)), _crowd_rng, team)
 			x += 0.72
 	var deep := rows * 0.95
 	var tall := 0.7 + rows * 0.62
@@ -488,9 +483,7 @@ func bleacher(rows: int, wide: float, seed_v: int, seat: Color, team: Color) -> 
 	b.box(Vector3(0, 0.45, 0.06), Vector3(wide, 0.8, 0.08), Folds.I, team)
 	b.box(Vector3(0, 0.45, 0.11), Vector3(wide, 0.12, 0.03), Folds.I, Color("#efe6d4"))
 	var node := node_of(b.mesh())
-	var people := node_of(st.commit(), crowd())
-	people.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.add_child(people)
+	node.add_child(Crowd.node(Crowd.gather(folk)))
 	return node
 
 

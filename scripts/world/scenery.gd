@@ -450,6 +450,8 @@ func _palette(li: int) -> Dictionary:
 func _variant(kind: String, pal: Dictionary, seed_v: int) -> Dictionary:
 	if kind == "board":
 		return hoarding(seed_v)
+	if kind == "spectators":
+		return {"kind": kind, "folk": seed_v}
 	return {"kind": kind, "mesh": Pieces.make(kind, pal, seed_v)["mesh"]}
 
 
@@ -477,6 +479,9 @@ static func hoarding(seed_v: int) -> Dictionary:
 
 
 func _place(v: Dictionary, mat: Material, p: Vector2, yaw: float, size: float, flap: float) -> void:
+	if v.has("folk"):
+		_stand(Crowd.group(v.folk, still if still else mat), p, yaw, _floor(p, 1.0), flap)
+		return
 	var node := MeshInstance3D.new()
 	node.mesh = v.mesh
 	node.material_override = Boards.skin(v.mesh, still if still else mat)
@@ -795,9 +800,14 @@ func _desert(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGene
 	var put := func(mesh: Mesh, p: Vector2, yaw: float, flap: float, clear: float) -> void:
 		_place({"mesh": mesh}, mat, p, yaw, 1.0, flap)
 		_keep_clear.append([p, clear])
-	for k in 3:
-		put.call(Canyon.grandstand(800 + k), Vector2(20 + k * 16.5, -9.8), 0.0, 0.75, 8.0)
-	put.call(Canyon.grandstand(806, 10.0), Vector2(34, 82), 0.0, 0.75, 7.0)
+	for g: Array in [[800, 13.0, Vector2(20, -9.8), 8.0], [801, 13.0, Vector2(36.5, -9.8), 8.0], [802, 13.0, Vector2(53, -9.8), 8.0], [806, 10.0, Vector2(34, 82), 7.0]]:
+		var made := Canyon.grandstand(g[0], g[1])
+		var stand := MeshInstance3D.new()
+		stand.mesh = made[0]
+		stand.material_override = Boards.skin(made[0], still if still else mat)
+		stand.add_child(Crowd.node(made[1]))
+		_stand(stand, g[2], 0.0, _floor(g[2], 2.2), 0.75)
+		_keep_clear.append([g[2], g[3]])
 	put.call(Canyon.pits(810), Vector2(30, 12.4), PI, 0.7, 9.5)
 	var over: Array = track.def.arch
 	var i := track.nearest(Vector2(over[0], over[1]))
@@ -882,10 +892,7 @@ func _seafront(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGe
 		stall.material_override = mat
 		_stand(stall, Vector2(k[0], k[1]), k[2], Beach.DECK, 0.5)
 	for k in 12:      # people at the rail
-		var crowd := MeshInstance3D.new()
-		crowd.mesh = Pieces.make("spectators", pal, 40 + k % 4)["mesh"]
-		crowd.material_override = mat
-		_stand(crowd, Vector2(137.0 if k % 2 == 0 else 119.0, 116.0 + k * 5.0), PI * 0.5 * (-1.0 if k % 2 == 0 else 1.0), Beach.DECK, 0.4)
+		_stand(Crowd.group(40 + k, still if still else mat), Vector2(137.0 if k % 2 == 0 else 119.0, 116.0 + k * 5.0), PI * 0.5 * (-1.0 if k % 2 == 0 else 1.0), Beach.DECK, 0.4)
 	_stand(Models.make("lighthouse", 7.0), Beach.LIGHTHOUSE, 0.6, 0.5, 1.0)
 	for k in 9:
 		var at: Vector2 = [Vector2(40, 150), Vector2(62, 126), Vector2(-46, 150), Vector2(-70, 128), Vector2(20, 226), Vector2(110, 224), Vector2(170, 214), Vector2(222, 150), Vector2(-40, 196)][k]

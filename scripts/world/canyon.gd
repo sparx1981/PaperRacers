@@ -158,25 +158,23 @@ static func agave(seed_v: int, dry := false) -> Mesh:
 
 
 ## A stand with a roof, folded like the ones in the title picture: steps full of people, open to +z.
-static func grandstand(seed_v: int, wide := 13.0) -> Mesh:
+static func grandstand(seed_v: int, wide := 13.0) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_v
 	var b := PaperKit.Builder.new(seed_v)
 	var at := Transform3D()
 	var rows := 5
+	var folk: Array = []
+	var team: Color = [Color("#c4433a"), Color("#3f7fae"), Color("#e2a33c")][seed_v % 3]
 	for r in rows:
 		var top := 0.7 + r * 0.72
 		b.box(Vector3(0, top * 0.5, -r * 1.15), Vector3(wide, top, 1.15), at, CARD if r % 2 == 0 else CARD_PALE)
-		var x := -wide * 0.5 + 0.8
-		while x < wide * 0.5 - 0.6:
-			if rng.randf() < 0.68:
-				var cloth: Color = [Color("#c4433a"), Color("#3f7fae"), Color("#e2a33c"), Color("#5d9b6a"), Color("#7a4f9a"), Color("#efe6d6")][rng.randi() % 6]
-				var p := Vector3(x, top, -r * 1.15 - 0.1)
-				b.box(p + Vector3(0, 0.45, 0), Vector3(0.44, 0.9, 0.32), at, cloth)
-				b.box(p + Vector3(0, 1.08, 0), Vector3(0.28, 0.32, 0.28), at, [Color("#e6b48c"), Color("#a8714b"), Color("#6f4a33")][rng.randi() % 3])
-				if rng.randf() < 0.25:   # an arm in the air
-					b.box(p + Vector3(0.28, 1.15, 0.05), Vector3(0.12, 0.6, 0.12), at, cloth)
-			x += rng.randf_range(0.75, 1.0)
+		b.box(Vector3(0, top + 0.26, -r * 1.15 - 0.14), Vector3(wide - 0.4, 0.09, 0.46), at, team.lightened(0.1 * (r % 2)))
+		var x := -wide * 0.5 + 0.6
+		while x < wide * 0.5 - 0.5:
+			if rng.randf() < 0.84:
+				Crowd.add(folk, Transform3D(Basis(), Vector3(x, top, -r * 1.15 - 0.08)), rng, team, true, 0.4)
+			x += rng.randf_range(0.64, 0.78)
 	var back := -rows * 1.15 + 0.4
 	var high := 0.7 + rows * 0.72 + 2.6
 	b.box(Vector3(0, high * 0.5, back - 0.25), Vector3(wide + 0.3, high, 0.2), at, CARD_DARK)
@@ -194,7 +192,7 @@ static func grandstand(seed_v: int, wide := 13.0) -> Mesh:
 	for k in int(wide / 1.6):
 		if k % 2 == 0:
 			b.box(Vector3(-wide * 0.5 + 0.8 + k * 1.6, 0.0, 1.72), Vector3(1.6, 0.4, 0.06), roof, RED)
-	return b.mesh()
+	return [b.mesh(), Crowd.gather(folk)]
 
 
 ## Three garages side by side, open to +z.
