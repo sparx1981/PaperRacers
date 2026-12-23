@@ -13,7 +13,7 @@ const LOOP := {
 	"lakes": 20.6847, "lakes_b": 20.3432, "mountain": 11.1651, "mountain_b": 3.8632, "mud": 17.1726,
 	"mud_b": 24.6348, "polar": 26.1432, "polar_b": 4.3632, "pyramid": 6.0032, "pyramid_b": 15.5490,
 	"quarry": 27.8232, "quarry_b": 4.8832, "safari": 3.9232, "safari_b": 28.3632, "stadium": 22.1247,
-	"stadium_b": 4.8232, "title": 12.2847, "venice": 7.4032, "venice_b": 28.6432, "volcano": 31.2397,
+	"stadium_b": 4.8232, "title": 12.2847, "venice": 7.4032, "venice_b": 31.5855, "volcano": 31.2397,
 	"volcano_b": 25.9432, "west": 26.5232, "west_b": 26.3432,
 }
 const SHARED := {"aurora": "mountain"}      # levels that borrow another's tune on the first station

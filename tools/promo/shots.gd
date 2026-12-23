@@ -5,6 +5,7 @@ extends RefCounted
 const BEAT := 60.0 / 118.0       # the title music
 const SPARE := 0.3               # filmed before and after what is needed, for the joins
 const PACK := [[0.0, 0.0], [8.0, 2.6], [15.0, -2.2], [23.0, 1.6], [31.0, -1.8], [40.0, 2.2], [-8.0, -2.2], [-15.0, 2.0]]
+const CLOSE := [[0.0, 0.0], [8.0, 2.6], [15.0, -2.2], [-7.0, -2.4], [23.0, 1.6], [-14.0, 2.2], [33.0, -1.0], [-22.0, 0.0]]
 const TRAIN := [[0.0, 0.0], [-9.0, 2.4], [-17.0, -2.4], [-26.0, 1.2], [-35.0, -1.6], [-45.0, 2.0], [-56.0, 0.0], [-68.0, 1.0]]
 
 const BRIGHT := ["stiletto", "mirage", "nimbus", "vortex", "gazelle", "sandhopper", "marmot", "fennec"]
@@ -43,6 +44,18 @@ func all() -> Dictionary:
 		# As the player sees it: the closest view from above, and the chase.
 		"play_a": {"track": "quarry", "own": true, "view": 0, "long": _beats(4), "s": 575.0, "speed": 26.0, "clock": 74.0, "field": BRIGHT, "cars": [[0.0, 0.0], [8.0, 2.6], [15.0, -2.2], [-7.0, -2.4], [23.0, 1.6], [-14.0, 2.2], [33.0, -1.0], [-22.0, 0.0]]},
 		"play_b": {"track": "hill", "own": true, "view": 5, "long": _beats(4), "s": 560.0, "speed": 26.0, "clock": 81.0, "field": FAST, "cars": [[0.0, 0.0], [9.0, 2.6], [16.0, -2.2], [-7.0, -2.4], [24.0, 1.6], [-14.0, 2.2], [35.0, -1.0], [-22.0, 0.0]]},
+		# The same game from above, the race screen on.
+		"above_venice": {"track": "venice", "own": true, "view": 0, "long": _beats(3), "s": 640.0, "speed": 25.0, "clock": 52.0, "field": BRIGHT, "cars": CLOSE},
+		"above_stadium": {"track": "stadium", "night": true, "own": true, "view": 1, "long": _beats(3), "s": 300.0, "speed": 27.0, "clock": 63.0, "field": FAST, "cars": CLOSE},
+		"above_pyramid": {"track": "pyramid", "own": true, "view": 0, "long": _beats(3), "s": 400.0, "speed": 26.0, "clock": 88.0, "field": OLD, "cars": CLOSE},
+		"above_volcano": {"track": "volcano", "own": true, "view": 0, "long": _beats(3), "s": 402.0, "speed": 27.0, "clock": 95.0, "field": BRIGHT, "cars": CLOSE},
+		# The World Tour.
+		"t_venice": {"fps": 600, "track": "venice", "long": _beats(4), "s": 231.0, "speed": 30.0, "warm": 0.5, "pace": [[0.0, 1.0], [0.3, 1.0], [0.7, 0.4], [1.5, 0.4], [1.8, 0.9]], "field": BRIGHT, "cars": TRAIN,
+			"cam": beside_jump.bind(0, -12.0, -2.4, 0.75, 70.0)},
+		"t_west": {"track": "west", "long": _beats(4), "s": 78.0, "speed": 24.0, "warm": 0.6, "field": OLD, "cars": PACK, "cam": chase.bind(13.0, 4.0, -2.0, 1.0, 62.0)},
+		"t_safari": {"track": "safari", "long": _beats(4), "s": 518.0, "speed": 23.0, "warm": 1.6, "field": ["sandhopper", "scorpion", "jackrabbit", "mule", "badger", "drover", "vortex", "marmot"], "cars": TRAIN, "cam": chase.bind(13.0, 4.2, -4.5, -2.0, 66.0)},
+		"t_polar": {"track": "polar", "long": _beats(4), "s": 669.0, "speed": 24.0, "warm": 0.75, "field": FAST, "cars": TRAIN, "cam": chase.bind(12.0, 2.6, 2.5, -1.5, 74.0, 4.6)},
+		"t_pyramid": {"track": "pyramid", "long": _beats(4), "s": 205.0, "speed": 26.0, "warm": 1.2, "field": BRIGHT, "cars": TRAIN, "cam": before_the_ball},
 		# Night.
 		"city": {"track": "city", "night": true, "long": _beats(5), "s": 247.0, "speed": 24.0, "field": ["nimbus", "vortex", "mirage", "lynx", "relay", "alder", "marmot", "gazelle"], "cars": PACK, "cam": chase.bind(12.0, 4.0, -2.0, 3.0, 62.0)},
 		"fair": {"track": "fair", "night": true, "long": _beats(3), "s": 850.0, "speed": 24.0, "field": BRIGHT, "cars": PACK, "cam": chase.bind(15.0, 5.5, 5.0, -1.0, 60.0)},
@@ -163,6 +176,19 @@ func along_row(f, cam, _who: Car, t: float, _dt: float, way: float) -> void:
 	cam.look_at(f.spot(s + 1.5, 0.0, 0.7))
 
 
+## Ahead of the car and the stone ball that rolls beside it, looking back at both.
+func before_the_ball(f, cam, who: Car, _t: float, dt: float) -> void:
+	var yaw := _heading(f, who, dt, 3.0)
+	var fw := Vector3(sin(yaw), 0, cos(yaw))
+	var ball: Vector3 = f.m._world.place._ball.position
+	var off: Vector3 = ball - f.where(who, 0.0)
+	off -= fw * off.dot(fw)
+	f.mem["lead"] = lerpf(f.mem.get("lead", 8.0), (ball - f.where(who, 0.0)).dot(fw), 1.0 - exp(-4.0 * dt))
+	_stand(f, cam, f.where(who, 2.2) + fw * (float(f.mem.lead) + 11.0) + off * 0.15)
+	cam.fov = 64.0
+	cam.look_at(f.where(who, 1.0) + fw * 3.0 + off * 0.52)
+
+
 ## Over the line, then up to look at the sky.
 func finish_line(f, cam, _who: Car, t: float, _dt: float) -> void:
 	var k := smoothstep(0.0, 1.0, t / float(f.shot.long))
@@ -193,7 +219,7 @@ func beside_jump(f, cam, who: Car, _t: float, dt: float, k: int, lat: float, up:
 
 
 ## Behind a car, sliding from one side to the other.
-func chase(f, cam, who: Car, t: float, dt: float, back: float, up: float, lat: float, lat_to: float, fov: float) -> void:
+func chase(f, cam, who: Car, t: float, dt: float, back: float, up: float, lat: float, lat_to: float, fov: float, gaze := 0.8) -> void:
 	var yaw := _heading(f, who, dt, 3.0)
 	var fw := Vector3(sin(yaw), 0, cos(yaw))
 	var side := Vector3(fw.z, 0, -fw.x)
@@ -202,7 +228,7 @@ func chase(f, cam, who: Car, t: float, dt: float, back: float, up: float, lat: f
 	var at := Vector3(who.pos.x, f.mem.floor, who.pos.y)
 	_stand(f, cam, at + Vector3.UP * up - fw * back + side * lerpf(lat, lat_to, clampf(t / float(f.shot.long), 0.0, 1.0)))
 	cam.fov = fov
-	cam.look_at(at + fw * back * 0.9 + Vector3.UP * 0.8)
+	cam.look_at(at + fw * back * 0.9 + Vector3.UP * gaze)
 
 
 ## Round a car while it flies: `from` and `to` in degrees, 0 behind it, 90 to its right, 180 in front.

@@ -255,7 +255,7 @@ start line so that it stays in the same place; ramps go to the far side of their
 the jump in `tracks.gd` has a `back` with a ramp of its own. Anything in the scenery that asks for left or right multiplies by
 `track.hand`, and lap distances written for the usual direction go through `track.turned`. Best laps and ghosts are kept apart.
 
-`scripts/race/championship.gd`: four cups, one for each page of the track book, five races of three laps each. The weather and
+`scripts/race/championship.gd`: five cups, one for each page of the track book, five races of three laps each. The weather and
 hour are the circuit's own and cannot be changed. The car, the seven rivals and how hard they drive stay the same for the whole
 cup. 10, 8, 6, 5, 4, 3, 2, 1 points. The top three open the next cup. Any race can be run again and the better result counts.
 Kept in `user://championship.cfg` after every race.
@@ -326,16 +326,21 @@ triangles to 660,000.
   four cores. Slow motion is a scene with `"fps": 600` and a `pace` in tenths, so that every picture is a whole number of steps (at
   240 every fifth picture moved twice as far). The Google Play badge is Google's and is not kept here.
 
-## World Tour (chosen by the owner, being built)
+## World Tour (since 0.23.0)
 
-A fifth cup of five races; it opens after a top three in the fourth cup. All five tracks arrive in one version. Meshy: up to 300 of
-the 435 credits left, for animals only.
+The fifth cup, chosen by the owner; it opens after a top three in the fourth cup. Each place has a file of its own in
+`scripts/world/places/`.
 
-- **Venice canals:** jump over the Grand Canal with gondolas beneath, St Mark's Square with cafe tables and pigeons, a run of
-  humpback bridges, a flooded street
-- **Wild West town:** a steam train beside the road and a jump over its line, through the saloon, gold mine tunnel, stampede and
+- **Venice Canals** (`venice`): jump over the Grand Canal with gondolas beneath, St Mark's Square with cafe tables and pigeons, a run
+  of humpback bridges, a flooded street
+- **Dusty Gulch** (`west`): a steam train beside the road and a jump over its line, through the saloon, gold mine tunnel, stampede and
   tumbleweeds
-- **Safari:** river crossing with hippos, jump over the watering hole with elephants, running with the herd, through a giant baobab
-- **Polar ice shelf:** jumps between ice floes, glowing ice cave, a whale that leaps over the road, over the deck of a ship stuck in
-  the ice
-- **Pyramids:** through a pyramid, jump past the Sphinx, sandstorm, rolling stone ball
+- **Safari Plains** (`safari`): river crossing with hippos, jump over the watering hole with elephants, running with the herd, through a
+  giant baobab
+- **Frozen Shelf** (`polar`): jumps between ice floes, glowing ice cave, a whale that leaps over the road, over the deck of a ship stuck
+  in the ice
+- **Pharaoh's Run** (`pyramid`): through a pyramid, jump past the Sphinx, sandstorm, rolling stone ball
+
+A herd that runs beside the road is a `Drove`: it waits until a car is within about 34 m, matches its speed for a stretch, then stops.
+Ten Meshy animals cost 300 credits. Ten tunes and the hoofbeats cost about 6,760 ElevenLabs credits; each tune was checked for singing
+by splitting off the voice, and a hummed passage was taken out of the second Venice tune.
