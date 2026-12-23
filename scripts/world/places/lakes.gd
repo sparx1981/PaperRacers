@@ -15,7 +15,8 @@ var _spray: Array = []
 static func look() -> Dictionary:
 	return {"low": 0.2, "bank": 1.1, "sea": LAKE, "patchy": 0.3, "road": Color("#5f5e62"), "loam": Color("#a8946f"), "under": [Color("#b3a48a"), Color("#a5967c")], "ends": Color("#a5967c"),
 		"wall": [Color("#c9bca2"), Color("#b8aa8e"), Color("#dbcfb6")], "rail": "stone", "rail_cols": [Color("#cbbd9f"), Color("#b9ab8d"), Color("#ddd1b7")], "legs": "stone", "leg_col": Color("#bfb091"), "boards": [Color("#8f8574"), Color("#857b6a"), Color("#998f7d"), Color("#8a806f"), Color("#7e7564")],
-		"kerb": [Color("#3a5fa0"), Color("#e8e0d0")], "rut": Color("#6a5232"), "dust": Color("#cbb68c")}
+		"kerb": [Color("#3a5fa0"), Color("#e8e0d0")], "rut": Color("#6a5232"), "dust": Color("#cbb68c"),
+		"paving": {"pont": {"cols": [Color("#a89d8a"), Color("#9a8f7d"), Color("#b3a896")], "long": 1.6, "joint": Color("#7d7464"), "grip": 0.96}}}
 
 
 static func lake(p: Vector2, t: Terrain) -> float:      # how far inside the shore, less than nothing on land
@@ -103,9 +104,9 @@ func _garden(b: PaperKit.Builder) -> void:
 
 func biomes() -> Array:
 	return [
-		{"tall": ["oak0", "poplar0", "tree0", "oak1"], "low": ["tuft0", "poppy", "bush0", "tuft1", "daisy", "cow0"], "open": 0.18},
+		{"tall": ["oak0", "poplar0", "elm0", "oak1"], "low": ["tuft0", "poppy", "hedge0", "daisy", "poppy", "cow0"], "open": 0.18},
 		{"tall": ["poplar0", "poplar1"], "low": ["tuft0", "poppy", "daisy", "bale", "tuft1"], "open": 0.26},
-		{"tall": ["oak1", "tree1", "oak0"], "low": ["bush1", "fern0", "daisy", "cow1", "tuft0"], "open": 0.04},
+		{"tall": ["oak1", "elm1", "oak0"], "low": ["hedge1", "fern0", "daisy", "cow1", "tuft0"], "open": 0.04},
 	]
 
 
@@ -122,6 +123,9 @@ func library(lib: Dictionary) -> void:
 		lib["poplar%d" % k] = Folds.spire(600 + k, 8.6 + k * 1.2, 1.15, [Color("#5d8a3a"), Color("#6f9c44"), Color("#86ad4e")], Color("#7a6550"), 1.3)
 		lib["oak%d" % k] = Folds.cloud_tree(610 + k, 4.0 + k * 0.5, 2.5, [Color("#5f8a3a"), Color("#739e42"), Color("#88b04c")] if k == 0 else [Color("#7a9a3c"), Color("#93ad48"), Color("#a8bd58")], Color("#6f543c"), 7, 0.7)
 		lib["cow%d" % k] = cow(k)
+	for k in 2:
+		lib["elm%d" % k] = Folds.cloud_tree(640 + k, 5.0 + k, 2.7, [[Color("#4f7f38"), Color("#5f8f3f"), Color("#75a34a")], [Color("#c4a03c"), Color("#d6b54c"), Color("#b08c34")]][k], Color("#6f543c"), 8, 0.85)
+		lib["hedge%d" % k] = Folds.clump(650 + k, 1.3 + 0.3 * k, 1.1, [Color("#5a8438"), Color("#6f9a42"), Color("#84ac4c"), Color("#4f7834")])
 	lib["poppy"] = Folds.clump(620, 0.7, 0.5, [Color("#d8402c"), Color("#6f9a3e"), Color("#e8553a"), Color("#5f8a3a")])
 	lib["daisy"] = Folds.clump(621, 0.6, 0.42, [Color("#ece3cc"), Color("#6f9a3e"), Color("#f0c23c"), Color("#5f8a3a")])
 	lib["bale"] = _roll()

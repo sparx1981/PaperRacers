@@ -265,10 +265,29 @@ func stream(a: Vector2, c: Vector2, out: Vector2, far: float, level: float, tint
 	var back := 0.0
 	while back > -70.0 and absf(_track.ground(mid + out * (back - 3.0)) - level) < 0.9:
 		back -= 3.0
+	# The banks wander, with a rim of shingle and boulders along them.
 	var b := PaperKit.Builder.new(6)
-	var v := [a + out * far, c + out * far, c + out * back, a + out * back].map(func(e): return Vector3(e.x, level, e.y))
-	b.quad(v[0], v[1], v[2], v[3], Vector3.UP, PaperKit.lin(tint))
+	var banks := PaperKit.Builder.new(7)
+	var wide := (c - a) * 0.5
+	var steps := maxi(int((far - back) / 3.0), 1)
+	var bank := func(k: int, s: float) -> Vector2:
+		var u := lerpf(far, back, float(k) / steps)
+		return mid + out * u + wide * s * (1.0 if k == 0 else 0.92 + 0.2 * sin(u * 0.31 + s * 1.7) + 0.1 * sin(u * 0.83 + s))
+	for k in steps:
+		var v := [bank.call(k, -1.0), bank.call(k, 1.0), bank.call(k + 1, 1.0), bank.call(k + 1, -1.0)]
+		var w := v.map(func(e): return Vector3(e.x, level, e.y))
+		b.quad(w[0], w[1], w[2], w[3], Vector3.UP, PaperKit.lin(tint))
+		for s: float in [-1.0, 1.0]:
+			var p: Vector2 = v[0] if s < 0.0 else v[1]
+			var q: Vector2 = v[3] if s < 0.0 else v[2]
+			var o := wide.normalized() * s * (1.1 + 0.5 * sin(k * 2.1 + s))
+			var e := wide.normalized() * s * (1.1 + 0.5 * sin((k + 1) * 2.1 + s))
+			banks.quad(Vector3(p.x, level + 0.05, p.y), Vector3(q.x, level + 0.05, q.y), Vector3(q.x + e.x, level + 0.09, q.y + e.y), Vector3(p.x + o.x, level + 0.09, p.y + o.y), Vector3.UP, PaperKit.lin([Color("#a39a86"), Color("#948b78"), Color("#b0a792")][k % 3]))
+			if (k * 5 + int(s)) % 3 == 0:
+				var r := 0.5 + 0.4 * absf(sin(k * 1.9 + s))
+				Folds.lathe(banks, Folds.at(p.x, level, p.y, k), [[r, -0.2], [r * 0.9, r * 0.5], [0.0, r * 0.9]], [Color("#7f786c"), Color("#9a9184")], 6, 0.14)
 	add(b, m, false)
+	add(banks, null, false)
 
 
 ## Falling water between two top points, spilling out by `throw` and down to `foot`, in its own material.

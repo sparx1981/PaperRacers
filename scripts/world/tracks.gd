@@ -374,7 +374,7 @@ const LIST := {
 		],
 		"ice": [],
 		"cabins": [],
-		"paving": [["cobbles", [-10, 124], [10, 118]], ["cobbles", [-4, 0], [34, 0]]],
+		"paving": [["cobbles", [-10, 124], [10, 118]], ["pont", [12, 118], [114, 118]], ["cobbles", [-4, 0], [34, 0]]],
 		"chalk": [[70, 0, 0, 9], [172, 58, 2, 8], [100, 184, 11, 8], [-30, 60, 3, 8]],
 	},
 	# Whoops, table-tops, a flyover and two mud holes, all inside a bank of shouting people.

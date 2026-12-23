@@ -31,7 +31,7 @@ static func land(p: Vector2, t: Terrain) -> float:
 
 
 func make() -> void:
-	var moss := [Color("#5f7a34"), Color("#6d8539"), Color("#7b8a3e"), Color("#566f33")]
+	var moss := [Color("#648637"), Color("#74943c"), Color("#859a42"), Color("#5a7a34")]
 	var rock := [Color("#877f73"), Color("#7a7368"), Color("#958c7e")]
 	ground(_world.woodland(), func(p: Vector2, h: float, n: Vector3) -> Color:
 		if n.y < 0.62:
@@ -40,7 +40,7 @@ func make() -> void:
 		var high := clampf((h - 14.0) / 20.0, 0.0, 1.0)      # yellower and browner higher up, with drifts of heather
 		c = c.lerp(Color("#928a48"), high * 0.6)
 		var bell := _track.terrain.roll(p * 2.3 + Vector2(90, 20))
-		return c.lerp(Color("#8a5a86"), smoothstep(0.12, 0.34, bell) * (0.25 + 0.5 * high)))
+		return c.lerp(Color("#986694"), smoothstep(0.06, 0.28, bell) * (0.4 + 0.45 * high)))
 	var b := PaperKit.Builder.new(12)
 	for line: Array in [[[-40, -26], [150, -24]], [[-20, -26], [-26, -70]], [[60, -25], [66, -80]], [[120, -24], [130, -70]], [[-34, 14], [-30, 60], [-38, 96]], [[10, 14], [8, 60], [12, 104]], [[-34, 60], [8, 60]], [[156, 6], [160, 60], [154, 130]],
 			[[-30, 96], [12, 104], [16, 132]], [[-76, 10], [-80, 60], [-78, 120]], [[-80, 60], [-130, 66]], [[160, 60], [220, 66]], [[-40, 172], [30, 176]], [[90, 176], [150, 166]]]:
@@ -128,19 +128,26 @@ func _beck() -> void:
 
 func biomes() -> Array:
 	return [
-		{"tall": ["gorse0", "spruce1"], "low": ["ling0", "sheep0", "tuft0", "crag3", "gorse1", "tuft1", "fern0", "sheep1"], "open": 0.32},
-		{"tall": ["spruce0", "spruce1", "spruce0"], "low": ["fern0", "rock0", "ling1", "gorse0", "fern2"], "open": -0.12},
+		{"tall": ["gorse0", "spruce1"], "low": ["ling0", "sheep0", "tuft0", "crag3", "gorse1", "tuft1", "fern0", "sheep1", "ling0", "foxglove"], "open": 0.12},
+		{"tall": ["spruce0", "spruce1", "spruce0"], "low": ["fern0", "rock0", "ling1", "gorse0", "foxglove"], "open": -0.12},
 		{"tall": ["gorse0", "gorse1"], "low": ["ling0", "ling2", "crag3", "tuft0", "rock2", "sheep0", "crag4"], "open": 0.1},
 	]
 
 
 func biome_at(p: Vector2) -> Variant:
-	return {"tall": [], "low": ["ling0", "crag3", "tuft0", "crag4", "ling1", "ling2", "tuft1", "sheep1"], "open": 9.0, "share": 0.75} if p.y > 128.0 else null
+	return {"tall": [], "low": ["ling0", "crag3", "tuft0", "crag4", "ling1", "ling2", "tuft1", "sheep1"], "open": 9.0, "share": 0.9} if p.y > 128.0 else null
 
 
 func library(lib: Dictionary) -> void:
 	for k in 3:
 		lib["ling%d" % k] = Folds.clump(330 + k, [0.8, 1.1, 0.7][k], [0.5, 0.6, 0.55][k], [Color("#8a4f86"), Color("#a5689c"), Color("#6d7a3c"), Color("#7a4478")])
+	var fg := PaperKit.Builder.new(9)
+	for k in 5:
+		var p := Vector3(cos(k * 2.4) * 0.35, 0, sin(k * 2.4) * 0.35)
+		var tall := 1.1 + 0.25 * (k % 3)
+		Folds.lathe(fg, Transform3D(Basis(Vector3.RIGHT, 0.08 * (k - 2)), p), [[0.05, 0.0], [0.17, tall * 0.4], [0.12, tall * 0.8], [0.0, tall * 1.15]], [Color("#6f9440"), [Color("#d06aa8"), Color("#e6b8d4"), Color("#b04f94")][k % 3], Color("#dc8abc")], 6, 0.14)
+		Folds.lathe(fg, Transform3D(Basis(Vector3.UP, k), p), [[0.3, 0.02], [0.0, 0.22]], [Color("#5f8638")], 5, 0.2)
+	lib["foxglove"] = fg.mesh()
 	lib["sheep0"] = sheep(false)
 	lib["sheep1"] = sheep(true)
 	var pal := scenery._palette(1)

@@ -66,13 +66,13 @@ func make() -> void:
 
 
 func biomes() -> Array:
-	return [{"tall": ["tyres1"], "low": ["tyres0", "clod0", "clod1", "cone", "clod2", "hay", "drum"], "open": 0.42}, {"tall": ["tyres1"], "low": ["clod1", "clod0", "tuft1", "cone", "clod2"], "open": 0.5}]
+	return [{"tall": ["tyres1"], "low": ["tyres0", "clod0", "flag0", "cone", "clod2", "hay", "drum", "plank", "tread"], "open": 0.30}, {"tall": ["tyres1"], "low": ["tread", "clod0", "tuft1", "flag1", "clod2", "tuft0", "fern0"], "open": 0.34}]
 
 
 func biome_at(p: Vector2) -> Variant:
 	var d := rim(p)
 	if d > 26.0:
-		return {"tall": ["spruce0", "tree0", "spruce1"], "low": ["bush0", "tuft0", "fern0"], "open": 0.0}
+		return {"tall": ["spruce0", "oak0", "spruce1"], "low": ["bush5", "tuft0", "fern0"], "open": 0.0}
 	return {} if d > -3.0 else null
 
 
@@ -96,6 +96,21 @@ func library(lib: Dictionary) -> void:
 	var d := PaperKit.Builder.new(11)
 	Folds.lathe(d, Folds.I, [[0.36, 0.0], [0.36, 0.34], [0.39, 0.38], [0.36, 0.42], [0.36, 0.95], [0.0, 0.94]], [Color("#2f7fa8"), Color("#26668a"), Color("#26668a"), Color("#2f7fa8"), Color("#4f97ba")], 11)
 	lib["drum"] = d.mesh()
+	for k in 2:
+		var f := PaperKit.Builder.new(12)
+		Folds.strut(f, Vector3.ZERO, Vector3(0, 2.6, 0), 0.09, Color("#e8dcc4"))
+		for q in 3:
+			f.box(Vector3(0.42, 2.35 - q * 0.42, 0), Vector3(0.8 - q * 0.06, 0.42, 0.04), Folds.I, [PAINT[k * 2], Color("#e8dcc4"), PAINT[k * 2 + 1]][q])
+		lib["flag%d" % k] = f.mesh()
+	var pl := PaperKit.Builder.new(13)
+	for k in 5:
+		pl.box(Vector3(0, 0.08 + 0.02 * (k % 2), -1.0 + k * 0.5), Vector3(2.8, 0.1, 0.44), Folds.at(0.1 * sin(k * 2.0), 0, 0, 0.06 * sin(k * 3.0)), Color("#b98a58").darkened(0.08 * (k % 3)))
+	lib["plank"] = pl.mesh()
+	var tr := PaperKit.Builder.new(14)      # a print left by a great tyre
+	for k in 9:
+		for s: float in [-1.0, 1.0]:
+			tr.box(Vector3(s * 0.42, 0.03, -2.2 + k * 0.55), Vector3(0.75, 0.05, 0.22), Transform3D(Basis(Vector3.UP, s * 0.45), Vector3.ZERO), Color("#6d4a2c"))
+	lib["tread"] = tr.mesh()
 
 
 static func _tyre(b: PaperKit.Builder, at: Vector3, col: Color) -> void:
@@ -141,6 +156,13 @@ func dress() -> void:
 	stand(kit("camera", 3), Vector2(-26, 90), PI * 0.5, 1.8, 0.8)
 	put(_digger(), Vector2(24, 26), 0.8, 4.0, 0.8)
 	put(_digger(), Vector2(118, 54), -2.2, 4.0, 0.8)
+	# The pits in the middle: team tents in their colours, crushed cars, a ramp for show and gantries of flags.
+	for t: Array in [[Vector2(12, 24), 0.2, 0], [Vector2(-2, 58), -0.3, 2], [Vector2(28, 56), 0.1, 3], [Vector2(132, 21), 0.0, 1], [Vector2(102, 88), 0.3, 4], [Vector2(-24, 52), 1.4, 1], [Vector2(150, 92), -0.4, 2], [Vector2(22, 96), 0.2, 0]]:
+		put(_tent(PAINT[t[2]]), t[0], t[1], 5.0, 0.7)
+	for t: Array in [[Vector2(48, 18), 0.3, 1], [Vector2(12, 40), 1.2, 4], [Vector2(104, 20), -0.4, 2], [Vector2(56, 90), 0.6, 5], [Vector2(-24, 74), 0.0, 3]]:
+		put(_crushed(t[2]), t[0], t[1], 4.0, 0.7)
+	put(_show_ramp(), Vector2(40, 40), 0.4, 5.0, 0.8)
+	put(_show_ramp(), Vector2(132, 54), -1.2, 5.0, 0.8)
 	put(_wheelmark(), Vector2(38, 91), 0.0, 5.0, 0.9)
 	across(kit("arch", 2), 34, 0)
 	across(kit("arch", 5), -46, 26)
@@ -149,6 +171,65 @@ func dress() -> void:
 	for k in 10:
 		_small(scenery._variant("flag", pal, k), Vector2(62 + k * 6.4, 8.6), PI)
 	trackside([[112, 10, PI], [60, 82, -0.6], [-12, 60, 0.4]], [])
+
+
+## A team's pit: a peaked awning in its colour, a car's worth of tyres, tool chests and two mechanics.
+func _tent(col: Color) -> Mesh:
+	var b := PaperKit.Builder.new(24)
+	var cream := Color("#e8dcc4")
+	for x: float in [-3.0, 3.0]:
+		for z: float in [-2.2, 2.2]:
+			Folds.strut(b, Vector3(x, 0, z), Vector3(x, 2.5, z), 0.14, Color("#c9ced2"))
+	Folds.hip(b, Folds.at(0, 2.5, 0), 6.8, 5.2, 2.0, [col, cream, col, cream], 0.0, 6)
+	for k in 14:
+		b.box(Vector3(-3.2 + k * 0.49, 2.36, 2.62), Vector3(0.47, 0.4 + 0.12 * (k % 2), 0.05), Folds.I, col if k % 2 else cream)
+		b.box(Vector3(-3.2 + k * 0.49, 2.36, -2.62), Vector3(0.47, 0.4 + 0.12 * (k % 2), 0.05), Folds.I, col if k % 2 else cream)
+	b.box(Vector3(0, 1.1, -2.2), Vector3(6.0, 2.2, 0.08), Folds.I, col.darkened(0.12))
+	b.box(Vector3(0, 1.3, -2.14), Vector3(4.0, 0.8, 0.06), Folds.I, cream)
+	b.box(Vector3(2.0, 0.5, -1.2), Vector3(1.4, 1.0, 0.7), Folds.I, Color("#c9402f"), Color("#d85a44"))
+	for k in 3:
+		b.box(Vector3(2.0, 0.25 + k * 0.28, -0.83), Vector3(1.2, 0.05, 0.04), Folds.I, cream)
+		_tyre(b, Vector3(-2.2, k * 0.42, -0.9), Color("#2f2c30"))
+		_tyre(b, Vector3(3.9, k * 0.42, 1.4), Color("#2f2c30"))
+	for k in 2:
+		Folds.person(b, Folds.at(-0.8 + k * 1.8, 0, 0.3 + k * 0.8, k * 1.4), col, Color("#3b4252"), Color("#e8bf98"), cream)
+	Folds.strut(b, Vector3(-3.4, 0, 2.6), Vector3(-3.4, 5.4, 2.6), 0.1, Color("#c9ced2"))
+	b.box(Vector3(-2.7, 4.7, 2.6), Vector3(1.4, 1.2, 0.05), Folds.I, col)
+	b.box(Vector3(-2.7, 4.7, 2.6), Vector3(1.0, 0.3, 0.08), Folds.I, cream)
+	return b.mesh()
+
+
+## A row of flattened bangers for the monster trucks to climb over.
+func _crushed(k: int) -> Mesh:
+	var b := PaperKit.Builder.new(25)
+	for q in 3:
+		var c: Color = PAINT[(k + q * 2) % 5].lerp(Color("#8a7a68"), 0.2)
+		var xf := Folds.at(-2.5 + q * 2.5, 0.06 * q, 0.2 * sin(q * 3.0), 0.08 * sin(q * 2.0 + k))
+		b.prism(PackedVector2Array([Vector2(-2.2, 0.35), Vector2(-2.2, 0.95), Vector2(-1.1, 1.0), Vector2(-0.6, 1.25), Vector2(0.5, 1.12), Vector2(1.0, 0.9), Vector2(2.2, 0.8), Vector2(2.2, 0.35)]), -0.95, 0.95, xf, c)
+		b.box(Vector3(0, 1.13, 0.0), Vector3(1.5, 0.08, 1.0), xf * Transform3D(Basis(Vector3.RIGHT, 0.12), Vector3.ZERO), Color("#2f3a44"))
+		for s: float in [-0.95, 0.95]:
+			for z: float in [-1.4, 1.4]:
+				ArenaKit.wheel(b, xf * Vector3(s, 0.34, z), 0.36, 0.24, Color("#8a8f96"))
+			b.box(Vector3(s * 0.7, 0.75, 2.22), Vector3(0.34, 0.2, 0.06), xf, Color("#f0e2b8"))
+	return b.mesh()
+
+
+## A plank ramp up to a chequered top, for the show between races.
+func _show_ramp() -> Mesh:
+	var b := PaperKit.Builder.new(26)
+	b.prism(PackedVector2Array([Vector2(-6.0, 0.0), Vector2(2.0, 3.0), Vector2(4.4, 3.0), Vector2(4.4, 0.0)]), -2.6, 2.6, Folds.I, Color("#8a5a34"))
+	for k in 14:
+		var u := (k + 0.5) / 14.0
+		b.box(Vector3(0, 3.0 * u + 0.06, -6.0 + 8.0 * u), Vector3(5.4, 0.1, 0.55), Transform3D(Basis(Vector3.RIGHT, 0.0), Vector3.ZERO), Color("#c49a66").darkened(0.07 * (k % 3)))
+	for k in 8:
+		for q in 3:
+			b.box(Vector3(-2.36 + k * 0.675, 3.06, 2.4 + q * 0.8), Vector3(0.67, 0.08, 0.8), Folds.I, Color("#2f2c30") if (k + q) % 2 else Color("#e8dcc4"))
+	for s: float in [-1.0, 1.0]:
+		for k in 4:
+			b.box(Vector3(s * 2.65, 0.4 + k * 0.62, 1.4 + k * 0.4), Vector3(0.08, 0.5, 5.6 - k * 1.1), Folds.I, PAINT[0] if k % 2 else Color("#e8dcc4"))
+		Folds.strut(b, Vector3(s * 2.6, 3.0, 4.3), Vector3(s * 2.6, 6.2, 4.3), 0.12, Color("#c9ced2"))
+	Folds.bunting(b, Vector3(-2.6, 6.1, 4.3), Vector3(2.6, 6.1, 4.3), 0.5, 7, PAINT)
+	return b.mesh()
 
 
 func _floodlight() -> Mesh:
