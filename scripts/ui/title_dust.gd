@@ -27,6 +27,7 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://shaders/puff2d.gdshader")
+	mat.set_shader_parameter("sheet", preload("res://assets/textures/puffs.png"))
 	for w: Array in WHEELS:
 		if not w[6]:
 			_puffs(w, mat)

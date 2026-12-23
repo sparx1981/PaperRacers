@@ -90,16 +90,41 @@ func _joins(lay: Array, rank: Dictionary, spills: Spills) -> void:
 			spills.piece(what[0], _v(near, -half, h0), _v(near, half, h0), _v(far, half, h1), _v(far, -half, h1), 1.0 - float(k) / steps, 1.0 - float(k + 1) / steps, from[1])
 
 
+## What the ground of each level is made of: two reliefs that take turns in patches, as [name, tiles to a metre, depth].
+const GROUND := {
+	"lake": [["litter", 0.21, 0.7], ["moss", 0.17, 0.8]], "forest": [["litter", 0.17, 0.8], ["moss", 0.19, 0.9]],
+	"lakes": [["moss", 0.17, 0.8], ["dirt", 0.22, 0.5]], "blossom": [["moss", 0.17, 0.8], ["litter", 0.30, 0.45]],
+	"mud": [["dirt", 0.20, 0.7], ["cracked", 0.12, 0.8]], "hill": [["moss", 0.17, 0.8], ["pebbles", 0.17, 0.6]],
+	"volcano": [["dirt", 0.20, 0.6], ["crust", 0.10, 1.0]], "quarry": [["slate", 0.085, 0.8], ["pebbles", 0.17, 0.8]],
+	"mountain": [["drift", 0.06, 1.6], ["moss", 0.17, 0.8]], "aurora": [["drift", 0.06, 1.6], ["moss", 0.17, 0.8]],
+	"canyon": [["ripples", 0.10, 0.45], ["cracked", 0.11, 0.8]], "beach": [["ripples", 0.10, 0.42], ["dirt", 0.20, 0.25]],
+	"greek": [["dirt", 0.17, 0.5], ["pebbles", 0.19, 0.65]], "jungle": [["litter", 0.13, 0.8], ["moss", 0.17, 0.9]],
+	"harbour": [["moss", 0.17, 0.6], ["setts", 0.22, 0.9]], "city": [["moss", 0.17, 0.8], ["dirt", 0.22, 0.4]],
+	"stadium": [["dirt", 0.20, 0.5], ["pebbles", 0.26, 0.5]], "fair": [["moss", 0.17, 0.6], ["setts", 0.22, 0.8]],
+	"airfield": [["moss", 0.17, 0.8], ["dirt", 0.22, 0.5]],
+}
+
+
 ## What lies on the ground besides colour: a relief map (see tools/reliefs.py) flat on the land, another up its cliffs, and
-## torn sheets of paper. A level names its own in look(): "relief": ["moss", scale, strength], "cliff": ["slate", strength].
+## torn sheets of paper. A level names its own cliff in look(): "cliff": ["slate", strength].
 func _land(values: Dictionary, relief := ["moss", 0.17, 0.7], cliff := ["slate", 0.9], sheets := 0.8) -> ShaderMaterial:
-	relief = track.look.get("relief", relief)
+	var here: Array = GROUND.get(track.def.theme, [relief])
+	relief = here[0]
 	cliff = track.look.get("cliff", cliff)
 	var all := {"relief_scale": relief[1], "relief_k": relief[2], "cliff_k": cliff[1], "sheets": track.look.get("sheets", sheets)}
 	all.merge(values)
 	var m := _surface("relief_" + relief[0], "surf_ground", Vector4(1, 0, 0, 0), all)
 	m.set_shader_parameter("cliff_tex", load("res://assets/textures/relief_%s.png" % cliff[0]))
 	m.set_shader_parameter("sheets_tex", preload("res://assets/textures/sheets.png"))
+	m.set_shader_parameter("wander", 7.0)
+	return _mixed(m, here)
+
+
+func _mixed(m: ShaderMaterial, here: Array) -> ShaderMaterial:
+	if here.size() > 1:
+		m.set_shader_parameter("other_tex", load("res://assets/textures/relief_%s.png" % here[1][0]))
+		m.set_shader_parameter("other_scale", here[1][1])
+		m.set_shader_parameter("other_k", here[1][2])
 	return m
 
 
@@ -196,7 +221,8 @@ func sand() -> ShaderMaterial:
 
 ## Quays and decks: puddles stand on it, and it shines under the lamps.
 func concrete() -> ShaderMaterial:
-	return _surface("subcraft_fine_tarmac", "surf_road", Vector4(0, 1, 0, 0), {"grain": 0.55, "relief_k": 0.5, "wear": 0.7, "snow_tint": Color(0.66, 0.70, 0.80)})
+	var m := _surface("subcraft_fine_tarmac", "surf_road", Vector4(0, 1, 0, 0), {"grain": 0.55, "relief_k": 0.5, "wear": 0.7, "snow_tint": Color(0.66, 0.70, 0.80)})
+	return _mixed(m, GROUND[track.def.theme] if track.def.theme in ["harbour", "fair"] else [])
 
 
 ## Mossy ground: wheels turn up dark earth.

@@ -30,6 +30,8 @@ var night := false
 var _lake: Lake
 var quality := "high"
 var _buzz_until := 0
+var _feel: PadFeel
+var _by_pad := false         # a controller was used last, not the screen
 var _buzz_k := 0.0
 var car_id := "comet"
 var _props: Props
@@ -109,6 +111,9 @@ func _ready() -> void:
 		_load_settings()
 	_sfx = Sfx.new()
 	add_child(_sfx)
+	_feel = PadFeel.new()
+	add_child(_feel)
+	_feel.set_strength(haptics, haptic_strength)
 	for group: String in volumes:
 		Mixer.turn(group, volumes[group])
 	_build_world()
@@ -200,6 +205,20 @@ func _start_race(kind: String, level: String, laps: int) -> void:
 	_new_race(kind, level, laps)
 
 
+## The buttons on the screen are put away while a controller is in use, and come back with a touch.
+func _input(e: InputEvent) -> void:
+	var pad := e is InputEventJoypadButton or e is InputEventJoypadMotion and absf(e.axis_value) > 0.4
+	if pad != _by_pad and (pad or e is InputEventScreenTouch):
+		_by_pad = pad
+		if race and not menu.visible:
+			touch.release_all()
+			touch.visible = _touch_wanted()
+
+
+func _touch_wanted() -> bool:
+	return DisplayServer.is_touchscreen_available() and not (_by_pad and PadFeel.connected())
+
+
 func _inputs() -> void:
 	var keys := {"accelerate": [KEY_W, KEY_UP], "brake": [KEY_S, KEY_DOWN], "steer_left": [KEY_A, KEY_LEFT],
 		"steer_right": [KEY_D, KEY_RIGHT], "handbrake": [KEY_SPACE], "reset": [KEY_R], "zoom": [KEY_Z], "pause": [KEY_ESCAPE, KEY_P]}
@@ -209,6 +228,10 @@ func _inputs() -> void:
 			var e := InputEventKey.new()
 			e.physical_keycode = k
 			InputMap.action_add_event(name, e)
+	for d: Array in [["steer_left", JOY_BUTTON_DPAD_LEFT], ["steer_right", JOY_BUTTON_DPAD_RIGHT], ["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B]]:
+		var e := InputEventJoypadButton.new()
+		e.button_index = d[1]
+		InputMap.action_add_event(d[0], e)
 	var pad := {"accelerate": JOY_BUTTON_A, "brake": JOY_BUTTON_X, "handbrake": JOY_BUTTON_B, "reset": JOY_BUTTON_Y, "zoom": JOY_BUTTON_BACK, "pause": JOY_BUTTON_START}
 	for name in pad:
 		var e := InputEventJoypadButton.new()
@@ -296,7 +319,7 @@ func _new_race(kind: String, level: String, laps: int) -> void:
 	_steer = 0.0
 	menu.visible = false
 	touch.release_all()
-	touch.visible = DisplayServer.is_touchscreen_available()
+	touch.visible = _touch_wanted()
 	get_tree().paused = false
 
 
@@ -393,6 +416,7 @@ func _on_thumped(entry: Dictionary, at: Vector3, strength: float) -> void:
 
 
 func _buzz(k: float, always := false) -> void:
+	_feel.hit(k)
 	var now := Time.get_ticks_msec()      # scraping a wall asks for this over and over; the motor takes one at a time
 	if now < _buzz_until and k <= _buzz_k:
 		return
@@ -523,6 +547,7 @@ func _set_haptics(on: bool, strength: float) -> void:
 	_save_settings()
 	menu.haptics = on
 	menu.haptic_strength = strength
+	_feel.set_strength(on, strength)
 	_buzz(0.6)
 	if switched:
 		menu.settings()
@@ -581,7 +606,7 @@ func _show_pause() -> void:
 
 func _resume() -> void:
 	menu.visible = false
-	touch.visible = DisplayServer.is_touchscreen_available()
+	touch.visible = _touch_wanted()
 	get_tree().paused = false
 
 
@@ -949,8 +974,10 @@ func _update_audio(delta: float) -> void:
 	_music.duck(mode != "title" and menu.visible)
 	if quiet:
 		_engine.hush(delta)
+		_feel.hush()
 	else:
 		_engine.update(delta, car, track, race.entries, weather, _weather.snowy)
+		_feel.update(car, track, _weather.snowy)
 	for air in _bed:
 		air.loud = LoopPlayer.SILENT if quiet else float(air.get_meta("loud"))
 	# Three, two, one, go.

@@ -15,6 +15,10 @@ uniform sampler2D sheets_tex : hint_default_white, filter_linear_mipmap_anisotro
 uniform float sheets = 0.0;
 uniform float relief_k = 0.7;
 uniform float relief_scale = 0.3;
+uniform sampler2D other_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;    // a second relief that takes over in patches
+uniform float other_k = 0.0;
+uniform float other_scale = 0.2;
+uniform float wander = 0.0;     // how far, in metres, a relief is pulled about so that its rows do not run dead straight
 uniform float wear = 0.0;       // 1 on tarmac
 uniform float patchy = 0.0;     // grass: drifts of drier and greener colour
 uniform vec3 rut : source_color = vec3(0.25, 0.16, 0.10);   // the earth a wheel turns up
@@ -59,11 +63,19 @@ void fragment() {
 		c *= mix(vec3(1.0), mix(vec3(0.86, 0.95, 0.92), vec3(1.16, 1.06, 0.90), st.r), lie);
 		c *= 1.0 + (st.g - 0.62) * 1.55 * lie;
 	}
-	vec4 rl = texture(relief_tex, p * relief_scale);
+	vec2 pulled = p + (vec2(broad.a, broad.r) - 0.5) * wander;
+	vec4 rl = texture(relief_tex, pulled * relief_scale);
+	float depth = relief_k;
+	if (other_k > 0.0) {      // the higher of the two wins along the join: pebbles poke out of sand, sand fills the cracks
+		vec4 ot = texture(other_tex, pulled.yx * other_scale);
+		float own = smoothstep(-0.10, 0.10, (broad.a - 0.5) * 1.3 + (t2.a - 0.5) * 0.5 + (ot.a - rl.a) * 0.35);
+		rl = mix(rl, vec4(ot.g, ot.r, ot.ba), own);
+		depth = mix(relief_k, other_k, own);
+	}
 	vec3 eye = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz - wpos;
 	float near = 1.0 - smoothstep(40.0, 110.0, length(eye));
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	float bumps = relief_k * near;
+	float bumps = depth * near;
 	float steep = 1.0 - smoothstep(0.60, 0.80, wn.y);
 	vec3 crag = vec3(0.0);
 	if (cliff_k > 0.0 && steep > 0.01) {

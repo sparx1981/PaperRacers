@@ -80,6 +80,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		_started()
 		return
+	if visible and _page_now == "Settings" and event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
+		var tabs := ["look", "sound", "shake", "pad", "more"]
+		_tab = tabs[posmod(tabs.find(_tab) + (1 if event.button_index == JOY_BUTTON_RIGHT_SHOULDER else -1), tabs.size())]
+		settings()
+		get_viewport().set_input_as_handled()
+		return
 	if visible and event.is_action_pressed("ui_cancel") and back():
 		get_viewport().set_input_as_handled()
 
@@ -268,7 +274,7 @@ func _choice(v: VBoxContainer, heading: String, note: String, choices: Array, ch
 	small.add_theme_color_override("font_color", Color("#5d4a3a"))
 	small.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	words.add_child(small)
-	var each := (wide - 18.0 * (choices.size() - 1)) / choices.size()
+	var each := (wide - 18.0 * (choices.size() - 1)) / maxi(choices.size(), 1)
 	for o: Array in choices:
 		var b := _button(o[1], func():
 			_touched = heading
@@ -353,15 +359,15 @@ func title() -> void:
 ## The pages of settings: what is seen, what is heard, and what is felt.
 func settings() -> void:
 	_page("Settings", pause if paused else title)
-	for k: Array in [["more", "More", 0], ["shake", "Vibration", 1], ["sound", "Sound", 2], ["look", "Picture", 3]]:
+	for k: Array in [["more", "More", 0], ["pad", "Controller", 1], ["shake", "Vibration", 2], ["sound", "Sound", 3], ["look", "Picture", 4]]:
 		var tab := _button(k[1], func():
 			_tab = k[0]
 			_page_now = ""
-			settings(), 200, _tab == k[0])
+			settings(), 158, _tab == k[0])
 		add_child(tab)
 		tab.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-		tab.offset_right = -EDGE - 214.0 * float(k[2])
-		tab.offset_left = tab.offset_right - 200.0
+		tab.offset_right = -EDGE - 166.0 * float(k[2])
+		tab.offset_left = tab.offset_right - 158.0
 		tab.offset_top = 18
 		tab.offset_bottom = 86
 	var v := _board(1260)
@@ -377,6 +383,13 @@ func settings() -> void:
 		var stop := BlackBox.last_stop()
 		if stop != "" and not paused:
 			_choice(v, "If the game stopped by itself", "What the phone said about it the last time", [["show", "Show me"]], null, func(_o): stopped(stop), 280.0)
+		return
+	if _tab == "pad":
+		var there := PadFeel.connected()
+		_choice(v, "Controller", "%s. The buttons on the screen hide while you use it" % Input.get_joy_name(Input.get_connected_joypads()[0]) if there else "None connected. Plug one in or pair it, and just start playing", [["rumble", "Try the feedback"]], null, func(_o): haptics_tried.emit("crash"), 280.0, not there)
+		_choice(v, "Driving", "Stick or D-pad steers. Right trigger or A goes, left trigger or X brakes, B is the handbrake, Y puts you back on the track", [], null, Callable(), 0.0)
+		_choice(v, "Other buttons", "Menu pauses, View changes the camera. In these pages A chooses, B goes back, and the shoulder buttons turn the page", [], null, Callable(), 0.0)
+		_choice(v, "Razer Kishi Ultra", "It turns sound into feedback. Open the Razer Nexus app, choose the controller and switch on audio haptics. How strong it is follows Vibration strength", [], null, Callable(), 0.0)
 		return
 	if _tab == "shake":
 		_choice(v, "Vibration", "The phone shakes with bumps, landings and crashes", [[false, "Off"], [true, "On"]], haptics, func(o): haptics_changed.emit(o, haptic_strength))
