@@ -18,7 +18,7 @@ var _slide: LoopPlayer
 var _hits: Array[AudioStreamPlayer] = []
 var _next := 0
 var _gear := 1
-var direct := true          # speak to a Razer controller over USB
+var way := 0                 # how to speak to a Razer controller over USB: whichever answers, its stream, its reports, or not (see PadMotor)
 var _java: Object
 var _knock := 0.0
 var _tap := 0.0
@@ -26,6 +26,12 @@ var _rough := 0.0
 var _drift := 0.0
 var _still := true
 var _said := -1
+var _lost := 0.0             # seconds since the controller went, while it may only be blinking
+var _quiet := 0.0            # seconds the player has been driving without the controller saying anything
+var _trial := 0.0
+var _freed := -1.0           # seconds since feedback was let go because of that
+const BLINK := 1.2
+const DUMB := 7.0
 
 
 func _ready() -> void:
@@ -47,11 +53,50 @@ func _ready() -> void:
 	set_strength(on, strength)
 	_find_motor()
 	look()
-	Input.joy_connection_changed.connect(func(_id: int, there: bool):
+	Input.joy_connection_changed.connect(func(id: int, there: bool):
+		mark("controller %d %s" % [id + 1, "there" if there else "gone"])
 		if there:
+			_lost = 0.0
 			look()
-		else:
-			let_go())
+		elif not connected():
+			_lost = 0.001)      # Android says so too when it merely counts the parts of the controller anew
+
+
+func _input(e: InputEvent) -> void:
+	if e is InputEventJoypadButton or e is InputEventJoypadMotion:
+		_quiet = 0.0
+		if _freed >= 0.0:
+			mark("buttons are back %.1f s after letting go" % _freed)
+			_freed = -1.0
+
+
+## Feedback must never cost the player the controls: should the controller fall silent on the move, it is left alone.
+func _listen(delta: float, driving: bool) -> void:
+	if _lost > 0.0:
+		_lost += delta
+		if _lost > BLINK:
+			_lost = 0.0
+			let_go()
+	if _freed >= 0.0:
+		_freed += delta
+	_quiet = _quiet + delta if driving else 0.0
+	if _quiet > DUMB and _java and _said in [4, 5]:
+		mark("no buttons for %d s: let go" % DUMB)
+		_quiet = 0.0
+		_freed = 0.0
+		let_go()
+
+
+## Something to feel for a moment, from the settings: three pushes, the middle one light.
+func taste() -> void:
+	_trial = 1.8
+	mark("a try, way %d, state %d" % [way, _said])
+
+
+## A line for the report.
+func mark(line: String) -> void:
+	if _java:
+		_java.mark(line)
 
 
 static func connected() -> bool:
@@ -83,6 +128,7 @@ func hit(k: float, sound := "thump") -> void:
 ## Every frame of a race; `car` is null when there is nothing to feel.
 func update(car: Car, track: Track, snowy: bool) -> void:
 	var there := on and car != null and connected()
+	_listen(get_process_delta_time(), there and car.speed() > 8.0 and not car.airborne)
 	for p: LoopPlayer in [_road, _slide]:
 		if there and not p.playing:
 			p.play()
@@ -136,7 +182,7 @@ func look(ask := true) -> void:
 	if not _java or not connected():
 		return
 	FileAccess.open(TRYING, FileAccess.WRITE).store_string("1")
-	_java.start(Engine.get_singleton("AndroidRuntime").getApplicationContext(), ask and direct)
+	_java.start(Engine.get_singleton("AndroidRuntime").getApplicationContext(), ask, way)
 	get_tree().create_timer(4.0).timeout.connect(func(): DirAccess.remove_absolute(ProjectSettings.globalize_path(TRYING)))
 
 
@@ -162,6 +208,11 @@ func _process(delta: float) -> void:
 	_tap = move_toward(_tap, 0.0, delta * 9.0)
 	var low := clampf(maxf(_knock, _rough * 0.55), 0.0, 1.0)
 	var high := clampf(maxf(maxf(_tap * 0.6, _knock * 0.5), _drift), 0.0, 1.0)
+	if _trial > 0.0:
+		_trial -= delta
+		var push := int((1.8 - _trial) / 0.3)
+		low = 0.9 if push in [0, 4] else 0.0
+		high = 0.9 if push in [2, 4] else 0.0
 	if not on or low + high < 0.02 and _still:
 		return
 	_still = low + high < 0.02
@@ -182,7 +233,7 @@ func how() -> String:
 	if not _java:
 		return "%s. Feedback by sound" % name
 	return "%s. %s" % [name, ["No motor found: feedback by sound", "Feedback by its own motors", "Android is asking whether we may use it",
-		"Android has not let us use it: press Try", "Feedback straight to the Kishi", "Feedback straight to the Kishi", "It did not answer: feedback by sound"][_java.state()]]
+		"Android has not let us use it: press Try", "Feedback straight to the Kishi", "Feedback straight to the Kishi", "It stopped answering: feedback by sound. Press Try to start again"][_java.state()]]
 
 
 func report() -> String:

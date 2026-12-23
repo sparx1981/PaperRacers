@@ -31,7 +31,7 @@ var _lake: Lake
 var quality := "high"
 var _buzz_until := 0
 var _feel: PadFeel
-var _direct := true
+var _pad_way := 0
 var _by_pad := false         # a controller was used last, not the screen
 var _buzz_k := 0.0
 var car_id := "comet"
@@ -117,7 +117,7 @@ func _ready() -> void:
 	_sfx = Sfx.new()
 	add_child(_sfx)
 	_feel = PadFeel.new()
-	_feel.direct = _direct
+	_feel.way = _pad_way
 	add_child(_feel)
 	_feel.set_strength(haptics, haptic_strength)
 	for group: String in volumes:
@@ -227,6 +227,7 @@ func _touch_wanted() -> bool:
 	return DisplayServer.is_touchscreen_available() and not (_by_pad and PadFeel.connected())
 
 
+## Buttons and sticks count from any controller: one that drops out for a moment may come back with another number.
 func _inputs() -> void:
 	var keys := {"accelerate": [KEY_W, KEY_UP], "brake": [KEY_S, KEY_DOWN], "steer_left": [KEY_A, KEY_LEFT],
 		"steer_right": [KEY_D, KEY_RIGHT], "handbrake": [KEY_SPACE], "reset": [KEY_R], "zoom": [KEY_Z], "pause": [KEY_ESCAPE, KEY_P]}
@@ -238,15 +239,18 @@ func _inputs() -> void:
 			InputMap.action_add_event(name, e)
 	for d: Array in [["steer_left", JOY_BUTTON_DPAD_LEFT], ["steer_right", JOY_BUTTON_DPAD_RIGHT], ["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B]]:
 		var e := InputEventJoypadButton.new()
+		e.device = -1
 		e.button_index = d[1]
 		InputMap.action_add_event(d[0], e)
 	var pad := {"accelerate": JOY_BUTTON_A, "brake": JOY_BUTTON_X, "handbrake": JOY_BUTTON_B, "reset": JOY_BUTTON_Y, "zoom": JOY_BUTTON_BACK, "pause": JOY_BUTTON_START}
 	for name in pad:
 		var e := InputEventJoypadButton.new()
+		e.device = -1
 		e.button_index = pad[name]
 		InputMap.action_add_event(name, e)
 	for m in [["accelerate", JOY_AXIS_TRIGGER_RIGHT, 1.0], ["brake", JOY_AXIS_TRIGGER_LEFT, 1.0], ["steer_left", JOY_AXIS_LEFT_X, -1.0], ["steer_right", JOY_AXIS_LEFT_X, 1.0]]:
 		var e := InputEventJoypadMotion.new()
+		e.device = -1
 		e.axis = m[1]
 		e.axis_value = m[2]
 		InputMap.action_add_event(m[0], e)
@@ -462,7 +466,7 @@ func _load_settings() -> void:
 		miles = cfg.get_value("graphics", "miles", miles)
 		popups = cfg.get_value("graphics", "popups", popups)
 		haptic_strength = clampf(cfg.get_value("feel", "strength", haptic_strength), 0.05, 1.0)
-		_direct = cfg.get_value("sound", "direct", true)
+		_pad_way = cfg.get_value("sound", "pad_way", 0)
 		for group: String in volumes:
 			volumes[group] = clampf(cfg.get_value("sound", group, volumes[group]), 0.0, 1.0)
 		car_id = cfg.get_value("player", "car", car_id)
@@ -575,7 +579,7 @@ func _save_settings() -> void:
 	cfg.set_value("graphics", "miles", miles)
 	cfg.set_value("graphics", "popups", popups)
 	cfg.set_value("feel", "strength", haptic_strength)
-	cfg.set_value("sound", "direct", _feel.direct)
+	cfg.set_value("sound", "pad_way", _feel.way)
 	for group: String in volumes:
 		cfg.set_value("sound", group, volumes[group])
 	cfg.set_value("player", "car", car_id)
@@ -829,8 +833,8 @@ func _ui() -> void:
 	_feel.changed.connect(func():
 		if menu.visible and menu.on_page("pad"):
 			menu.settings())
-	menu.direct_changed.connect(func(yes: bool):
-		_feel.direct = yes
+	menu.pad_way_changed.connect(func(to: int):
+		_feel.way = to
 		_feel.look()
 		_save_settings()
 		menu.settings())

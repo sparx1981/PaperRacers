@@ -13,7 +13,7 @@ signal map_changed(on: bool)
 signal cards_changed(on: bool)
 signal glow_changed(on: bool)
 signal jump_zoom_changed(on: bool)
-signal direct_changed(on: bool)
+signal pad_way_changed(to: int)
 signal miles_changed(on: bool)
 signal popups_changed(on: bool)
 signal haptics_changed(on: bool, strength: float)
@@ -397,8 +397,10 @@ func settings() -> void:
 				DisplayServer.clipboard_set(pad_feel.report())
 			else:
 				pad_feel.look()
-				haptics_tried.emit("crash"), 390.0, not PadFeel.connected())
-		_choice(v, "Straight to a Razer Kishi", "No Razer Nexus needed. Android asks once whether we may use it. New: please test", [[false, "Off"], [true, "On"]], pad_feel.direct, func(o): direct_changed.emit(o), 390.0)
+				pad_feel.taste(), 390.0, not PadFeel.connected())
+		_choice(v, "Razer Kishi feedback", "Without Razer Nexus. If you feel nothing with Way 1, try Way 2", [[3, "Off"], [0, "Way 1"], [2, "Way 2"]], pad_feel.way, func(o):
+			pad_way_changed.emit(o)
+			pad_feel.taste(), 390.0)
 		_choice(v, "Driving", "Stick or D-pad steers. Right trigger or A goes, left trigger or X brakes, B is the handbrake, Y puts you back on the track", [], null, Callable(), 0.0)
 		_choice(v, "Other buttons", "Menu pauses, View changes the camera. In these pages A chooses, B goes back, and the shoulder buttons turn the page", [], null, Callable(), 0.0)
 		return

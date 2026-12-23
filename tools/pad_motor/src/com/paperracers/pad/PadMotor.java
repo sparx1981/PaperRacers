@@ -27,10 +27,18 @@ import java.util.List;
  * game speaks to it over USB, as Razer's own app does. Only frames of "play this much" are ever sent, never a setting.
  * What the messages look like is known from work others published on the Kishi V3 Pro; the Ultra is of the same family.
  * Everything is caught: whatever goes wrong here, the game carries on without feedback.
+ *
+ * The controller must never be hurried. Taking a part of it makes Android tell the game that it has gone and come back; the
+ * game then asked again, two threads of messages ran side by side, and a controller given twice what it can play seized up,
+ * buttons and all. So there is one beat, frames are never sent faster than they last, answers are fetched as they come, and
+ * no more is sent while they stay away.
  */
 public final class PadMotor {
     private static final int RAZER = 0x1532;
     private static final int TICK = 30;       // milliseconds of shaking in one message
+    private static final int OWED = 3;        // answers still to come, at most: then it is given a rest
+    private static final int LOST = 250;      // milliseconds without any: those are not coming any more
+    private static final int GIVE_UP = 1500;  // and after this long it is let go
     private static final String ASK = "com.paperracers.pad.USB";
 
     // What state() answers.
@@ -40,6 +48,13 @@ public final class PadMotor {
     private static volatile int low, high;
     private static volatile long told;        // when the game last said how much
     private static final StringBuilder log = new StringBuilder();
+    private static final long born = SystemClock.uptimeMillis();
+
+    // How a Razer controller is spoken to: whichever answers, its streaming part, its plain part, or not at all.
+    public static final int ANY = 0, BY_STREAM = 1, BY_REPORT = 2, NOT = 3;
+    private static volatile int way = ANY;
+    private static volatile boolean mayAsk;
+    private static final Runnable LOOK = PadMotor::look, STOP = PadMotor::letGo, BEAT = PadMotor::tick, ANSWERED = PadMotor::answered;
 
     private static Context context;
     private static Handler hand;
@@ -50,14 +65,20 @@ public final class PadMotor {
     private static UsbDeviceConnection usb;
     private static UsbInterface part;
     private static UsbEndpoint out, in;
-    private static int number = 0x1F, unanswered, sentLow = -1, sentHigh = -1;
+    private static int number = 0x1F, failed, sentLow = -1, sentHigh = -1;
+    private static String opened = "";        // the device in use, as Android calls it: a new name each time it is plugged in
+    private static Thread reader;
+    private static volatile boolean reading;
+    private static volatile int owed, frames, answers, resting;
+    private static volatile long heard;       // when the last answer came
+    private static long due, restFrom;
     private static long askedAt;
     private static String askedFor = "";
 
     private PadMotor() {}
 
-    /** Look for a controller. `ask` is whether Android may put up its question about using the USB device. */
-    public static synchronized void start(Context from, boolean ask) {
+    /** Look for a controller. `ask` is whether Android may put up its question about using the USB device; `by` is the way. */
+    public static synchronized void start(Context from, boolean ask, int by) {
         try {
             context = from.getApplicationContext();
             if (hand == null) {
@@ -65,8 +86,13 @@ public final class PadMotor {
                 t.start();
                 hand = new Handler(t.getLooper());
             }
-            hand.removeCallbacksAndMessages(null);
-            hand.post(() -> look(ask));
+            mayAsk = ask;
+            boolean changed = by != way;
+            way = by;
+            hand.removeCallbacks(LOOK);
+            hand.removeCallbacks(STOP);
+            if (changed) hand.post(STOP);
+            hand.post(LOOK);
         } catch (Throwable e) {
             note("start: " + e);
         }
@@ -75,14 +101,24 @@ public final class PadMotor {
     /** Let go of everything, so that other apps can have the controller. */
     public static synchronized void stop() {
         if (hand == null) return;
-        hand.removeCallbacksAndMessages(null);
-        hand.post(() -> {
-            low = high = 0;
-            drop();
-            quiet();
-            motors.clear();
-            state = NOTHING;
-        });
+        hand.removeCallbacks(LOOK);
+        hand.removeCallbacks(STOP);
+        hand.post(STOP);
+    }
+
+    private static void letGo() {
+        low = high = 0;
+        hand.removeCallbacks(BEAT);
+        hand.removeCallbacks(ANSWERED);
+        drop();
+        quiet();
+        motors.clear();
+        state = NOTHING;
+    }
+
+    /** Something the game wants in the report. */
+    public static void mark(String s) {
+        note(s);
     }
 
     /** How strongly to shake from now on: the slow heavy motor and the quick light one, 0 to 255 each. */
@@ -98,25 +134,33 @@ public final class PadMotor {
 
     public static String report() {
         synchronized (log) {
-            return log.toString();
+            return log + "frames " + frames + ", answers " + answers + ", rests " + resting + ", now " + (SystemClock.uptimeMillis() - born) / 1000 + " s";
         }
     }
 
     private static void note(String s) {
         synchronized (log) {
-            if (log.length() < 6000) log.append(s).append('\n');
+            if (log.length() > 9000) log.delete(1500, 4500);      // the beginning and the latest matter most
+            log.append((SystemClock.uptimeMillis() - born) / 100 / 10f).append(' ').append(s).append('\n');
         }
     }
 
     // --- finding it -----------------------------------------------------------------------------
 
-    private static void look(boolean ask) {
+    private static void look() {
         try {
+            if (usb != null && (state == STREAM || state == REPORT)) {
+                UsbManager has = (UsbManager) context.getSystemService(Context.USB_SERVICE);
+                if (has.getDeviceList().containsKey(opened)) {      // Android has only counted its parts anew
+                    note("still the same one");
+                    beat(0);
+                    return;
+                }
+            }
+            hand.removeCallbacks(BEAT);
+            hand.removeCallbacks(ANSWERED);
             drop();
             motors.clear();
-            synchronized (log) {
-                log.setLength(0);
-            }
             note("Android " + Build.VERSION.RELEASE + ", " + Build.MODEL);
             for (int id : InputDevice.getDeviceIds()) {
                 InputDevice d = InputDevice.getDevice(id);
@@ -128,10 +172,11 @@ public final class PadMotor {
             }
             if (!motors.isEmpty()) {
                 state = ANDROID;
-                tick();
+                beat(0);
                 return;
             }
             state = NOTHING;
+            if (way == NOT) return;
             UsbManager m = (UsbManager) context.getSystemService(Context.USB_SERVICE);
             if (m == null) return;
             for (UsbDevice d : m.getDeviceList().values()) {
@@ -139,13 +184,13 @@ public final class PadMotor {
                 if (d.getVendorId() != RAZER) continue;
                 if (m.hasPermission(d)) {
                     open(m, d);
-                } else if (ask) {
+                } else if (mayAsk) {
                     state = ASKED;
                     askedAt = SystemClock.uptimeMillis();
                     askedFor = d.getDeviceName();
                     int flags = Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0;
                     m.requestPermission(d, PendingIntent.getBroadcast(context, 0, new Intent(ASK).setPackage(context.getPackageName()), flags));
-                    hand.postDelayed(PadMotor::answered, 500);
+                    hand.postDelayed(ANSWERED, 500);
                 } else {
                     state = REFUSED;
                     note("not allowed to use it yet");
@@ -164,7 +209,7 @@ public final class PadMotor {
             if (d != null && m.hasPermission(d)) {
                 open(m, d);
             } else if (d != null && SystemClock.uptimeMillis() - askedAt < 45000) {
-                hand.postDelayed(PadMotor::answered, 500);
+                hand.postDelayed(ANSWERED, 500);
             } else {
                 state = REFUSED;
                 note("not allowed to use it");
@@ -193,28 +238,32 @@ public final class PadMotor {
             }
         }
         usb = m.openDevice(d);
+        opened = d.getDeviceName();
         if (usb == null) {
             note("it would not open");
             state = SILENT;
             return;
         }
-        if (stream != null && claim(stream)) {
+        if (stream != null && way != BY_REPORT && claim(stream)) {
             for (int e = 0; e < stream.getEndpointCount(); e++) {
                 UsbEndpoint p = stream.getEndpoint(e);
                 if (p.getDirection() == UsbConstants.USB_DIR_IN) in = p;
                 else out = p;
             }
-            boolean ok = frame(0, 0);
-            note("stream answers " + ok);
-            if (ok) {
+            byte[] reply = new byte[64];
+            int got = frame(0, 0) ? usb.bulkTransfer(in, reply, reply.length, 60) : -1;
+            note("stream answers " + got + ": " + hex(reply, got));
+            if (got > 0) {
                 state = STREAM;
-                tick();
+                listen();
+                beat(0);
                 return;
             }
             usb.releaseInterface(stream);
+            part = null;
         }
         UsbInterface plain = named != null ? named : third;
-        if (plain != null && claim(plain)) {
+        if (plain != null && way != BY_STREAM && claim(plain)) {
             part = plain;
             for (int t : new int[] {0x1F, 0x3F, 0xFF, 0x9F, 0x00}) {
                 number = t;
@@ -225,7 +274,7 @@ public final class PadMotor {
                 note(String.format("report as %02x: sent %d, back %d, says %02x", t, sent, got, reply[0]));
                 if (sent == 90 && got > 0 && reply[0] == 2) {
                     state = REPORT;
-                    tick();
+                    beat(0);
                     return;
                 }
             }
@@ -245,21 +294,64 @@ public final class PadMotor {
 
     private static void drop() {
         try {
+            reading = false;
+            if (reader != null) reader.join(400);
             if (usb != null) {
                 if (part != null) usb.releaseInterface(part);
                 usb.close();
+                note("let go after " + frames + " frames and " + answers + " answers");
             }
         } catch (Throwable e) {
             note("drop: " + e);
         }
+        reader = null;
         usb = null;
         part = null;
         in = out = null;
-        unanswered = 0;
+        opened = "";
+        failed = owed = 0;
+        due = restFrom = 0;
         sentLow = sentHigh = -1;
     }
 
+    /** Its answers are fetched the moment they are there. Left lying, they would fill it up. */
+    private static void listen() {
+        final UsbDeviceConnection from = usb;
+        final UsbEndpoint at = in;
+        reading = true;
+        owed = 0;
+        heard = SystemClock.uptimeMillis();
+        reader = new Thread(() -> {
+            byte[] reply = new byte[64];
+            int shown = 0;
+            while (reading) {
+                int got = from.bulkTransfer(at, reply, reply.length, 120);
+                if (got > 0) {
+                    owed = Math.max(0, owed - 1);
+                    heard = SystemClock.uptimeMillis();
+                    answers++;
+                    if (shown++ < 3) note("answer " + hex(reply, got));
+                } else {
+                    SystemClock.sleep(2);
+                }
+            }
+        }, "PadAnswers");
+        reader.start();
+    }
+
+    private static String hex(byte[] b, int n) {
+        StringBuilder t = new StringBuilder();
+        for (int k = 0; k < Math.min(n, 24); k++) t.append(String.format("%02x", b[k]));
+        return t.toString();
+    }
+
     // --- shaking --------------------------------------------------------------------------------
+
+    /** The one and only beat: asking for it again moves it, and never adds another. */
+    private static void beat(long in) {
+        hand.removeCallbacks(BEAT);
+        hand.postDelayed(BEAT, in);
+    }
 
     private static void tick() {
         try {
@@ -269,27 +361,56 @@ public final class PadMotor {
             if (state == ANDROID) {
                 buzz(l, h, now);
             } else if (state == STREAM) {
-                if (l + h > 0 || sentLow + sentHigh > 0) {
-                    unanswered = frame(l, h) ? 0 : unanswered + 1;
+                boolean want = l + h > 0 || sentLow + sentHigh > 0;
+                if (owed > OWED) {
+                    if (restFrom == 0) {
+                        restFrom = now;
+                        resting++;
+                    }
+                    if (now - Math.max(heard, restFrom) > LOST) {
+                        owed = 0;
+                        restFrom = 0;
+                        if (now - heard > GIVE_UP) {
+                            note("it stopped answering");
+                            drop();
+                            state = SILENT;
+                            return;
+                        }
+                    }
+                } else if (now >= due && want) {
+                    if (sentLow + sentHigh <= 0) heard = now;      // after a silence the wait for answers begins again
+                    restFrom = 0;
+                    due = now + TICK;
+                    if (frame(l, h)) {
+                        failed = 0;
+                        owed++;
+                        frames++;
+                    } else {
+                        failed++;
+                    }
                     sentLow = l;
                     sentHigh = h;
                 }
             } else if (state == REPORT) {
-                if (l != sentLow || h != sentHigh) {
-                    unanswered = feature(l, h) == 90 ? 0 : unanswered + 1;
+                boolean still = l + h == 0;
+                if ((still ? sentLow + sentHigh != 0 : Math.abs(l - sentLow) + Math.abs(h - sentHigh) > 9) && now >= due) {
+                    due = now + 45;
+                    failed = feature(l, h) == 90 ? 0 : failed + 1;
+                    frames++;
                     sentLow = l;
                     sentHigh = h;
                 }
             } else {
                 return;
             }
-            if (unanswered > 10) {
-                note("it stopped answering");
+            if (failed > 6) {
+                note("it takes no more messages");
                 drop();
                 state = SILENT;
                 return;
             }
-            hand.postDelayed(PadMotor::tick, Math.max(1, TICK - (SystemClock.uptimeMillis() - now)));
+            now = SystemClock.uptimeMillis();
+            beat(state == STREAM && due > now ? due - now : state == STREAM ? 6 : TICK);
         } catch (Throwable e) {
             note("tick: " + e);
             drop();
@@ -337,9 +458,7 @@ public final class PadMotor {
             }
             at = bits(b, at, 0, 2);
         }
-        if (usb.bulkTransfer(out, b, b.length, 100) != b.length) return false;
-        byte[] reply = new byte[64];
-        return usb.bulkTransfer(in, reply, reply.length, 30) > 0;
+        return usb.bulkTransfer(out, b, b.length, 100) == b.length;
     }
 
     private static int bits(byte[] b, int at, int value, int n) {
