@@ -55,7 +55,17 @@ const GARDENS := {"tall": ["ash1", "oak2", "ash0"], "low": ["bloom", "bush5", "t
 const STREET := {"tall": [], "low": ["ginkgo0", "vend0", "planter", "ginkgo1", "bins", "bike", "vend1", "cones", "lantern", "stall0", "taxi0", "taxi1", "stall1", "taxi2", "ginkgo0"], "open": 9.0}
 var quality := ""
 var total := 0
+## The arena: whatever has been left by the track, and the car parks and trees outside.
+const ARENA := {"tall": [], "low": ["tuft1", "cones", "stone2", "tuft0", "barrel0", "stone2", "tuft1", "pallet1", "barrel2"], "open": 9.0}
+## The seaside: the sand, the promenade's paving, and the gardens behind the town.
+const SANDS := {"tall": ["palm0", "palm1", "palm2"], "low": ["parasol0", "parasol1", "castle0", "parasol2", "tuft1", "ball", "parasol3", "castle1", "stone2", "parasol4", "tuft1", "parasol5"], "open": 0.33}
+const PROMENADE := {"tall": ["palm0", "palm1", "palm2"], "low": ["planter", "bench", "planter", "bench", "bloom"], "open": 0.05}
+const VILLAS := {"tall": ["palm1", "ash1", "oak0", "ash0"], "low": ["bush5", "bloom", "tuft0", "bush5", "cushion"], "open": -0.05}
+const PARKING := {"tall": ["ash1", "oak0", "ash0"], "low": ["taxi0", "taxi1", "taxi2", "taxi1", "bush5"], "open": 0.18}
 var city: City               # where the buildings stand, in town
+var stadium: Stadium
+var beach: Beach
+var place: Place             # a level with a script of its own
 
 const CHUNK := 40.0
 ## The part of the screen (fractions, from the top left) a piece must reach to unfold, and the wider part it
@@ -66,13 +76,13 @@ const KEEP := Rect2(-0.10, -0.08, 1.20, 1.0)
 const LEAN := 0.67          # how far along the ground a metre of height looks from the tilted camera
 const LOOK_EVERY := 1.0 / 40.0
 
-var bouncy := false   # the "big bouncy" setting: taller overshoot, slower spring, rolls out from the road
 
 var _pieces: Array = []      # landmarks: {node, up, pos, size}; batched plants: {batch, index, xf, up, pos, size}
 var _cells := {}             # Vector2i -> the pieces standing in that square
 var _moving: Array = []
 var _up: Array = []          # pieces standing or on their way up
 var _since := LOOK_EVERY
+var prints: Material              # for whatever has an advert on it
 var _keep_clear: Array = []  # [centre, radius] around the landmarks
 var _shade := {}             # Vector2i -> [transform] of the soft shadows in that square
 var _shadows := {}           # Vector2i -> their MultiMesh
@@ -88,13 +98,19 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 	var desert: bool = track.def.theme == "canyon"
 	var woods: bool = track.def.theme == "forest"
 	var docks: bool = track.def.theme == "harbour"
-	var biomes: Array = COUNTRY if city else DOCKS if docks else DESERT if desert else FOREST if woods else (SNOWY if track.terrain else BIOMES)
-	var spacing: float = SPACING[quality] * (1.9 if docks else 1.25 if city else 1.35 if desert else 1.06 if woods else 1.0)
+	var biomes: Array = place.biomes() if place else COUNTRY if city else DOCKS if docks else DESERT if desert else FOREST if woods else (SNOWY if track.terrain else BIOMES)
+	var spacing: float = SPACING[quality] * (place.spacing() if place else 1.7 if stadium else 1.35 if beach else 1.9 if docks else 1.25 if city else 1.35 if desert else 1.06 if woods else 1.0)
+	if place:
+		place.scenery = self
+		place.scenery_mat = mat
 	PaperKit.lean = true
 	var lib := _library()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2026
-	if desert:
+	if place:
+		place.furnish()
+		_chevrons(track, mat)
+	elif desert:
 		_desert(track, mat, _palette(3), rng)
 	elif woods:
 		_grove(track, mat, _palette(3), rng)
@@ -102,6 +118,10 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 		_quayside(track, mat, _palette(3), rng)
 	elif city:
 		_town(track, mat, _palette(3), rng)
+	elif stadium:
+		_arena(track, mat, _palette(3), rng)
+	elif beach:
+		_seafront(track, mat, _palette(3), rng)
 	elif track.terrain:
 		_village(track, mat, _palette(3), rng)
 	else:
@@ -147,6 +167,20 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 				biome = STREET
 			elif city and City.suburb(p):
 				biome = GARDENS
+			elif stadium:
+				biome = ARENA if stadium.inside(p) else PARKING
+				if biome == ARENA and rng.randf() > 0.42:
+					continue
+			elif beach:
+				biome = VILLAS if Beach.lawn(p) else PROMENADE if Beach.paved(p) else SANDS
+				if biome == PROMENADE and rng.randf() > 0.3 or biome == SANDS and rng.randf() > 0.55:
+					continue
+			if place:
+				var here: Variant = place.biome_at(p)
+				if here != null:
+					if here.is_empty() or rng.randf() > here.get("share", 1.0):
+						continue
+					biome = here
 			var name := ""
 			var big := false
 			if wet > -1.8:   # the water's edge: reeds and boulders
@@ -155,7 +189,7 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 				name = ["bulrush", "bulrush", "reedgrass", "rock1"][rng.randi() % 4]
 			else:
 				var wood := noise.get_noise_2d(p.x, p.y)
-				if wood > biome.open and rng.randf() < 0.68:
+				if wood > biome.open and rng.randf() < 0.68 and not biome.tall.is_empty():
 					big = true
 					name = biome.tall[rng.randi() % biome.tall.size()]
 				else:
@@ -177,9 +211,16 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 			var key := [chunk, name]
 			if not batches.has(key):
 				batches[key] = []
-			var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(p.x, _floor(p, 0.4), p.y))
+			var yaw := rng.randf() * TAU
+			if stadium and name.begins_with("taxi"):      # parked in rows
+				yaw = PI * float(rng.randi() % 2)
+				p = Vector2(snappedf(p.x, 3.0), snappedf(p.y, 7.0))
+				if _keep_clear.any(func(c): return p.distance_to(c[0]) < maxf(c[1], 1.6)):
+					continue
+				_keep_clear.append([p, 2.0])
+			var xf := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * size), Vector3(p.x, _floor(p, 0.4), p.y))
 			var shadow := -1
-			if name not in ["flowers", "heather", "reedgrass", "tuft0", "tuft1"]:
+			if name not in ["flowers", "heather", "reedgrass", "tuft0", "tuft1"] and not name.begins_with("flat_"):
 				shadow = _blob(chunk, p, ((2.0 if big else 0.8) if not desert else (1.15 if big else 0.55)) * size)
 			batches[key].append([xf, shadow])
 		x += spacing
@@ -201,7 +242,7 @@ func build(track: Track, mat: Material, quality_id: String, lake: Lake) -> void:
 	var dark := StandardMaterial3D.new()
 	dark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	dark.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	dark.albedo_color = Color(0.2, 0.12, 0.04, 0.28) if track.terrain == null or desert or woods or docks or city else Color(0.16, 0.24, 0.5, 0.17)
+	dark.albedo_color = Color(0.2, 0.12, 0.04, 0.28) if track.terrain == null or desert or woods or docks or city or stadium or beach or place and not track.look.get("snow", false) else Color(0.16, 0.24, 0.5, 0.17)
 	dark.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var disc := PaperKit.Builder.new(8)
 	for k in 7:
@@ -256,14 +297,14 @@ func _library() -> Dictionary:
 	for li in LEAVES.size():
 		for kind: String in ["tree", "birch", "bush"]:
 			seed_v += 7
-			lib["%s%d" % [kind, li]] = Pieces.make(kind, _palette(li), seed_v)["mesh"]
+			lib["%s%d" % [kind, li]] = Pieces.area_lod(Pieces.make(kind, _palette(li), seed_v)["mesh"], 0.005)
 	var green := _palette(3)
 	for spec: Array in [["pine0", "pine", 3, 91], ["pine1", "pine", 3, 97], ["rock0", "rock", 3, 92], ["rock1", "rock", 3, 93], ["rock2", "rock", 3, 95],
 			["bulrush", "bulrush", 3, 61], ["reedgrass", "tuft", 1, 62], ["tuft0", "tuft", 3, 63], ["tuft1", "tuft", 1, 64], ["fern0", "fern", 3, 65], ["fern1", "fern", 4, 66],
 			["heather", "heather", 2, 67], ["flowers", "flowers", 4, 73], ["logs", "logs", 3, 71], ["moss", "moss", 3, 72], ["bale", "bale", 1, 74],
 			["fir0", "pine_snow", 3, 191], ["fir1", "pine_snow", 3, 197], ["fir2", "pine_snow", 3, 203]]:
 		lib[spec[0]] = Pieces.make(spec[1], _palette(spec[2]), spec[3])["mesh"]
-		if spec[1] == "pine_snow":   # a third of the triangles, and no difference to be seen from up here
+		if spec[1] in ["pine_snow", "pine", "heather"]:   # a third of the triangles, and no difference to be seen from up here
 			lib[spec[0]] = Pieces.area_lod(lib[spec[0]], 0.005)
 	var leafy := _palette(3)
 	for c: Array in [["f_dark", Forest.LEAF[0]], ["f_mid", Forest.LEAF[1]], ["f_light", Forest.LEAF[2]], ["accent", Color("#f4efdc")], ["flower", Color("#f4efdc")]]:
@@ -282,9 +323,18 @@ func _library() -> Dictionary:
 			lib[spec[0]] = Pieces.area_lod(lib[spec[0]], 0.014)
 	for spec: Array in [["barrel0", "barrel", 900], ["barrel1", "barrel", 901], ["barrel2", "barrel", 902], ["pallet0", "pallet", 910], ["pallet1", "pallet", 911], ["ropes", "ropes", 920], ["pots", "pots", 921], ["cones", "cones", 922]]:
 		lib[spec[0]] = Harbour.clutter(spec[1], spec[2])
-	if city:
+	if beach:
+		for k in 6:
+			lib["parasol%d" % k] = Seaside.parasol(960 + k)
+		for k in 3:
+			lib["palm%d" % k] = Seaside.palm(970 + k)
+		for spec: Array in [["castle0", "castle", 980], ["castle1", "castle", 981], ["ball", "ball", 982], ["bench", "bench", 983]]:
+			lib[spec[0]] = Seaside.trinket(spec[1], spec[2])
+	if city or stadium or beach:
 		for spec: Array in [["ginkgo0", "ginkgo", 940], ["ginkgo1", "ginkgo", 941], ["vend0", "vend", 942], ["vend1", "vend", 943], ["planter", "planter", 944], ["bins", "bins", 945], ["bike", "bike", 946], ["lantern", "lantern", 947], ["stall0", "stall", 948], ["stall1", "stall", 949], ["taxi0", "taxi", 950], ["taxi1", "taxi", 951], ["taxi2", "taxi", 952]]:
 			lib[spec[0]] = Tower.clutter(spec[1], spec[2])
+	if place:
+		place.library(lib)
 	lib["shroom0"] = Forest.toadstool(850)
 	lib["shroom1"] = Forest.toadstool(851)
 	for k in 3:
@@ -381,7 +431,29 @@ func _palette(li: int) -> Dictionary:
 
 
 func _variant(kind: String, pal: Dictionary, seed_v: int) -> Dictionary:
+	if kind == "board":
+		return hoarding(seed_v)
 	return {"kind": kind, "mesh": Pieces.make(kind, pal, seed_v)["mesh"]}
+
+
+## A big printed advert on a timber frame, leaning back so the cars' camera can read it, with lamps along the top.
+static func hoarding(seed_v: int) -> Dictionary:
+	var b := PaperKit.Builder.new(seed_v)
+	var lean := Transform3D(Basis(Vector3.RIGHT, -0.42), Vector3(0, 1.75, 0))
+	var wood := Color("#7a5538")
+	var w := 6.4
+	b.box(Vector3(0, 0, -0.09), Vector3(w + 0.3, 1.9, 0.14), lean, Color("#c9a06a"), Color("#e0bd8a"))
+	for e: Array in [[Vector3(0, 0.92, 0), Vector3(w + 0.36, 0.14, 0.2)], [Vector3(0, -0.92, 0), Vector3(w + 0.36, 0.14, 0.2)], [Vector3(w * 0.5 + 0.12, 0, 0), Vector3(0.14, 1.9, 0.2)], [Vector3(-w * 0.5 - 0.12, 0, 0), Vector3(0.14, 1.9, 0.2)]]:
+		b.box(e[0], e[1], lean, wood.lightened(0.12))
+	for x: float in [-2.3, 0.0, 2.3]:
+		Harbour._strut(b, Vector3(x, 0, 0.2), lean * Vector3(x, 0.2, -0.2), 0.17, wood)
+		Harbour._strut(b, Vector3(x, 0, -1.3), lean * Vector3(x, 0.7, -0.2), 0.13, wood.darkened(0.15))
+	for x: float in [-2.0, 0.0, 2.0]:
+		Harbour._strut(b, lean * Vector3(x, 0.92, 0), lean * Vector3(x, 1.25, 0.55), 0.06, Color("#3c3d46"))
+		b.box(Vector3(x, 1.24, 0.6), Vector3(0.5, 0.12, 0.24), lean, Color("#ffe9b8"), Color(-1, 0, 0), true)
+	var st := Neon.sheet()
+	Neon.poster(st, [0, 1, 2, 3, 4, 5, 6, 7][seed_v % 8], Transform3D(lean.basis, lean * Vector3(0, 0, 0.01)), w, 1.7, 0.4)
+	return {"kind": "board", "mesh": b.mesh(), "poster": st.commit()}
 
 
 func _place(v: Dictionary, mat: Material, p: Vector2, yaw: float, size: float, flap: float) -> void:
@@ -393,6 +465,8 @@ func _place(v: Dictionary, mat: Material, p: Vector2, yaw: float, size: float, f
 	node.scale = Vector3.ONE * size
 	node.visible = false
 	add_child(node)
+	if v.has("poster"):
+		node.add_child(Neon.node(v.poster, prints))
 	_add_piece({"node": node, "up": false, "pos": p, "y": maxf(node.position.y, 0.0), "size": flap})
 
 
@@ -710,6 +784,138 @@ func _desert(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGene
 	_chevrons(track, mat)
 
 
+## The seaside: shops and hotels behind the road, the funfair on the pier, a lighthouse, and sails out at sea.
+func _seafront(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGenerator) -> void:
+	var shops: Array = []
+	for k in 6:
+		shops.append(Seaside.shop(k))
+	var hotels: Array = []
+	for k in 4:
+		hotels.append(Seaside.hotel(k))
+	for row: Array in [[-92, 60, -11.6, 9.3, shops, 5.4, 0.6], [74, 226, -31.6, 9.3, shops, 5.4, 0.6], [-88, 54, -27.0, 15.5, hotels, 8.4, 0.85], [66, 232, -47.0, 15.5, hotels, 8.4, 0.85]]:
+		var x: float = row[0]
+		var n := 0
+		while x < row[1]:
+			var at := Vector2(x, row[2] + 0.6 * sin(x * 0.7))
+			var kinds: Array = row[4]
+			if track.clearance(at + Vector2(-3.6, 0)) > Track.WIDTH * 0.5 + 2.4 and track.clearance(at + Vector2(3.6, 0)) > Track.WIDTH * 0.5 + 2.4 and rng.randf() < 0.9:
+				_place({"mesh": kinds[n % kinds.size()]}, mat, at, 0.0, 1.0, row[6])
+				for side: float in [-0.25, 0.25]:
+					_keep_clear.append([at + Vector2(side * float(row[3]), -3.0), row[5]])
+			n += 1
+			x += row[3]
+	for f: Array in Beach.FAIR:
+		var ride: Node3D
+		match f[0]:
+			"wheel": ride = beach.fair.big_wheel()
+			"carousel": ride = beach.fair.carousel()
+			"swings": ride = beach.fair.swings()
+			_:
+				var tower := MeshInstance3D.new()
+				tower.mesh = Funfair.helter_skelter()
+				tower.material_override = mat
+				ride = tower
+		_stand(ride, f[1], 0.0, Beach.DECK, 0.95)
+	var gate := MeshInstance3D.new()
+	gate.mesh = Funfair.gateway()
+	gate.material_override = mat
+	_stand(gate, Vector2(128, 98), PI, 0.6, 0.9)
+	var kiosks: Array = []
+	for k in 4:
+		kiosks.append(Seaside.trinket("kiosk", k + 1))
+	for k: Array in [[139, 118, -PI * 0.5], [139, 126, -PI * 0.5], [139, 138, -PI * 0.5], [139, 160, -PI * 0.5], [139, 169, -PI * 0.5], [117, 117, PI * 0.5], [117, 124, PI * 0.5], [117, 152, PI * 0.5], [117, 160, PI * 0.5], [150, 184, PI], [160, 184, PI], [94, 120, 0.4]]:
+		var stall := MeshInstance3D.new()
+		stall.mesh = kiosks[int(k[1]) % 4]
+		stall.material_override = mat
+		_stand(stall, Vector2(k[0], k[1]), k[2], Beach.DECK, 0.5)
+	for k in 12:      # people at the rail
+		var crowd := MeshInstance3D.new()
+		crowd.mesh = Pieces.make("spectators", pal, 40 + k % 4)["mesh"]
+		crowd.material_override = mat
+		_stand(crowd, Vector2(137.0 if k % 2 == 0 else 119.0, 116.0 + k * 5.0), PI * 0.5 * (-1.0 if k % 2 == 0 else 1.0), Beach.DECK, 0.4)
+	_stand(Models.make("lighthouse", 7.0), Beach.LIGHTHOUSE, 0.6, 0.5, 1.0)
+	for k in 9:
+		var at: Vector2 = [Vector2(40, 150), Vector2(62, 126), Vector2(-46, 150), Vector2(-70, 128), Vector2(20, 226), Vector2(110, 224), Vector2(170, 214), Vector2(222, 150), Vector2(-40, 196)][k]
+		var berth := Node3D.new()
+		var boat := MeshInstance3D.new()
+		boat.mesh = Seaside.yacht(k)
+		boat.material_override = mat
+		berth.add_child(boat)
+		_stand(berth, at, k * 1.3, Terrain.SEA + 0.1, 0.6)
+		_afloat.append([boat, 0.0, at.x])
+	for d: Array in [["lookout", Vector2(150, 74), PI], ["lookout", Vector2(-50, 78), PI], ["lookout", Vector2(34, 74), PI], ["boards", Vector2(196, 74), PI], ["boards", Vector2(-24, 72), 0.4], ["boards", Vector2(70, 60), 2.6], ["kiosk", Vector2(176, 34), 0.0], ["kiosk", Vector2(20, 40), 0.0], ["kiosk", Vector2(-60, 36), 0.3], ["boards", Vector2(84, 80), 0.8]]:
+		if track.clearance(d[1]) > Track.WIDTH * 0.5 + 3.0 and not _in_gorge(d[1]):
+			_place({"mesh": Seaside.trinket(d[0], int(d[1].x) & 7)}, mat, d[1], d[2], 1.0, 0.5)
+			_keep_clear.append([d[1], 3.0])
+	var spots := [["board", Vector2(-20, 15.5), PI], ["board", Vector2(150, -4.5), PI]]
+	for k in 6:
+		spots.append(["flag", Vector2(6 + k * 8.0, -7.4), 0.0])
+		spots.append(["spectators", Vector2(-40 + k * 6.0, 16.6), PI])
+		spots.append(["spectators", Vector2(110 + k * 7.0, -3.4), PI])
+		spots.append(["spectators", Vector2(160 + k * 6.0, 71.0), PI])
+	for spot: Array in spots:
+		var p: Vector2 = spot[1]
+		if track.clearance(p) > Track.WIDTH * 0.5 + 1.4 and not _in_gorge(p):
+			_place(_variant(spot[0], pal, rng.randi() % 1000), mat, p, spot[2], 1.0, 0.5)
+			_keep_clear.append([p, 1.8])
+	_chevrons(track, mat)
+
+
+## The arena: seats, floodlights and screens round the track, the cars under the big jump, and the pits in the middle.
+func _arena(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGenerator) -> void:
+	for q: Array in stadium.barrels:
+		_keep_clear.append(q)
+	for bay: Dictionary in stadium.bays:
+		_stand(stadium.bay(bay.rows, bay.seed, bay.tint, bay.high), bay.at, bay.yaw, bay.y, 0.7)
+		var out := Vector2(-sin(bay.yaw), -cos(bay.yaw))
+		for k in 3:
+			_keep_clear.append([bay.at + out * 4.0 + out.orthogonal() * (k - 1) * 4.0, 5.2])
+	for m: Array in stadium.masts:
+		if track.clearance(m[0]) > Track.WIDTH * 0.5 + 2.0:
+			_stand(stadium.mast(), m[0], m[1], -0.2, 1.0)
+			_keep_clear.append([m[0], 2.0])
+	for m: Array in stadium.screens:
+		_stand(stadium.screen(), m[0], m[1], -0.2, 1.0)
+		_keep_clear.append([m[0], 7.5])
+	_place(ArenaKit.make("gantry", 0), mat, Vector2(27, 0), -PI * 0.5, 1.0, 0.8)
+	var last := track.nearest(Vector2(88, 0))        # a blow-up arch at the way into the bowl
+	_place(ArenaKit.make("arch", 0), mat, track.pts[last], atan2(-track.tang[last].x, -track.tang[last].y), 1.0, 0.8)
+	var kinds := {}
+	for v: Array in stadium.parked():
+		var key := "%s%d" % [v[0], int(v[3]) % 6]
+		if not kinds.has(key):
+			kinds[key] = ArenaKit.make(v[0], v[3])
+		_place(kinds[key], mat, v[1], v[2], 1.0, 0.45)
+	for v: Array in [["monster", Vector2(126, 36), 0.6, 0], ["monster", Vector2(134, 58), 2.4, 2], ["lorry", Vector2(56, 22), PI * 0.5, 2], ["lorry", Vector2(70, 19), PI * 0.5 + 0.1, 1], ["monster", Vector2(12, 58), 0.9, 4], ["wreck", Vector2(20, 76), 2.0, 3], ["wreck", Vector2(100, 70), 0.5, 1], ["bus", Vector2(104, 57), 1.2, 3], ["podium", Vector2(56, 38), PI, 0], ["van", Vector2(6, 38), 0.4, 1], ["van", Vector2(118, 74), 2.6, 2], ["camera", Vector2(80, 24), 2.4, 0],
+			["camera", Vector2(124, 30), 1.2, 1], ["camera", Vector2(20, 112), 1.8, 2], ["camera", Vector2(-38, 26), 0.9, 3], ["van", Vector2(-24, 40), 2.2, 4], ["wreck", Vector2(-36, 58), 1.0, 5], ["monster", Vector2(-30, 74), 2.0, 3]]:
+		if track.clearance(v[1], true) < Track.WIDTH * 0.5 + 3.5:
+			continue
+		_place(ArenaKit.make(v[0], v[3]), mat, v[1], v[2], 1.0, 0.5)
+		_keep_clear.append([v[1], 5.2])
+	_place({"mesh": Canyon.pits(810)}, mat, Vector2(30, 21.5), PI, 1.0, 0.7)
+	_keep_clear.append([Vector2(30, 21.5), 9.5])
+	var spots := [["tent", Vector2(12, 20), PI], ["tent", Vector2(44, 21), PI + 0.3], ["crates", Vector2(41, 17), 0.6], ["crates", Vector2(18, 25), 1.6], ["tent", Vector2(116, 62), 1.0], ["tent", Vector2(28, 58), 2.0]]
+	for k in 7:
+		spots.append(["flag", Vector2(-2 + k * 9.0, -7.9), 0.0])
+	for k in 6:
+		spots.append(["spectators", Vector2(120 + k * 2.0, 46 + (k % 3) * 3.0), k * 1.1])
+	for jump: Dictionary in track.jumps:
+		for k in 4:
+			var at := track.index_at(jump.lip - 13.0 + k * (jump.gap + 26.0) / 3.0)
+			for side: float in [-1.0, 1.0]:
+				spots.append(["flag", track.pts[at] + track.nrm[at] * side * 9.4, 0.0 if side > 0.0 else PI])
+	for k in 12:
+		var at := track.index_at(track.length * k / 12.0 + 20.0)
+		spots.append(["board", track.pts[at] - track.nrm[at] * (Track.WIDTH * 0.5 + track.extra[1][at] + 3.4), atan2(-track.tang[at].x, -track.tang[at].y) + 0.5])
+	for spot: Array in spots:
+		var p: Vector2 = spot[1]
+		if track.clearance(p, true) < Track.WIDTH * 0.5 + 1.4 or _keep_clear.any(func(c): return p.distance_to(c[0]) < float(c[1]) * 0.6):
+			continue
+		_place(_variant(spot[0], pal, rng.randi() % 1000), mat, p, spot[2], 1.0, 0.5)
+		_keep_clear.append([p, 1.6])
+	_chevrons(track, mat)
+
+
 ## The city: houses and gardens first, then every tower on its lot, and a crowd at the start and the corners.
 func _town(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGenerator) -> void:
 	for lot: Dictionary in city.lots:
@@ -805,8 +1011,7 @@ func _look(cam: Camera3D) -> void:
 					continue
 				var across := _inside(up, _seen(piece, up))
 				if across >= 0.0:
-					# Bouncy rolls out from the middle of the view; otherwise all but together.
-					_fold(piece, true, across * 0.22 + randf() * 0.04 if bouncy else randf() * 0.1)
+					_fold(piece, true, randf() * 0.1)
 					_up.append(piece)
 
 
@@ -855,13 +1060,6 @@ func _fold(piece: Dictionary, stand: bool, delay: float) -> void:
 		piece["spring"] = FlapSpring.new(piece.size, randf_range(-1, 1))
 		piece["moving"] = false
 	var spring: FlapSpring = piece.spring
-	if stand and bouncy:
-		spring.k_up *= 0.7
-		spring.c_up *= 0.6
-		spring.z_l *= 0.5
-		spring.drag_l *= 0.35
-		spring.fric_l *= 0.4
-		spring.w_l = TAU * 3.0
 	spring.set_target(1.0 if stand else 0.0)
 	piece["delay"] = delay
 	if stand and piece.has("node"):
@@ -897,20 +1095,12 @@ func reset() -> void:
 
 func _pose(piece: Dictionary, p: float) -> void:
 	var tip := (1.0 - p) * -PI * 0.5
-	var grow := Vector3.ONE
-	if bouncy:
-		# Grows out of the page as it lifts, and stretches on the overshoot.
-		var s := lerpf(0.45, 1.12, clampf(p, 0.0, 1.0))
-		grow = Vector3(s, s + clampf(p - 1.0, -0.3, 0.3) * 2.2, s)
 	if piece.has("node"):
 		var node := piece.node as Node3D
 		node.rotation.x = tip
-		if not piece.has("scale"):
-			piece["scale"] = node.scale
-		node.scale = piece.scale * grow
 	else:
 		var xf: Transform3D = piece.xf
-		piece.batch.set_instance_transform(piece.index, Transform3D(xf.basis * Basis(Vector3.RIGHT, tip) * Basis().scaled(grow), xf.origin))
+		piece.batch.set_instance_transform(piece.index, Transform3D(xf.basis * Basis(Vector3.RIGHT, tip), xf.origin))
 	if piece.has("shadow"):
 		var sh: Array = piece.shadow
 		var full: Transform3D = sh[2]

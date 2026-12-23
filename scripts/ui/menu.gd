@@ -9,19 +9,18 @@ signal resume
 signal restart
 signal quit_to_title
 signal quality_changed(quality: String)
-signal popup_changed(style: String)
 signal car_sound_changed(which: String)
 signal map_changed(on: bool)
 signal glow_changed(on: bool)
 signal jump_zoom_changed(on: bool)
 signal haptics_changed(on: bool, strength: float)
+signal haptics_tried(what: String)
 signal car_changed(id: String)
 
 var mode := "race"
 var level := "medium"
 var laps := 3
 var quality := "high"
-var popup := "normal"
 var car_sound := "original"
 var minimap := true
 var glow := true
@@ -42,6 +41,7 @@ var _tab := "look"          # the page of settings last open
 var _waiting := false       # for the first tap
 var _page_now := ""
 var _fresh := true          # this page has just been opened, rather than drawn again after a choice
+var paused := false         # opened from the pause page: settings go back there, and the race stays behind them
 var _touched := ""          # the line of choices last used, so keys and controllers carry on from there
 
 
@@ -155,7 +155,10 @@ func _page(title_text: String, back_to: Callable, note := "", garage := false) -
 		_touched = ""
 	_clear()
 	_back = back_to
-	_backdrop(garage)
+	if paused:
+		_shade()
+	else:
+		_backdrop(garage)
 	_heading(title_text, note)
 	_corner(_button("Back", back_to, 150), false)
 
@@ -242,7 +245,7 @@ func _board(wide: float, top := 104.0, bottom := 122.0) -> VBoxContainer:
 
 
 ## One line of a board: what it is on the left, the choices on the right. `choices` is [[value, label]...].
-func _choice(v: VBoxContainer, heading: String, note: String, choices: Array, chosen: Variant, pick: Callable, wide := 566.0) -> void:
+func _choice(v: VBoxContainer, heading: String, note: String, choices: Array, chosen: Variant, pick: Callable, wide := 566.0, locked := false) -> void:
 	if v.get_child_count() > 0:
 		v.add_child(TornBox.Strip.new(8))
 	var row := HBoxContainer.new()
@@ -263,10 +266,13 @@ func _choice(v: VBoxContainer, heading: String, note: String, choices: Array, ch
 		var b := _button(o[1], func():
 			_touched = heading
 			pick.call(o[0]), each, o[0] == chosen)
-		if o[0] == chosen and (heading == _touched or (_touched == "" and v.get_child_count() == 1)):
+		b.disabled = locked
+		if o[0] == chosen and not locked and (heading == _touched or (_touched == "" and v.get_child_count() == 1)):
 			b.grab_focus.call_deferred()    # a Start button on the page takes it back
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(b)
+	if locked:
+		row.modulate = Color(1, 1, 1, 0.45)
 
 
 ## The card folds up from its bottom edge with a springy overshoot (Paper Rally's pop-up).
@@ -307,6 +313,7 @@ func _started() -> void:
 
 
 func title() -> void:
+	paused = false
 	_clear()
 	_page_now = ""
 	_fresh = true
@@ -338,8 +345,8 @@ func title() -> void:
 
 ## Two pages of settings: what is seen, and what is heard and felt.
 func settings() -> void:
-	_page("Settings", title)
-	for k: Array in [["feel", "Sound & feel", 0], ["look", "Picture", 1]]:
+	_page("Settings", pause if paused else title)
+	for k: Array in [["shake", "Vibration", 0], ["feel", "Sound & view", 1], ["look", "Picture", 2]]:
 		var tab := _button(k[1], func():
 			_tab = k[0]
 			_page_now = ""
@@ -354,14 +361,19 @@ func settings() -> void:
 	if _tab == "feel":
 		_choice(v, "Car sounds", "Rally: from Trollvei 84 by @matthewabides, CC BY 4.0", [["original", "Original"], ["rally", "Rally (test)"]], car_sound, func(o): car_sound_changed.emit(o))
 		_choice(v, "Jump zoom", "The view closes in on your car as it flies (test)", [[false, "Off"], [true, "On"]], jump_zoom, func(o): jump_zoom_changed.emit(o))
+		var stop := BlackBox.last_stop()
+		if stop != "" and not paused:
+			_choice(v, "If the game stopped by itself", "What the phone said about it the last time", [["show", "Show me"]], null, func(_o): stopped(stop), 280.0)
+		return
+	if _tab == "shake":
 		_choice(v, "Vibration", "The phone shakes with bumps, landings and crashes", [[false, "Off"], [true, "On"]], haptics, func(o): haptics_changed.emit(o, haptic_strength))
 		_slider(v, "Vibration strength", "Slide and let go to feel it", haptic_strength, haptics, func(k): haptics_changed.emit(haptics, k))
+		_choice(v, "Try the vibration", "Tap one to feel it now", [["bump", "Bump"], ["landing", "Landing"], ["crash", "Big crash"]], null, func(o): haptics_tried.emit(o))
 		return
-	_choice(v, "Graphics", "Scenery, weather and effects", [["low", "Low"], ["medium", "Medium"], ["high", "High"]], quality, func(o):
+	_choice(v, "Graphics", "Scenery, weather and effects" if not paused else "Can only be changed from the main menu", [["low", "Low"], ["medium", "Medium"], ["high", "High"]], quality, func(o):
 		quality = o
-		quality_changed.emit(o))
+		quality_changed.emit(o), 566.0, paused)
 	_choice(v, "Glow and lens flare", "Halos round lights. Turn off for more speed", [[false, "Off"], [true, "On"]], glow, func(o): glow_changed.emit(o))
-	_choice(v, "Pop-up scenery", "How the paper springs up", [["normal", "Normal"], ["bouncy", "Big bouncy"]], popup, func(o): popup_changed.emit(o))
 	_choice(v, "Mini map", "The whole track and every car on it", [[false, "Off"], [true, "On"]], minimap, func(o): map_changed.emit(o))
 
 
@@ -549,9 +561,25 @@ static func _soft_spot() -> Texture2D:
 	return g
 
 
-## One card per circuit: its picture, a map and a line about it.
-func track_select() -> void:
+## One card per circuit: its picture, a map and a line about it. Five to a page, a tab for every page.
+func track_select(group := -1) -> void:
+	if group < 0:
+		group = Tracks.group_of(track_id)
 	_page("Choose your track", car_select, "Race" if mode == "race" else "Time trial")
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 16)
+	add_child(tabs)
+	tabs.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	tabs.offset_left = EDGE + 190.0
+	tabs.offset_right = -EDGE
+	tabs.offset_top = -98
+	tabs.offset_bottom = -30
+	for k in Tracks.GROUPS.size():
+		var tab := _button(Tracks.GROUPS[k][0], track_select.bind(k), 0.0, k == group)
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tabs.add_child(tab)
+		if k == group and group != Tracks.group_of(track_id):
+			tab.grab_focus.call_deferred()
 	var scroll := ScrollContainer.new()
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
@@ -577,7 +605,7 @@ func track_select() -> void:
 	var room := get_viewport_rect().size.x - 34.0
 	var wide := room / (roundf(room / 350.0) - 0.45) - 20.0
 	var n := 0
-	for id: String in Tracks.LIST:
+	for id: String in Tracks.GROUPS[group][1]:
 		var def: Dictionary = Tracks.LIST[id]
 		var on: bool = id == track_id
 		var card := _button("", func():
@@ -659,6 +687,7 @@ func race_setup() -> void:
 
 
 func pause() -> void:
+	paused = true
 	_clear()
 	_page_now = ""
 	_fresh = true
@@ -669,23 +698,24 @@ func pause() -> void:
 	var on := _button("Carry on", func(): resume.emit(), 0, false, true)
 	v.add_child(on)
 	v.add_child(_button("Start again", func(): restart.emit()))
+	v.add_child(_button("Settings", settings))
 	v.add_child(_button("Main menu", func(): quit_to_title.emit()))
 	on.grab_focus.call_deferred()
 
 
-## `mine` is the player's own line.
 ## After the game stopped by itself: what it was doing, to be sent on as a picture of the screen.
 func stopped(report: String) -> void:
 	_page("The game stopped last time", title)
 	var v := _board(1260)
-	var words := _text("Please send a picture of this page. It says what went wrong.", 24, 800)
-	v.add_child(words)
+	_choice(v, "Please send this to Claude", "A picture of this page, or tap Copy and paste it. It says what went wrong", [["copy", "Copy"]], null, func(_o): DisplayServer.clipboard_set(report), 280.0)
 	var small := _text(report, 17)
 	small.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(small)
 
 
+## `mine` is the player's own line.
 func results(heading: String, lines: Array, mine := -1) -> void:
+	paused = false
 	_clear()
 	_page_now = ""
 	_fresh = true

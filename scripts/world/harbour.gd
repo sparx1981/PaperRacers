@@ -9,6 +9,7 @@ const STEEL := Color("#5f6f78")
 const YELLOW := Color("#e0a526")
 const DARK := Color("#33363c")
 
+var breaker: Breaker
 var _track: Track
 var _world: World
 var _rng := RandomNumberGenerator.new()
@@ -33,6 +34,9 @@ func build(world: World, track: Track) -> void:
 	_ship()
 	_gantry()
 	_lamp_beam()
+	breaker = Breaker.new()
+	add_child(breaker)
+	breaker.build(world, track)
 
 
 func _add(b: PaperKit.Builder, mat: Material, shadows := true, under: Node3D = self) -> MeshInstance3D:

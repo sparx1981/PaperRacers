@@ -4,6 +4,7 @@ extends Node
 ## Android gave as the reason. Nothing leaves the phone.
 
 const FILE := "user://last_run.txt"
+const KEPT := "user://last_stop.txt"      # the last such report, until the next
 const KEEP := 9           # lines shown
 const REASONS := ["unknown", "the game closed itself", "stopped by a signal", "out of memory", "crash in the game", "crash in native code",
 	"stopped responding", "failed to start", "permission change", "used too much", "closed by you", "stopped by you", "a part it needs stopped", "other", "frozen", "app updated", "app state changed"]
@@ -22,6 +23,15 @@ func _ready() -> void:
 	if lines.size() > 0 and not lines[-1].begins_with("away"):
 		report = "\n".join(lines.slice(-KEEP)) + "\n" + _android()
 		print("last run ended badly:\n", report)
+		var f := FileAccess.open(KEPT, FileAccess.WRITE)
+		if f:
+			f.store_string(report)
+			f.close()
+
+
+## The last report there was, "" if the game has never stopped by itself.
+static func last_stop() -> String:
+	return FileAccess.get_file_as_string(KEPT) if FileAccess.file_exists(KEPT) else ""
 
 
 func note(what: String) -> void:
@@ -78,8 +88,77 @@ func _android() -> String:
 	if stream:
 		var bytes: Variant = stream.readAllBytes()
 		if bytes is PackedByteArray:
-			said += "\n" + _telling(bytes)
+			var where := _where(bytes) if why == 5 else ""
+			said += "\n" + (where if where != "" else _telling(bytes))
 	return said
+
+
+## Android's crash record is a protocol buffer (tombstone.proto). From it: the signal, the part of the game that
+## was running, and the places in the code it had come through. "" if it cannot be made out.
+func _where(bytes: PackedByteArray) -> String:
+	var top := _fields(bytes)
+	var who: int = top.get(6, [0])[0]
+	var said := ""
+	if top.has(10):
+		var sig := _fields(top[10][0])
+		said = "%s %s at %x" % [_words(sig, 2), _words(sig, 4), int(sig.get(9, [0])[0])]
+	if top.has(14):
+		said += "  " + _words(top, 14).left(160)
+	for entry: Variant in top.get(16, []):
+		var pair := _fields(entry)
+		if int(pair.get(1, [0])[0]) != who or not pair.has(2):
+			continue
+		var thread := _fields(pair[2][0])
+		said += "\nin %s:" % _words(thread, 2)
+		for frame: Variant in thread.get(4, []).slice(0, 14):
+			var f := _fields(frame)
+			said += "  %s+%x %s" % [_words(f, 6).get_file(), int(f.get(1, [0])[0]), _words(f, 4).left(40)]
+	return said
+
+
+## The fields of one protocol buffer message: number -> [values], a value being a whole number or bytes.
+func _fields(bytes: PackedByteArray) -> Dictionary:
+	var out := {}
+	var at := [0]
+	while at[0] < bytes.size():
+		var key := _varint(bytes, at)
+		var value: Variant = null
+		match key & 7:
+			0:
+				value = _varint(bytes, at)
+			1:
+				at[0] += 8
+			2:
+				var n := _varint(bytes, at)
+				if n < 0 or at[0] + n > bytes.size():
+					return out
+				value = bytes.slice(at[0], at[0] + n)
+				at[0] += n
+			5:
+				at[0] += 4
+			_:
+				return out
+		if value != null:
+			out.get_or_add(key >> 3, []).append(value)
+	return out
+
+
+func _varint(bytes: PackedByteArray, at: Array) -> int:
+	var v := 0
+	var shift := 0
+	while at[0] < bytes.size() and shift < 64:
+		var b := bytes[at[0]]
+		at[0] += 1
+		v |= (b & 127) << shift
+		if b < 128:
+			break
+		shift += 7
+	return v
+
+
+func _words(fields: Dictionary, n: int) -> String:
+	var v: Variant = fields.get(n, [""])[0]
+	return (v as PackedByteArray).get_string_from_utf8() if v is PackedByteArray else ""
 
 
 ## The readable words of a crash record that name a library, a function or a signal.

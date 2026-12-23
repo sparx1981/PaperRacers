@@ -45,7 +45,7 @@ func follow(car: Car, dt: float) -> void:
 	var fw := Vector3(sin(yaw), 0, cos(yaw))
 	var d: float = DISTANCES[zoom]
 	if car.track.terrain:
-		var road := car.track.deck(car.s)
+		var road := car.track.deck(car.s) + car.track.lean(car.ti, car.lat)
 		ground = lerpf(ground, road, 1.0 - exp(-5.0 * dt)) if dt > 0.0 else road
 	else:
 		ground = 0.0
@@ -56,10 +56,11 @@ func follow(car: Car, dt: float) -> void:
 	_air = lerpf(_air, up, 1.0 - exp(-(6.5 if up > _air else 4.0) * dt)) if dt > 0.0 else 0.0
 	closer = 1.0 + JUMP_CLOSER * _air
 	fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(FOV) * 0.5) / closer))
-	var target := Vector3(focus.x, ground + (car.y - ground) * lerpf(0.85, 0.4, _air), focus.y) + fw * d * 0.07   # car sits a little below centre
+	var high := car.level_at(car.pos)
+	var target := Vector3(focus.x, ground + (high - ground) * lerpf(0.85, 0.4, _air), focus.y) + fw * d * 0.07   # car sits a little below centre
 	var pitch := deg_to_rad(PITCH)
 	position = target - fw * cos(pitch) * d + Vector3.UP * sin(pitch) * d
-	look_at(target.lerp(Vector3(car.pos.x, car.y, car.pos.y), _air * 0.5), Vector3.UP)
+	look_at(target.lerp(Vector3(car.pos.x, high, car.pos.y), _air * 0.5), Vector3.UP)
 	if _shake > 0.005:
 		_shake_t += dt
 		_shake *= exp(-7.0 * dt)

@@ -7,6 +7,7 @@ render_mode diffuse_lambert, specular_disabled;
 
 uniform vec3 leak : source_color = vec3(0.627, 0.376, 0.172);
 uniform float wrap = 0.3;
+uniform float number = -1.0;    // for something that moves: its own pattern, or its lights would change as it goes
 uniform sampler2D neon : source_color, filter_linear_mipmap, repeat_disable;
 
 varying vec3 wpos;
@@ -18,7 +19,7 @@ float hash(vec2 p) {
 
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	seed = fract(sin(dot(MODEL_MATRIX[3].xz, vec2(1.2989, 7.8233))) * 437.58);
+	seed = number >= 0.0 ? number : fract(sin(dot(MODEL_MATRIX[3].xz, vec2(1.2989, 7.8233))) * 437.58);
 }
 
 void fragment() {
@@ -67,7 +68,8 @@ void fragment() {
 		c = mix(c, glass, pane);
 		shine = (lit * on * mix(0.72, 0.95, shop) + glass * gold * 0.5) * pane;
 	}
-	ALBEDO = pow(max(c, vec3(0.0)), vec3(0.58));
+	vec3 ink = pow(max(c, vec3(0.0)), vec3(0.58));
+	ALBEDO = ink * (1.0 - 0.17 * ink * ink);   // as paper.gdshader
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 	if (w_night > 0.001) {     // the light of the street reaches a little way up the walls

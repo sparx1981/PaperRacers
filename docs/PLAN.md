@@ -162,27 +162,31 @@ setting that closes the camera in on the car while it is in the air. The track p
 
 ## The level queue: about twenty in all
 
-Asked for on 22 December 2026. "Asked" levels come from the project owner; "idea" levels are suggestions, not yet agreed.
+Asked for on 22 December 2026. "Asked" levels come from the project owner; "idea" levels were suggestions, agreed the same night.
 
 | # | Level | Weather | What makes it different | From |
 |---|---|---|---|---|
 | 1-6 | Autumn Lake, Snowy Pass, Red Canyon, Foggy Forest, Rainy Harbour, City Run | clear, snow, clear, fog, rain at night, sunset into night | Built | asked |
-| 7 | Stadium | clear, night lights | A tight arena track like Paper Rally's stadium stages: crowds, ramps, crossovers | asked |
-| 8 | Beach Side | clear | Sand, a promenade, shallows to splash through, a pier | asked |
-| 9 | Hill Climb | fog at the top | Hairpins all the way up, a summit, one long way down | asked |
-| 10 | Greek Cliffs | clear | White village, blue domes, narrow lanes, sheer drops to the sea | asked |
-| 11 | French Lakes | clear | Lakeside roads, stone bridges, vineyards, poplar avenues, a chateau | asked |
-| 12 | Mud Bowl | rain | A second stadium: all mud, deep ruts, table-top jumps | idea |
-| 13 | Jungle Temple | rain | Rope bridges, a waterfall to drive behind, ruins | idea |
-| 14 | Volcano | clear, glowing dusk | Lava rivers to jump, black rock, falling ash | idea |
-| 15 | Blossom Valley | clear | Cherry trees, red gates, paper lanterns, arched bridges | idea |
-| 16 | Night Funfair | night | A roller-coaster crossover, a big wheel, coloured lights | idea |
-| 17 | Quarry | fog | Terraces, conveyor belts, huge trucks, blasting | idea |
-| 18 | Old Airfield | rain | Wide and fast, hangars, jumping a parked plane | idea |
-| 19 | Northern Lights | snow, night | A frozen lake: ice nearly everywhere | idea |
-| 20 | The Desk | clear | The finale: a giant craft table, with rulers for ramps, books, scissors and glue | idea |
+| 7 | Stadium | sunset into night | Built: Thunder Stadium. Jump over parked cars, crossover jump, banked corner, moving crowd, fireworks | asked |
+| 8 | Beach Side | clear | Built: pier jump, shallows, dunes, promenade, funfair | asked |
+| 9 | Hill Climb | fog at the top | Built (0.18.0): hairpins all the way up, a summit, one long way down | asked |
+| 10 | Greek Cliffs | clear | Built (0.18.0): white village, blue domes, narrow lanes, sheer drops to the sea | asked |
+| 11 | French Lakes | clear | Built (0.18.0): lakeside roads, stone bridges, vineyards, poplar avenues, a chateau | asked |
+| 12 | Mud Bowl | rain | Built (0.18.0): a second stadium: all mud, deep ruts, table-top jumps | idea |
+| 13 | Jungle Temple | rain | Built (0.18.0): rope bridges, a waterfall to drive behind, ruins | idea |
+| 14 | Volcano | clear, glowing dusk | Built (0.18.0, reworked 0.19.0): magma rivers to jump, fires, spouts, steam vents, hot air, basalt cliffs, falling ash | idea |
+| 15 | Blossom Valley | clear | Built (0.18.0): cherry trees, red gates, paper lanterns, arched bridges | idea |
+| 16 | Night Funfair | night | Built (0.18.0): a roller-coaster crossover, a big wheel, coloured lights | idea |
+| 17 | Quarry | fog | Built (0.18.0): terraces, conveyor belts, huge trucks, blasting | idea |
+| 18 | Old Airfield | rain | Built (0.18.0): wide and fast, hangars, jumping a parked plane | idea |
+| 19 | Northern Lights | snow, night | Built (0.18.0): a frozen lake: ice nearly everywhere | idea |
+| 20 | The Desk | clear | Built (0.18.0): the finale: a giant craft table, with rulers for ramps, books, scissors and glue | idea |
 
-With this many the track page needs groups or pages, and levels could be won one after another (to be agreed).
+The track page has four tabs of five: Countryside, Mountains, Far shores, Town and show. All levels are open; winning them one
+after another is still to be agreed.
+
+Each level from 9 on is one file in `scripts/world/places/`, built on `place.gd`: its land, colours, road surfaces, plants, set
+pieces, moving things and sounds. Keep the driving view under about 1.1 million triangles.
 
 ## From the second set of reference pictures
 
@@ -196,3 +200,20 @@ through grass, chalk graffiti on ramps and retaining walls, kerbs that run right
 
 `scripts/black_box.gd` notes what the game is doing in `user://last_run.txt`. If the last run did not end properly, the next
 launch shows those notes and the reason Android gives. Nothing leaves the phone.
+
+Never set `volume_db` on a sound that is playing. In Godot 4.4.1 the sound thread may still be reading the memory the main
+thread then frees (godotengine/godot pull request 126635), and at 120 frames a second that stops the game sooner or later.
+`LoopPlayer` (`scripts/audio/loop_player.gd`) gives each loop a mixer channel of its own: set `loud` on it instead. One-off
+sounds are stopped before their volume is changed.
+
+## Making the jumps (since 0.19.0)
+
+A ramp helps a car only while it is on the ramp, and only if it arrives at 72% of its own top speed or more (rivals 55%), so a
+slow approach falls short. `ease` on a jump in `tracks.gd` lowers that where the run-up is short. The far edge is real: a car
+that is more than `Track.EDGE` below it hits it and falls.
+
+## Fire, smoke and grass
+
+`place.gd` has `blaze` (fires that burn all the time), `plume` (steam, sparks, spouts, smoke) and `meadow` (grass that leans in
+the wind). Each is one mesh, or a few, moved by a small shader. The wavering air over the magma re-reads the picture, so it is
+only drawn on High. A shader that picks a pattern from where a thing stands needs a fixed `number` if the thing moves.

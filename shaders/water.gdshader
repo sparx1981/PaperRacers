@@ -1,4 +1,5 @@
-// Lake and river: layered blue card with rolling swell lines and twinkling paper glints.
+// Lake, river and sea: sheets of blue card laid one on another, their cut edges drifting with the swell, and
+// sunlight twinkling on top.
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 #include "res://shaders/weather.gdshaderinc"
@@ -25,25 +26,39 @@ float glint(vec2 p, float size, float rate) {
 	return clamp(star * 1.6, 0.0, 1.0) * flare;
 }
 
+// The height of the swell, near enough -1 to 1.
+float swell(vec2 p) {
+	p = vec2(p.x * 0.8 + p.y * 0.6, p.y * 0.8 - p.x * 0.6) * vec2(0.52, 1.25);      // long crests, lying across the wind
+	vec2 q = p + vec2(sin(p.y * 0.23 + TIME * 0.35), sin(p.x * 0.19 - TIME * 0.3)) * 1.7;
+	float h = sin(q.x * 0.42 + q.y * 0.18 + TIME * 0.9) + sin(q.y * 0.55 - q.x * 0.13 - TIME * 0.75);
+	h += 0.55 * sin(q.x * 0.95 - q.y * 0.71 + TIME * 1.25) + 0.35 * sin(q.x * 0.6 + q.y * 1.45 - TIME * 1.6);
+	return h * 0.36;
+}
+
 void fragment() {
 	vec2 p = wp.xz;
-	// The surface itself heaves: two crossing swells shift the colour.
-	float a = sin(p.x * 0.55 + p.y * 0.25 + TIME * 1.7 + sin(p.y * 0.3 - TIME * 0.8) * 1.6);
-	float b = sin(p.y * 0.75 - p.x * 0.2 - TIME * 1.3 + sin(p.x * 0.34 + TIME * 0.6) * 1.8);
-	vec3 c = COLOR.rgb * (1.0 + 0.11 * a + 0.08 * b);
-	// Crests: thin pale strips of card riding the swell.
-	float crest = smoothstep(0.90, 0.99, a) * smoothstep(-0.2, 0.6, b);
-	float crest2 = smoothstep(0.93, 0.995, b) * smoothstep(0.0, 0.7, a);
-	c = mix(c, vec3(0.66, 0.90, 0.90), crest * 0.45 + crest2 * 0.3);
+	float h = swell(p);
+	float level = h * 2.6 + 3.0;
+	float soft = max(fwidth(level), 0.001);
+	float f = fract(level);
+	float sheet = floor(level) + smoothstep(0.0, soft * 1.2, f) - 1.0;      // which sheet is on top here
+	vec3 c = COLOR.rgb * (0.80 + 0.085 * sheet);
+	// Each sheet casts a soft shadow on the one below, and its cut edge catches the light.
+	c *= 1.0 - 0.16 * smoothstep(0.72, 1.0, f);
+	float lip = 1.0 - smoothstep(soft, soft * 1.2 + 0.05, f);
+	c = mix(c, vec3(0.66, 0.90, 0.92), lip * smoothstep(2.6, 4.6, level) * 0.5);
+	// White horses on the very tops.
+	float cap = smoothstep(4.85, 4.85 + soft + 0.03, level);
+	c = mix(c, vec3(0.80, 0.95, 0.96), cap * 0.38);
 	// Sunlight sparkling.
 	float g = glint(p + vec2(TIME * 0.5, 0.0), 2.4, 3.1) + glint(p * 1.3 + vec2(7.0, TIME * 0.7), 1.9, 4.3);
-	c = mix(c, vec3(1.0, 0.98, 0.88), clamp(g, 0.0, 1.0));
+	c = mix(c, vec3(1.0, 0.98, 0.88), clamp(g, 0.0, 1.0) * (1.0 - w_wet * 0.5));
 	c = mix(c, c * vec3(0.8, 0.92, 1.05) + vec3(0.07), w_snow * 0.6);
 	c *= 1.0 - w_wet * 0.22;
 	if (w_night > 0.001) {
-		vec3 lamp = vec3(0.0);
-		lamp = texture(w_lamps, w_uv(wp)).rgb * 0.3;
-		c = mix(c, c * vec3(0.26, 0.32, 0.55) + lamp, w_night);
+		vec3 lamp = texture(w_lamps, w_uv(wp)).rgb;
+		// Lamplight lies on the water in broken strips, brightest on the backs of the waves.
+		c = mix(c, c * vec3(0.34, 0.42, 0.66) + lamp * (0.16 + 0.4 * smoothstep(-0.2, 0.7, h)), w_night);
 	}
 	ALBEDO = c;
 }

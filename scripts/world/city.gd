@@ -15,7 +15,9 @@ const DARK := Color("#2f3138")
 
 var walls: ShaderMaterial
 var halo: ShaderMaterial
-var lots: Array = []                     # {at, yaw, w, d, floors, style, way, seed, house}
+var lots: Array = []                     # {at, yaw, w, d, floors, style, way, seed, house, sign}
+var signs: Array = []                    # the big ones on the roofs: [place, which]
+var _boards := {}
 var glows: Array = []                    # [place, radius, colour]: what the signs throw on the street
 var halos: Array = []                    # the nodes that glow, which the settings can switch off
 
@@ -35,8 +37,7 @@ var _train_x := 9999.0
 var _train_way := 0.0
 var _patrol: Array = []                  # police cars: {node, lights, along, stop}
 var _patrol_on := 0.0
-var _heli: Node3D
-var _rotor: Node3D
+var _heli: Helicopter
 var _spot: MeshInstance3D
 var _beam: MeshInstance3D
 var _heli_at := Vector3(0, 40, 0)
@@ -335,19 +336,13 @@ func _motorway() -> void:
 		var y := _track.elev[i]
 		var post := _track.pts[i] + _track.nrm[i] * (Track.WIDTH * 0.5 + 0.5)
 		g.box(Vector3(post.x, y + 2.6, post.y), Vector3(0.45, 6.0, 0.45), Transform3D(), STEEL)
-		var mid := Vector3(post.x, y + 5.0, post.y) - Vector3(_track.nrm[i].x, 0, _track.nrm[i].y) * 2.6
+		var mid := Vector3(post.x, y + 5.0, post.y) - Vector3(_track.nrm[i].x, 0, _track.nrm[i].y) * 3.4
 		var up := (Vector3.UP * 0.8 - face * 0.6).normalized()
-		for part: Array in [[3.3, 1.35, Color("#eef2e8"), 0.0], [3.15, 1.2, Color("#1f7a4c"), 0.03]]:
-			var c: Vector3 = mid + face * part[3]
-			g.quad(c - right * part[0] - up * part[1], c + right * part[0] - up * part[1], c + right * part[0] + up * part[1], c - right * part[0] + up * part[1], up.cross(right) * -1.0, PaperKit.lin(part[2]))
-		for bar: Array in [[-1.2, 0.35, 1.5], [-1.2, -0.45, 1.0], [2.1, 0.0, 0.0]]:      # lines of print, and an arrow
-			var c: Vector3 = mid + face * 0.07 + right * bar[0] + up * bar[1]
-			if bar[2] > 0.0:
-				g.quad(c - right * bar[2] - up * 0.2, c + right * bar[2] - up * 0.2, c + right * bar[2] + up * 0.2, c - right * bar[2] + up * 0.2, up.cross(right) * -1.0, PaperKit.lin(Color("#eef2e8")))
-			else:
-				var w := PaperKit.lin(Color("#eef2e8"))
-				g.tri3(c - right * 0.6 + up * 0.1, c + right * 0.6 + up * 0.1, c + up * 0.9, up.cross(right) * -1.0, w, w, w)
-				g.quad(c - right * 0.2 - up * 0.8, c + right * 0.2 - up * 0.8, c + right * 0.2 + up * 0.1, c - right * 0.2 + up * 0.1, up.cross(right) * -1.0, w)
+		var tilt := Transform3D(Basis(right, up, right.cross(up)), mid)
+		g.box(Vector3.ZERO, Vector3(8.2, 2.2, 0.2), tilt, STEEL)
+		var st := Neon.sheet()
+		Neon.poster(st, 9 if q.x > 150.0 else 10, Transform3D(tilt.basis, tilt * Vector3(0, 0, 0.12)), 8.0, 2.0, 0.35)
+		add_child(Neon.node(st.commit(), _world.prints))
 		_add(g, _world.mat)
 
 
@@ -502,10 +497,13 @@ func _railway() -> void:
 	for at: float in [-3.6, 0.0, 3.6]:
 		body.box(Vector3(at, 3.5, 0), Vector3(2.2, 0.4, 1.7), Transform3D(), Color("#8f9596"))
 	var mesh := body.mesh()
+	var skin: ShaderMaterial = walls.duplicate()
+	skin.set_shader_parameter("number", 0.37)
+	_world.materials.append(skin)
 	for k in CARS:
 		var car := MeshInstance3D.new()
 		car.mesh = mesh
-		car.material_override = walls
+		car.material_override = skin
 		car.position.x = (k - (CARS - 1) * 0.5) * CAR_LONG
 		_train.add_child(car)
 	var lamp := Harbour._plain(Color("#fff4cf"))
@@ -581,37 +579,11 @@ func _police() -> void:
 
 
 func _helicopter() -> void:
-	_heli = Node3D.new()
+	_heli = Helicopter.new()
 	_heli.visible = false
 	add_child(_heli)
-	var b := PaperKit.Builder.new(90)
-	var blue := Color("#2d4f8a")
-	b.prism(PackedVector2Array([Vector2(2.3, 0.2), Vector2(1.5, 1.35), Vector2(-0.9, 1.6), Vector2(-1.6, 0.9), Vector2(-1.3, -0.2), Vector2(1.7, -0.3)]), -0.85, 0.85, Transform3D(), blue)
-	b.box(Vector3(0, 0.75, 1.72), Vector3(1.5, 0.8, 0.5), Transform3D(Basis(Vector3.RIGHT, -0.5), Vector3(0, 0.55, 0.42)), Color("#8fd0e6"))
-	b.box(Vector3(0, 0.95, -3.2), Vector3(0.36, 0.42, 3.6), Transform3D(), blue)
-	b.box(Vector3(0, 1.5, -4.9), Vector3(0.14, 1.5, 0.8), Transform3D(), Color("#f0e8d8"))
-	b.box(Vector3(0, 1.0, -4.5), Vector3(1.6, 0.1, 0.5), Transform3D(), Color("#f0e8d8"))
-	b.box(Vector3(0, 0.42, 0.1), Vector3(1.74, 0.3, 2.6), Transform3D(), Color("#f0e8d8"))
-	b.box(Vector3(0, 1.8, 0.1), Vector3(0.24, 0.6, 0.24), Transform3D(), DARK)
-	for side: float in [-1.0, 1.0]:
-		b.box(Vector3(side * 0.95, -0.85, 0.1), Vector3(0.12, 0.12, 3.2), Transform3D(), DARK)
-		for z: float in [-0.7, 0.9]:
-			b.box(Vector3(side * 0.85, -0.5, z), Vector3(0.1, 0.7, 0.1), Transform3D(), DARK)
-	_add(b, _world.mat, true, _heli)
-	_rotor = Node3D.new()
-	_rotor.position.y = 2.15
-	_heli.add_child(_rotor)
-	var r := PaperKit.Builder.new(91)
-	for k in 4:
-		r.box(Vector3(2.1, 0, 0), Vector3(4.2, 0.05, 0.3), Transform3D(Basis(Vector3.UP, PI * 0.5 * k), Vector3.ZERO), DARK if k % 2 == 0 else Color("#d8ae74"))
-	_add(r, _world.mat, false, _rotor)
-	var blink := MeshInstance3D.new()
-	blink.mesh = _disc(Color(1.0, 0.2, 0.12, 0.9))
-	blink.material_override = _flare
-	blink.scale = Vector3(1.8, 1, 1.8)
-	blink.position = Vector3(0, 1.9, -4.4)
-	_heli.add_child(blink)
-	_lamps.append([blink, 0.3])
+	_heli.build(_world, _flare, _disc)
+	_lamps.append_array(_heli.lamps)
 	_spot = MeshInstance3D.new()
 	_spot.mesh = _disc(Color(1.0, 0.95, 0.80, 0.55))
 	_spot.material_override = _flare
@@ -637,9 +609,7 @@ func _helicopter() -> void:
 ## Loops played louder the nearer their source is.
 func sounds(sfx: Sfx) -> void:
 	for spec: Array in [["siren", sfx.siren_loop()], ["rotor", sfx.rotor_loop()], ["train", sfx.train_loop()]]:
-		var p := AudioStreamPlayer.new()
-		p.stream = spec[1]
-		p.volume_db = -60.0
+		var p := LoopPlayer.new(spec[1])
 		add_child(p)
 		p.play()
 		_sounds[spec[0]] = p
@@ -648,7 +618,7 @@ func sounds(sfx: Sfx) -> void:
 func _hear(what: String, far: float, reach: float, loud: float, quiet: bool) -> void:
 	if _sounds.has(what):
 		var k := 0.0 if quiet else clampf(1.0 - far / reach, 0.0, 1.0)
-		(_sounds[what] as AudioStreamPlayer).volume_db = lerpf(-46.0, loud, sqrt(k)) if k > 0.0 else -80.0
+		(_sounds[what] as LoopPlayer).loud = lerpf(-46.0, loud, sqrt(k)) if k > 0.0 else -80.0
 
 
 func _ahead(s: float, car: Car) -> float:
@@ -747,22 +717,21 @@ func _run_helicopter(delta: float, car: Car, dark: float, quiet: bool) -> void:
 		_hear("rotor", 999.0, 1.0, 0.0, quiet)
 		return
 	var side := Vector3(f.z, 0, -f.x)
-	var want := Vector3(car.pos.x, 0, car.pos.y) + f * 7.0 + side * (11.0 + 2.5 * sin(_clock * 0.7)) + Vector3(0, 15.0 + sin(_clock * 1.3), 0)
+	# It drifts from one side of the car to the other, over the top of it, dipping as it goes.
+	var over := sin(_clock * 0.42)
+	var want := Vector3(car.pos.x, 0, car.pos.y) + f * (9.0 + 3.0 * absf(over)) + side * (12.5 * signf(over) * pow(absf(over), 0.6)) + Vector3(0, 14.0 + 3.0 * (1.0 - absf(over)) + sin(_clock * 1.3) * 0.7, 0)
 	if _heli_out > 0.0:
 		want += (Vector3(0, 22, 0) + side * 60.0) * _heli_out
 	var was := _heli_at
 	_heli_at = _heli_at.lerp(want, 1.0 - exp(-2.2 * delta))
-	var go := (_heli_at - was) / maxf(delta, 0.001)
-	_heli.position = _heli_at
-	_heli.rotation.y = lerp_angle(_heli.rotation.y, atan2(go.x, go.z) if go.length() > 4.0 else car.h, 1.0 - exp(-3.0 * delta))
-	_heli.rotation.x = clampf(go.length() * 0.009, 0.0, 0.3)
-	_heli.rotation.z = 0.08 * sin(_clock * 0.9)
-	_rotor.rotation.y += delta * 23.0
+	if was.distance_to(_heli.position) > 5.0:
+		_heli.position = was
+	_heli.fly(_heli_at, Vector3(car.pos.x, car.y, car.pos.y) + f * 9.0, delta)
 	# Its lamp hunts about the car.
 	var ground := Vector3(car.pos.x, maxf(_track.height(car.s), -4.2) + 0.16, car.pos.y) + f * (1.5 + 1.6 * sin(_clock * 1.1)) + side * 1.4 * sin(_clock * 1.7)
 	_spot.position = ground
 	_spot.scale = Vector3(5.4, 1, 5.4)
-	var lamp := _heli_at + _heli.basis * Vector3(0, -0.4, 1.6)
+	var lamp := _heli_at + _heli.basis * Vector3(0, -0.6, 2.0)
 	var away := ground - lamp
 	_beam.transform = Transform3D(Basis.looking_at(away, Vector3.UP) * Basis.from_scale(Vector3(3.6, 3.6, away.length())), lamp)
 	var bright := smoothstep(0.1, 0.5, dark) * (1.0 - _heli_out)
@@ -903,6 +872,19 @@ func _raise(at: Vector2, yaw: float, w: float, d: float, way: float, k: int) -> 
 	var road := _track.clearance(at)
 	if made.tint != Color.BLACK and road < 26.0:
 		glows.append([at + Vector2(sin(yaw), cos(yaw)) * (d * 0.5 + 2.2), 9.0, made.tint])
+	# Every few roofs carry a big sign, turned square to the cars that will see it.
+	if floors < 2 or road > 30.0 or made.high + 4.6 > high + 6.0:
+		return
+	if signs.any(func(o): return at.distance_to(o[0]) < 21.0):
+		return
+	var i := _track.nearest(at)
+	if i < 0:
+		return
+	var h := _track.tang[posmod(i - 34, _track.pts.size())]
+	var which := signs.size() * 3 % Neon.ROOF
+	lots[-1].sign = [which, atan2(-h.x, -h.y) - yaw, made.high]
+	signs.append([at, which])
+	glows.append([at + (_track.pts[i] - at) * 0.75, 11.0, [Neon.GOLD, Neon.BLUE, Neon.RED, Neon.GOLD, Neon.VIOLET, Neon.GREEN, Neon.BLUE, Neon.PINK][which]])
 
 
 ## The building for a lot. Alike lots share one.
@@ -926,6 +908,34 @@ func raise(lot: Dictionary) -> Node3D:
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(g)
 		halos.append(g)
+	if (made.tubes as ArrayMesh).get_surface_count() > 0:
+		node.add_child(Neon.node(made.tubes, _world.neon))
+	if lot.has("sign"):
+		node.add_child(_roof_sign(lot.sign[0], lot.sign[1], lot.sign[2]))
+	return node
+
+
+## One of the big ones: frame, tubes and glow.
+func _roof_sign(which: int, turn: float, y: float) -> Node3D:
+	if not _boards.has(which):
+		var b := PaperKit.Builder.new(70 + which)
+		var made := Neon.roof_sign(which, b)
+		var g := Tower.Kit.new(which)
+		var half: Vector2 = made[1]
+		var lean: Transform3D = made[3]
+		var reach := half + Vector2.ONE * 2.4
+		g.pane([lean * Vector3(-reach.x, -reach.y, -0.5), lean * Vector3(reach.x, -reach.y, -0.5), lean * Vector3(reach.x, reach.y, -0.5), lean * Vector3(-reach.x, reach.y, -0.5)], lean.basis.z, Color(made[2], 0.1),
+			[-reach, Vector2(reach.x, -reach.y), reach, Vector2(-reach.x, reach.y)], half * 0.9)
+		_boards[which] = [b.mesh(), made[0], g.mesh()]
+	var node := MeshInstance3D.new()
+	node.mesh = _boards[which][0]
+	node.material_override = _world.mat
+	node.position.y = y
+	node.rotation.y = turn
+	node.add_child(Neon.node(_boards[which][1], _world.neon))
+	var g := Neon.node(_boards[which][2], halo)
+	node.add_child(g)
+	halos.append(g)
 	return node
 
 

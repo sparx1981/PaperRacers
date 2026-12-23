@@ -14,17 +14,17 @@ const RALLY_SCALE := TOP / 33.0            # our metres a second for each of Pap
 const ACC := 14.5 * 1.1 * TOP / (33.0 * 1.1)
 const GEAR_TORQUE := [1.0, 1.0, 0.88, 0.77, 0.69, 0.62]
 const GEARS := [0.0, 8.0, 14.0, 20.0, 26.0, 31.0]
-const MUD := 0.66        # share of it left in mud
+
 const CREST_LOOK := 0.12  # seconds ahead a car looks to see whether it is leaving the ground
 const ICE := 0.2         # share of the tyres' grip left on an ice patch
 const MU := 17.0
 const BRAKE := 28.0
 const HANDBRAKE_DRAG := 3.6
 const GRAVITY := 19.0
-## Ramps help slow cars over: with the throttle held, a car is brought up to RAMP_SPEED by the lip. One
-## crawling slower than RAMP_MIN (after a crash on the run-up) still drops in.
-const RAMP_SPEED := 26.0
-const RAMP_MIN := 9.0
+## Ramps help slow cars over, but not slow driving. A car that comes up the ramp at a fair share of its own top
+## speed is brought up to just enough for the gap; one that braked, slid or was knocked on the run-up drops in.
+const RAMP_SHARE := 0.72          # of the car's top speed, for the player
+const RAMP_SHARE_RIVAL := 0.55    # rivals get more leeway, so that a bump does not end every fight in the water
 ## Closing speed, in metres a second, from which a hit breaks things rather than denting them.
 const BIG_HIT := 9.0
 const DISPLAY_KPH := 4.6
@@ -37,6 +37,8 @@ var era: Dictionary
 var gear := 1
 var rpm := 900.0
 var _ratio := 1.0
+var ramp_share := RAMP_SHARE
+var helped := true
 var boost := 1.0         # a rival's catch-up: a little more power and speed
 var surface_grip := 1.0  # less than 1 on a wet or snowy road
 var tilt := 0.0          # nose-down angle while falling, sinking or hanging
@@ -139,17 +141,19 @@ func speed() -> float:
 
 
 func _ramp_help(dt: float) -> void:
-	if airborne or frozen or throttle < 0.5:
+	if airborne or frozen or throttle < 0.5 or not helped:
 		return
 	var going := vel.dot(fwd())
-	if going < RAMP_MIN or going >= RAMP_SPEED:
-		return
 	for jump: Dictionary in track.jumps:
 		var to_lip: float = -track.past_lip(s, jump)
-		var along := (track.pts[(ti + 1) % track.pts.size()] - track.pts[ti]).normalized()
-		if to_lip > 0.0 and to_lip < float(jump.ramp_len) + 8.0 and fwd().dot(along) > 0.7:
-			var need := (RAMP_SPEED * RAMP_SPEED - going * going) / (2.0 * maxf(to_lip, 1.5))
-			vel += fwd() * minf(need, 40.0) * dt
+		if to_lip <= 0.0 or to_lip > float(jump.ramp_len):
+			continue
+		var enough: float = jump.need + 0.8
+		if going >= enough or going < TOP * float(stats["top"]) * ramp_share * float(jump.get("ease", 1.0)):
+			return
+		if fwd().dot(track.tang[ti]) > 0.7:
+			vel += fwd() * minf((enough * enough - going * going) / (2.0 * maxf(to_lip, 1.5)), 40.0) * dt
+		return
 
 
 ## Does the road fall away over a brow faster than the car would drop? Ramps have their own lip to leave from.
@@ -195,7 +199,7 @@ func step(dt: float) -> void:
 		vel *= 1.0 - 0.12 * dt
 		vy -= GRAVITY * dt
 		y += vy * dt
-		if track.terrain and y < track.deck(s) - 1.4:   # short of the far side of a gorge
+		if track.misses(s, y):   # short of the far side
 			fell.emit()
 			return
 		if y <= gh:
@@ -237,9 +241,9 @@ func step(dt: float) -> void:
 	var cap := Vector2(front_w, 1.0 - front_w) * MU * float(stats["grip"]) * tyres * grounded * surface_grip * (1.0 - 0.35 * off_road * (1.0 - 0.7 * float(stats["offroad"])))
 	var iced := grounded > 0.0 and not track.ice.is_empty() and track.on_ice(s, lat)
 	if grounded > 0.0 and track.on_mud(s):
-		cap *= MUD
+		cap *= track.mud_grip()
 	if grounded > 0.0:
-		cap *= track.slick(s)
+		cap *= track.slick(s) * (1.0 + absf(track.tilt[ti]) * Track.LEAN_GRIP)
 	if iced:   # next to nothing to steer, brake or pull away with: the car goes where it was already going
 		cap *= lerpf(0.6, ICE, smoothstep(2.0, 9.0, vel.length()))    # a stopped car can still crawl off it
 	var split: float = {"fwd": 1.0, "rwd": 0.0, "awd": float(stats["front_split"])}[stats["drive"]]
@@ -352,7 +356,7 @@ func _walls() -> void:
 
 func sync_visual(delta: float) -> void:
 	_update_parts(delta)
-	position = Vector3(pos.x, y + 0.05, pos.y)
+	position = Vector3(pos.x, y + 0.05 + track.lean(ti, lat), pos.y)
 	var want_pitch := 0.0
 	if airborne:
 		want_pitch = clampf(-vy * 0.03, -0.25, 0.25)
@@ -366,7 +370,8 @@ func sync_visual(delta: float) -> void:
 			_pitch += 0.006 * sin(s * 4.3)
 		elif under == "boards":
 			position.y += 0.02 * sin(s * 3.1)
-	rotation = Vector3(_pitch + tilt, h, roll)
+	var side := fwd().dot(track.tang[ti]) * atan(track.tilt[ti])     # leaning with a banked road
+	rotation = Vector3(_pitch + tilt, h, roll + side)
 	_roll = lerpf(_roll, clampf(yaw_rate * v_long * 0.0025, -0.07, 0.07), clampf(delta * 8.0, 0.0, 1.0))
 	if _body:
 		_body.rotation.z = _roll
@@ -557,6 +562,11 @@ func _throw_part(part: MeshInstance3D, side_hit: bool, way: float) -> void:
 		"turn": Vector3(randf_range(-9, 9), randf_range(-5, 5), randf_range(-9, 9))})
 
 
+## Height of the road's surface, or of the air at the car's own height, beside or under it: banked roads slope.
+func level_at(p: Vector2) -> float:
+	return y + track.lean(ti, lat + (p - pos).dot(track.nrm[ti]))
+
+
 func _update_parts(delta: float) -> void:
 	for i in range(_parts.size() - 1, -1, -1):
 		var pt: Dictionary = _parts[i]
@@ -571,7 +581,7 @@ func _update_parts(delta: float) -> void:
 		pt.ti = hit[0]
 		var side := 0 if hit[2] >= 0.0 else 1
 		var on_deck: bool = absf(hit[2]) < Track.WIDTH * 0.5 + track.extra[side][hit[0]] + 0.45
-		var under := (track.height(hit[1]) if on_deck else track.ground(Vector2(at.x, at.z)) - 0.08) + 0.05 + float(pt.thick)
+		var under := (track.height(hit[1]) + track.lean(hit[0], hit[2]) if on_deck else track.ground(Vector2(at.x, at.z)) - 0.08) + 0.05 + float(pt.thick)
 		if track.in_gap(hit[1]) and on_deck:
 			under = track.ground(Vector2(at.x, at.z)) if track.terrain else -4.0   # down the gap
 		if at.y < under and v.y < 0.0:

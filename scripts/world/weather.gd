@@ -49,6 +49,7 @@ var _lamp_halos: MultiMeshInstance3D
 var _flare: LensFlare
 var _shown := -1.0            # the darkness last given to the shaders
 var _lamp_texture: ImageTexture
+var _lamp_data := PackedByteArray()      # the same before a level's own lights are added
 var _puddles: Array = []      # [centre, radius]
 var _rain: MultiMeshInstance3D
 var _snow: MultiMeshInstance3D
@@ -58,6 +59,7 @@ var _thick := 0.0             # how deep in one of them the view is, 0 to 1
 var _field: SnowField
 var _sprays := {}             # car -> CPUParticles3D
 var _splashes: Array[CPUParticles3D] = []
+var _wades := {}
 var _splash_i := 0
 var _wet_cars := {}           # car -> the puddle it is in
 var _wheels := {}             # car -> where its wheels last cut
@@ -69,7 +71,7 @@ var _flash := 0.0
 var _rumble := -1.0
 var _sun := 0.95
 var _ambient := 0.38
-var _rain_sound: AudioStreamPlayer
+var _rain_sound: LoopPlayer
 var _rng := RandomNumberGenerator.new()
 
 
@@ -107,9 +109,7 @@ func setup(track: Track, lake: Lake, world: World, sfx: Sfx) -> void:
 	_flare.visible = false
 	_head_mat = _unshaded(Color("#fff3c4"))
 	_tail_mat = _unshaded(Color("#ff3b2a"))
-	_rain_sound = AudioStreamPlayer.new()
-	_rain_sound.stream = sfx.rain_loop()
-	_rain_sound.volume_db = -60.0
+	_rain_sound = LoopPlayer.new(sfx.rain_loop())
 	add_child(_rain_sound)
 	_rain_sound.play()
 
@@ -122,15 +122,18 @@ func apply(weather_kind: String, at_night: bool, quality: String, at_dusk := fal
 	dark = 1.0 if night else 0.0
 	_shown = -1.0
 	_quality = quality
-	snowy = kind == "snow" or _track.def.theme == "mountain"
+	snowy = kind == "snow" or _track.def.theme == "mountain" or _track.look.get("snow", false)
 	grip = minf(KINDS[kind].grip, KINDS["snow"].grip) if snowy else KINDS[kind].grip * (DIRT if _track.dirt else 1.0)
 	var sky: Array = (SKIES["night"] if night else SKIES[kind]).duplicate()
+	var own: Dictionary = _track.look.get("sky", {})
+	if own.has("night" if night else kind):
+		sky = own["night" if night else kind].duplicate()
 	if snowy and kind != "snow" and not night:   # bright enough already with snow to throw the light back
 		sky[1] *= 0.68
 		sky[2] = Color("#c6d6f4")
 		sky[3] *= 0.85
 		sky[5] = Color("#7387c4")
-	if _track.dirt and kind == "clear" and not night:   # the sand is warm already, so the sun is whiter and softer
+	if _track.dirt and kind == "clear" and not night and _track.look.is_empty():   # the sand is warm already, so the sun is whiter and softer
 		sky[0] = Color("#fff0dc")
 		sky[1] = 0.80
 		sky[2] = Color("#f3ecec")
@@ -180,7 +183,12 @@ func apply(weather_kind: String, at_night: bool, quality: String, at_dusk := fal
 	_rain.visible = kind == "rain"
 	_snow.visible = kind == "snow"
 	_dress_fall(_rain, DROPS[quality], 30.0, Vector2(4.0, 2.0), 0.0, Vector2(0.06, 1.5), true, Color(0.75, 0.83, 0.95, 0.5 if not night else 0.36))
-	_dress_fall(_snow, DROPS[quality], 3.6, Vector2(1.2, 0.5), 0.55, Vector2(0.17, 0.17), false, Color(1.0, 1.0, 1.0, 0.95 if not night else 0.75))
+	var drift: Dictionary = _track.look.get("fall", {})
+	if kind == "clear" and not snowy and not drift.is_empty():      # ash, blossom, leaves
+		_snow.visible = true
+		_dress_fall(_snow, int(DROPS[quality] * float(drift.share)), drift.speed, Vector2(1.4, 0.6), drift.sway, drift.size, false, drift.ink)
+	else:
+		_dress_fall(_snow, DROPS[quality], 3.6, Vector2(1.2, 0.5), 0.55, Vector2(0.17, 0.17), false, Color(1.0, 1.0, 1.0, 0.95 if not night else 0.75))
 	for i in _mists.size():
 		var mist: MeshInstance3D = _mists[i]
 		mist.visible = kind == "fog" and _banks.is_empty() and (i == 0 or quality != "low")
@@ -207,21 +215,22 @@ func set_glow(on: bool) -> void:
 func _lamps_lit() -> void:
 	_bulbs.visible = night
 	_lamp_halos.visible = night and glow
-	if _world.city:
-		_world.city.show_halos(glow and dark > 0.02)
+	for place: Node in [_world.city, _world.stadium, _world.beach, _world.place]:
+		if place:
+			place.show_halos(glow and dark > 0.02)
 
 
 ## How far the light has gone, 0 at sunset to 1 at night. `now` jumps there instead of easing.
 func darken(want: float, delta: float, now := false) -> void:
 	if not dusk:
 		return
-	dark = clampf(want, 0.0, 1.0) if now else move_toward(dark, clampf(want, 0.0, 1.0), delta * 0.05)
+	dark = clampf(want, 0.0, 1.0) if now else move_toward(dark, clampf(want, 0.0, 1.0), delta * 0.08)
 	if absf(dark - _shown) < 0.004 and _shown >= 0.0:
 		return
 	_shown = dark
 	var part := dark * 2.0
-	var a: Array = DUSK[mini(int(part), 1)]
-	var b: Array = DUSK[mini(int(part), 1) + 1]
+	var a: Array = _dusk()[mini(int(part), 1)]
+	var b: Array = _dusk()[mini(int(part), 1) + 1]
 	var k := clampf(part - mini(int(part), 1), 0.0, 1.0)
 	var dull := 1.0 if kind == "clear" else 0.7
 	# The sun sinks in the east-side sky the race sets off toward; then the moon takes over from where it always is.
@@ -280,7 +289,7 @@ func new_race() -> void:
 func update(delta: float, entries: Array, cam: RaceCamera, player: Car, quiet: bool, paused: bool) -> void:
 	if _field == null:
 		return
-	_rain_sound.volume_db = -60.0 if kind != "rain" or paused else (-17.0 if quiet else -11.0)
+	_rain_sound.loud = -60.0 if kind != "rain" or paused else (-17.0 if quiet else -11.0)
 	if paused:
 		return
 	var reach: float = RaceCamera.DISTANCES[cam.zoom]
@@ -309,8 +318,11 @@ func update(delta: float, entries: Array, cam: RaceCamera, player: Car, quiet: b
 	for e: Dictionary in entries:
 		var c: Car = e.car
 		var moving := not c.airborne and not e.has("rescue") and c.speed() > 6.0
-		if (kind == "rain" and not snowy) or (snowy and _quality == "high"):
-			_spray(c, moving)
+		var wading := _track.paving_at(c.s) == "wash" and not snowy
+		if (kind == "rain" and not snowy) or (snowy and _quality == "high") or wading or (_world.beach and _sprays.has(c)):
+			_spray(c, moving and (kind != "clear" and kind != "fog" or wading))
+		if wading and moving:
+			_wade(c, delta, c == player)
 		if kind == "rain" and not snowy and not _track.dirt:
 			_puddle_splash(c, moving, c == player)
 		if _quality != "low":
@@ -346,6 +358,8 @@ func _grooves(c: Car, down: bool) -> void:
 func _bare(c: Car, out: float) -> bool:
 	if _world.city and City.urban(c.pos) and not City.suburb(c.pos):
 		return true
+	if out < Track.WIDTH * 0.5 and _track.paving_at(c.s) == "tar":
+		return true
 	return _track.kind[0][c.ti] == Track.RAIL or _track.in_tunnel(c.s) or _track.on_card(c.s) or (out < Track.WIDTH * 0.5 and _track.on_ice(c.s, c.lat))
 
 
@@ -370,6 +384,20 @@ func _spray(c: Car, moving: bool) -> void:
 	spray.position = c.position - Vector3(sin(c.h), -0.3, cos(c.h)) * Vector3(c.half_len, 1.0, c.half_len)
 	spray.rotation.y = c.h
 	spray.emitting = moving
+
+
+## Sheets of water thrown up again and again as a car runs through the edge of the sea.
+func _wade(c: Car, delta: float, is_player: bool) -> void:
+	_wades[c] = float(_wades.get(c, 0.0)) - delta * c.speed()
+	if _wades[c] > 0.0:
+		return
+	_wades[c] = _rng.randf_range(5.0, 9.0) * (1.0 if is_player else 2.4)
+	var p := _splashes[_splash_i]
+	_splash_i = (_splash_i + 1) % _splashes.size()
+	p.position = c.position + Vector3(0, 0.15, 0)
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 1.2
+	p.restart()
 
 
 func _puddle_splash(c: Car, moving: bool, is_player: bool) -> void:
@@ -454,7 +482,7 @@ func _lightning(delta: float) -> void:
 
 # --- building ------------------------------------------------------------------------------------
 
-func _unshaded(col: Color) -> StandardMaterial3D:
+static func _unshaded(col: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.albedo_color = col
@@ -463,6 +491,12 @@ func _unshaded(col: Color) -> StandardMaterial3D:
 
 ## A soft round puff of spray or snow.
 func _puffs(amount: int, size: float, life: float) -> CPUParticles3D:
+	var p := puff_kit(amount, size, life)
+	add_child(p)
+	return p
+
+
+static func puff_kit(amount: int, size: float, life: float) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.emitting = false
 	p.amount = amount
@@ -490,7 +524,6 @@ func _puffs(amount: int, size: float, life: float) -> CPUParticles3D:
 	p.mesh = q
 	p.scale_amount_min = 0.5
 	p.scale_amount_max = 1.4
-	add_child(p)
 	return p
 
 
@@ -579,6 +612,16 @@ func _round_sheet(r: float) -> ArrayMesh:
 	return st.commit()
 
 
+## Add the lights a level put up along with its scenery.
+func relight() -> void:
+	if _world.place == null:
+		return
+	var data := _lamp_data.duplicate()
+	for g: Array in _world.place.glows:
+		_stamp(data, g[0], g[1], 0, (g[2] as Color) * 0.62)
+	_lamp_texture.update(Image.create_from_data(MAP_PIXELS, MAP_PIXELS, false, Image.FORMAT_RGBA8, data))
+
+
 ## The lamp posts, the map of the light they throw, and where the puddles lie.
 func _build_maps() -> void:
 	var data := PackedByteArray()
@@ -588,7 +631,7 @@ func _build_maps() -> void:
 	var glows := PaperKit.Builder.new(92)
 	var heads: Array = []
 	var town := _world.city != null
-	var s := 6.0
+	var s := 6.0 if _world.stadium == null and _track.look.get("lamps", true) else INF      # the arena has floodlights
 	var side := 1.0
 	while s < _track.length:
 		var i := _track.index_at(s)
@@ -616,9 +659,10 @@ func _build_maps() -> void:
 	# Warm light spilling from the cabins.
 	for at: Array in _track.def.cabins:
 		_stamp(data, Vector2(at[0], at[1]), 11.0, 0, Color(1.0, 0.6, 0.25) * 0.55)
-	if town:
-		for g: Array in _world.city.glows:
-			_stamp(data, g[0], g[1], 0, (g[2] as Color) * 0.62)
+	for place: Node in [_world.city, _world.stadium, _world.beach]:
+		if place:
+			for g: Array in place.glows:
+				_stamp(data, g[0], g[1], 0, (g[2] as Color) * 0.62)
 	for g: Array in _track.def.get("glows", []):
 		_stamp(data, Vector2(g[0], g[1]), g[2], 0, Color(g[3]) * 0.5)
 	for at: Vector2 in (Harbour.masts(_track) if _world.harbour else []):
@@ -648,8 +692,8 @@ func _build_maps() -> void:
 				_stamp(data, p, r * _rng.randf_range(0.8, 1.2), 3, Color(0, 0, 0, 1.0))
 				_puddles.append([p, r * 0.7])
 		at_s += _rng.randf_range(14.0, 34.0)
-	var image := Image.create_from_data(MAP_PIXELS, MAP_PIXELS, false, Image.FORMAT_RGBA8, data)
-	_lamp_texture = ImageTexture.create_from_image(image)
+	_lamp_data = data
+	_lamp_texture = ImageTexture.create_from_image(Image.create_from_data(MAP_PIXELS, MAP_PIXELS, false, Image.FORMAT_RGBA8, data))
 	_lamp_node = MeshInstance3D.new()
 	_lamp_node.mesh = posts.mesh()
 	_lamp_node.material_override = _world.mat
@@ -698,3 +742,8 @@ func _stamp(data: PackedByteArray, at: Vector2, radius: float, channel: int, col
 			else:
 				for n in 3:
 					data[o + n] = mini(255, data[o + n] + int([col.r, col.g, col.b][n] * k * 255.0))
+
+
+## The three skies of a sunset: the level's own if it has them.
+func _dusk() -> Array:
+	return _track.look.get("dusk", DUSK)

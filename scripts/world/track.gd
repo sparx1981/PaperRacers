@@ -5,6 +5,7 @@ extends RefCounted
 ## Jumps, hills, bridges and barriers are placed by map position and turned into lap distances.
 
 const STEP := 0.5
+const LEAN_GRIP := 1.35     # how much more a car can lean on a banked bend, for every metre of rise a metre across
 const WIDTH := 12.0
 const RUNOFF := 8.0         # extra metres of grass or gravel beside an open section
 
@@ -14,12 +15,14 @@ const START_S := 18.0
 
 var id := ""
 var def: Dictionary
+var look := {}               # colours and habits of the level, where it has a script of its own: see place.gd
 var terrain: Terrain         # the hills, or null where the land is flat
 var tunnel := Vector2(-1, -1)  # lap distances of its two mouths
 var dirt := false            # the road itself is loose: it slides, dusts and ruts
 var card := Vector2(-1, -1)  # lap distances between which the road stands on folded card, not on the land
 var mud: Array = []         # Vector2s of lap distances: loose stretches of a road that is otherwise tarmac
 var cliff := Vector2(-1, -1)  # lap distances of a rock wall on the left
+var tilt := PackedFloat32Array()   # how steeply the road leans at each point: above 0 the left side is the high one
 var paving: Array = []      # [what, Vector2 of lap distances]: stretches with a surface of their own
 var ice: Array = []         # {s, lat, len, wid}
 var ice_at := PackedFloat32Array()   # grip a driver should count on at each point, 1 off the ice and mud
@@ -29,6 +32,7 @@ var nrm := PackedVector2Array()
 var elev := PackedFloat32Array()
 var length := 0.0
 var bounds := Rect2()
+const EDGE := 0.35          # how far below the far edge a landing car may be
 var jumps: Array = []       # {lip, gap, ramp_h, ramp_len, water} in lap distance
 var kind := [PackedByteArray(), PackedByteArray()]        # barrier type, [left, right]
 var extra := [PackedFloat32Array(), PackedFloat32Array()] # run-off width beyond the road edge
@@ -42,6 +46,9 @@ const CELL := 15.0
 func _init(track_id := "lake") -> void:
 	id = track_id if Tracks.LIST.has(track_id) else "lake"
 	def = Tracks.by_id(id)
+	var place := Places.script_of(def.theme)
+	if place:
+		look = place.look()
 	_build_line()
 	for i in pts.size():
 		var key := Vector2i((pts[i] / CELL).floor())
@@ -64,6 +71,7 @@ func _init(track_id := "lake") -> void:
 	for p: Array in def.get("paving", []):
 		paving.append([p[0], _stretch([p[1], p[2]])])
 	_heights()
+	_bank_bends()
 	_sides()
 	if def.has("tunnel"):
 		tunnel = _stretch(def.tunnel)
@@ -77,10 +85,12 @@ func _init(track_id := "lake") -> void:
 				ice_at[i] = 0.7
 	for i in pts.size():
 		if on_mud(i * length / pts.size()):
-			ice_at[i] = 0.68
-		ice_at[i] = minf(ice_at[i], slick(i * length / pts.size()))
+			ice_at[i] = mud_grip() + 0.02
+		ice_at[i] = minf(ice_at[i], slick(i * length / pts.size())) * (1.0 + absf(tilt[i]) * LEAN_GRIP)
 	if def.theme != "lake":
 		terrain = Terrain.new(self)
+	for j: Dictionary in jumps:
+		j["need"] = _need(j)
 
 
 func _build_line() -> void:
@@ -168,6 +178,27 @@ func _heights() -> void:
 		elev.append(lerpf(keys[at][1], keys[at + 1][1], smoothstep(0.0, 1.0, f)))
 
 
+## Bends tilted like a bowl: they lean over gradually, and back again.
+func _bank_bends() -> void:
+	tilt.resize(pts.size())
+	for b: Array in def.get("banked", []):
+		var part := _stretch([b[0], b[1]])
+		for i in pts.size():
+			var s := i * length / pts.size()
+			tilt[i] += float(b[2]) * smoothstep(0.0, 26.0, minf(s - part.x, part.y - s))
+
+
+## How much higher than the inside edge the road is at this point across it.
+func lean(i: int, lat: float) -> float:
+	var k := tilt[i]
+	return 0.0 if k == 0.0 else maxf(lat * signf(k) + WIDTH * 0.5, 0.0) * absf(k)
+
+
+## Share of the usual grip left on the loose stretches.
+func mud_grip() -> float:
+	return def.get("mud_grip", 0.66)
+
+
 func _sides() -> void:
 	var n := pts.size()
 	var starts: Array = []
@@ -187,7 +218,7 @@ func _sides() -> void:
 					t = st[1 + side]
 			if t == DROP and _quay_at(pts[i] + nrm[i] * out * (WIDTH * 0.5 + 1.6)):     # no fall here yet, only more quay
 				t = ARMCO
-			var low: bool = elev[i] < 0.3 or def.theme in ["canyon", "forest"]    # beside a hill road there is nothing to run off on to
+			var low: bool = elev[i] < 0.3 or def.theme in ["canyon", "forest", "stadium", "beach"] or not look.is_empty()    # beside a hill road there is nothing to run off on to
 			types.append(ARMCO if t == OPEN and not low else t)
 			var room := _room(i, out)
 			var e := RUNOFF if t == OPEN and low else (1.4 if t == BANK else (0.7 if t == DROP else 0.0))
@@ -280,6 +311,36 @@ func height(s: float) -> float:
 	return deck(v)
 
 
+## Is a car at height y over a gap sure to come down short? It has to reach the far edge, give or take a wheel.
+func misses(s: float, y: float) -> bool:
+	for j: Dictionary in jumps:
+		var d := past_lip(s, j)
+		if d > 0.0 and d < j.gap:
+			return y < deck(s) - (EDGE if d > j.gap - 0.7 else 1.4 if terrain else 99.0)
+	return false
+
+
+## The least speed at the lip that carries a car over: the flight is worked out as in Car.step().
+func _need(j: Dictionary) -> float:
+	var top := deck(j.lip - 0.02)
+	var rise := (top - deck(j.lip - 0.4)) / 0.38
+	for q in range(56, 160):
+		var v := q * 0.25
+		var vy := minf(v * rise, 11.0)
+		var y := top
+		var x := 0.0
+		while x < j.gap:
+			v *= 1.0 - 0.001
+			vy -= Car.GRAVITY / 120.0
+			y += vy / 120.0
+			x += v / 120.0
+			if y <= j.floor or misses(j.lip + x, y):
+				break
+		if x >= j.gap:
+			return q * 0.25
+	return 26.0
+
+
 ## The road's own height, ramps included, taking no notice of gaps.
 func deck(s: float) -> float:
 	var v := fposmod(s, length)
@@ -323,17 +384,21 @@ func paving_at(s: float) -> String:
 
 ## Grip on that surface, next to the usual one.
 func slick(s: float) -> float:
-	return 1.0 if paving.is_empty() else {"": 1.0, "roof": 1.0, "deck": 1.0, "cobbles": 0.92, "boards": 0.88}.get(paving_at(s), 0.9)
+	if look.has("paving") and look.paving.has(paving_at(s)):
+		return look.paving[paving_at(s)].get("grip", 1.0)
+	return 1.0 if paving.is_empty() else {"": 1.0, "roof": 1.0, "deck": 1.0, "cobbles": 0.92, "boards": 0.88, "tar": 1.16, "wash": 0.84}.get(paving_at(s), 0.9)
 
 
 ## Is there sea below this point?
 func over_water(p: Vector2) -> bool:
-	return terrain != null and terrain.at(p) < -1.5 and (not terrain.quays.is_empty() or terrain.river(p) < 1.0)
+	if look.has("sea"):
+		return terrain.at(p) < float(look.sea) - 0.4
+	return terrain != null and (terrain.at(p) < -1.5 and (not terrain.quays.is_empty() or terrain.river(p) < 1.0) or def.theme == "beach" and terrain.at(p) < -3.2)
 
 
 ## Does the road itself slide, throw up dirt and take ruts here?
 func loose(s: float) -> bool:
-	return dirt or on_mud(s)
+	return (dirt and paving_at(s) != "tar") or on_mud(s)
 
 
 func on_card(s: float) -> bool:
