@@ -22,26 +22,26 @@ SPLASH = 7              # beats
 
 # scene, beats, words, where they go, tilt, how the scene comes in ("tear" for a new subject, "" for a straight cut)
 CUT = [
-    ("world", 8, "world", "tl", 2.0, "tear"),
-    ("m_greek", 2, "tracks", "bl", 2.2, "tear"),
-    ("m_lakes", 2, "tracks", "bl", 2.2, ""),
-    ("m_jungle", 2, "tracks", "bl", 2.2, ""),
-    ("m_aurora", 2, "tracks", "bl", 2.2, ""),
-    ("m_airfield", 2, "tracks", "bl", 2.2, ""),
-    ("m_beach", 2, "tracks", "bl", 2.2, ""),
-    ("leap_canyon", 6, "jumps", "bl", -2.0, "tear"),
-    ("leap_stadium", 6, "jumps", "bl", -2.0, ""),
-    ("mud", 3, "mud", "br", -3.0, "tear"),
-    ("sand", 2, "sand", "br", 2.5, ""),
-    ("snow", 3, "snow", "br", -2.5, ""),
+    ("world", 8, "world", "tr", 2.0, "tear"),
+    ("m_greek", 2, "tracks", "tl", 2.2, "tear"),
+    ("m_lakes", 2, "tracks", "tl", 2.2, ""),
+    ("m_jungle", 2, "tracks", "tl", 2.2, ""),
+    ("m_aurora", 2, "tracks", "tl", 2.2, ""),
+    ("m_airfield", 2, "tracks", "tl", 2.2, ""),
+    ("m_beach", 2, "tracks", "tl", 2.2, ""),
+    ("leap_canyon", 6, "jumps", "tr", -2.0, "tear"),
+    ("leap_stadium", 6, "jumps", "tr", -2.0, ""),
+    ("mud", 3, "mud", "tr", -3.0, "tear"),
+    ("sand", 2, "sand", "tr", 2.5, ""),
+    ("snow", 3, "snow", "tr", -2.5, ""),
     ("smash", 4, "smash", "tr", 2.0, "tear"),
-    ("leaves", 4, "mess", "bl", -2.0, ""),
+    ("leaves", 4, "mess", "br", -2.0, ""),
     ("play_a", 4, "rivals", "bl", 2.0, "tear"),
     ("play_b", 4, "rivals", "bl", 2.0, ""),
     ("wave", 5, "weather", "tl", -2.0, "tear"),
     ("fog", 3, "weather", "tl", -2.0, ""),
-    ("city", 5, "night", "bl", 2.0, "tear"),
-    ("fair", 3, "night", "bl", 2.0, ""),
+    ("city", 5, "night", "br", 2.0, "tear"),
+    ("fair", 3, "night", "br", 2.0, ""),
     ("volcano", 7, "lava", "tl", -2.4, "tear"),
     ("row_a", 3, "cars", "tl", 2.0, "tear"),
     ("row_b", 3, "cars", "tl", 2.0, ""),
@@ -154,9 +154,12 @@ def main():
     def shown(folder, k):
         if folder not in ends:
             have = sorted(int(f[:5]) for f in os.listdir(folder))
-            ends[folder] = (have[0], have[-1])
-        lo, hi = ends[folder]
-        with Image.open("%s/%05d.jpg" % (folder, min(max(k, lo), hi))) as im:
+            ends[folder] = (have[0], have[-1], set(have))
+        lo, hi, have = ends[folder]
+        k = min(max(k, lo), hi)
+        while k not in have:
+            k -= 1
+        with Image.open("%s/%05d.jpg" % (folder, k)) as im:
             return np.array(im.convert("RGB"))
 
     # When everything begins, in pictures.

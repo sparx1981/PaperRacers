@@ -5,7 +5,8 @@ extends SceneTree
 ##       --script tools/promo/film.gd -- <scene> <folder for the pictures> [every] [from] [to]
 ##
 ## Scenes are in shots.gd. The picture is 60 frames a second whatever this machine manages. Moments between the pictures asked for are
-## worked out but not drawn, so a slow-motion scene (run it with --fixed-fps 240) or a look at every 20th frame costs only what is saved.
+## worked out but not drawn, so a slow-motion scene or a look at every 20th frame costs only what is saved. Slow motion must come out in
+## whole steps for each picture, or every few pictures one moves twice as far: at --fixed-fps 600 any speed in tenths does.
 
 const OUT_FPS := 60.0
 
@@ -205,9 +206,13 @@ func _process(d: float) -> bool:
 # ---- what scenes are described with ----
 
 ## A point `lat` metres to the side of the middle of the road and `up` above it.
+## The track knows itself in half metres; a camera that glides needs what lies between.
 func spot(s: float, lat: float, up: float) -> Vector3:
-	var p: Vector2 = m.track.pos_at(fposmod(s, m.track.length), lat)
-	return Vector3(p.x, m.track.height(fposmod(s, m.track.length)) + up, p.y)
+	var long: float = m.track.length
+	var a := floorf(s * 2.0) * 0.5
+	var k := (s - a) * 2.0
+	var p: Vector2 = (m.track.pos_at(fposmod(a, long), lat) as Vector2).lerp(m.track.pos_at(fposmod(a + 0.5, long), lat), k)
+	return Vector3(p.x, lerpf(m.track.height(fposmod(a, long)), m.track.height(fposmod(a + 0.5, long)), k) + up, p.y)
 
 
 func where(c: Car, up := 0.8) -> Vector3:

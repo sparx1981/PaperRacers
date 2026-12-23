@@ -19,22 +19,22 @@ func all() -> Dictionary:
 			"cam": rail.bind([322.0, 0.0, 3.4], [350.0, 0.0, 9.0], [365.0, 0.0, 1.0], [410.0, 0.0, 3.0], 60.0)},
 		# Six levels, two beats each.
 		"m_beach": {"track": "beach", "long": _beats(2), "s": 540.0, "speed": 24.0, "field": BRIGHT, "cars": PACK, "cam": chase.bind(17.0, 8.0, -3.0, 3.0, 60.0)},
-		"m_greek": {"track": "greek", "long": _beats(2), "s": 924.0, "speed": 24.0, "field": OLD, "cars": PACK, "cam": chase.bind(20.0, 9.0, -8.0, 0.0, 58.0)},
+		"m_greek": {"track": "greek", "long": _beats(2), "s": 784.0, "speed": 24.0, "field": OLD, "cars": PACK, "cam": chase.bind(20.0, 9.0, -8.0, 0.0, 58.0)},
 		"m_lakes": {"track": "lakes", "long": _beats(2), "s": 462.0, "speed": 24.0, "field": BRIGHT, "cars": PACK, "cam": chase.bind(18.0, 8.0, 3.0, -2.0, 60.0)},
 		"m_jungle": {"track": "jungle", "long": _beats(2), "s": 1010.0, "speed": 24.0, "field": FAST, "cars": PACK, "cam": chase.bind(14.0, 5.0, 3.0, -2.0, 62.0)},
 		"m_airfield": {"track": "airfield", "long": _beats(2), "s": 588.0, "speed": 27.0, "field": BRIGHT, "cars": PACK, "cam": chase.bind(16.0, 6.0, -4.0, -1.0, 60.0)},
 		"m_aurora": {"track": "aurora", "night": true, "long": _beats(2), "s": 510.0, "speed": 24.0, "field": FAST, "cars": PACK, "cam": chase.bind(18.0, 7.0, 3.0, -3.0, 62.0)},
 		# The two best jumps, slowed down while the cars are in the air.
-		"leap_canyon": {"fps": 240, "track": "canyon", "long": _beats(6), "s": 880.0, "speed": 29.0, "warm": 0.4, "pace": [[0.0, 1.0], [0.75, 1.0], [1.25, 0.3], [2.7, 0.3], [3.2, 0.8]], "field": BRIGHT, "cars": TRAIN,
+		"leap_canyon": {"fps": 600, "track": "canyon", "long": _beats(6), "s": 880.0, "speed": 29.0, "warm": 0.4, "pace": [[0.0, 1.0], [0.75, 1.0], [1.25, 0.3], [2.7, 0.3], [3.2, 0.8]], "field": BRIGHT, "cars": TRAIN,
 			"cam": orbit.bind(20.0, 158.0, 9.5, 2.2, 0.2, 58.0)},
-		"leap_stadium": {"fps": 240, "track": "stadium", "night": true, "long": _beats(6), "s": 320.0, "speed": 29.0, "warm": 0.4, "pace": [[0.0, 1.0], [0.75, 1.0], [1.25, 0.3], [2.7, 0.3], [3.2, 0.8]], "field": FAST, "cars": TRAIN,
+		"leap_stadium": {"fps": 600, "track": "stadium", "night": true, "long": _beats(6), "s": 320.0, "speed": 29.0, "warm": 0.4, "pace": [[0.0, 1.0], [0.75, 1.0], [1.25, 0.3], [2.7, 0.3], [3.2, 0.8]], "field": FAST, "cars": TRAIN,
 			"cam": orbit.bind(-10.0, -150.0, 6.8, 2.8, 1.3, 70.0)},
 		# What the road is made of.
 		"mud": {"track": "mud", "long": _beats(3), "s": 728.0, "speed": 22.0, "field": BRIGHT, "cars": TRAIN, "cam": ahead.bind(10.0, 2.0, 3.0, 52.0)},
 		"sand": {"track": "beach", "long": _beats(2), "s": 838.0, "speed": 24.0, "field": ["sandhopper", "scorpion", "jackrabbit", "mule", "badger", "drover", "vortex", "marmot"], "cars": PACK, "cam": chase.bind(11.0, 3.4, 4.0, 2.0, 60.0)},
 		"snow": {"track": "pass", "weather": "snow", "long": _beats(3), "s": 820.0, "speed": 22.0, "field": FAST, "cars": PACK, "cam": chase.bind(12.0, 4.6, -3.0, 2.0, 60.0)},
 		# Things that give way.
-		"smash": {"fps": 240, "track": "lake", "long": _beats(4), "s": 128.0, "speed": 0.0, "warm": 0.1, "pace": [[0.0, 1.0], [0.4, 1.0], [0.62, 0.2], [9.0, 0.2]], "field": ["nimbus", "verbena"], "cars": [[0.0, 0.0], [-70.0, 0.0]], "begin": at_the_gate, "tick": flat_out,
+		"smash": {"fps": 600, "track": "lake", "long": _beats(4), "s": 128.0, "speed": 0.0, "warm": 0.1, "pace": [[0.0, 1.0], [0.4, 1.0], [0.62, 0.2], [9.0, 0.2]], "field": ["nimbus", "verbena"], "cars": [[0.0, 0.0], [-70.0, 0.0]], "begin": at_the_gate, "tick": flat_out,
 			"cam": by_the_gate},
 		"leaves": {"track": "lake", "long": _beats(4), "s": 262.0, "speed": 24.0, "field": OLD, "cars": TRAIN, "cam": ahead.bind(9.0, 1.5, -2.6, 54.0)},
 		# Weather.
@@ -46,7 +46,7 @@ func all() -> Dictionary:
 		# Night.
 		"city": {"track": "city", "night": true, "long": _beats(5), "s": 247.0, "speed": 24.0, "field": ["nimbus", "vortex", "mirage", "lynx", "relay", "alder", "marmot", "gazelle"], "cars": PACK, "cam": chase.bind(12.0, 4.0, -2.0, 3.0, 62.0)},
 		"fair": {"track": "fair", "night": true, "long": _beats(3), "s": 850.0, "speed": 24.0, "field": BRIGHT, "cars": PACK, "cam": chase.bind(15.0, 5.5, 5.0, -1.0, 60.0)},
-		"volcano": {"fps": 240, "track": "volcano", "long": _beats(8), "s": 6.0, "speed": 26.0, "warm": 0.4, "pace": [[0.0, 1.0], [1.4, 1.0], [2.0, 0.42], [3.2, 0.42], [3.8, 1.0]], "field": FAST, "cars": PACK, "tick": erupt, "cam": chase.bind(15.0, 6.0, -5.0, -1.0, 60.0)},
+		"volcano": {"fps": 600, "track": "volcano", "long": _beats(8), "s": 6.0, "speed": 26.0, "warm": 0.4, "pace": [[0.0, 1.0], [1.4, 1.0], [2.0, 0.4], [3.2, 0.4], [3.8, 1.0]], "field": FAST, "cars": PACK, "tick": erupt, "cam": chase.bind(15.0, 6.0, -5.0, -1.0, 60.0)},
 		# The garage, in two rows.
 		"row_a": {"track": "airfield", "long": _beats(4), "s": 990.0, "speed": 0.0, "clock": -60.0, "field": ["vortex", "mirage", "stiletto", "nimbus", "gazelle", "marmot", "verbena", "relay"], "begin": parade, "cam": along_row.bind(1.0)},
 		"row_b": {"track": "airfield", "long": _beats(4), "s": 990.0, "speed": 0.0, "clock": -60.0, "field": ["sandhopper", "scarab", "pip", "mule", "summit", "badger", "aurelia", "wedge"], "begin": parade, "cam": along_row.bind(-1.0)},

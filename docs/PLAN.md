@@ -323,7 +323,8 @@ triangles to 660,000.
 - **Video** (`tools/promo/`): `film.gd` films a scene of `shots.gd` in the real game, picture by picture, with a camera of its own
   (`"own": true` keeps the player's camera and race screen); `labels.gd` draws the words in the title's lettering, `splash.gd` the
   title picture; `edit.py` cuts it all to the beat of the title music (118 a minute). About an hour of filming for the whole of it on
-  four cores. Slow motion is a scene with `"fps": 240` and a `pace`. The Google Play badge is Google's and is not kept here.
+  four cores. Slow motion is a scene with `"fps": 600` and a `pace` in tenths, so that every picture is a whole number of steps (at
+  240 every fifth picture moved twice as far). The Google Play badge is Google's and is not kept here.
 
 ## Next
 
