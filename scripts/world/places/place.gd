@@ -297,37 +297,8 @@ func stream(a: Vector2, c: Vector2, out: Vector2, far: float, level: float, tint
 
 
 ## Falling water between two top points, spilling out by `throw` and down to `foot`, in its own material.
-func curtain(a: Vector3, c: Vector3, throw: Vector3, foot: float, tint := Color("#8fd6e6"), solid := 0.95) -> ShaderMaterial:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var wide := a.distance_to(c)
-	var rows := 10
-	var n := maxi(int(wide / 1.5), 1)
-	var at := func(u: float, v: float) -> Vector3:
-		var p := a.lerp(c, u)
-		var fall := p.y - foot
-		return p + throw * sqrt(v) + Vector3(0, -fall * v, 0)
-	for r in rows:
-		for k in n:
-			var u0 := float(k) / n
-			var u1 := float(k + 1) / n
-			var v0 := float(r) / rows
-			var v1 := float(r + 1) / rows
-			for q: Array in [[u0, v0], [u1, v0], [u1, v1], [u0, v0], [u1, v1], [u0, v1]]:
-				var edge_soft := 1.0 - 0.7 * pow(absf(q[0] * 2.0 - 1.0), 8.0)
-				st.set_color(Color(tint, solid * edge_soft))
-				st.set_uv(Vector2(q[0] * wide, q[1] * (a.y - foot + throw.length())))
-				st.set_normal(Vector3.UP)
-				st.add_vertex(at.call(q[0], q[1]))
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://shaders/curtain.gdshader")
-	_world.materials.append(m)
-	var node := MeshInstance3D.new()
-	node.mesh = st.commit()
-	node.material_override = m
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(node)
-	return m
+func curtain(a: Vector3, c: Vector3, throw: Vector3, foot: float, tint := Color("#8fd6e6"), solid := 0.95, pool := true) -> ShaderMaterial:
+	return Waterfall.add(self, _world, a, c, throw, foot, tint, solid, pool)
 
 
 ## Fires that never go out, all in one mesh: [[foot, width, height], ...]. Three flames to a fire.

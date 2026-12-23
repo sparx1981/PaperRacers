@@ -98,8 +98,7 @@ func _garden(b: PaperKit.Builder) -> void:
 	Folds.lathe(b, Folds.at(40, y, 40.2), [[0.4, 0.3], [0.25, 1.4], [1.2, 1.8], [0.0, 1.76]], [CREAM.darkened(0.1), CREAM, Color("#6cc0cc")], 10)
 	for k in 6:
 		var a := TAU * k / 6.0
-		var m := curtain(Vector3(40 + cos(a) * 0.9, y + 1.9, 40.2 + sin(a) * 0.9), Vector3(40 + cos(a + 0.7) * 0.9, y + 1.9, 40.2 + sin(a + 0.7) * 0.9), Vector3(cos(a + 0.35), 0.4, sin(a + 0.35)) * 1.1, y + 0.45, Color("#c4ecf0"), 0.85)
-		m.set_shader_parameter("speed", 5.0)
+		curtain(Vector3(40 + cos(a) * 0.9, y + 1.9, 40.2 + sin(a) * 0.9), Vector3(40 + cos(a + 0.7) * 0.9, y + 1.9, 40.2 + sin(a + 0.7) * 0.9), Vector3(cos(a + 0.35), 0.4, sin(a + 0.35)) * 1.1, y + 0.45, Color("#c4ecf0"), 0.85, false)
 
 
 func spacing() -> float:

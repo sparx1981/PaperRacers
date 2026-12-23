@@ -129,6 +129,7 @@ func _mixed(m: ShaderMaterial, here: Array) -> ShaderMaterial:
 
 
 var _bed: ImageTexture
+var _lake: Lake
 
 
 ## Water lying at `level`. It is told how high the land is, for the shallows and the foam along the shore; `flow` is the
@@ -236,7 +237,8 @@ func build(trk: Track, paper: ShaderMaterial) -> void:
 		mountain.build(self, track)
 	else:
 		_ground()
-		Dressing.new().build(self, track, mat, Lake.new(track))
+		_lake = Lake.new(track)
+		Dressing.new().build(self, track, mat, _lake)
 	_road()
 	_start_line()
 	birds = Birds.new()
@@ -276,7 +278,10 @@ func sow(quality: String, keep: Array) -> void:
 	var how: Variant = place.grass() if place else track.look.get("grass", {})
 	if track.look.get("snow", false) or mountain or canyon:
 		how = false
-	var tone := _turf if track.terrain == null else func(p: Vector2) -> Color:
+	var tone := (func(p: Vector2) -> Color:      # none in the lake
+		var c: Color = _turf.call(p)
+		c.a *= 1.0 - smoothstep(-1.7, -1.1, _lake.field(p)) if _lake else 1.0
+		return c) if track.terrain == null else func(p: Vector2) -> Color:
 		var c := track.terrain.tone(p)
 		c.a *= Meadow.green(c)
 		return c

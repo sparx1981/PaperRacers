@@ -67,17 +67,6 @@ func make() -> void:
 	for z: float in [132.0, 171.0]:
 		var x := 76.0 + sin(z * 0.045) * 4.0
 		curtain(Vector3(x - 15.5, 9.0, z - 2.5), Vector3(x - 15.5, 9.0, z + 2.5), Vector3(4, 0, 0), RIVER + 0.1, Color("#9fd4cc"))
-	_foam([Vector4(76, 68.5, 11, 2.4), Vector4(77, 178, 14, 2.6), Vector4(64, 132, 3, 3), Vector4(66, 171, 3, 3)])
-
-
-## White paper ripples where falling water lands.
-func _foam(at: Array) -> void:
-	var b := PaperKit.Builder.new(4)
-	for f: Vector4 in at:
-		for k in int(f.z * 2.6):
-			var p := Vector2(f.x + _rng.randf_range(-f.z, f.z), f.y + _rng.randf_range(-f.w, f.w))
-			Folds.lathe(b, Folds.at(p.x, RIVER + 0.02, p.y), [[_rng.randf_range(0.5, 1.3), 0.0], [_rng.randf_range(0.2, 0.5), 0.25], [0.0, 0.3]], [Color("#dcebe4"), Color("#c4ded8")], 7, 0.08)
-	add(b, null, false)
 
 
 ## The overhang the road runs under: heaped rock on the right with a lip that throws the water clear over the cars.

@@ -121,11 +121,7 @@ func _river(world: World) -> void:
 		var mid := (x0 + x1) * 0.5
 		var z := z0 + 2.6
 		var high := _track.ground(Vector2(mid, z0 - 3.0))
-		for k in 9:   # strips of blue card down the rock at its head
-			var x := mid - 4.5 + k
-			var drop := z + _rng.randf_range(-0.3, 0.5)
-			var tint: Color = [Color("#9fd6d8"), Color("#5fb0b8"), Color("#d8f0ee")][k % 3]
-			b.quad(Vector3(x, y, drop + 1.2), Vector3(x + 1.04, y, drop + 1.2), Vector3(x + 1.04, high + 0.2, drop - 1.6), Vector3(x, high + 0.2, drop - 1.6), Vector3(0, 0.3, 1).normalized(), PaperKit.lin(tint))
+		Waterfall.add(self, world, Vector3(mid - 4.8, high + 0.25, z - 1.7), Vector3(mid + 4.8, high + 0.25, z - 1.7), Vector3(0, 0, 3.4), y + 0.08, Color("#8fd0d4"))
 		_add(b, wm, false)
 		var stones := PaperKit.Builder.new(5)
 		for k in 16:

@@ -89,6 +89,7 @@ func make() -> void:
 func _lava() -> void:
 	_lava_mat = ShaderMaterial.new()
 	_lava_mat.shader = preload("res://shaders/lava.gdshader")
+	_lava_mat.set_shader_parameter("crust", preload("res://assets/textures/relief_crust.png"))
 	_world.materials.append(_lava_mat)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)

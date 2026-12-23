@@ -47,7 +47,7 @@ void fragment() {
 	vec4 a = texture(relief, p * 0.052 + vec2(0.012, 0.021) * TIME);
 	vec4 b = texture(relief, vec2(p.y, -p.x) * 0.021 + a.a * 0.02 - vec2(0.007, 0.010) * TIME);
 	vec2 slope = (a.rg - 0.5) * 0.42 + (b.rg - 0.5) * 0.62;
-	h += (a.a - 0.5) * 0.10 + (b.a - 0.5) * 0.22;
+	h += (a.a - 0.5) * 0.06 + (b.a - 0.5) * 0.20;
 
 	float level_at = h * 2.6 + 3.0;
 	float soft = max(fwidth(level_at), 0.001);
@@ -60,8 +60,8 @@ void fragment() {
 	if (bed_rect.z > 0.0) {
 		deep = level - texture(bed, (wp.xz - bed_rect.xy) * bed_rect.zw).r;
 		float clear = 1.0 - smoothstep(0.1, 1.9, deep);
-		vec3 floor_c = mix(sand * mix(vec3(0.62, 0.86, 0.82), vec3(1.0), 1.0 - smoothstep(0.0, 0.8, deep)), vec3(1.0, 1.0, 0.86), smoothstep(0.80, 1.0, b.b) * 0.35);
-		c = mix(c, floor_c * (0.92 + 0.05 * sheet), clear * 0.72);
+		vec3 floor_c = mix(mix(sand, COLOR.rgb * 1.25 + sand * 0.18, smoothstep(0.05, 0.9, deep)), vec3(1.0, 1.0, 0.86), smoothstep(0.80, 1.0, b.b) * 0.35);
+		c = mix(c, floor_c * (0.92 + 0.05 * sheet), clear * 0.8);
 	}
 	// Each sheet casts a soft shadow on the one below, and its cut edge catches the light.
 	c *= 1.0 - 0.17 * smoothstep(0.70, 1.0, f);
