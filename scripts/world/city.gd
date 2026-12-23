@@ -455,6 +455,8 @@ func _lid(s: float, long: float, k: int) -> Node3D:
 
 func _railway() -> void:
 	var z: float = _track.def.metro
+	for x: float in [250.0, -50.0]:      # where it goes over the road
+		_track.roof(_track._nearest_s_of(Vector2(x, z)))
 	var b := PaperKit.Builder.new(70)
 	var x := -132.0
 	while x < 345.0:
