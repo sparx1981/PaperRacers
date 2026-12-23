@@ -222,9 +222,11 @@ void fragment() {
 	ALPHA = body;
 #endif
 #ifdef SPILL
-	// What wheels drag from one surface on to the next: solid at the join, then tongues, then crumbs. It fills hollows first.
-	float ragged = texture(grain_tex, p * 0.11).r * 0.55 + texture(grain_tex, p * 0.41 + vec2(0.3)).r * 0.30 + (1.0 - rl.b) * 0.15;
-	ALPHA = smoothstep(-0.05, 0.07, UV.x * 1.25 - 0.12 - ragged);
+	// What wheels drag from one surface on to the next, as in Paper Rally: solid at the join and thinning out a long way on, with a
+	// front that wanders. The noise only bends the middle of the fade, so there is never a line where it starts or ends. It fills
+	// hollows first.
+	float fray = (texture(grain_tex, p * 0.045 + vec2(0.17)).r - 0.5) * 1.1 + (t2.r - 0.5) * 0.7 + (t1.a - 0.5) * 0.35 + (0.5 - rl.b) * 0.7;
+	ALPHA = smoothstep(0.03, 0.97, UV.x + fray * sin(UV.x * 3.14159) * 0.55);
 #endif
 }
 

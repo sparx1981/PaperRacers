@@ -66,6 +66,23 @@ func _spill(of: ShaderMaterial) -> ShaderMaterial:
 	return m
 
 
+## Where one kind of the same surface follows another (dry sand, damp sand) its colour drifts over `reach` steps each way.
+func _ease(cols: PackedColorArray, sorts: PackedStringArray, reach: int, lay: Array = []) -> void:
+	var n := cols.size()
+	var was := cols.duplicate()
+	for i in n:
+		var j := (i + 1) % n
+		if sorts[i] == sorts[j] or sorts[i] == "" or sorts[j] == "" or not lay.is_empty() and (lay[i] == null or lay[j] == null or lay[i][0] != lay[j][0]):
+			continue
+		for way: int in [1, -1]:
+			var other := was[i] if way > 0 else was[j]
+			for k in reach:
+				var here := posmod((j if way > 0 else i) + k * way, n)
+				if sorts[here] != sorts[j if way > 0 else i]:
+					break
+				cols[here] = cols[here].lerp(other, 0.5 * (1.0 - smoothstep(0.0, 1.0, (k + 0.5) / reach)))
+
+
 ## The joins along the road. `lay` holds [builder, colour] for each stretch and `rank` how loose each builder's surface is:
 ## [material, rank, how far it is dragged].
 func _joins(lay: Array, rank: Dictionary, spills: Spills) -> void:
@@ -82,11 +99,19 @@ func _joins(lay: Array, rank: Dictionary, spills: Spills) -> void:
 		if what[0] == null or what[1] == rank[over][1]:
 			continue
 		var steps := maxi(2, int(float(what[2]) * (0.6 if rank[over][1] == 0 else 1.0) * n / track.length))
-		var at := j
+		# No farther than what it lies on goes, or it would end in a line there.
 		for k in steps:
 			var here := posmod(j + (k if ahead else -1 - k), n)
 			if lay[here] == null or lay[here][0] != over:
+				steps = maxi(k, 1)
 				break
+		# It rises out of its own surface a step before the join, so no crack shows there.
+		var start := posmod(i if ahead else j + 1, n)
+		var ha := track.height(start * track.length / n) + 0.021
+		var hb := track.height(j * track.length / n) + 0.036
+		spills.piece(what[0], _v(start, -half, ha), _v(start, half, ha), _v(j, half, hb), _v(j, -half, hb), 1.0, 1.0, from[1])
+		for k in steps:
+			var here := posmod(j + (k if ahead else -1 - k), n)
 			var near := here if ahead else (here + 1) % n
 			var far := (here + 1) % n if ahead else here
 			var h0 := track.height(near * track.length / n) + 0.036
@@ -409,6 +434,11 @@ func _road() -> void:
 	var stones := _spill(_gravel)
 	var lay: Array = []      # what each stretch is laid with, for the joins between
 	lay.resize(n)
+	var decks: Array = []      # the plain pieces of the road, coloured once it is known what lies on either side of each
+	var tars := PackedColorArray()
+	tars.resize(n)
+	var sorts := PackedStringArray()
+	sorts.resize(n)
 	var bends := PackedByteArray()     # where a bend is near enough to want kerbs
 	bends.resize(n)
 	if woods:
@@ -426,6 +456,20 @@ func _road() -> void:
 			if absf(track.curvature(i)) > 0.018:
 				for k in range(-14, 15):
 					bends[posmod(i + k, n)] = 1
+	var loams := PackedColorArray()      # the run-off beside each stretch
+	var earths := PackedStringArray()
+	for i in n:
+		var at := (i + 0.5) * track.length / n
+		var loam := Color("#93816a") if not spare else Color("#c2a272") if track.dirt else Color("#8a7350") if woods else Color("#7d7a74")
+		if own:
+			loam = look.get("loam", loam)
+		elif arena:
+			loam = Color("#a98660")
+		elif shore:
+			loam = Color("#8f7858") if track.paving_at(at) == "wash" else Color("#dfc28d") if track.on_mud(at) else Color("#cdb596")
+		loams.append(loam)
+		earths.append(loam.to_html())
+	_ease(loams, earths, int(10.0 * n / track.length))
 	for i in n:
 		var j := (i + 1) % n
 		var s0 := i * track.length / n
@@ -492,7 +536,7 @@ func _road() -> void:
 			elif not card:
 				tar = Color("#94704b") if not muddy else Color("#5d412a")
 				tar = tar.lightened(grade * 0.5) if grade > 0.0 else tar.darkened(minf(-grade * 0.8, 0.5))
-		if not logs and made not in ["steel", "boxes", "roof", "deck"] and not (style.get("card", false)):
+		if not logs and made not in ["steel", "boxes", "roof", "deck"]:
 			lay[i] = [setts if made == "cobbles" else deck, tar]
 		if logs:   # the ramp is felled trunks laid side by side, a metre apart
 			var log := int(mid / 1.0)
@@ -519,7 +563,9 @@ func _road() -> void:
 					var tone := fposmod(sin(i * 12.9 + w * 78.2) * 437.5, 1.0)
 					_flat(setts, _v(i, l0, h0), _v(j, l0, h1), _v(j, l1, h1), _v(i, l1, h0), Color("#5d5a5c").lerp(Color("#8a8178"), tone))
 		else:
-			_flat(deck, _v(i, -half + 0.9, h0), _v(j, -half + 0.9, h1), _v(j, half - 0.9, h1), _v(i, half - 0.9, h0), tar)
+			decks.append([deck, _v(i, -half + 0.9, h0), _v(j, -half + 0.9, h1), _v(j, half - 0.9, h1), _v(i, half - 0.9, h0), i])
+			tars[i] = tar
+			sorts[i] = "%s %s %s" % [made, muddy, card] if deck != road and not style.has("joint") else ""
 		for jump: Dictionary in track.jumps:
 			var d: float = track.past_lip(mid, jump)
 			if d > -2.4 and d <= 0.0 and not logs:   # orange stripes at the lip
@@ -533,20 +579,17 @@ func _road() -> void:
 			if logs:
 				pass
 			elif spare and not bends[i]:   # on the straights only a painted line marks the edge
-				_flat(deck, _v(i, side * (half - 0.9), h0), _v(j, side * (half - 0.9), h1), _v(j, side * half, h1), _v(i, side * half, h0), tar)
+				if made == "cobbles":
+					_flat(deck, _v(i, side * (half - 0.9), h0), _v(j, side * (half - 0.9), h1), _v(j, side * half, h1), _v(i, side * half, h0), tar)
+				else:
+					decks.append([deck, _v(i, side * (half - 0.9), h0), _v(j, side * (half - 0.9), h1), _v(j, side * half, h1), _v(i, side * half, h0), i])
 				_flat(road, _v(i, side * (half - 0.75), h0 + 0.03), _v(j, side * (half - 0.75), h1 + 0.03), _v(j, side * (half - 0.45), h1 + 0.03), _v(i, side * (half - 0.45), h0 + 0.03), look.get("line", Color("#e6d6bb")))
 			else:
 				_kerb(road, i, j, side, h0, h1, kerb)
 				track.kerbed[si][i] = 1
 			if e0 > half + 0.15:   # run-off: trodden earth and gravel
 				var sink := 0.012 - 0.01 * float(i) / n
-				var loam := Color("#93816a") if not spare else Color("#c2a272") if track.dirt else Color("#8a7350") if woods else Color("#7d7a74")
-				if own:
-					loam = look.get("loam", loam)
-				elif arena:
-					loam = Color("#a98660")
-				elif shore:
-					loam = Color("#8f7858") if made == "wash" else Color("#dfc28d") if muddy else Color("#cdb596")
+				var loam := loams[i]
 				_flat(gravel, _v(i, side * half, h0 - sink), _v(j, side * half, h1 - sink), _v(j, side * e1, h1 - sink), _v(i, side * e0, h0 - sink), loam)
 				if type != Track.RAIL and type != Track.WALL:      # and it thins out into whatever grows beyond
 					var row: Array = []
@@ -639,10 +682,13 @@ func _road() -> void:
 					var p := _v(i, side * (half - 0.8), top * 0.5 - 0.3)
 					wall.box(p, Vector3(1.2, top - 0.6, 1.2), Transform3D(), Color("#8d8a86"))
 	var hard := _dirt if track.dirt else _tarmac
-	var rank := {tarmac: [_spill(hard), 2 if track.dirt else 1, 7.0 if track.dirt else 2.6], setts: [null, 0, 0.0], road: [null, 0, 0.0], paved: [null, 1, 0.0]}
+	var rank := {tarmac: [_spill(hard), 2 if track.dirt else 1, 13.0 if track.dirt else 6.0], setts: [null, 0, 0.0], road: [null, 0, 0.0], paved: [null, 1, 0.0]}
 	if _dirt:
-		rank[muck] = [_spill(_dirt), 3, 9.0]
+		rank[muck] = [_spill(_dirt), 3, 15.0]
 	_joins(lay, rank, spills)
+	_ease(tars, sorts, int(9.0 * n / track.length), lay)
+	for q: Array in decks:
+		_flat(q[0], q[1], q[2], q[3], q[4], tars[q[5]])
 	_beds = lay.map(func(what: Variant) -> Variant: return {tarmac: hard, muck: _dirt, paved: _tarmac, setts: _setts}.get(what[0]) if what else null)
 	spills.finish(self)
 	_add(tarmac, false, hard)

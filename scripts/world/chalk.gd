@@ -127,26 +127,53 @@ static func _smooth_at(track: Track, s: float) -> bool:
 	return true
 
 
-## One picture on the road, the way up it is seen from a car coming to it.
+## One picture on the road, the way up it is seen from a car coming to it. It is cut into the same half-metre strips as the road
+## and laid on their corners, so it goes over every hump and dip with it, and measured along the slope, so it is not stretched.
 func _lay(track: Track, s: float, name: String, size: float) -> void:
-	var i := track.index_at(s)
-	var ahead := track.tang[i]
-	var right := Vector2(-ahead.y, ahead.x)
+	var n := track.pts.size()
+	var step := track.length / n
 	var picture := NAMES.find(name)
-	var cells := 6
-	var spot := func(u: float, v: float) -> Vector3:
-		var off := (right * (u - 0.5) + ahead * (v - 0.5)) * size
-		var along := off.dot(ahead)
-		var lat := off.dot(track.nrm[i])
-		var at := track.index_at(s + along)
-		var p := track.pts[at] + track.nrm[at] * lat
-		return Vector3(p.x, track.height(s + along) + track.lean(at, lat) + 0.05, p.y)
-	for a in cells:
-		for b in cells:
-			var u0 := float(a) / cells
-			var v0 := float(b) / cells
-			var one := 1.0 / cells
-			_patch([spot.call(u0, v0), spot.call(u0 + one, v0), spot.call(u0 + one, v0 + one), spot.call(u0, v0 + one)], picture, Rect2(u0, v0, one, one), Vector3.UP)
+	var on := func(i: int, lat: float) -> Vector3:
+		var p := track.pts[i] + track.nrm[i] * lat
+		return Vector3(p.x, track.height(i * step) + 0.05 + track.lean(i, lat), p.y)
+	var middle := track.index_at(s)
+	var half := size * 0.5
+	var turned: float = signf(Vector2(-track.tang[middle].y, track.tang[middle].x).dot(track.nrm[middle]))
+	for way: int in [1, -1]:
+		var gone := 0.0
+		var k := middle
+		while gone < half:
+			var next := posmod(k + way, n)
+			if track.in_gap(next * step):
+				break
+			var long: float = (on.call(k, 0.0) as Vector3).distance_to(on.call(next, 0.0))
+			var part := minf(1.0, (half - gone) / long)
+			for side: float in [-1.0, 0.0]:
+				var l0 := half * side
+				var l1 := half * (side + 1.0)
+				var a: Vector3 = on.call(k, l0)
+				var c: Vector3 = on.call(k, l1)
+				var e: Vector3 = a.lerp(on.call(next, l0), part)
+				var g: Vector3 = c.lerp(on.call(next, l1), part)
+				var v0 := 0.5 + way * gone / size
+				var v1 := 0.5 + way * (gone + long * part) / size
+				var u0 := 0.5 + turned * l0 / size
+				var u1 := 0.5 + turned * l1 / size
+				var normal := (c - a).cross(e - a).normalized()
+				_face([a, c, g, e], [Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1), Vector2(u0, v1)], picture, normal if normal.y > 0.0 else -normal)
+			gone += long
+			k = next
+
+
+## Any four corners in turn and where each is on the picture (0,0 bottom left), facing `normal`.
+func _face(at: Array, spots: Array, picture: int, normal: Vector3) -> void:
+	var cell := Vector2(picture % ACROSS, picture / ACROSS)
+	var turn := (at[1] - at[0] as Vector3).cross(at[3] - at[0]).dot(normal) > 0.0      # front faces run clockwise
+	for k: int in ([0, 2, 1, 0, 3, 2] if turn else [0, 1, 2, 0, 2, 3]):
+		_ink.set_color(Color(1, 1, 1, skin))
+		_ink.set_uv((cell + Vector2(lerpf(0.01, 0.99, spots[k].x), 1.0 - lerpf(0.01, 0.99, spots[k].y))) / ACROSS)
+		_ink.set_normal(normal)
+		_ink.add_vertex(at[k])
 
 
 func _patch(at: Array, picture: int, part: Rect2, normal: Vector3) -> void:

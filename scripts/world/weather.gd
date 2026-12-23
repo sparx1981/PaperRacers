@@ -609,7 +609,7 @@ func _mist_sheets() -> void:
 	var tex := NoiseTexture2D.new()
 	tex.noise = noise
 	tex.seamless = true
-	_lies = not _track.terrain.heights.is_empty()
+	_lies = _track.terrain != null and not _track.terrain.heights.is_empty()
 	if _lies:
 		_lay()
 	for i in 2:
