@@ -466,7 +466,7 @@ func library(lib: Dictionary) -> void:
 		co.box(Vector3(cos(a), 0.04, sin(a)) * Vector3(0.24 * k * 0.6, 1, 0.24 * k * 0.6), Vector3(0.4, 0.04, 0.26), Folds.at(0, 0, 0, 0.0) if k % 2 else Transform3D(Basis(Vector3.UP, 0.4), Vector3.ZERO), CRAYONS[k % 8])
 	lib["confetti"] = co.mesh()
 	lib["crumb"] = lib["confetti"]
-	lib["crumple"] = Folds.heap(780, 1.0, 1.4, [PAPER, PAPER.darkened(0.08), Color("#c8d0d4")])
+	lib["crumple"] = Folds.rock(780, 1.0, 1.2, [PAPER, PAPER.darkened(0.05)], [PAPER, PAPER.darkened(0.08), Color("#c8d0d4")], PaperKit.CARD)
 	var sh := PaperKit.Builder.new(8)
 	for k in 3:      # pencil shavings, curled
 		var at := Vector3(cos(k * 2.0) * 0.6 * k, 0, sin(k * 2.0) * 0.6 * k)

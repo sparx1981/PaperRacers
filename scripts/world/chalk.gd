@@ -196,6 +196,15 @@ static func bay(theme: String, k: int, name: String, card: Material) -> Node3D:
 	for x: float in [-BAY * 0.5, BAY * 0.5]:
 		Folds.strut(b, Vector3(x, -0.4, 0.05), Vector3(x, high, -back + 0.05), 0.22, paint.darkened(0.25))
 		Folds.strut(b, Vector3(x, high * 0.8, -back - 0.2), Vector3(x, -0.4, -back - 1.7), 0.18, Color("#8a5f3a"))
+	# The back of it, which the cars see as often as the front: studs and rails, and a prop in the middle.
+	var timber := [Color("#9a6d42"), Color("#8a5f3a"), Color("#a5784c")]
+	for q in 4:
+		var x := (q / 3.0 - 0.5) * (BAY - 0.5)
+		Folds.strut(b, Vector3(x, -0.4, -0.52), Vector3(x, high - 0.05, -back - 0.42), 0.17, timber[q % 3])
+	for q: float in [0.16, 0.52, 0.88]:
+		var y := lerpf(-0.6, high, q)
+		Folds.strut(b, Vector3(-BAY * 0.5, y, -0.60 - back * q), Vector3(BAY * 0.5, y, -0.60 - back * q), 0.15, timber[int(q * 5.0) % 3])
+	Folds.strut(b, Vector3(0, high * 0.62, -back * 0.75 - 0.4), Vector3(0, -0.4, -back - 1.9), 0.16, timber[1])
 	var out := MeshInstance3D.new()
 	out.mesh = b.mesh()
 	out.material_override = card

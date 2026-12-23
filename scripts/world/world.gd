@@ -184,6 +184,7 @@ func build(trk: Track, paper: ShaderMaterial) -> void:
 	wintry.append(mat)
 	_tarmac = _surface("subcraft_fine_tarmac", "surf_road", Vector4(0, 1, 0, 0), {"grain": 0.75, "relief_k": 0.7, "wear": 1.0, "snow_tint": Color(0.5, 0.56, 0.68)})
 	_gravel = _surface("subcraft_fine_gravel", "surf_road", Vector4(1, 0, 0, 0), {"grain": 0.55, "relief_k": 1.0, "relief_scale": 0.26, "rut": Color("#43332a"), "snow_tint": Color(0.68, 0.72, 0.82)})
+	Boards.grit = _gravel
 	_grass = _land({"grain": 0.6, "patchy": 0.6}, ["litter", 0.21, 0.7])
 	card_ground = _surface("relief_dirt", "surf_ground", Vector4(1, 0, 0, 0), {"grain": 0.35, "relief_k": 0.3, "relief_scale": 0.21})
 	_light()

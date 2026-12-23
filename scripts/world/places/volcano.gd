@@ -401,12 +401,12 @@ func library(lib: Dictionary) -> void:
 			var a := q * 1.7
 			Folds.lathe(s, Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, 0.12 + 0.12 * q), Vector3(cos(a) * 0.6 * minf(q, 1), -0.2, sin(a) * 0.6 * minf(q, 1))), [[0.8 - q * 0.12, 0.0], [0.62 - q * 0.1, 1.6 + k], [0.0, 3.6 + k * 1.4 - q * 0.6]], [ROCK[q % 4], Color("#6b5d66")], 5, 0.18)
 		lib["spike%d" % k] = s.mesh()
+		# A boulder split by the heat, still alight inside, with chips of it lying round.
 		var e := PaperKit.Builder.new(10 + k)
-		for q in 9:      # a boulder split apart, still alight inside
-			var a := TAU * q / 6.0 if q < 6 else TAU * q / 3.0 + 0.4
-			var far := 0.62 if q < 6 else 0.26
-			Folds.lathe(e, Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.BACK, -0.25), Vector3(cos(a) * far, 0.0 if q < 6 else 0.42, sin(a) * far)), [[0.32, -0.1], [0.34, 0.28], [0.2, 0.56 + 0.1 * (q % 2)], [0.0, 0.66 + 0.1 * (q % 2)]], [BLACK[q % 3], BLACK[(q + 1) % 3], ROCK[2]], 5, 0.18)
-		e.box(Vector3(0, 0.26, 0), Vector3(0.98, 0.5, 0.98), Folds.at(0, 0, 0, 0.5), Color("#ff7a22"), Color(-1, 0, 0), true)
+		Folds.hewn(e, 340 + k * 7, Vector3(0.95, 0.85 + 0.25 * k, 0.85), [-0.32, 0.12, 0.55, 0.95, 1.30, PI * 0.5], [ROCK[2]], [BLACK[0], BLACK[1], BLACK[2]], PaperKit.ROCK, 9, 0.05)
+		for q in 5:
+			var a := q * 1.35 + k
+			e.box(Vector3.ZERO, Vector3(0.24, 0.16, 0.30) * (0.7 + 0.2 * (q % 3)), Transform3D(Basis.from_euler(Vector3(0.3 * q, a, 0.2)), Vector3(cos(a), 0.05, sin(a)) * Vector3(1.25, 1.0, 1.15)), BLACK[q % 3])
 		lib["ember%d" % k] = e.mesh()
 		var pi := PaperKit.Builder.new(20 + k)
 		_columns(pi, Vector3(0, -0.3, 0), 13 + k * 5, 0.62, 3.2 + k * 1.4, k * 5)

@@ -78,12 +78,10 @@ static func digger(card: Material, paint: Color, size: float, heaps: Array = [],
 			b.box(Vector3(s * 1.15, 0.62, 0), Vector3(0.5, 0.2, 3.0), I, paint.darkened(0.3))
 		b.box(Vector3(0, 0.95, 0), Vector3(1.7, 0.4, 1.5), I, DARK)
 		Folds.lathe(b, Transform3D(Basis(), Vector3(0, 1.1, 0)), [[0.85, 0.0], [0.85, 0.22], [0.0, 0.24]], [STEEL, STEEL.lightened(0.1)], 12)
-		if not heaps.is_empty():
-			for h: Array in [[Vector3(0.5, 0, 4.9), 2.1, 1.0], [Vector3(5.0, 0, 0.9), 2.0, 1.7]]:
-				var was := b.skin
-				b.skin = PaperKit.ROCK
-				Folds.lathe(b, Transform3D(Basis(), h[0]), [[h[1], -0.3], [h[1] * 0.78, h[2] * 0.35], [h[1] * 0.4, h[2] * 0.8], [0.0, h[2]]], [heaps[0], heaps[1], heaps[2]], 10, 0.12)
-				b.skin = was))
+		Folds.lathe(b, Transform3D(Basis(), Vector3(0, 1.3, 0)), [[0.5, 0.0], [0.5, 0.06], [0.0, 0.06]], [DARK, DARK], 12)))
+	if not heaps.is_empty():
+		for h: Array in [[Vector3(0.5, 0, 4.9), 2.1, 1.0], [Vector3(5.0, 0, 0.9), 2.0, 1.7]]:
+			rig.part(Folds.heap(61 + int(h[1] * 10.0), h[1], h[2], heaps), h[0])
 	var house := rig.part(_mesh("dig_house" + key, func(b: PaperKit.Builder) -> void:
 		b.prism(PackedVector2Array([Vector2(0.6, 0.0), Vector2(0.6, 1.02), Vector2(-1.7, 1.12), Vector2(-2.05, 0.85), Vector2(-2.12, 0.12), Vector2(-1.8, 0.0)]), -1.25, 1.3, I, paint)
 		stripes(b, Transform3D(Basis(Vector3.UP, PI), Vector3(0.02, 0.34, -2.13)), 2.3, 0.34)

@@ -387,12 +387,14 @@ func _library() -> Dictionary:
 
 ## A folded-paper lump: a snowdrift, or a boulder with snow lying on it.
 func _lump(seed_v: int, r: float, h: float, stone: bool, snow := [Color("#eef3fb"), Color("#d6e1f0"), Color("#e4ecf7")], rock := [Color("#6d6f7a"), Color("#85868f"), Color("#5a5e6b")]) -> Mesh:
+	if stone:
+		return Folds.rock(seed_v, r, h, snow, rock)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_v
 	var b := PaperKit.Builder.new(seed_v)
 	var sides := 7
 	var rings: Array = []
-	for level: Array in [[1.0, 0.0], [0.82 if stone else 0.66, 0.55 if stone else 0.62], [0.3, 1.0]]:
+	for level: Array in [[1.0, 0.0], [0.66, 0.62], [0.3, 1.0]]:
 		var ring: Array = []
 		for k in sides:
 			var a := TAU * (k + rng.randf_range(-0.25, 0.25)) / sides
@@ -406,9 +408,7 @@ func _lump(seed_v: int, r: float, h: float, stone: bool, snow := [Color("#eef3fb
 			var nm: Vector3 = (f[1] - f[0]).cross(f[2] - f[0]).normalized()
 			if nm.y < 0.0:
 				nm = -nm
-			var low: bool = f[0] == rings[0][k]
-			b.skin = PaperKit.ROCK if stone and low else PaperKit.CARD
-			var c := PaperKit.lin(rock[rng.randi() % 3] if stone and low else snow[rng.randi() % 3])
+			var c := PaperKit.lin(snow[rng.randi() % 3])
 			b.tri3(f[0], f[1], f[2], nm, c, c, c)
 	return b.mesh()
 

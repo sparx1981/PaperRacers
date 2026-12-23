@@ -113,19 +113,76 @@ static func _limb(b: PaperKit.Builder, a: Vector3, c: Vector3, r0: float, r1: fl
 			b.tri3(c + p * r1, c + q * r1, c + way * r1 * 0.55, (way + (p + q) * 0.4).normalized(), col, col, col)
 
 
+## Ribbed all the way up, its arms growing out and turning to the sky in one curve, some with a crown of flowers.
 static func saguaro(seed_v: int) -> Mesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_v
 	var b := PaperKit.Builder.new(seed_v)
-	var greens := [Color("#4f8f3c"), Color("#3f7a33"), Color("#66a548")]
-	var h := rng.randf_range(3.2, 4.4)
-	_limb(b, Vector3(0, -0.2, 0), Vector3(0, h, 0), 0.42, 0.36, greens)
+	var h := rng.randf_range(3.3, 4.5)
+	_ribbed(b, [[Vector3(0, -0.2, 0), 0.33], [Vector3(0, h * 0.30, 0), 0.42], [Vector3(rng.randf_range(-0.06, 0.06), h * 0.72, 0), 0.40], [Vector3(0, h, 0), 0.34]], 8, seed_v % 2 == 0)
 	for side: float in ([-1.0, 1.0] if seed_v % 3 > 0 else [1.0]):
-		var y := h * rng.randf_range(0.32, 0.52)
-		var out := rng.randf_range(0.95, 1.2) * side
-		_limb(b, Vector3(0, y, 0), Vector3(out, y + 0.25, 0), 0.24, 0.25, greens, false)
-		_limb(b, Vector3(out, y + 0.12, 0), Vector3(out * 1.04, y + h * rng.randf_range(0.26, 0.4), 0), 0.27, 0.23, greens)
+		var y := h * rng.randf_range(0.32, 0.50)
+		var out := rng.randf_range(0.92, 1.15) * side
+		var lean := rng.randf_range(-0.25, 0.25)
+		var top := y + h * rng.randf_range(0.30, 0.44)
+		_ribbed(b, [[Vector3(side * 0.2, y, 0), 0.20], [Vector3(out * 0.72, y + 0.10, lean * 0.6), 0.23], [Vector3(out, y + 0.48, lean), 0.25], [Vector3(out * 1.03, top, lean), 0.22]], 6, rng.randf() < 0.5)
 	return b.mesh()
+
+
+## A fluted stem through `line` ([place, radius]), closed at the top by a dome.
+static func _ribbed(b: PaperKit.Builder, line: Array, ribs: int, flowers: bool) -> void:
+	var last := line.size() - 1
+	var rings: Array = []
+	for k in last:
+		for j in 2:
+			var before: Vector3 = line[k - 1][0] if k > 0 else line[0][0] * 2.0 - line[1][0]
+			var after: Vector3 = line[k + 2][0] if k + 2 <= last else line[last][0] * 2.0 - line[last - 1][0]
+			rings.append([(line[k][0] as Vector3).cubic_interpolate(line[k + 1][0], before, after, j * 0.5), lerpf(line[k][1], line[k + 1][1], j * 0.5)])
+	var end: Vector3 = line[last][0]
+	var tip: float = line[last][1]
+	var up := (end - rings[-1][0] as Vector3).normalized()
+	rings.append([end, tip])
+	rings.append([end + up * tip * 0.55, tip * 0.80])
+	rings.append([end + up * tip * 0.86, tip * 0.42])
+	var x := Vector3.BACK
+	var ridge := PaperKit.lin(Color("#86b858"))
+	var groove := PaperKit.lin(Color("#2f6430"))
+	var prev: Array = []
+	for k in rings.size():
+		var way: Vector3 = (rings[mini(k + 1, rings.size() - 1)][0] - rings[maxi(k - 1, 0)][0]).normalized()
+		x = (x - way * x.dot(way)).normalized()
+		var z := way.cross(x)
+		var ring: Array = []
+		for q in ribs * 2 + 1:
+			var a := PI * q / ribs
+			ring.append(rings[k][0] + (x * cos(a) + z * sin(a)) * rings[k][1] * (1.0 if q % 2 == 0 else 0.80))
+		if k > 0:
+			for q in ribs * 2:
+				var n: Vector3 = (prev[q + 1] - prev[q] as Vector3).cross(ring[q] - prev[q]).normalized()
+				if n.dot(prev[q] + prev[q + 1] - rings[k - 1][0] * 2.0) < 0.0:
+					n = -n
+				var c0 := ridge if q % 2 == 0 else groove
+				var c1 := groove if q % 2 == 0 else ridge
+				b.quad4(prev[q], prev[q + 1], ring[q + 1], ring[q], n, c0, c1, c1, c0)
+		prev = ring
+	var top: Vector3 = end + up * tip * 0.98
+	for q in ribs * 2:
+		var shade := PaperKit.lin(Color("#6fa04a") if q % 2 == 0 else Color("#4f8540"))
+		b.tri3(prev[q], prev[q + 1], top, up, shade, shade, shade)
+	if flowers:
+		for q in 5:
+			var a := TAU * q / 5.0 + tip * 9.0
+			var out := x * cos(a) + up.cross(x) * sin(a)
+			var at := end + up * tip * 0.72 + out * tip * 0.55
+			for p in 5:
+				var c := TAU * p / 5.0
+				var e := TAU * (p + 1) / 5.0
+				var lift := (up + out * 0.5).normalized()
+				var side_a := lift.cross(Vector3.RIGHT).normalized()
+				var side_b := lift.cross(side_a)
+				var pink := PaperKit.lin(Color("#f6e6ee") if p % 2 == 0 else Color("#ee9fc0"))
+				var gold := PaperKit.lin(Color("#f4c33a"))
+				b.tri3(at + lift * 0.02, at + lift * 0.09 + (side_a * cos(c) + side_b * sin(c)) * 0.13, at + lift * 0.09 + (side_a * cos(e) + side_b * sin(e)) * 0.13, lift, gold, pink, pink)
 
 
 ## Prickly pear: flat pads growing out of one another.

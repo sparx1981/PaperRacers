@@ -286,12 +286,7 @@ func _ball(kind: String, r: float) -> Node3D:
 				var xf := Transform3D(Basis(Vector3.RIGHT, k * 1.7), Vector3(-1.8 + k * 1.2, 0, 0))
 				Folds.strut(b, xf * Vector3(0, r * 0.8, 0), xf * Vector3(0.3, r * 1.4, 0.2), 0.26, Color("#6b4a33"))
 		"ember":
-			b.skin = PaperKit.ROCK
-			globe.call([Color("#3a2f31"), Color("#4a3b3c"), Color("#2f2729")], 9, 0.95, 0.12)
-			b.skin = PaperKit.CARD
-			for k in 22:      # cracks that glow
-				var xf := Transform3D(Basis(Vector3.RIGHT, k * 2.4) * Basis(Vector3.BACK, asin(1.0 - 2.0 * (k + 0.5) / 22.0)), Vector3.ZERO)
-				b.box(Vector3(0, r * 0.90, 0), Vector3(0.16, 0.2, 1.0 + 0.4 * (k % 2)), xf * Transform3D(Basis(Vector3.UP, k * 1.1), Vector3.ZERO), Color("#ff7a1e"), Color(-1, 0, 0), true)
+			Folds.hewn(b, 77, Vector3.ONE * r * 1.08, [-PI * 0.5, -1.05, -0.55, -0.05, 0.45, 0.95, PI * 0.5], [], [Color("#3a2f31"), Color("#4a3b3c"), Color("#2f2729")], PaperKit.ROCK, 16)
 		"amphora":
 			Folds.lathe(b, axle, [[0.0, -1.7], [0.24, -1.6], [r * 0.6, -0.9], [r, 0.1], [r * 0.92, 0.7], [r * 0.4, 1.2], [r * 0.36, 1.7], [r * 0.52, 1.8], [0.0, 1.8]], [Color("#c9703e"), Color("#33302f"), Color("#d8854e"), Color("#33302f"), Color("#c9703e"), Color("#d8854e"), Color("#33302f")], 13, 0.05)
 		"drum":
@@ -347,12 +342,7 @@ func _slide(kind: String) -> void:
 	var b := PaperKit.Builder.new(71)
 	b.skin = PaperKit.ROCK
 	var cols: Array = [Color("#eaf0fa"), Color("#d8e2f0"), Color("#f5f8ff")] if snow else [Color("#3f3436"), Color("#54464a"), Color("#322a2c")] if kind == "lava" else ROCKS.get(_track.def.theme, [Color("#a89a86"), Color("#94866f"), Color("#bcae98")])
-	Folds.lathe(b, Folds.at(0, -0.5, 0), [[0.0, -0.05], [0.42, 0.05], [0.56, 0.45], [0.44, 0.85], [0.0, 1.05]], cols, 7, 0.14)
-	if kind == "lava":
-		b.skin = PaperKit.CARD
-		for q in 5:
-			var xf := Transform3D(Basis(Vector3.RIGHT, q * 1.9) * Basis(Vector3.BACK, q * 1.1), Vector3.ZERO)
-			b.box(Vector3(0, 0.48, 0), Vector3(0.12, 0.14, 0.6), xf, Color("#ff7a1e"), Color(-1, 0, 0), true)
+	Folds.hewn(b, 73, Vector3.ONE * 0.58, [-PI * 0.5, -0.9, -0.3, 0.3, 0.9, PI * 0.5], [], cols, PaperKit.CARD if snow else PaperKit.ROCK, 7 if kind == "lava" else 0)
 	var count := 34
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D

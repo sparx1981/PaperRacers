@@ -272,31 +272,138 @@ static func heap(seed_v: int, r: float, h: float, cols: Array) -> Mesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_v
 	var b := PaperKit.Builder.new(seed_v)
-	b.skin = PaperKit.ROCK
+	var sides := 14
+	var turn := rng.randf() * TAU
+	var spot := func(k: int, q: Array) -> Vector3:      # gullies run down it, deepest half way
+		var a := TAU * k / sides
+		var wob: float = 1.0 + (0.10 * sin(a * 3.0 + turn) + 0.07 * sin(a * 7.0 + turn * 2.0)) * (0.5 + float(q[1]) * (1.0 - float(q[1])) * 2.0)
+		return Vector3(cos(a) * r * float(q[0]) * wob + 0.12 * r * float(q[1]) * cos(turn), h * float(q[1]), sin(a) * r * float(q[0]) * wob + 0.12 * r * float(q[1]) * sin(turn))
+	var profile := [[1.0, -0.12], [0.80, 0.16], [0.55, 0.47], [0.28, 0.82], [0.10, 0.97], [0.0, 1.0]]
+	for q in profile.size() - 1:
+		for k in sides:
+			var p: Array = [spot.call(k, profile[q]), spot.call(k + 1, profile[q]), spot.call(k + 1, profile[q + 1]), spot.call(k, profile[q + 1])]
+			var tone := PaperKit.lin((cols[0] as Color).lerp(cols[1 + rng.randi() % (cols.size() - 1)], rng.randf_range(0.1, 0.55)))
+			for t: Array in [[p[0], p[1], p[2]], [p[0], p[2], p[3]]]:
+				var n: Vector3 = (t[1] - t[0]).cross(t[2] - t[0])
+				if n.length() < 0.0001:
+					continue
+				n = n.normalized() * (1.0 if n.y > 0.0 else -1.0)
+				b.tri3(t[0], t[1], t[2], (n + Vector3(t[0].x, h * 0.5, t[0].z).normalized() * 0.6).normalized(), tone, tone, tone)
+	for k in 16:      # what has rolled to the foot of it
+		var a := rng.randf() * TAU
+		var far := rng.randf_range(0.80, 1.22) * r
+		var s := rng.randf_range(0.10, 0.26) * clampf(r, 0.6, 1.5)
+		b.box(Vector3.ZERO, Vector3(s, s * 0.8, s * 1.3), Transform3D(Basis.from_euler(Vector3(rng.randf(), rng.randf() * TAU, rng.randf())), Vector3(cos(a) * far, maxf(h * (0.9 - far / r) * 0.8, 0.0) + s * 0.25, sin(a) * far)), (cols[rng.randi() % cols.size()] as Color).lightened(0.08))
+	var m := b.mesh()
+	m.set_meta("grit", true)
+	return m
+
+
+## A block of stone hewn flat on every side: a ball cut by planes, its arrises worn pale. `tops` are the colours of what lies on it
+## (sand, snow, turf) and `cols` of the stone itself.
+static func rock(seed_v: int, r: float, h: float, tops: Array, cols: Array, skin := PaperKit.ROCK, hot := 0) -> Mesh:
+	var b := PaperKit.Builder.new(seed_v)
+	hewn(b, seed_v, Vector3(r, h * 1.15, r * 0.85), [-0.32, 0.12, 0.55, 0.95, 1.30, PI * 0.5], tops, cols, skin, hot, 0.05 * h)
+	return b.mesh()
+
+
+## `rows` are the heights, as angles, of the rings it is drawn with; all the way from pole to pole makes one that can roll.
+## `hot` cracks run over it with fire showing in them.
+static func hewn(b: PaperKit.Builder, seed_v: int, size: Vector3, rows: Array, tops: Array, cols: Array, skin := PaperKit.ROCK, hot := 0, lift := 0.0) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v
+	var planes: Array = [[Vector3(rng.randf_range(-0.3, 0.3), 1.0, rng.randf_range(-0.3, 0.3)).normalized(), rng.randf_range(0.80, 0.92)]]
+	for k in 7:
+		var a := TAU * (k + rng.randf_range(-0.3, 0.3)) / 7.0
+		planes.append([Vector3(cos(a), rng.randf_range(-0.05, 0.35), sin(a)).normalized(), rng.randf_range(0.70, 0.95)])
+	for k in 4:
+		var a := TAU * (k + rng.randf()) / 4.0
+		planes.append([Vector3(cos(a), rng.randf_range(0.9, 1.4), sin(a)).normalized(), rng.randf_range(0.80, 0.98)])
+	if float(rows[0]) < -1.0:
+		for k in 5:
+			var a := TAU * (k + rng.randf()) / 5.0
+			planes.append([Vector3(cos(a), rng.randf_range(-1.6, -0.7), sin(a)).normalized(), rng.randf_range(0.80, 0.95)])
+	var cut := func(way: Vector3) -> Array:      # where the stone's skin is that way, and how sharp an edge
+		var first := 9.0
+		var second := 9.0
+		for q: Array in planes:
+			var d: float = way.dot(q[0])
+			if d > 0.05:
+				var far := float(q[1]) / d
+				if far < first:
+					second = first
+					first = far
+				elif far < second:
+					second = far
+		first = minf(first, 1.15)
+		return [way * first * size + Vector3(0, lift, 0), 1.0 - smoothstep(0.0, 0.10, second - first)]
 	var sides := 11
 	var rings: Array = []
-	for q: Array in [[1.0, -0.1], [0.72, 0.34], [0.36, 0.78], [0.0, 1.0]]:
+	for up: float in rows:
 		var row: Array = []
 		for k in sides:
-			var a := TAU * k / sides
-			var wob := rng.randf_range(0.88, 1.12)
-			row.append(Vector3(cos(a) * r * q[0] * wob, h * q[1] * (wob if q[0] < 0.9 else 1.0), sin(a) * r * q[0] * wob))
+			var a := TAU * (k + 0.5 * (rings.size() % 2)) / sides
+			row.append(cut.call(Vector3(cos(a) * cos(up), sin(up), sin(a) * cos(up))))
 		rings.append(row)
-	for q in 3:
+	var was := b.skin
+	var skin_of: Array = []
+	for q in rings.size() - 1:
 		for k in sides:
 			var j := (k + 1) % sides
-			for t: Array in [[rings[q][k], rings[q][j], rings[q + 1][j]], [rings[q][k], rings[q + 1][j], rings[q + 1][k]]]:
-				var n: Vector3 = (t[1] - t[0]).cross(t[2] - t[0]).normalized()
-				if n.y < 0.0:
+			var lo: Array = rings[q]
+			var hi: Array = rings[q + 1]
+			var pair := [[lo[k], lo[j], hi[k]], [lo[j], hi[j], hi[k]]] if q % 2 == 0 else [[lo[k], lo[j], hi[j]], [lo[k], hi[j], hi[k]]]
+			for t: Array in pair:
+				var n: Vector3 = (t[1][0] - t[0][0]).cross(t[2][0] - t[0][0])
+				if n.length() < 0.0001:
+					continue
+				n = n.normalized()
+				if n.dot(t[0][0] + t[1][0] + t[2][0]) < 0.0:
 					n = -n
-				var c := PaperKit.lin(cols[rng.randi() % cols.size()])
-				b.tri3(t[0], t[1], t[2], n, c, c, c)
-	for k in 14:
-		var a := rng.randf() * TAU
-		var far := rng.randf_range(0.85, 1.2) * r
-		var s := rng.randf_range(0.12, 0.34)
-		b.box(Vector3(cos(a) * far, s * 0.3, sin(a) * far), Vector3(s, s, s * 1.2), at(0, 0, 0), cols[rng.randi() % cols.size()])
-	return b.mesh()
+				var on_top := n.y > 0.80
+				b.skin = PaperKit.CARD if on_top and not tops.is_empty() else skin
+				# One tone to each hewn face, picked by the way it looks.
+				var pick := int(absf(n.x * 3.7 + n.z * 5.3 + 9.0))
+				var tone: Color = tops[pick % tops.size()] if on_top and not tops.is_empty() else cols[pick % cols.size()]
+				var foot := 0.18 if lift > 0.0 else 0.0
+				var inks: Array = t.map(func(c: Array) -> Color: return PaperKit.lin(tone.lightened(0.16 * float(c[1])).darkened(foot * (1.0 - smoothstep(-0.1, 0.35, (c[0] as Vector3).y / size.y)))))
+				b.tri3(t[0][0], t[1][0], t[2][0], n, inks[0], inks[1], inks[2])
+				if hot > 0:
+					skin_of.append([t[0][0], t[1][0], t[2][0]])
+	b.skin = PaperKit.CARD
+	var heart := Vector3(0, lift, 0)
+	var on_skin := func(way: Vector3) -> Vector3:
+		var to := (way * size).normalized()
+		for t: Array in skin_of:
+			var hit: Variant = Geometry3D.ray_intersects_triangle(heart, to, t[0], t[1], t[2])
+			if hit != null:
+				return heart + (hit - heart) * 1.012
+		return cut.call(way)[0]
+	for k in hot:
+		var up := asin(clampf(1.0 - 2.0 * (k + 0.5) / hot, -0.95, 0.95)) if float(rows[0]) < -1.0 else rng.randf_range(0.1, 1.2)
+		var turn := k * 2.39996 + rng.randf() * 0.6
+		var way := Vector3(cos(turn) * cos(up), sin(up), sin(turn) * cos(up))
+		var on := way.cross(Vector3(rng.randf() - 0.5, rng.randf() - 0.5, rng.randf() - 0.5)).normalized()
+		var steps := 5
+		var line: Array = []
+		for q in steps + 1:
+			line.append([way, on])
+			on = (on - way * on.dot(way)).normalized().rotated(way, rng.randf_range(-0.9, 0.9))
+			way = (way + on * 0.17).normalized()
+		for coat in 2:      # a red-hot lip, and the fire itself inside it
+			for q in steps:
+				var ends: Array = []
+				for e in 2:
+					var it: Array = line[q + e]
+					var wide: float = [0.085, 0.040][coat] * sin(PI * clampf((q + e + 0.35) / (steps + 0.7), 0.0, 1.0))
+					var across: Vector3 = (it[0] as Vector3).cross(it[1]).normalized() * wide
+					for s: float in [-1.0, 1.0]:
+						ends.append((on_skin.call(((it[0] as Vector3) + across * s).normalized()) as Vector3) * (1.0 + 0.008 * coat))
+				var glow := PaperKit.lin([Color("#a82408"), Color("#ffb43a")][coat], 0.0)
+				var end_glow := PaperKit.lin([Color("#a82408"), Color("#ff7a1e")][coat], 0.0)
+				var n: Vector3 = (line[q][0] as Vector3)
+				b.quad4(ends[0], ends[1], ends[3], ends[2], n, glow if q > 0 else end_glow, glow if q > 0 else end_glow, glow if q < steps - 1 else end_glow, glow if q < steps - 1 else end_glow)
+	b.skin = was
 
 
 ## A person about 1.75 m tall. `how`: see Folk.add.

@@ -9,6 +9,7 @@ const EDGE := 0.5        # a cut edge
 const BARK := 0.25
 const KRAFT := Color("#d9b98a")
 
+static var grit: Material           # heaps of stones and earth: what the gravel beside the road is drawn with
 static var worn: ShaderMaterial     # machines that have done some work: any mesh from a Builder with `wear`
 static var mat: ShaderMaterial      # made in main.gd, which also hands it the weather
 
@@ -17,6 +18,8 @@ static var mat: ShaderMaterial      # made in main.gd, which also hands it the w
 static func skin(mesh: Mesh, other: Material) -> Material:
 	if worn and mesh and mesh.has_meta("worn"):
 		return worn
+	if grit and mesh and mesh.has_meta("grit"):
+		return grit
 	return mat if mesh and mesh.has_meta("board") else other
 
 

@@ -49,6 +49,7 @@ func _add(b: PaperKit.Builder, mat: Material, shadows := true) -> void:
 ## over the bottom of the hill.
 func _rock_wall(world: World, ink: Chalk) -> void:
 	var b := PaperKit.Builder.new(31)
+	b.skin = PaperKit.ROCK
 	var bay := 4.0
 	var n := int((_track.cliff.y - _track.cliff.x) / bay)
 	var foot := func(k: int) -> Vector3:
@@ -68,10 +69,11 @@ func _rock_wall(world: World, ink: Chalk) -> void:
 		var c: Vector3 = foot.call(k + 1)
 		var rows := 5
 		for r in rows:
+			var joint: float = [0.5, 0.36, 0.62][(r + k) % 3]      # the uprights never line up from one course to the next
 			for half in 2:
 				# Blocks: four corners between the slanted foot and the ragged top, each leaning back a little.
-				var u0 := half * 0.5
-				var u1 := u0 + 0.5
+				var u0 := joint * half
+				var u1 := joint if half == 0 else 1.0
 				var spot := func(u: float, v: float) -> Vector3:
 					var low := a.lerp(c, u)
 					var high: float = lerpf(tops[k], tops[k + 1], u)
@@ -80,15 +82,24 @@ func _rock_wall(world: World, ink: Chalk) -> void:
 				var v0 := float(r) / rows
 				var v1 := float(r + 1) / rows
 				var face := (-out + Vector3.UP * 0.25).normalized()
-				var col: Color = STONE[_rng.randi() % 4]
-				if r == rows - 1 and _rng.randf() < 0.5:
-					col = col.lerp(MOSS[1], 0.45)
+				var col: Color = STONE[0].lerp(STONE[_rng.randi() % 4], 0.6)
+				if _rng.randf() < [0.55, 0.1, 0.0, 0.15, 0.6][r]:      # moss at the foot of it and along the top
+					col = col.lerp(MOSS[1], 0.4)
 				b.quad(spot.call(u0, v0) + jut, spot.call(u1, v0) + jut, spot.call(u1, v1) + jut, spot.call(u0, v1) + jut, face, PaperKit.lin(col))
 				b.quad(spot.call(u0, v1) + jut, spot.call(u1, v1) + jut, spot.call(u1, v1) + out * 0.3, spot.call(u0, v1) + out * 0.3, Vector3.UP, PaperKit.lin(col.lightened(0.12)))
 				b.quad(spot.call(u1, v0) + jut, spot.call(u1, v0) + out * 0.3, spot.call(u1, v1) + out * 0.3, spot.call(u1, v1) + jut, (c - a).normalized(), PaperKit.lin(col.darkened(0.3)))
 		var ta := Vector3(a.x, tops[k], a.z) + out * 1.9
 		var tc := Vector3(c.x, tops[k + 1], c.z) + out * 1.9
+		b.skin = PaperKit.CARD
 		b.quad(ta, tc, tc + out * 3.0, ta + out * 3.0, Vector3.UP, PaperKit.lin(MOSS[k % 3]))
+		for q in 7:      # turf hanging over the edge
+			var u := (q + 0.5) / 7.0
+			var from := ta.lerp(tc, u) + Vector3.UP * 0.03
+			var wide := (tc - ta) / 7.0 * 0.62
+			var hang := Vector3.DOWN * _rng.randf_range(0.35, 0.95) - out * 0.28
+			b.tri3(from - wide - out * 0.22, from + wide - out * 0.22, from + hang, (-out + Vector3.UP * 0.5).normalized(), PaperKit.lin(MOSS[q % 3]), PaperKit.lin(MOSS[(q + 1) % 3]), PaperKit.lin((MOSS[2] as Color).darkened(0.25)))
+			b.quad(from - wide, from + wide, from + wide - out * 0.22, from - wide - out * 0.22, Vector3.UP, PaperKit.lin(MOSS[q % 3]))
+		b.skin = PaperKit.ROCK
 		if k % 4 == 1 and k < n - 1:   # a drawing on every fourth bay, standing clear of the blocks
 			var e: Vector3 = foot.call(k + 1)
 			var g := (a + e) * 0.5

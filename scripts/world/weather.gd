@@ -57,6 +57,11 @@ var _puddles: Array = []      # [centre, radius]
 var _rain: MultiMeshInstance3D
 var _snow: MultiMeshInstance3D
 var _mists: Array = []
+var _lies := false            # the mist follows the land, and stays where it is
+var _lie := PackedFloat32Array()
+var _lie_w := 0
+var _lie_d := 0
+const LIE := 3                # in cells of the terrain
 var _banks: Array = []        # fog lying in the hollows: {node, at, r}
 var _shine: Shine
 var _beams: Sunbeams
@@ -323,7 +328,7 @@ func glare(cam: Camera3D, share: float, delta: float) -> void:
 
 ## Shafts of light between the trees: strongest in mist, gone after dark and in rain or snow.
 func _beam_light() -> void:
-	var k: float = {"clear": 0.55, "fog": 1.0}.get(kind, 0.0) if sunny and not (night or snowy) and _quality != "low" else 0.0
+	var k: float = {"clear": 0.55, "fog": 0.7}.get(kind, 0.0) if sunny and not (night or snowy) and _quality != "low" else 0.0
 	_beams.light(_world.sun.global_basis.z, _world.sun.light_color, k * (1.0 - dark))
 
 
@@ -347,7 +352,7 @@ func update(delta: float, entries: Array, cam: RaceCamera, player: Car, quiet: b
 		var m := fall.material_override as ShaderMaterial
 		m.set_shader_parameter("center", focus + Vector3(0, 0.5, 0))
 		m.set_shader_parameter("box", Vector3(span, 22.0, span))
-	for i in _mists.size():
+	for i in _mists.size() if not _lies else 0:
 		(_mists[i] as MeshInstance3D).position = focus + Vector3(0, 2.2 + i * 2.8, 0)
 	var far := {"fog": [-4.0, 34.0], "rain": [15.0, 190.0], "snow": [10.0, 130.0], "clear": [100.0, 400.0]}
 	var haze: Array = far[kind]
@@ -604,11 +609,14 @@ func _mist_sheets() -> void:
 	var tex := NoiseTexture2D.new()
 	tex.noise = noise
 	tex.seamless = true
+	_lies = not _track.terrain.heights.is_empty()
+	if _lies:
+		_lay()
 	for i in 2:
 		var plane := PlaneMesh.new()
 		plane.size = Vector2(230, 230)
 		var m := MeshInstance3D.new()
-		m.mesh = plane
+		m.mesh = _veil(2.4 + i * 2.6) if _lies else plane
 		var mat := ShaderMaterial.new()
 		mat.shader = preload("res://shaders/mist.gdshader")
 		mat.set_shader_parameter("noise", tex)
@@ -626,31 +634,98 @@ func _mist_sheets() -> void:
 			var mat := (_mists[layer % 2].material_override as ShaderMaterial).duplicate() as ShaderMaterial
 			var m := MeshInstance3D.new()
 			mat.set_shader_parameter("even", 0.8)
-			m.mesh = _round_sheet(float(h[2]) * (1.0 - 0.12 * layer))
+			var lies := _lies and not river
+			m.mesh = _round_sheet(float(h[2]) * (1.0 - 0.12 * layer), at, 1.7 + layer * 1.5 if lies else -1.0)
 			m.material_override = mat
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			# Over a river it lies down in the gorge, and only wisps come up as high as the road.
 			var low: float = _track.elev[i] + 1.9 + layer * 1.5 if not river else lerpf(2.0, _track.elev[i] - 0.8, layer / 3.0)
-			m.position = Vector3(at.x, low, at.y)
+			m.position = Vector3(at.x, 0.0 if lies else low, at.y)
 			add_child(m)
 			_banks.append({"node": m, "at": at, "r": float(h[2]), "layer": layer, "river": river})
 
 
-## A disc that thins out to nothing at its rim.
-func _round_sheet(r: float) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var stops := [[0.0, 1.0], [0.5, 1.0], [0.78, 0.5], [1.0, 0.0]]
-	for k in 24:
-		var a := Vector3(cos(TAU * k / 24.0), 0, sin(TAU * k / 24.0)) * r
-		var c := Vector3(cos(TAU * (k + 1) / 24.0), 0, sin(TAU * (k + 1) / 24.0)) * r
-		for q in 3:
-			var near: Array = stops[q]
-			var far: Array = stops[q + 1]
-			for v: Array in [[a, near], [a, far], [c, far], [a, near], [c, far], [c, near]]:
-				st.set_color(Color(1, 1, 1, v[1][1]))
-				st.add_vertex(v[0] * v[1][0])
-	return st.commit()
+## How high mist lies over every ninth metre: no lower than anything within ten metres, and smoothed, so that no slope
+## cuts through a sheet of it in a straight line.
+func _lay() -> void:
+	var land: Terrain = _track.terrain
+	_lie_w = land.nx / LIE
+	_lie_d = land.nz / LIE
+	var high := PackedFloat32Array()
+	for j in _lie_d + 1:
+		for i in _lie_w + 1:
+			var h := -INF
+			for y in range(-3, 4):
+				for x in range(-3, 4):
+					h = maxf(h, land.heights[clampi(j * LIE + y, 0, land.nz) * (land.nx + 1) + clampi(i * LIE + x, 0, land.nx)])
+			high.append(h)
+	for j in _lie_d + 1:
+		for i in _lie_w + 1:
+			var sum := 0.0
+			for y in range(-1, 2):
+				for x in range(-1, 2):
+					sum += high[clampi(j + y, 0, _lie_d) * (_lie_w + 1) + clampi(i + x, 0, _lie_w)]
+			_lie.append(maxf(sum / 9.0, high[j * (_lie_w + 1) + i]))
+
+
+func _lie_at(p: Vector2) -> float:
+	var q := (p - _track.terrain.area.position) / (LIE * Terrain.CELL)
+	var i := clampi(int(q.x), 0, _lie_w - 1)
+	var j := clampi(int(q.y), 0, _lie_d - 1)
+	var f := Vector2(clampf(q.x - i, 0.0, 1.0), clampf(q.y - j, 0.0, 1.0))
+	var w := _lie_w + 1
+	return lerpf(lerpf(_lie[j * w + i], _lie[j * w + i + 1], f.x), lerpf(_lie[(j + 1) * w + i], _lie[(j + 1) * w + i + 1], f.x), f.y)
+
+
+func _veil(up: float) -> ArrayMesh:
+	var w := _lie_w + 1
+	var v := PackedVector3Array()
+	var c := PackedColorArray()
+	var n := PackedInt32Array()
+	for j in _lie_d + 1:
+		for i in w:
+			var h := _lie[j * w + i]
+			var steep := 0.0
+			for q: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				steep = maxf(steep, absf(_lie[clampi(j + q.y, 0, _lie_d) * w + clampi(i + q.x, 0, _lie_w)] - h))
+			var p := _track.terrain.area.position + Vector2(i, j) * LIE * Terrain.CELL
+			v.append(Vector3(p.x, h + up, p.y))
+			c.append(Color(1, 1, 1, clampf(minf(minf(i, _lie_w - i), minf(j, _lie_d - j)) / 4.0, 0.0, 1.0) * (1.0 - smoothstep(4.0, 11.0, steep))))
+			if i < _lie_w and j < _lie_d:
+				var a := j * w + i
+				n.append_array([a, a + 1, a + w + 1, a, a + w + 1, a + w])
+	return _mesh_of(v, c, n)
+
+
+## A disc of it round `at`, thinning out to nothing at its rim, over the land or (without `up`) flat.
+func _round_sheet(r: float, at := Vector2.ZERO, up := -1.0) -> ArrayMesh:
+	const SIDES := 32
+	const RINGS := 8
+	var v := PackedVector3Array()
+	var c := PackedColorArray()
+	var n := PackedInt32Array()
+	for q in RINGS + 1:
+		var far := float(q) / RINGS
+		for k in SIDES:
+			var p := Vector2(cos(TAU * k / SIDES), sin(TAU * k / SIDES)) * r * far
+			v.append(Vector3(p.x, _lie_at(at + p) + up if up >= 0.0 else 0.0, p.y))
+			c.append(Color(1, 1, 1, 1.0 - smoothstep(0.45, 1.0, far)))
+			if q < RINGS:
+				var a := q * SIDES + k
+				var b := q * SIDES + (k + 1) % SIDES
+				n.append_array([a, a + SIDES, b + SIDES, a, b + SIDES, b])
+	return _mesh_of(v, c, n)
+
+
+func _mesh_of(v: PackedVector3Array, c: PackedColorArray, n: PackedInt32Array) -> ArrayMesh:
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_COLOR] = c
+	arr[Mesh.ARRAY_INDEX] = n
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
 
 
 ## Add the lights a level put up along with its scenery.
