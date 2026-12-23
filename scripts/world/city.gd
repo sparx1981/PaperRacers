@@ -953,3 +953,70 @@ func show_halos(on: bool) -> void:
 			(halos[k] as Node3D).visible = on
 		else:
 			halos.remove_at(k)
+
+
+# --- the suburb ---------------------------------------------------------------------------------------
+
+const HOMES := [["#dfd0b2", "#7a3f34", "#f0ead8", "#3f6f7a"], ["#b98a6a", "#4a5560", "#efe6d2", "#8a3f34"], ["#a9bcb4", "#6b4a3a", "#f0ead8", "#a8642f"], ["#d8b48a", "#3f5a52", "#f0ead8", "#4a6a8a"], ["#c9c4bc", "#8a4a38", "#e8dfcc", "#4f7a4a"], ["#e0c07a", "#54484a", "#f0ead8", "#7a4a6a"]]
+
+
+## A house on the edge of town: two floors under a tiled roof, a wing or a bay window, a porch, a garage with its drive, a
+## hedge and a letter box. No two neighbours are alike.
+static func home(seed_v: int) -> Mesh:
+	var b := PaperKit.Builder.new(seed_v)
+	var paint: Array = HOMES[seed_v % HOMES.size()].map(func(c: String) -> Color: return Color(c))
+	var wall: Color = paint[0]
+	var tile: Color = paint[1]
+	var trim: Color = paint[2]
+	var gay: Color = paint[3]      # the door and the shutters
+	var tiles := [tile, tile.lightened(0.07), tile.darkened(0.05)]
+	var side := 1.0 if seed_v % 2 == 0 else -1.0
+	var kind := seed_v % 3
+	b.skin = PaperKit.BRICK if kind == 1 else PaperKit.CARD
+	Folds.house(b, Folds.at(-side * 1.2, 0, 0), 6.0, 5.2, 2 if kind != 2 else 1, wall, tiles, trim, gay if kind != 1 else Color(-1, 0, 0), 2.0 if kind != 2 else 2.8, Color("#a79c8c") if kind == 1 else Color(-1, 0, 0))
+	b.skin = PaperKit.CARD
+	# The garage, its door in panels, and the drive.
+	b.box(Vector3(side * 3.35, 1.1, -0.3), Vector3(3.1, 3.0, 4.6), Folds.I, wall.darkened(0.06))
+	Folds.gable(b, Folds.at(side * 3.35, 2.6, -0.3, PI * 0.5), 4.6, 3.1, 1.1, tiles, 0.3, 3, wall.darkened(0.06))
+	for k in 4:
+		b.box(Vector3(side * 3.35, 0.42 + k * 0.5, 2.04), Vector3(2.3, 0.46, 0.08), Folds.I, trim.darkened(0.05 * (k % 2)))
+	b.box(Vector3(side * 3.35, 2.32, 2.06), Vector3(2.6, 0.14, 0.14), Folds.I, gay)
+	b.box(Vector3(side * 3.35, 0.03, 3.4), Vector3(2.5, 0.06, 2.8), Folds.I, Color("#8d8a86"))
+	var front := -side * 1.2
+	var way_in := front + 1.5      # where Folds.house puts its door
+	match kind:
+		0:      # a bay window up both floors, with a little roof of its own
+			var x := front - 1.5
+			b.box(Vector3(x, 2.15, 2.9), Vector3(1.96, 4.8, 0.9), Folds.I, wall.lightened(0.05))
+			for y: float in [1.65, 3.7]:
+				Folds.window(b, Folds.at(x, y, 3.35), 1.3, 1.2, trim)
+			b.box(Vector3(x, 2.65, 3.37), Vector3(1.96, 0.5, 0.06), Folds.I, gay)
+			Folds.hip(b, Folds.at(x, 4.55, 2.85), 2.3, 1.4, 0.5, tiles, 0.5, 2)
+		1:      # a balcony over the door
+			b.box(Vector3(front, 2.62, 3.1), Vector3(4.2, 0.16, 1.2), Folds.I, trim)
+			for k in 8:
+				b.box(Vector3(front - 2.0 + k * 0.571, 3.05, 3.64), Vector3(0.08, 0.76, 0.08), Folds.I, trim)
+			b.box(Vector3(front, 3.45, 3.64), Vector3(4.2, 0.1, 0.12), Folds.I, gay)
+		2:      # dormers in a steep roof
+			for x: float in [front - 1.5, front + 1.5]:
+				b.box(Vector3(x, 3.75, 1.35), Vector3(1.3, 1.5, 1.7), Folds.I, wall)
+				Folds.window(b, Folds.at(x, 3.85, 2.2), 0.72, 0.85, trim)
+				Folds.gable(b, Folds.at(x, 4.5, 1.35, PI * 0.5), 1.7, 1.3, 0.75, tiles, 0.16, 2, wall)
+	if kind != 1:      # the porch
+		for x: float in [way_in - 0.95, way_in + 0.95]:
+			b.box(Vector3(x, 1.2, 3.75), Vector3(0.14, 2.3, 0.14), Folds.I, trim)
+		b.skin = PaperKit.TILES
+		b.quad(Vector3(way_in - 1.25, 2.35, 4.0), Vector3(way_in + 1.25, 2.35, 4.0), Vector3(way_in + 1.25, 2.85, 2.6), Vector3(way_in - 1.25, 2.85, 2.6), Vector3(0, 0.94, 0.34), PaperKit.lin(tile.lightened(0.05)))
+		b.skin = PaperKit.CARD
+		b.box(Vector3(way_in, 2.33, 3.98), Vector3(2.5, 0.12, 0.08), Folds.I, trim)
+	# The path, the hedge and the letter box.
+	for k in 4:
+		b.box(Vector3(way_in, 0.03, 3.3 + k * 0.62), Vector3(1.0, 0.07, 0.5), Folds.I, Color("#a9a08f").darkened(0.05 * (k % 2)))
+	for k in 5:
+		var x := way_in - 1.1 - k * 0.62
+		Folds.lathe(b, Folds.at(x, 0, 4.9, k * 1.3), [[0.36, -0.3], [0.44, 0.45], [0.30, 0.82], [0.0, 0.94]], [Color("#4f7a3a"), Color("#5d8a42"), Color("#6b9a4a")], 7, 0.12)
+	b.box(Vector3(way_in + 0.9, 0.5, 5.2), Vector3(0.09, 1.0, 0.09), Folds.I, trim.darkened(0.3))
+	b.box(Vector3(way_in + 0.9, 1.1, 5.2), Vector3(0.3, 0.3, 0.46), Folds.I, gay)
+	if seed_v % 4 == 1:      # a dish on the roof's edge
+		Folds.lathe(b, Folds.at(side * 1.4, 5.2 if kind != 2 else 3.2, 1.6), [[0.05, 0.0], [0.42, 0.22]], [Color("#c9c4bc")], 9)
+	return b.mesh()

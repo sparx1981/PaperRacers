@@ -515,6 +515,8 @@ func _variant(kind: String, pal: Dictionary, seed_v: int) -> Dictionary:
 		return hoarding(seed_v)
 	if kind == "spectators":
 		return {"kind": kind, "folk": seed_v}
+	if kind == "house":
+		return {"kind": kind, "mesh": City.home(seed_v)}
 	return {"kind": kind, "mesh": Pieces.make(kind, pal, seed_v)["mesh"]}
 
 
@@ -1216,7 +1218,7 @@ func _arena(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGener
 func _town(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGenerator) -> void:
 	for lot: Dictionary in city.lots:
 		if lot.house:
-			_place(_variant("house", pal, 300 + int(lot.seed)), mat, lot.at, lot.yaw, 1.55, 0.7)
+			_place({"mesh": City.home(int(lot.seed))}, mat, lot.at, lot.yaw, 1.05, 0.7)
 			_keep_clear.append([lot.at, 5.2])
 		else:
 			_stand(city.raise(lot), lot.at, lot.yaw, -0.2, clampf(0.35 + float(lot.floors) * 0.09, 0.45, 1.0))
@@ -1226,7 +1228,7 @@ func _town(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGenera
 		_keep_clear.append([Vector2(148 + k * 8.0, 130), 14.5])
 	for k in 60:      # the railway's legs
 		_keep_clear.append([Vector2(-132 + k * 8.0, float(track.def.metro)), 2.6])
-	var spots := [["barn", Vector2(-20, 62), 0.4, 1.4], ["house", Vector2(2, 58), -0.3, 1.5], ["barn", Vector2(-84, 40), 1.3, 1.4], ["house", Vector2(-82, 74), 1.7, 1.5], ["net_shed", Vector2(20, 26), 0.2, 1.2], ["house", Vector2(24, -26), 0.0, 1.5],
+	var spots := [["barn", Vector2(-20, 62), 0.4, 1.4], ["house", Vector2(2, 58), -0.3, 1.05], ["barn", Vector2(-84, 40), 1.3, 1.4], ["house", Vector2(-82, 74), 1.7, 1.05], ["net_shed", Vector2(20, 26), 0.2, 1.2], ["house", Vector2(24, -26), 0.0, 1.05],
 		["board", Vector2(38, -10.5), 0.0, 1.0], ["board", Vector2(-20, -10.5), 0.0, 1.0], ["warn", Vector2(48, -9.6), PI * 0.5, 1.2], ["board", Vector2(4, 117.5), PI, 1.0]]
 	for k in 7:
 		spots.append(["flag", Vector2(6 + k * 7.0, -9.4), 0.0, 1.0])
