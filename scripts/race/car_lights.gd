@@ -4,7 +4,7 @@ extends Node3D
 ## they throw on the road, streaks in the wet, exhaust flames, contact shadows. Two batches, so two draws.
 
 const CARS := 8
-const EACH := 14                       # flares per car
+const EACH := 16                       # flares per car
 const WARM := Color(1.0, 0.86, 0.55)
 const RED := Color(1.0, 0.10, 0.05)
 
@@ -52,7 +52,7 @@ func flame(car: Car) -> void:
 	_flame[car] = 0.13
 
 
-func update(delta: float, entries: Array, cam: RaceCamera, track: Track, kind: String, night: bool, own_flames: Car) -> void:
+func update(delta: float, entries: Array, cam: RaceCamera, track: Track, kind: String, night: bool) -> void:
 	_n = 0
 	# Flares face the camera; the flat ones lie along the road.
 	_facing = cam.global_basis * Basis(Vector3.RIGHT, PI * 0.5)
@@ -63,7 +63,7 @@ func update(delta: float, entries: Array, cam: RaceCamera, track: Track, kind: S
 		var c: Car = e.car
 		var braking := (c.brake > 0.1 or c.handbrake > 0.3) and c.speed() > 1.0 and not c.frozen
 		_brake[c] = move_toward(_brake.get(c, 0.0), 1.0 if braking else 0.0, delta * (9.0 if braking else 5.0))
-		_backfire(c, delta, c == own_flames)
+		_backfire(c, delta)
 		if c.pos.distance_to(cam.focus) > reach:
 			continue
 		_patch(c, track, shown, night, kind)
@@ -74,10 +74,10 @@ func update(delta: float, entries: Array, cam: RaceCamera, track: Track, kind: S
 	_flares.visible_instance_count = _n
 
 
-## Other cars pop now and then on the way up through the gears. The player's follow the sound when it has pops.
-func _backfire(c: Car, delta: float, by_sound: bool) -> void:
+## Exhausts pop now and then on the way up through the gears.
+func _backfire(c: Car, delta: float) -> void:
 	_wait[c] = maxf(_wait.get(c, 0.0) - delta, 0.0)
-	if c.gear > _gear.get(c, 1) and c.throttle > 0.5 and not by_sound and _wait[c] <= 0.0 and randf() < 0.6:
+	if c.gear > _gear.get(c, 1) and c.throttle > 0.5 and _wait[c] <= 0.0 and randf() < 0.6:
 		flame(c)
 		_wait[c] = 1.4
 	_gear[c] = c.gear
@@ -103,6 +103,7 @@ func _car(c: Car, track: Track, lamps: bool, night: bool, kind: String, cam: Rac
 	var wet := kind == "rain" and grounded
 	var away := Vector3(cam.global_basis.z.x, 0, cam.global_basis.z.z).normalized()
 	var mirror := Basis(Vector3.UP, atan2(away.x, away.z))
+	var rise := maxf(_road(c, track, c.half_len + 3.0, 0.0) - ground.y + 0.1, 0.0)
 	for side: float in [-1.0, 1.0]:
 		var x := side * c.half_wid * 0.62
 		if not c.lost.has("tail%d" % int(side)):
@@ -116,9 +117,10 @@ func _car(c: Car, track: Track, lamps: bool, night: bool, kind: String, cam: Rac
 			var at := body * Vector3(x, 0.62, c.half_len + 0.04)
 			_put(at + toward, _facing, Vector2.ONE * (1.7 if night or kind == "fog" else 1.3), WARM, 0.75 if night else 0.55)
 			if wet:
-				_put(ground + f * (c.half_len + 0.3) + c_side(c) * x + away * 1.2, mirror, Vector2(0.45, 3.0), WARM, 0.3)
+				_put(ground + f * (c.half_len + 0.3) + c_side(c) * x + away * 1.2 + Vector3.UP * rise * 0.5, mirror, Vector2(0.45, 3.0), WARM, 0.3)
 			if not night and grounded:
-				_put(ground + f * (c.half_len + 4.0) + c_side(c) * x * 1.4, flat, Vector2(2.4, 8.0), WARM, 0.16)
+				for k in 2:
+					_beam(c, track, side * c.half_wid * (0.8 + 0.5 * k), 0.2 + 4.0 * k, 5.0, Vector2(1.9 + 1.1 * k, 0.17 - 0.03 * k))
 	if brake > 0.02 and grounded:
 		_put(ground - f * (c.half_len + 1.1), flat, Vector2(3.0, 3.2), RED, brake * (0.55 if lamps else 0.32))
 	var burn: float = _flame[c]
@@ -129,6 +131,29 @@ func _car(c: Car, track: Track, lamps: bool, night: bool, kind: String, cam: Rac
 		_put(pipe + toward * 1.1, _facing, Vector2.ONE * 0.75, Color(0.75, 0.85, 1.0), k)
 		if grounded:
 			_put(Vector3(pipe.x, ground.y, pipe.z) - f * 0.4, flat, Vector2(3.0, 3.0), Color(1.0, 0.5, 0.15), 0.45 * k)
+
+
+## Height of the road `ahead` metres in front of the car and `x` to its side.
+func _road(c: Car, track: Track, ahead: float, x: float) -> float:
+	var way := track.tang[c.ti]
+	var f := Vector2(sin(c.h), cos(c.h))
+	var p := f * ahead + Vector2(f.y, -f.x) * x
+	var s := c.s + p.dot(way)
+	return track.height(s) + track.lean(track.index_at(s), clampf(c.lat + p.dot(track.nrm[c.ti]), -Track.WIDTH, Track.WIDTH))
+
+
+## A stretch of headlight on the road, from `from` metres before the bumper, laid along the slope there: held level
+## it would dive into a hill just in front of the car. `look` is its width and strength.
+func _beam(c: Car, track: Track, x: float, from: float, long: float, look: Vector2) -> void:
+	var near := _road(c, track, c.half_len + from, x)
+	var mid := _road(c, track, c.half_len + from + long * 0.5, x)
+	var far := _road(c, track, c.half_len + from + long, x)
+	if absf(far - near) > long:
+		return          # over the edge of a leap
+	var over := maxf(mid - (near + far) * 0.5, 0.0) + 0.12
+	var f := Vector3(sin(c.h), 0, cos(c.h))
+	var at := Vector3(c.position.x, (near + far) * 0.5 + over, c.position.z) + f * (c.half_len + from + long * 0.5) + c_side(c) * x
+	_put(at, Basis(Vector3.UP, c.h) * Basis(Vector3.RIGHT, -atan2(far - near, long)), Vector2(look.x, long), WARM, look.y)
 
 
 ## The car's own +x, on the ground.

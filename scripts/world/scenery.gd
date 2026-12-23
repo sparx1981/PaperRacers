@@ -439,20 +439,23 @@ func _variant(kind: String, pal: Dictionary, seed_v: int) -> Dictionary:
 ## A big printed advert on a timber frame, leaning back so the cars' camera can read it, with lamps along the top.
 static func hoarding(seed_v: int) -> Dictionary:
 	var b := PaperKit.Builder.new(seed_v)
-	var lean := Transform3D(Basis(Vector3.RIGHT, -0.42), Vector3(0, 1.75, 0))
+	var tall := seed_v % 2 == 1
+	var w := 5.6 if tall else 6.8
+	var h := 2.8 if tall else 1.7
+	var lean := Transform3D(Basis(Vector3.RIGHT, -0.42), Vector3(0, 0.85 + h * 0.5, 0))
 	var wood := Color("#7a5538")
-	var w := 6.4
-	b.box(Vector3(0, 0, -0.09), Vector3(w + 0.3, 1.9, 0.14), lean, Color("#c9a06a"), Color("#e0bd8a"))
-	for e: Array in [[Vector3(0, 0.92, 0), Vector3(w + 0.36, 0.14, 0.2)], [Vector3(0, -0.92, 0), Vector3(w + 0.36, 0.14, 0.2)], [Vector3(w * 0.5 + 0.12, 0, 0), Vector3(0.14, 1.9, 0.2)], [Vector3(-w * 0.5 - 0.12, 0, 0), Vector3(0.14, 1.9, 0.2)]]:
+	var half := h * 0.5 + 0.07
+	b.box(Vector3(0, 0, -0.09), Vector3(w + 0.3, h + 0.2, 0.14), lean, Color("#c9a06a"), Color("#e0bd8a"))
+	for e: Array in [[Vector3(0, half, 0), Vector3(w + 0.36, 0.14, 0.2)], [Vector3(0, -half, 0), Vector3(w + 0.36, 0.14, 0.2)], [Vector3(w * 0.5 + 0.12, 0, 0), Vector3(0.14, h + 0.2, 0.2)], [Vector3(-w * 0.5 - 0.12, 0, 0), Vector3(0.14, h + 0.2, 0.2)]]:
 		b.box(e[0], e[1], lean, wood.lightened(0.12))
-	for x: float in [-2.3, 0.0, 2.3]:
+	for x: float in [-w * 0.36, 0.0, w * 0.36]:
 		Harbour._strut(b, Vector3(x, 0, 0.2), lean * Vector3(x, 0.2, -0.2), 0.17, wood)
-		Harbour._strut(b, Vector3(x, 0, -1.3), lean * Vector3(x, 0.7, -0.2), 0.13, wood.darkened(0.15))
-	for x: float in [-2.0, 0.0, 2.0]:
-		Harbour._strut(b, lean * Vector3(x, 0.92, 0), lean * Vector3(x, 1.25, 0.55), 0.06, Color("#3c3d46"))
-		b.box(Vector3(x, 1.24, 0.6), Vector3(0.5, 0.12, 0.24), lean, Color("#ffe9b8"), Color(-1, 0, 0), true)
+		Harbour._strut(b, Vector3(x, 0, -1.3 - h * 0.2), lean * Vector3(x, h * 0.4, -0.2), 0.13, wood.darkened(0.15))
+	for x: float in [-w * 0.31, 0.0, w * 0.31]:
+		Harbour._strut(b, lean * Vector3(x, half, 0), lean * Vector3(x, half + 0.33, 0.55), 0.06, Color("#3c3d46"))
+		b.box(Vector3(x, half + 0.32, 0.6), Vector3(0.5, 0.12, 0.24), lean, Color("#ffe9b8"), Color(-1, 0, 0), true)
 	var st := Neon.sheet()
-	Neon.poster(st, [0, 1, 2, 3, 4, 5, 6, 7][seed_v % 8], Transform3D(lean.basis, lean * Vector3(0, 0, 0.01)), w, 1.7, 0.4)
+	Neon.poster(st, Neon.TALL + seed_v / 2 % 5 if tall else seed_v / 2 % 5, Transform3D(lean.basis, lean * Vector3(0, 0, 0.01)), w, h, 0.4)
 	return {"kind": "board", "mesh": b.mesh(), "poster": st.commit()}
 
 

@@ -9,6 +9,7 @@ var tyres: Array = []    # [position, colour] of every loose tyre
 var snowmen: Array = []  # [place, turn]
 var sun: DirectionalLight3D
 var env: Environment
+var grade: Grade
 var materials: Array = []   # every material here, so the weather can tint their shadows
 var wintry: Array = []      # the card ones that snow settles on
 var _tarmac: ShaderMaterial
@@ -165,6 +166,8 @@ func _light() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
+	grade = Grade.new()
+	add_child(grade)
 
 
 func _add(b: PaperKit.Builder, shadows := true, with: Material = null) -> void:

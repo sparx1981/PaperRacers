@@ -201,8 +201,7 @@ func apply(weather_kind: String, at_night: bool, quality: String, at_dusk := fal
 	_lamp_node.visible = night or dusk
 	_world.sun.rotation_degrees = Vector3(-50, 35, 0)
 	_lamps_lit()
-	_world.env.adjustment_enabled = quality != "low"
-	_world.env.adjustment_color_correction = Mood.table(kind, night, dusk or (night and _world.city != null)) if quality != "low" else null
+	_world.grade.use(Mood.table(kind, night, dusk or (night and _world.city != null)) if quality != "low" else null)
 	new_race()
 
 

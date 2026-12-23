@@ -30,8 +30,6 @@ var _lake: Lake
 var quality := "high"
 var _buzz_until := 0
 var _buzz_k := 0.0
-var car_sound := "original"   # or "rally": the test sounds
-var _rally: RallyEngine
 var car_id := "comet"
 var _props: Props
 var _heaps: LeafHeaps          # only where leaves have been raked up
@@ -265,7 +263,7 @@ func _new_race(kind: String, level: String, laps: int) -> void:
 	race.splashed.connect(_on_splashed)
 	race.thumped.connect(_on_thumped)
 	cam.snap(car)
-	_note("%s %s %d laps, %s%s, %s, scenery %s, sound %s" % [track.id, kind, laps, weather, " night" if night else "", car_id, quality, car_sound])
+	_note("%s %s %d laps, %s%s, %s, scenery %s" % [track.id, kind, laps, weather, " night" if night else "", car_id, quality])
 	_steer = 0.0
 	menu.visible = false
 	touch.release_all()
@@ -393,7 +391,6 @@ func _load_settings() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load("user://settings.cfg") == OK:
 		quality = cfg.get_value("graphics", "scenery", quality)
-		car_sound = cfg.get_value("sound", "car", car_sound)
 		minimap = cfg.get_value("graphics", "map", minimap)
 		glow = cfg.get_value("graphics", "glow", glow)
 		haptics = cfg.get_value("feel", "vibration", haptics)
@@ -415,13 +412,6 @@ func _set_quality(q: String) -> void:
 func _set_car(id: String) -> void:
 	car_id = id
 	_save_settings()
-
-
-func _set_car_sound(which: String) -> void:
-	car_sound = which
-	_save_settings()
-	menu.car_sound = which
-	menu.settings()
 
 
 func _set_map(on: bool) -> void:
@@ -468,7 +458,6 @@ func _save_settings() -> void:
 	cfg.set_value("feel", "vibration", haptics)
 	cfg.set_value("feel", "jump_zoom", jump_zoom)
 	cfg.set_value("feel", "strength", haptic_strength)
-	cfg.set_value("sound", "car", car_sound)
 	cfg.set_value("player", "car", car_id)
 	cfg.set_value("player", "track", track_id)
 	cfg.save("user://settings.cfg")
@@ -595,6 +584,7 @@ func _process(delta: float) -> void:
 	# The race is drawn for a few frames under the title picture, so its shaders are ready, then rested.
 	_art_frames = _art_frames + 1 if menu.visible and menu.showing_art else 0
 	get_viewport().disable_3d = _art_frames > 20
+	_world.grade.offset.x = 0.0 if _art_frames <= 20 else 9999.0      # nothing there to colour
 	if race == null:
 		return
 	if Input.is_action_just_pressed("pause") or touch.take_menu():
@@ -630,7 +620,7 @@ func _process(delta: float) -> void:
 		if _world.place:
 			_world.place.update(delta, car, race.entries, _weather.dark, mode == "title")
 		var underfoot := "snow" if _weather.snowy else "sand" if _world.beach and weather == "clear" else weather   # no leaves or wet shine on the mountain
-		_lights.update(delta, race.entries, cam, track, underfoot, night, car if car_sound == "rally" and mode != "title" else null)
+		_lights.update(delta, race.entries, cam, track, underfoot, night)
 		_life.update(delta, race.entries, car, cam, _lake, underfoot, night, quality)
 		_update_effects(delta)
 		_update_ghost()
@@ -729,7 +719,6 @@ func _ui() -> void:
 	layer.add_child(touch)
 	menu = Menu.new()
 	menu.quality = quality
-	menu.car_sound = car_sound
 	menu.minimap = minimap
 	menu.glow = glow
 	menu.haptics = haptics
@@ -744,7 +733,6 @@ func _ui() -> void:
 	layer.add_child(menu)
 	menu.car_changed.connect(_set_car)
 	menu.quality_changed.connect(_set_quality)
-	menu.car_sound_changed.connect(_set_car_sound)
 	menu.map_changed.connect(_set_map)
 	menu.glow_changed.connect(_set_glow)
 	menu.haptics_changed.connect(_set_haptics)
@@ -884,22 +872,10 @@ func _loop(path: String) -> LoopPlayer:
 func _audio() -> void:
 	_engine = _loop("res://audio/compact_power_2.wav")
 	_skid = _loop("res://audio/gravel_scrub.wav")
-	_rally = RallyEngine.new()
-	add_child(_rally)
-	_rally.popped.connect(func(): _lights.flame(car))
 
 
-func _update_audio(delta: float) -> void:
+func _update_audio(_delta: float) -> void:
 	var quiet := get_tree().paused or mode == "title"
-	if car_sound == "rally":
-		_engine.loud = -80.0
-		_skid.loud = -80.0
-		if quiet:
-			_rally.silence()
-		else:
-			_rally.update(car, delta)
-		return
-	_rally.silence()
 	# Pitch rises through five gears.
 	_engine.pitch_scale = 0.45 + car.rpm / 6900.0 * 0.85 + car.gear * 0.03
 	_engine.loud = -60.0 if quiet else linear_to_db(0.22 + car.throttle * 0.25)

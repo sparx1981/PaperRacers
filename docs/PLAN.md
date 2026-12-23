@@ -201,6 +201,15 @@ through grass, chalk graffiti on ramps and retaining walls, kerbs that run right
 `scripts/black_box.gd` notes what the game is doing in `user://last_run.txt`. If the last run did not end properly, the next
 launch shows those notes and the reason Android gives. Nothing leaves the phone.
 
+**Never turn on `Environment.adjustment_enabled`, glow, or 3D scaling while MSAA is on.** On phones Godot 4.4.1 then sets up a
+new framebuffer in every drawn frame and never frees it (`RenderSceneBuffersGLES3::_check_render_buffers`; fixed upstream in
+4.8 by pull request 124643). After a minute or two the graphics driver has no memory left and the game stops: reports from the
+phone show `scudo reportMapError` under `libGLESv2_adreno.so` in the drawing thread. This was in the game from 0.10.0 to 0.19.0.
+The colour moods are laid on by `Grade` (`scripts/world/grade.gd`) instead. The notes now say how much memory the whole app
+holds and in how many pieces; Android stops an app at 65,530 pieces.
+
+Things drawn with `draw_circle` or `draw_polyline` in every frame make the driver set up new buffers each time: use a picture.
+
 Never set `volume_db` on a sound that is playing. In Godot 4.4.1 the sound thread may still be reading the memory the main
 thread then frees (godotengine/godot pull request 126635), and at 120 frames a second that stops the game sooner or later.
 `LoopPlayer` (`scripts/audio/loop_player.gd`) gives each loop a mixer channel of its own: set `loud` on it instead. One-off

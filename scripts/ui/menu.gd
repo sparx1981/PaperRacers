@@ -9,7 +9,6 @@ signal resume
 signal restart
 signal quit_to_title
 signal quality_changed(quality: String)
-signal car_sound_changed(which: String)
 signal map_changed(on: bool)
 signal glow_changed(on: bool)
 signal jump_zoom_changed(on: bool)
@@ -21,7 +20,6 @@ var mode := "race"
 var level := "medium"
 var laps := 3
 var quality := "high"
-var car_sound := "original"
 var minimap := true
 var glow := true
 var haptics := true
@@ -359,7 +357,6 @@ func settings() -> void:
 		tab.offset_bottom = 86
 	var v := _board(1260)
 	if _tab == "feel":
-		_choice(v, "Car sounds", "Rally: from Trollvei 84 by @matthewabides, CC BY 4.0", [["original", "Original"], ["rally", "Rally (test)"]], car_sound, func(o): car_sound_changed.emit(o))
 		_choice(v, "Jump zoom", "The view closes in on your car as it flies (test)", [[false, "Off"], [true, "On"]], jump_zoom, func(o): jump_zoom_changed.emit(o))
 		var stop := BlackBox.last_stop()
 		if stop != "" and not paused:

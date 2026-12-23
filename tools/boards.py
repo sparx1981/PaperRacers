@@ -1,10 +1,11 @@
-"""Draws the printed adverts used on hoardings, stands, lorries and road signs: 2 across, 8 down, each 512 x 128.
+"""Draws the printed adverts used on hoardings, stands, lorries and road signs: 2 across, 8 down, each 1024 x 256,
+and under them the tall adverts, 2 across, each 1024 x 512. The sponsors are Paper Rally's (tools/sponsors).
 Run: python3 tools/boards.py"""
 import math
 from PIL import Image, ImageDraw, ImageFont
 
-W, H, K = 512, 128, 2
-sheet = Image.new("RGB", (W * 2, H * 8))
+W, H, K = 512, 128, 4
+sheet = Image.new("RGB", (2048, 2048 + 1536), "#efe3c8")
 BIG, FAT, THIN, HAND = "SairaStencilOne.ttf", "Tomorrow-Black.ttf", "RobotoCondensed.ttf", "Caveat.ttf"
 CREAM, INK, RED, BLUE, GOLD, GREEN, PINK, TEAL = "#f6eedd", "#26262e", "#c8362c", "#24539a", "#f0b32e", "#2f7d4f", "#e0658c", "#2a8c93"
 
@@ -36,44 +37,16 @@ class Board:
         self.d.text((x * K, y * K), s, font=f, fill=col, anchor="mm", stroke_width=K if name in (HAND, THIN) else 0, stroke_fill=col)
 
     def done(self):
-        sheet.paste(self.img.resize((W, H), Image.LANCZOS), (self.n % 2 * W, self.n // 2 * H))
+        sheet.paste(self.img.resize((1024, 256), Image.LANCZOS), (self.n % 2 * 1024, self.n // 2 * 256))
 
 
-b = Board(0, RED)                                   # tyres
-b.oval(INK, 70, 64, 52); b.oval(CREAM, 70, 64, 27); b.oval(RED, 70, 64, 12)
-for k in range(12):
-    a = k / 12 * math.tau
-    b.poly(CREAM, *[(70 + r * math.cos(a + t), 64 + r * math.sin(a + t)) for r, t in ((44, -.05), (51, -.05), (51, .05), (44, .05))])
-b.text("FOLDLINE", 312, 48, 74, CREAM, room=350); b.text("TYRES THAT CREASE CORNERS", 312, 101, 26, GOLD, THIN); b.done()
-
-b = Board(1, GOLD)                                  # cola
-for k in range(9):
-    b.poly("#e39a22", (k * 70 - 90, 128), (k * 70 - 55, 128), (k * 70 + 25, 0), (k * 70 - 10, 0))
-b.text("Crease Cola", 235, 60, 104, RED, HAND, 400)
-b.poly(RED, (440, 26), (486, 26), (480, 116), (446, 116)); b.poly(CREAM, (441, 58), (485, 58), (483, 84), (443, 84)); b.poly(INK, (460, 26), (466, 26), (476, 4), (470, 4)); b.done()
-
-b = Board(2, BLUE)                                  # paper star
-def star(x, y, r, col):
-    b.poly(col, *[(x + (r if k % 2 == 0 else r * .42) * math.sin(k * math.pi / 5), y - (r if k % 2 == 0 else r * .42) * math.cos(k * math.pi / 5)) for k in range(10)])
-star(58, 68, 50, GOLD); star(454, 68, 50, GOLD)
-b.text("PAPER STAR", 256, 68, 66, CREAM, room=262); b.done()
-
-b = Board(3, CREAM)                                 # origami racing
-b.poly(TEAL, (30, 100), (76, 22), (104, 76)); b.poly("#1f6a70", (76, 22), (142, 60), (104, 76)); b.poly("#3fb0b4", (104, 76), (142, 60), (120, 110))
-b.text("ORIGAMI", 322, 50, 76, INK, room=330); b.text("RACING  TEAM", 322, 103, 30, RED, FAT); b.done()
-
-b = Board(4, GREEN)                                 # glue
-b.poly(CREAM, (40, 118), (40, 52), (56, 38), (56, 22), (74, 6), (92, 22), (92, 38), (108, 52), (108, 118)); b.poly(RED, (56, 38), (56, 22), (74, 6), (92, 22), (92, 38)); b.poly(GOLD, (40, 66), (108, 66), (108, 98), (40, 98))
-b.text("STICK-IT", 316, 48, 78, CREAM, room=350); b.text("HOLDS AT 200 KM/H", 316, 102, 28, GOLD, THIN); b.done()
-
-b = Board(5, INK)                                   # fuels
-b.poly(PINK, (70, 8), (104, 68), (98, 104), (70, 118), (42, 104), (36, 68)); b.poly("#f4a0b8", (70, 28), (62, 90), (48, 88), (50, 68))
-b.text("INKWELL", 318, 48, 78, CREAM, room=350); b.text("RACING FUELS", 318, 102, 32, PINK, FAT); b.done()
-
-b = Board(6, "#ea7a2c")                             # scissors
-b.oval(CREAM, 46, 96, 24); b.oval("#ea7a2c", 46, 96, 12); b.oval(CREAM, 46, 34, 24); b.oval("#ea7a2c", 46, 34, 12)
-b.poly(CREAM, (60, 82), (142, 26), (150, 36), (68, 100)); b.poly(CREAM, (60, 46), (142, 102), (150, 92), (68, 28))
-b.text("SNIPS", 248, 50, 86, INK, room=160); b.text("BRAKES", 418, 50, 48, CREAM, FAT, 150); b.text("STOP SHARP", 330, 104, 30, CREAM, FAT); b.done()
+SPONSORS = ["polyform", "paperrally", "reposhelf", "plasmora", "marblix"]
+for n in range(7):                                  # sponsors, two of them twice
+    art = Image.open(f"tools/sponsors/{SPONSORS[n % 5]}_banner.png")
+    sheet.paste(art, (n % 2 * 1024, n // 2 * 256), art)
+for n in range(5):
+    art = Image.open(f"tools/sponsors/{SPONSORS[n]}_billboard.png")
+    sheet.paste(art, (n % 2 * 1024, 2048 + n // 2 * 512), art)
 
 b = Board(7, CREAM)                                 # the game's own
 for k in range(26):

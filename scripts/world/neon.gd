@@ -193,12 +193,15 @@ static func roof_sign(which: int, b: PaperKit.Builder) -> Array:
 
 # --- print -------------------------------------------------------------------------------------------------
 
+const TALL := 16      # adverts from here on, five of them, are twice as tall: 2 to 1, where the others are 4 to 1
+
 ## Advert number `which` on the sheet (tools/boards.py draws it), as a flat card facing +z of `at`, added to `st`.
 static func poster(st: SurfaceTool, which: int, at: Transform3D, w: float, h: float, lit := 0.0) -> void:
-	var cell := Vector2(which % 2, which / 2)
+	var tall := which >= TALL
+	var cell := Vector2(which % 2, (which - TALL) / 2 + 4 if tall else which / 2)
 	for k: Array in [[-1, -1], [1, 1], [1, -1], [-1, -1], [-1, 1], [1, 1]]:
 		st.set_color(Color(lit, 0, 0))
-		st.set_uv((cell + Vector2(0.5 + 0.495 * k[0], 0.5 - 0.485 * k[1])) / Vector2(2, 8))
+		st.set_uv((cell + Vector2(0.5 + 0.495 * k[0], 0.5 - 0.485 * k[1])) / Vector2(2, 7 if tall else 14))
 		st.set_normal(at.basis.z.normalized())
 		st.add_vertex(at * Vector3(k[0] * w * 0.5, k[1] * h * 0.5, 0))
 
