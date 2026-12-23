@@ -10,10 +10,12 @@ signal start_cup(n: int)
 signal resume
 signal restart
 signal quit_to_title
-signal quality_changed(quality: String)
+signal graphics_changed(to: String)
+signal effect_changed(what: String, to: Variant)
+signal view_changed(to: int)
+signal reset_page(page: String)
 signal map_changed(on: bool)
 signal cards_changed(on: bool)
-signal glow_changed(on: bool)
 signal jump_zoom_changed(on: bool)
 signal pad_way_changed(to: int)
 signal miles_changed(on: bool)
@@ -27,10 +29,10 @@ signal car_changed(id: String)
 var mode := "race"
 var level := "medium"
 var laps := 3
-var quality := "high"
+var look: Look
+var view := 0            # which of the camera's
 var minimap := true
 var bend_cards := true
-var glow := true
 var haptics := true
 var jump_zoom := true
 var miles := false
@@ -56,6 +58,7 @@ var pad_feel: PadFeel
 
 var _fresh := true          # this page has just been opened, rather than drawn again after a choice
 var paused := false         # opened from the pause page: settings go back there, and the race stays behind them
+var _choice_last: Variant   # and which of them
 var _touched := ""          # the line of choices last used, so keys and controllers carry on from there
 
 
@@ -265,7 +268,7 @@ func _board(wide: float, top := 104.0, bottom := 122.0) -> VBoxContainer:
 
 
 ## One line of a board: what it is on the left, the choices on the right. `choices` is [[value, label]...].
-func _choice(v: VBoxContainer, heading: String, note: String, choices: Array, chosen: Variant, pick: Callable, wide := 566.0, locked := false, tall := 68.0) -> void:
+func _choice(v: VBoxContainer, heading: String, note: String, choices: Array, chosen: Variant, pick: Callable, wide := 566.0, locked := false, tall := 68.0, on := Callable()) -> void:
 	if v.get_child_count() > 0:
 		v.add_child(TornBox.Strip.new(8))
 	var row := HBoxContainer.new()
@@ -277,18 +280,20 @@ func _choice(v: VBoxContainer, heading: String, note: String, choices: Array, ch
 	words.add_theme_constant_override("separation", 0)
 	row.add_child(words)
 	words.add_child(_big(heading, 27))
-	var small := _text(note, 18)
-	small.add_theme_color_override("font_color", Color("#5d4a3a"))
-	small.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	words.add_child(small)
+	if note != "":
+		var small := _text(note, 18)
+		small.add_theme_color_override("font_color", Color("#5d4a3a"))
+		small.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		words.add_child(small)
 	var each := (wide - 18.0 * (choices.size() - 1)) / maxi(choices.size(), 1)
 	for o: Array in choices:
 		var b := _button(o[1], func():
 			_touched = heading
-			pick.call(o[0]), each, o[0] == chosen)
+			_choice_last = o[0]
+			pick.call(o[0]), each, on.call(o[0]) if on.is_valid() else o[0] == chosen)
 		b.disabled = locked
 		b.custom_minimum_size.y = tall
-		if o[0] == chosen and not locked and (heading == _touched or (_touched == "" and v.get_child_count() == 1)):
+		if (o[0] == _choice_last and heading == _touched if on.is_valid() else o[0] == chosen) and not locked and (heading == _touched or (_touched == "" and v.get_child_count() == 1)):
 			b.grab_focus.call_deferred()    # a Start button on the page takes it back
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(b)
@@ -382,7 +387,13 @@ func settings() -> void:
 		tab.offset_left = tab.offset_right - 158.0
 		tab.offset_top = 18
 		tab.offset_bottom = 86
-	var v := _board(1260)
+	if _tab == "look" or _tab == "sound":
+		_corner(_button("Reset to default", func():
+			_touched = ""
+			reset_page.emit(_tab), 300), true)
+	var v := _board(1260 if _tab != "look" else 1400, 92.0 if _tab == "look" else 104.0, 104.0 if _tab == "look" else 122.0)
+	if _tab == "look":
+		v.add_theme_constant_override("separation", 7)
 	if _tab == "sound":
 		for k: Array in [["World", "Sound effects", "Weather, water, crowds, birds and crashes"], ["Engine", "Engine", "Your car, its tyres, and rivals close by"], ["Music", "Music", "Two radio stations on every level. Change over or switch off with the radio button"]]:
 			_slider(v, k[1], k[2], volumes[k[0]], true, func(to: float): volume_changed.emit(k[0], to), 0.0, func(): volume_tried.emit(k[0]))
@@ -414,11 +425,17 @@ func settings() -> void:
 		_slider(v, "Vibration strength", "Slide and let go to feel it", haptic_strength, haptics, func(k): haptics_changed.emit(haptics, k))
 		_choice(v, "Try the vibration", "Tap one to feel it now", [["bump", "Bump"], ["landing", "Landing"], ["crash", "Big crash"]], null, func(o): haptics_tried.emit(o))
 		return
-	_choice(v, "Graphics", "Scenery, weather and effects" if not paused else "Can only be changed from the main menu", [["low", "Low"], ["medium", "Medium"], ["high", "High"]], quality, func(o):
-		quality = o
-		quality_changed.emit(o), 566.0, paused)
-	_choice(v, "Pop-up scenery", "Trees and buildings unfold as you reach them, or simply stand there", [[false, "Off"], [true, "Standard"]], popups, func(o): popups_changed.emit(o))
-	_choice(v, "Glow and lens flare", "Halos round lights. Turn off for more speed", [[false, "Off"], [true, "On"]], glow, func(o): glow_changed.emit(o))
+	_choice(v, "Graphics", "High draws everything. Choose Custom for a mix of your own" if not paused else "Can only be changed from the main menu", [["low", "Low"], ["medium", "Medium"], ["high", "High"], ["custom", "Custom"]], look.graphics, func(o): graphics_changed.emit(o), 640.0, paused, 58.0)
+	_choice(v, "Scenery and grass", "How much of it stands beside the track", [["low", "Little"], ["medium", "Some"], ["high", "Plenty"]], look.scenery(), func(o): effect_changed.emit("scenery", o), 640.0, paused, 58.0)
+	var ticked: Array = []
+	for e: Array in Look.EFFECTS:
+		ticked.append([e[0], e[1]])
+	_choice(v, "Effects", "Tap one to switch it on or off. Red is on", ticked, null, func(o): effect_changed.emit(o, not look.has(o)), 800.0, false, 58.0, func(o): return look.has(o))
+	var views: Array = []
+	for k in RaceCamera.VIEWS.size():
+		views.append([k, RaceCamera.VIEWS[k][0]])
+	_choice(v, "Camera", "", views, view, func(o): view_changed.emit(o), 960.0, false, 58.0)
+	_choice(v, "Pop-up scenery", "Trees and buildings unfold as you reach them, or simply stand there", [[false, "Off"], [true, "Standard"]], popups, func(o): popups_changed.emit(o), 420.0, false, 58.0)
 
 
 ## A line of a board with a slider up to 100 percent. `pick` is called once the finger lifts; with a

@@ -32,9 +32,13 @@ func _ready() -> void:
 
 ## On to the next view. Gives back its name.
 func turn() -> String:
-	zoom = (zoom + 1) % VIEWS.size()
-	near = 1.5 if low() else 5.0
+	set_view((zoom + 1) % VIEWS.size())
 	return VIEWS[zoom][0]
+
+
+func set_view(n: int) -> void:
+	zoom = clampi(n, 0, VIEWS.size() - 1)
+	near = 1.5 if low() else 5.0
 
 
 ## Is this one of the chases, which things beside the road can get in the way of?

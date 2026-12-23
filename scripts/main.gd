@@ -29,9 +29,11 @@ var _life: RoadLife
 var weather := "clear"
 var night := false
 var _lake: Lake
-var quality := "high"
+var look := Look.new()
+var quality := "high"      # of the scenery and the weather
 var _buzz_until := 0
 var _feel: PadFeel
+var _view := 0
 var _pad_way := 0
 var _pad_strikes := 0
 var _by_pad := false         # a controller was used last, not the screen
@@ -44,7 +46,6 @@ var _sfx: Sfx
 var _ghost_car: Node3D
 var minimap := true
 var bend_cards := true
-var glow := true             # halos round lights and lens flare
 var haptics := true
 var jump_zoom := true
 var miles := false           # speed in mph
@@ -134,6 +135,7 @@ func _ready() -> void:
 	_life = RoadLife.new()
 	add_child(_life)
 	cam = RaceCamera.new()
+	cam.set_view(_view)
 	add_child(cam)
 	cam.current = true
 	cam.jump_zoom = jump_zoom
@@ -173,7 +175,7 @@ func _build_world() -> void:
 	_weather = Weather.new()
 	add_child(_weather)
 	_weather.setup(track, _lake, _world, _sfx)
-	_weather.set_glow(glow)
+	_weather.wear(look)
 	for place: Node in [_world.city, _world.stadium, _world.beach, _world.place]:
 		if place:
 			place.sounds(_sfx)
@@ -482,10 +484,10 @@ func _make_ghost() -> Node3D:
 func _load_settings() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load("user://settings.cfg") == OK:
-		quality = cfg.get_value("graphics", "scenery", quality)
+		look.read(cfg)
+		_view = cfg.get_value("graphics", "view", 0)
 		minimap = cfg.get_value("graphics", "map", minimap)
 		bend_cards = cfg.get_value("graphics", "cards", bend_cards)
-		glow = cfg.get_value("graphics", "glow", glow)
 		haptics = cfg.get_value("feel", "vibration", haptics)
 		jump_zoom = cfg.get_value("feel", "jump_zoom", jump_zoom)
 		miles = cfg.get_value("graphics", "miles", miles)
@@ -498,16 +500,57 @@ func _load_settings() -> void:
 			volumes[group] = clampf(cfg.get_value("sound", group, volumes[group]), 0.0, 1.0)
 		car_id = cfg.get_value("player", "car", car_id)
 		track_id = cfg.get_value("player", "track", track_id)
-	if not Scenery.SPACING.has(quality):
-		quality = "high"
+	quality = look.scenery()
 
 
-func _set_quality(q: String) -> void:
-	quality = q
-	TitleDust.few = q == "low"
+func _set_graphics(to: String) -> void:
+	look.graphics = to
+	_relook()
+
+
+## One effect, or how much scenery there is.
+func _set_effect(what: String, to: Variant) -> void:
+	look.change(what, to)
+	_relook()
+
+
+func _relook() -> void:
 	_save_settings()
-	_show_title()
+	_weather.wear(look)
+	if quality != look.scenery():
+		quality = look.scenery()
+		TitleDust.few = quality == "low"
+		_show_title()
 	menu.settings()
+
+
+func _set_view(to: int) -> void:
+	cam.set_view(to)
+	menu.view = to
+	_save_settings()
+	menu.settings()
+
+
+## Back to how a page of the settings was when the game was new.
+func _reset_page(page: String) -> void:
+	if page == "sound":
+		for group: String in Mixer.NORMAL:
+			volumes[group] = Mixer.NORMAL[group]
+			menu.volumes[group] = volumes[group]
+			Mixer.turn(group, volumes[group])
+		_save_settings()
+		menu.settings()
+	elif page == "look":
+		look.custom = Look.MIXES.high.duplicate()
+		if not menu.paused:
+			look.graphics = "high"
+		cam.set_view(0)
+		menu.view = 0
+		popups = true
+		menu.popups = true
+		if scenery:
+			scenery.popups = true
+		_relook()
 
 
 func _set_car(id: String) -> void:
@@ -525,14 +568,6 @@ func _set_map(on: bool) -> void:
 	minimap = on
 	_save_settings()
 	menu.minimap = on
-	menu.settings()
-
-
-func _set_glow(on: bool) -> void:
-	glow = on
-	_save_settings()
-	menu.glow = on
-	_weather.set_glow(on)
 	menu.settings()
 
 
@@ -597,10 +632,10 @@ func _set_haptics(on: bool, strength: float) -> void:
 
 func _save_settings() -> void:
 	var cfg := ConfigFile.new()
-	cfg.set_value("graphics", "scenery", quality)
+	look.write(cfg)
+	cfg.set_value("graphics", "view", cam.zoom)
 	cfg.set_value("graphics", "map", minimap)
 	cfg.set_value("graphics", "cards", bend_cards)
-	cfg.set_value("graphics", "glow", glow)
 	cfg.set_value("feel", "vibration", haptics)
 	cfg.set_value("feel", "jump_zoom", jump_zoom)
 	cfg.set_value("graphics", "miles", miles)
@@ -759,6 +794,8 @@ func _process(delta: float) -> void:
 				race.respawn(race.player, track.safe_s(car.s))
 		if Input.is_action_just_pressed("zoom") or touch.take_zoom():
 			_hud.note(cam.turn())
+			menu.view = cam.zoom
+			_save_settings()
 		if mode != "title" and (Input.is_action_just_pressed("radio") or touch.take_radio()):
 			_hud.note(_music.turn())
 			_station = _music.station
@@ -863,11 +900,11 @@ func _ui() -> void:
 	touch = TouchPad.new()
 	layer.add_child(touch)
 	menu = Menu.new()
-	menu.quality = quality
+	menu.look = look
+	menu.view = cam.zoom
 	TitleDust.few = quality == "low"
 	menu.minimap = minimap
 	menu.bend_cards = bend_cards
-	menu.glow = glow
 	menu.haptics = haptics
 	menu.jump_zoom = jump_zoom
 	menu.miles = miles
@@ -903,10 +940,12 @@ func _ui() -> void:
 	menu.sfx = _sfx
 	layer.add_child(menu)
 	menu.car_changed.connect(_set_car)
-	menu.quality_changed.connect(_set_quality)
+	menu.graphics_changed.connect(_set_graphics)
+	menu.effect_changed.connect(_set_effect)
+	menu.view_changed.connect(_set_view)
+	menu.reset_page.connect(_reset_page)
 	menu.map_changed.connect(_set_map)
 	menu.cards_changed.connect(_set_cards)
-	menu.glow_changed.connect(_set_glow)
 	menu.haptics_changed.connect(_set_haptics)
 	menu.volume_changed.connect(_set_volume)
 	menu.volume_tried.connect(_try_volume)

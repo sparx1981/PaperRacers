@@ -37,6 +37,9 @@ var dark := 0.0       # 0 broad day, 1 night
 var snowy := false    # snow on the ground: always so on the mountain, whatever the sky does
 var grip := 1.0
 var glow := true
+var colour := true
+var sunny := true
+var shiny := true
 
 var _track: Track
 var _lake: Lake
@@ -201,14 +204,22 @@ func apply(weather_kind: String, at_night: bool, quality: String, at_dusk := fal
 	_lamp_node.visible = night or dusk
 	_world.sun.rotation_degrees = Vector3(-50, 35, 0)
 	_lamps_lit()
-	_world.grade.use(Mood.table(kind, night, dusk or (night and _world.city != null)) if quality != "low" else null)
+	_regrade()
 	new_race()
 
 
-## The soft halos and the lens flare, which can be switched off.
-func set_glow(on: bool) -> void:
-	glow = on
+## Which of the effects are wanted.
+func wear(look: Look) -> void:
+	glow = look.has("glow")
+	colour = look.has("colour")
+	sunny = look.has("sun")
+	shiny = look.has("shine")
 	_lamps_lit()
+	_regrade()
+
+
+func _regrade() -> void:
+	_world.grade.use(Mood.table(kind, night, dusk or (night and _world.city != null)) if colour else null)
 
 
 func _lamps_lit() -> void:
