@@ -1,6 +1,6 @@
 """Makes the title and loading pictures. Run again after changing the version in project.godot:
     python3 tools/title_art.py
-title_clean.jpg is the art with no lettering; title_source.jpg is the same art with the lettering, from
+title_clean.jpg is the art with no lettering, and title_base.jpg the same with what title_dust.py changes; title_source.jpg is the same art with the lettering, from
 which the "Paper Racers" title and the loading label are cut.
     assets/title/title.jpg   art and title (the game adds "Tap to start" and the version)
     assets/title/boot.png    the loading screen: the same with "Folding the track..." and the version
@@ -47,7 +47,7 @@ def main():
     version = re.search(r'config/version="([^"]+)"', (ROOT / "project.godot").read_text()).group(1)
     source = Image.open(ROOT / "tools" / "title_source.jpg").convert("RGB")
     clean = Image.open(ROOT / "tools" / "title_clean.jpg").convert("RGB")
-    title = clean.convert("RGBA")
+    title = Image.open(ROOT / "tools" / "title_base.jpg").convert("RGBA")
     lay(title, cut(source, clean, LOGO), LOGO[:2])
     OUT.mkdir(parents=True, exist_ok=True)
     title.convert("RGB").save(OUT / "title.jpg", quality=92)

@@ -428,6 +428,7 @@ func _load_settings() -> void:
 
 func _set_quality(q: String) -> void:
 	quality = q
+	TitleDust.few = q == "low"
 	_save_settings()
 	_show_title()
 	menu.settings()
@@ -744,6 +745,7 @@ func _ui() -> void:
 	layer.add_child(touch)
 	menu = Menu.new()
 	menu.quality = quality
+	TitleDust.few = quality == "low"
 	menu.minimap = minimap
 	menu.bend_cards = bend_cards
 	menu.glow = glow
