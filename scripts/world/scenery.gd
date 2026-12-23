@@ -298,14 +298,14 @@ func _library() -> Dictionary:
 	for li in LEAVES.size():
 		for kind: String in ["tree", "birch", "bush"]:
 			seed_v += 7
-			lib["%s%d" % [kind, li]] = Pieces.make(kind, _palette(li), seed_v)["mesh"]
+			lib["%s%d" % [kind, li]] = Pieces.area_lod(Pieces.make(kind, _palette(li), seed_v)["mesh"], 0.005)
 	var green := _palette(3)
 	for spec: Array in [["pine0", "pine", 3, 91], ["pine1", "pine", 3, 97], ["rock0", "rock", 3, 92], ["rock1", "rock", 3, 93], ["rock2", "rock", 3, 95],
 			["bulrush", "bulrush", 3, 61], ["reedgrass", "tuft", 1, 62], ["tuft0", "tuft", 3, 63], ["tuft1", "tuft", 1, 64], ["fern0", "fern", 3, 65], ["fern1", "fern", 4, 66],
 			["heather", "heather", 2, 67], ["flowers", "flowers", 4, 73], ["logs", "logs", 3, 71], ["moss", "moss", 3, 72], ["bale", "bale", 1, 74],
 			["fir0", "pine_snow", 3, 191], ["fir1", "pine_snow", 3, 197], ["fir2", "pine_snow", 3, 203]]:
 		lib[spec[0]] = Pieces.make(spec[1], _palette(spec[2]), spec[3])["mesh"]
-		if spec[1] == "pine_snow":   # a third of the triangles, and no difference to be seen from up here
+		if spec[1] in ["pine_snow", "pine", "heather"]:   # a third of the triangles, and no difference to be seen from up here
 			lib[spec[0]] = Pieces.area_lod(lib[spec[0]], 0.005)
 	var leafy := _palette(3)
 	for c: Array in [["f_dark", Forest.LEAF[0]], ["f_mid", Forest.LEAF[1]], ["f_light", Forest.LEAF[2]], ["accent", Color("#f4efdc")], ["flower", Color("#f4efdc")]]:
