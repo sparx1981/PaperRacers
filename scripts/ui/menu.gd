@@ -549,9 +549,25 @@ static func _soft_spot() -> Texture2D:
 	return g
 
 
-## One card per circuit: its picture, a map and a line about it.
-func track_select() -> void:
+## One card per circuit: its picture, a map and a line about it. Five to a page, a tab for every page.
+func track_select(group := -1) -> void:
+	if group < 0:
+		group = Tracks.group_of(track_id)
 	_page("Choose your track", car_select, "Race" if mode == "race" else "Time trial")
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 16)
+	add_child(tabs)
+	tabs.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	tabs.offset_left = EDGE + 190.0
+	tabs.offset_right = -EDGE
+	tabs.offset_top = -98
+	tabs.offset_bottom = -30
+	for k in Tracks.GROUPS.size():
+		var tab := _button(Tracks.GROUPS[k][0], track_select.bind(k), 0.0, k == group)
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tabs.add_child(tab)
+		if k == group and group != Tracks.group_of(track_id):
+			tab.grab_focus.call_deferred()
 	var scroll := ScrollContainer.new()
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
@@ -577,7 +593,7 @@ func track_select() -> void:
 	var room := get_viewport_rect().size.x - 34.0
 	var wide := room / (roundf(room / 350.0) - 0.45) - 20.0
 	var n := 0
-	for id: String in Tracks.LIST:
+	for id: String in Tracks.GROUPS[group][1]:
 		var def: Dictionary = Tracks.LIST[id]
 		var on: bool = id == track_id
 		var card := _button("", func():

@@ -45,6 +45,14 @@ const S := Track.BANK
 const D := Track.DROP
 const F := Track.FENCE
 
+## The pages of the track book, five circuits on each.
+const GROUPS := [
+	["Countryside", ["lake", "forest", "lakes", "blossom", "mud"]],
+	["Mountains", ["pass", "hill", "volcano", "quarry", "aurora"]],
+	["Far shores", ["canyon", "beach", "greek", "jungle", "harbour"]],
+	["Town and show", ["city", "stadium", "fair", "airfield", "desk"]],
+]
+
 const LIST := {
 	"lake": {
 		"name": "Autumn Lake", "blurb": "Golden woods, two big jumps and a bridge by the water.", "weather": "clear", "theme": "lake",
@@ -333,7 +341,7 @@ const LIST := {
 			[-46, 134, 15.0], [-24, 114, 13.4], [6, 114, 13.4], [32, 114, 11.0], [62, 96, 9.4], [40, 78, 8.6], [14, 78, 6.6], [-10, 60, 5.0], [-34, 42, 3.4], [-62, 24, 1.0], [-50, 0, 0.0],
 		],
 		"jumps": [
-			{"at": [86, 154], "gap": 26.0, "ramp_h": 3.0, "ramp_len": 16.0, "water": true, "floor": -2.4, "bed": -5.0, "gorge": true, "reach": [30, 200]},
+			{"at": [86, 154], "gap": 24.0, "ramp_h": 3.1, "ramp_len": 16.0, "water": true, "floor": -2.4, "bed": -5.0, "gorge": true, "reach": [30, 200]},
 			{"at": [2, 114], "gap": 22.0, "ramp_h": 2.6, "ramp_len": 14.0, "water": false, "floor": 8.4, "gorge": true, "reach": [11, 12]},
 		],
 		"barriers": [
@@ -405,7 +413,7 @@ const LIST := {
 			[4, 108, 9.6], [48, 108, 9.6], [80, 108, 7.0], [120, 102, 5.4], [126, 80, 4.2], [112, 54, 3.0], [50, 54, 2.6], [30, 54, 1.0], [10, 54, 3.2], [-10, 54, 1.0], [-42, 34, 0.4], [-36, 0, 0.0],
 		],
 		"jumps": [
-			{"at": [52, 108], "gap": 26.0, "ramp_h": 2.8, "ramp_len": 15.0, "water": true, "floor": -1.6, "bed": -4.0, "gorge": true, "reach": [44, 60]},
+			{"at": [52, 108], "gap": 24.0, "ramp_h": 2.9, "ramp_len": 15.0, "water": true, "floor": -1.6, "bed": -4.0, "gorge": true, "reach": [44, 60]},
 		],
 		"barriers": [
 			[-30, 0, F, O], [0, 0, W, A], [60, 0, O, F], [122, 0, W, O], [166, 26, T, O], [170, 54, W, W], [170, 112, O, W], [160, 148, T, F], [120, 154, F, F], [98, 154, R, R], [54, 154, W, W], [10, 154, O, F],
@@ -429,7 +437,7 @@ const LIST := {
 		],
 		"jumps": [
 			{"at": [84, 0], "gap": 23.0, "ramp_h": 3.4, "ramp_len": 16.0, "water": true, "floor": -1.4, "bed": -3.0, "gorge": true, "reach": [44, 60]},
-			{"at": [188, 72], "gap": 24.0, "ramp_h": 2.8, "ramp_len": 15.0, "water": true, "floor": 3.0, "bed": 1.6, "gorge": true, "reach": [60, 70]},
+			{"at": [188, 72], "gap": 21.0, "ramp_h": 3.0, "ramp_len": 15.0, "water": true, "floor": 3.0, "bed": 1.6, "gorge": true, "reach": [60, 70]},
 			{"at": [94, 184], "gap": 26.0, "ramp_h": 2.6, "ramp_len": 15.0, "water": true, "floor": 10.0, "bed": 8.6, "gorge": true, "reach": [70, 40]},
 		],
 		"barriers": [
@@ -578,3 +586,11 @@ const LIST := {
 
 static func by_id(id: String) -> Dictionary:
 	return LIST.get(id, LIST["lake"])
+
+
+## Which page of the track book a circuit is on.
+static func group_of(id: String) -> int:
+	for k in GROUPS.size():
+		if id in GROUPS[k][1]:
+			return k
+	return 0
