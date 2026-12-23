@@ -407,7 +407,13 @@ func ground(p: Vector2) -> float:
 	return terrain.at(p) if terrain else 0.0
 
 
-## Is another stretch of the lap overhead, anywhere from `behind` to `ahead` of here?
+## Something else that goes over the road there: a railway, say.
+func roof(s: float) -> void:
+	covered(0.0, 1.0, 1.0)
+	_roofs.append(s)
+
+
+## Is another stretch of the lap, or anything else named with `roof`, overhead anywhere from `behind` to `ahead` of here?
 func covered(s: float, behind: float, ahead: float) -> bool:
 	if not _roofs_known:
 		_roofs_known = true

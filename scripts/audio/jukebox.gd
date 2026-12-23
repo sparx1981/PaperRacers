@@ -5,9 +5,11 @@ extends Node
 ## have come next.
 
 const LOOP := {
-	"airfield": 4.3476, "beach": 7.1832, "blossom": 28.1869, "canyon": 11.9632, "city": 19.3232, "desk": 11.0232, "fair": 6.1832,
-	"forest": 25.3032, "greek": 12.0432, "harbour": 26.7632, "hill": 7.9432, "jungle": 6.6432, "lake": 4.8707, "lakes": 6.5032, "mountain": 3.7432, "mud":
-	32.8557, "quarry": 27.8232, "stadium": 22.2232, "title": 12.1632, "volcano": 32.9751,
+	"airfield": 4.3445, "beach": 12.9852, "blossom": 13.7838, "canyon": 28.4849, "city": 19.8694, "city_b": 6.0632,
+	"desk": 15.4048, "fair": 9.4651, "forest": 25.3032, "greek": 18.8057, "harbour": 8.4499, "hill": 7.2658,
+	"jungle": 10.5847, "lake": 18.3877, "lake_b": 18.7232, "lakes": 20.6847, "lakes_b": 20.3432,
+	"mountain": 11.1651, "mud": 17.1726, "quarry": 27.8232, "stadium": 22.1247, "title": 12.2847,
+	"volcano": 31.2397,
 }
 const SHARED := {"aurora": "mountain"}      # levels that borrow another's tune on the first station
 const OFF := 2

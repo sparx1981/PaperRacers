@@ -58,6 +58,7 @@ func build(track: Track, world: World, scenery: Scenery) -> void:
 		var i := track.nearest(_from + _way * z)
 		if i >= 0 and z - last > 8.0 and track.pts[i].distance_to(_from + _way * z) < 1.6:
 			_over.append([track.length * i / track.pts.size(), float(z)])
+			track.roof(track.length * i / track.pts.size())
 			last = z
 	var k := 0.0
 	while k < _long:
