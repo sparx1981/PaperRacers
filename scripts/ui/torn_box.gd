@@ -84,7 +84,7 @@ func _draw(ci: RID, rect: Rect2) -> void:
 	_shade.draw(ci, Rect2(Vector2(4, 4), size - Vector2(8, 8)))
 	if board or o.get("card", false):
 		_corrugated(ci, pts, size, minf(cut, size.y * 0.3), DEPTH - (5.0 if o.get("down", false) else 0.0))
-	rs.canvas_item_add_polygon(ci, pts, PackedColorArray([FACE[kind].lightened(o.get("light", 0.0))]))
+	rs.canvas_item_add_polygon(ci, pts, PackedColorArray([(o.get("face", FACE[kind]) as Color).lightened(o.get("light", 0.0))]))
 	var uvs := PackedVector2Array()
 	for p in pts:
 		uvs.append((p + rect.position) / 300.0)

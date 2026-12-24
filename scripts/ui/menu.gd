@@ -29,6 +29,7 @@ signal engine_tried(pack: String)
 signal photo
 signal replay
 signal car_changed(id: String)
+signal car_painted
 
 var mode := "race"
 var can_replay := false
@@ -62,6 +63,9 @@ var _tab := "look"          # the page of settings last open
 var _waiting := false       # for the first tap
 var _page_now := ""
 var pad_feel: PadFeel
+var prizes: Array = []      # just won for the paint shop
+var _shop: PaintShop
+var _leaving := false
 
 var _fresh := true          # this page has just been opened, rather than drawn again after a choice
 var paused := false         # opened from the pause page: settings go back there, and the race stays behind them
@@ -101,6 +105,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		var tabs := ["look", "sound", "shake", "pad", "more"]
 		_tab = tabs[posmod(tabs.find(_tab) + (1 if event.button_index == JOY_BUTTON_RIGHT_SHOULDER else -1), tabs.size())]
 		settings()
+		get_viewport().set_input_as_handled()
+		return
+	if visible and _page_now.begins_with("Paint shop") and _shop and event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
+		_shop.next_tab(1 if event.button_index == JOY_BUTTON_RIGHT_SHOULDER else -1)
 		get_viewport().set_input_as_handled()
 		return
 	if visible and event.is_action_pressed("ui_cancel") and back():
@@ -496,8 +504,7 @@ func _slider(v: VBoxContainer, heading: String, note: String, value: float, on: 
 		row.modulate = Color(1, 1, 1, 0.45)
 
 
-func car_select() -> void:
-	_page("Choose your car", cups if mode == "cup" else title, Championship.title(cup.cup) if mode == "cup" else MODES[mode], true)
+func _on_the_ramp() -> CarPreview:
 	# The car stands on the painted ramp, so both move together to stay clear of the card on the right.
 	var k := maxf(size.x / 1700.0, size.y / 720.0)
 	var room := size.x - 588.0
@@ -522,6 +529,38 @@ func car_select() -> void:
 	add_child(preview)
 	move_child(shadow, 1)
 	move_child(preview, 2)
+	return preview
+
+
+## Where the chosen car gets its colours, number, pattern and stickers.
+func paint_shop() -> void:
+	_page("Paint shop", _leave_paint, String(Roster.by_id(car_id)["name"]), true)
+	var preview := _on_the_ramp()
+	_shop = PaintShop.new(self, preview)
+	add_child(_shop)
+	_go("Done", _leave_paint, 220)
+
+
+func _leave_paint() -> void:
+	if _shop == null or _shop.is_queued_for_deletion() or _leaving:
+		return
+	_leaving = true
+	if PaintJob.slot(car_id) > 0:
+		if not PaintJob.is_used(car_id, PaintJob.slot(car_id)):
+			PaintJob.choose(car_id, 0)
+		else:
+			PaintJob.keep_picture(car_id, await _shop.portrait())
+	_leaving = false
+	_shop = null
+	car_painted.emit()
+	car_select()
+
+
+func car_select() -> void:
+	_page("Choose your car", cups if mode == "cup" else title, Championship.title(cup.cup) if mode == "cup" else MODES[mode], true)
+	var k := maxf(size.x / 1700.0, size.y / 720.0)
+	var room := size.x - 588.0
+	var preview := _on_the_ramp()
 
 	var info := Control.new()
 	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -611,7 +650,7 @@ func car_select() -> void:
 			var values := cars.map(func(other): return float(Roster.handling(other.id)[stat]))
 			bars[stat].value = inverse_lerp(values.min(), values.max(), float(Roster.handling(car_id)[stat]))
 			bars[stat].queue_redraw()
-		preview.show_car(c)
+		preview.show_car(PaintJob.painted(c))
 		for t: Thumb in thumbs:
 			t.choose(t.id == car_id)
 			if t.id == car_id:
@@ -637,6 +676,9 @@ func car_select() -> void:
 		b.position = Vector2(minf(92.0, room - 660.0 + 56.0) if dir < 0 else minf(836.0 * k, room - 96.0), size.y * 0.5 - 42)
 		b.size = Vector2(86, 84)
 		add_child(b)
+	var paint := _button("Paint", paint_shop, 150)
+	add_child(paint)
+	paint.position = Vector2(room - 176.0, size.y - 216.0)
 	_go("Select", cup_page if mode == "cup" else track_select)
 	await get_tree().process_frame    # the row of cars has to be laid out before it can be scrolled
 	if is_instance_valid(scroll) and scroll.is_inside_tree():
@@ -1046,7 +1088,7 @@ func cup_page() -> void:
 		var mine := HBoxContainer.new()
 		mine.add_theme_constant_override("separation", 14)
 		var pic := TextureRect.new()
-		pic.texture = load("res://assets/cars/%s.png" % car_id)
+		pic.texture = PaintJob.picture(car_id)
 		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		pic.custom_minimum_size = Vector2(130, 74)
@@ -1149,6 +1191,7 @@ func cup_results(heading: String, lines: Array, mine: int, counts: bool) -> void
 	v.add_theme_constant_override("separation", 1)
 	for i in lines.size():
 		_line(v, lines[i] + (["+%d" % Championship.points_for(i + 1)] if cup.cup != Championship.FINAL else []), i == mine, 25)
+	_won(v)
 	if not counts:
 		v.add_child(_note("Your earlier result was better, so that one still counts."))
 	_corner(_button("Main menu", func(): quit_to_title.emit(), 240), false)
@@ -1156,6 +1199,14 @@ func cup_results(heading: String, lines: Array, mine: int, counts: bool) -> void
 	if can_replay:
 		_beside("Watch replay", func(): replay.emit(), 494.0, 230.0)
 	_go("Finish" if last and cup.complete(cup.cup) else "Standings", cup_end if last and cup.complete(cup.cup) else cup_page)
+
+
+func _won(v: VBoxContainer) -> void:
+	if not prizes.is_empty():
+		var l := _note("New in the paint shop: %s!" % " and ".join(prizes.map(PaintJob.title_of)))
+		l.add_theme_color_override("font_color", TornBox.KERB)
+		l.add_theme_font_size_override("font_size", 23)
+		v.add_child(l)
 
 
 ## Another button in the row at the foot, that far from the left.
@@ -1284,6 +1335,7 @@ func results(heading: String, lines: Array, mine := -1) -> void:
 	v.add_theme_constant_override("separation", 3)
 	for i in lines.size():
 		_line(v, lines[i], i == mine, 25)
+	_won(v)
 	_corner(_button("Main menu", func(): quit_to_title.emit(), 240), false)
 	if can_replay:
 		_beside("Watch replay", func(): replay.emit(), 262.0, 260.0)
@@ -1351,7 +1403,7 @@ class Thumb:
 		b.pivot_offset = b.size * 0.5
 		add_child(b)
 		var pic := TextureRect.new()
-		pic.texture = load("res://assets/cars/%s.png" % id)
+		pic.texture = PaintJob.picture(id)
 		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		pic.position = Vector2(22, 5)

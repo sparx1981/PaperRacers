@@ -377,7 +377,12 @@ class Suspension extends Node3D:
 			shocks.set_instance_transform(i,Transform3D(frame,tops[i]))
 
 
-static func _assemble(car: Dictionary, number: int, mat: Material, keep_detail: bool) -> Dictionary:
+## Only the pieces of the main shell, before anything is printed on it.
+static func shell_of(car: Dictionary) -> PaperKit.Builder:
+	return _assemble(car, 1, null, true, true).shell
+
+
+static func _assemble(car: Dictionary, number: int, mat: Material, keep_detail: bool, shell_only := false) -> Dictionary:
 	var style: String = car.get("style", "evo")
 	var P := shape(style)
 	var body_c: Color = car["body"]
@@ -433,6 +438,7 @@ static func _assemble(car: Dictionary, number: int, mat: Material, keep_detail: 
 		var cab_col := body_c
 		if P.get("roof2", false):
 			cab_col = PaperKit.CREAM if body_c.v < 0.8 else Color("#2b2b2b")
+		cab_col = car.get("roof", cab_col)
 		Coachwork.cabin(b,glazing,style,cab,cw,cab_col,stripe)
 		_windscreen_wipers(b, cab, cw*0.92, ink)
 		for xs in [1.0, -1.0]:
@@ -703,9 +709,14 @@ static func _assemble(car: Dictionary, number: int, mat: Material, keep_detail: 
 	var taper := _body_taper(style)
 	_fold_overhang(b, L, taper)
 	_fold_overhang(det["sp"], L, taper)
+	if shell_only:
+		return {"shell": b}
+	var on := Paintwork.pattern_on(car, b)
 	var print_mesh := livery_mesh(car, number)
 	if print_mesh.get_surface_count() > 0:
 		b.add_mesh(print_mesh, Transform3D())
+	on.add_mesh(Paintwork.stickers_on(car, b).mesh(), Transform3D())
+	var artwork := on.mesh(true)
 
 	for i in beams.size():
 		var t := clampf((absf(beams[i].z)-L*0.5+0.42)/0.42,0.0,1.0)
@@ -745,6 +756,10 @@ static func _assemble(car: Dictionary, number: int, mat: Material, keep_detail: 
 			_match_bounds(mi, body_lod)
 			seen = body_lod
 			body.add_child(body_lod)   # after the full mesh and detachables: the game reads body.get_child(0) as the shell
+	if artwork.get_surface_count() > 0:
+		mi.mesh = Paintwork.joined(mi.mesh, artwork)
+		if seen != mi:
+			seen.mesh = Paintwork.joined(seen.mesh, artwork)
 	var flap_nodes: Array = []
 	for f in flaps:
 		var fmi := MeshInstance3D.new()
@@ -758,7 +773,7 @@ static func _assemble(car: Dictionary, number: int, mat: Material, keep_detail: 
 			body.add_child(fmi)
 		flap_nodes.append(fmi)
 	var gold: bool = car.get("gold_wheels", false)
-	var wheel_mesh := _wheel_mesh(Color("#d9b24a") if gold else acc, wr, float(P.get("ww", 0.42 if style in ["buggy", "truck", "suv"] else 0.3)), style)
+	var wheel_mesh := _wheel_mesh(car.get("wheels", Color("#d9b24a") if gold else acc), wr, float(P.get("ww", 0.42 if style in ["buggy", "truck", "suv"] else 0.3)), style)
 	var wheel_lod_mesh: ArrayMesh = _lod_mesh(wheel_mesh, LOD_WHEEL_MIN_AREA) if lod_enabled and not keep_detail else null
 	var open_wheels := has_open_wheels(String(car["style"]))
 	var wheels: Array = []
@@ -964,7 +979,11 @@ static func livery_mesh(car: Dictionary, number: int) -> ArrayMesh:
 	var ink := Color("#2e2a28")
 	if Concepts.handles(style):
 		return Concepts.prints(car, number)
+	var pattern: String = car.get("pattern", "sweep")
+	var works := pattern in Paintwork.PRINTED
 	if style == "buggy":
+		if car.get("on_roof", "") != "":
+			return b.mesh()
 		var roof := Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, -PI * 0.5),
 			Vector3(0, float(p.ride) + 1.296, -0.24))
 		_roof_number(b, roof, number, 0.36, ink)
@@ -983,7 +1002,7 @@ static func livery_mesh(car: Dictionary, number: int) -> ArrayMesh:
 	var cw := W * 0.84
 	var acc: Color = car["accent"]
 	var stripe: Color = car["stripe"]
-	var paint := str(car.get("paint", "sweep"))
+	var paint := pattern
 	var lay := Basis(Vector3.RIGHT, -PI * 0.5)
 	for xs: float in [1.0, -1.0]:
 		var body_side := Transform3D(Basis(Vector3.UP, xs * PI * 0.5), Vector3(xs * (W * 0.5 + 0.012), 0, 0))
@@ -992,27 +1011,30 @@ static func livery_mesh(car: Dictionary, number: int) -> ArrayMesh:
 		var rise := low * 0.30 if paint == "sweep" else 0.0
 		var flank := PackedVector2Array([Vector2(-span * xs, y0 + low * 0.28), Vector2(span * xs, y0 + low * 0.28 + rise),
 			Vector2(span * xs, y0 + low * 0.48 + rise), Vector2(-span * xs, y0 + low * 0.43)])
-		b.card(flank, body_side, stripe, {"thick": 0.008, "edge": 0.0, "lip": 0.0})
+		if works:
+			b.card(flank, body_side, stripe, {"thick": 0.008, "edge": 0.0, "lip": 0.0})
 		if paint == "sweep":
 			var upper := PackedVector2Array([flank[3], flank[2], flank[2] + Vector2(0, low * 0.05), flank[3] + Vector2(0, low * 0.05)])
 			b.card(upper, body_side.translated_local(Vector3(0, 0, 0.006)), acc, {"thick": 0.005, "edge": 0.0, "lip": 0.0})
 		# Keep the whole roundel on the door between the wheel arches.
 		var dz := clampf((cab_r + cab_f) * .5, -span+.075+low*.25, minf(cab_f,span-.055)-low*.25-.025)
 
-		b.card(PaperKit.circle(low * 0.25, -dz * xs, y0 + low * 0.62, 14), body_side * Transform3D(Basis(), Vector3(0, 0, 0.02)), PaperKit.CREAM, {"thick": 0.012, "edge": 0.02, "lip": 0.0})
-		var roundel := body_side.translated_local(Vector3(-dz * xs, y0 + low * 0.62, 0.038))
-		_print_number(b, number, roundel, low * 0.24, ink)
+		if car.get("on_door", "") == "":
+			b.card(PaperKit.circle(low * 0.25, -dz * xs, y0 + low * 0.62, 14), body_side * Transform3D(Basis(), Vector3(0, 0, 0.02)), PaperKit.CREAM, {"thick": 0.012, "edge": 0.02, "lip": 0.0})
+			_print_number(b, number, body_side.translated_local(Vector3(-dz * xs, y0 + low * 0.62, 0.038)), low * 0.24, ink)
 		var decal := body_side.translated_local(Vector3(span*.68*xs,y0+.098,.012))
 		b.card(PaperKit.rect(.21,.045),decal,PaperKit.CREAM,{"thick":.004,"edge":0.,"lip":0.})
 		b.box(Vector3(-.025,.022,.005),Vector3(.11,.012,.006),decal,acc)
 	var plate_y: float = y0 + p.tail * 0.60
 	var plate := Transform3D(Basis(Vector3.UP, PI), Vector3(0, plate_y, -L * 0.5 - 0.012))
-	_print_number(b, number, plate.translated_local(Vector3(0, 0, 0.034)), 0.086, ink)
+	if car.get("on_back", "") == "" or float(p.get("deck", 0.0)) >= 0.55:
+		_print_number(b, number, plate.translated_local(Vector3(0, 0, 0.034)), 0.086, ink)
 	# Lay the print against the folded bonnet, including the short Mini bonnet.
 	var rear_z := maxf(bon_end, cab_f)
 	var tip_z := L * 0.5 - 0.25
 	var rear_y := lerpf(top_y, top_y - 0.04, (rear_z - bon_end) / (tip_z - bon_end)) + 0.006
-	_bonnet_print(b, paint, acc, W, rear_z, tip_z, rear_y, top_y - 0.034)
+	if works:
+		_bonnet_print(b, paint, acc, W, rear_z, tip_z, rear_y, top_y - 0.034)
 	var roof_front: float = cab_f - p.rake
 	var roof_rear: float = cab_r + p.back
 	var roof_print := (roof_front - roof_rear) * 0.84
@@ -1022,7 +1044,8 @@ static func livery_mesh(car: Dictionary, number: int) -> ArrayMesh:
 		var bonnet_y := (rear_y + top_y - 0.034) * 0.5 + 0.012
 		var bonnet_face := Transform3D(Basis(Vector3.UP, PI) * lay,
 			Vector3(-minf(0.27, W * 0.15), bonnet_y, bonnet_mid))
-		_roof_number(b, bonnet_face, number, 0.27, ink)
+		if car.get("on_bonnet", "") == "":
+			_roof_number(b, bonnet_face.translated_local(Vector3(0, 0, 0.0 if works else 0.009)), number, 0.27, ink)
 		_fold_overhang(b, L, _body_taper(style))
 		return b.mesh()
 	var roof_center := Vector3(0, top_y + cab_h + Coachwork.ROOF_CROWN + 0.002, (roof_rear + roof_front) * 0.5)
@@ -1031,10 +1054,11 @@ static func livery_mesh(car: Dictionary, number: int) -> ArrayMesh:
 		for x: float in [-0.125, 0.125]:
 			b.card(PaperKit.rect(cw * 0.085, roof_print, cw * x, -roof_print * 0.5), roof_face,
 				acc, {"thick": 0.0, "edge": 0.0, "lip": 0.0, "sides": false})
-	else:
+	elif works:
 		b.card(PaperKit.rect(cw * 0.27, roof_print, 0, -roof_print * 0.5), roof_face,
 			acc, {"thick": 0.0, "edge": 0.0, "lip": 0.0, "sides": false})
-	_roof_number(b, roof_face.translated_local(Vector3(0, -roof_print * 0.12, 0)), number, minf(0.36, roof_print * 0.57), ink)
+	if car.get("on_roof", "") == "":
+		_roof_number(b, roof_face.translated_local(Vector3(0, -roof_print * 0.12, 0.0 if works else 0.009)), number, minf(0.36, roof_print * 0.57), ink)
 	_fold_overhang(b, L, _body_taper(style))
 	return b.mesh()
 

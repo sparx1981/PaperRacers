@@ -103,7 +103,7 @@ func setup(car_stats: Dictionary, trk: Track, mat: Material) -> void:
 	stats = car_stats
 	era = CarEraProfile.for_stats(stats)
 	track = trk
-	var m := CarModel.build(stats, hash(stats.id) % 90 + 1, mat)
+	var m := CarModel.build(stats, PaintJob.number(stats), mat)
 	add_child(m["root"])
 	_body = m["body"]
 	_model = m

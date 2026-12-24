@@ -57,18 +57,30 @@ func _fit() -> void:
 	_vp.size = Vector2i((size * 1.6).max(Vector2(8, 8)))
 
 
+## A picture of it standing still, for the row of cars.
+func portrait() -> Image:
+	still = true
+	_holder.rotation.y = POSE
+	_holder.position.y = 0.0
+	for n in 2:
+		await RenderingServer.frame_post_draw
+	return shot()
+
+
 func shot() -> Image:
 	return _vp.get_texture().get_image()
 
 
-func show_car(c: Dictionary) -> void:
+## `drop`: it is set down on the ramp, as a car just picked is.
+func show_car(c: Dictionary, drop := true) -> void:
 	for ch in _holder.get_children():
 		ch.queue_free()
-	var made := CarModel.build(c, hash(c.id) % 90 + 1, mat)
+	var made := CarModel.build(c, PaintJob.number(c), mat)
 	_holder.add_child(made["root"])
 	_fans = made["fans"].map(func(f: Node3D) -> Node: return f.get_child(0))
-	_t = 0.0
-	_landed = 0.0
+	if drop:
+		_t = 0.0
+		_landed = 0.0
 
 
 func _process(delta: float) -> void:
