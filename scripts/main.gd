@@ -82,6 +82,7 @@ var _tape: ReplayTape         # the race as it is written down, for a replay
 var _show: ReplayShow          # and while it is shown
 var _rest := false             # a replay has been watched: its cars stand still behind the results
 var _results: Callable         # the results page once more
+var _bench: Benchmark          # while it runs: nothing is saved, and nothing shakes
 var _looked := 0
 var _held := false       # dust stands still, see _hold_dust()
 var engine_choice := EngineSound.BY_CAR     # or one engine for every car, to compare them
@@ -253,7 +254,7 @@ func _input(e: InputEvent) -> void:
 
 
 func _touch_wanted() -> bool:
-	return DisplayServer.is_touchscreen_available() and not _is_out() and not (_by_pad and PadFeel.connected())
+	return DisplayServer.is_touchscreen_available() and not _is_out() and _bench == null and not (_by_pad and PadFeel.connected())
 
 
 ## Buttons and sticks count from any controller: one that drops out for a moment may come back with another number.
@@ -357,7 +358,7 @@ func _new_race(kind: String, level: String, laps: int) -> void:
 	else:
 		_set_weather(menu.weather, menu.night, menu.dusk)
 	if kind != "trial":
-		race.setup(track, _paper, level, laps if kind != "knockout" else 0, Race.FIELD, _auto)
+		race.setup(track, _paper, level, laps if kind != "knockout" else 0, Race.FIELD, _auto or _bench != null)
 	else:
 		race.setup(track, _paper, level, 0, 1, _auto)
 		car = race.player.car
@@ -488,7 +489,7 @@ func _on_thumped(entry: Dictionary, at: Vector3, strength: float) -> void:
 
 
 func _buzz(k: float, always := false) -> void:
-	if (_is_out() or _show) and not always:
+	if (_is_out() or _show or _bench) and not always:
 		return
 	_feel.hit(k)
 	var now := Time.get_ticks_msec()      # scraping a wall asks for this over and over; the motor takes one at a time
@@ -557,6 +558,26 @@ func _relook() -> void:
 		TitleDust.few = quality == "low"
 		_show_title()
 	menu.settings()
+
+
+## The picture settings `to`, without saving them or showing a page.
+func wear(to: String) -> void:
+	look.graphics = to
+	quality = look.scenery()
+	TitleDust.few = quality == "low"
+	_weather.wear(look)
+
+
+func _benchmark() -> void:
+	_note("benchmark")
+	_bench = Benchmark.new(self)
+	_bench.over.connect(func(finished: bool):
+		_bench.queue_free()
+		_bench = null
+		_show_title()
+		menu.benchmark("" if finished else "Stopped early, so nothing was kept."))
+	add_child(_bench)
+	_bench.run()
 
 
 func _set_view(to: int) -> void:
@@ -682,6 +703,8 @@ func _set_haptics(on: bool, strength: float) -> void:
 
 
 func _save_settings() -> void:
+	if _bench:
+		return
 	var cfg := ConfigFile.new()
 	look.write(cfg)
 	cfg.set_value("graphics", "view", cam.zoom)
@@ -729,6 +752,9 @@ func _show_title(first := false) -> void:
 
 
 func _show_pause() -> void:
+	if _bench:
+		_bench.stop()
+		return
 	if mode == "title" or menu.visible:
 		return
 	get_tree().paused = true
@@ -951,7 +977,7 @@ func _notification(what: int) -> void:
 	# Android back button, or leaving the app, pauses.
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
 		if menu:
-			if what == NOTIFICATION_WM_GO_BACK_REQUEST and menu.visible:
+			if what == NOTIFICATION_WM_GO_BACK_REQUEST and menu.visible and _bench == null:
 				if not menu.back():
 					get_tree().quit()
 				return
@@ -1219,6 +1245,7 @@ func _ui() -> void:
 	menu.resume.connect(_resume)
 	menu.photo.connect(_open_photo)
 	menu.replay.connect(_open_replay)
+	menu.benchmark_wanted.connect(_benchmark)
 	menu.restart.connect(func():
 		if mode == "cup":
 			_start_cup(_cup.round)
@@ -1379,7 +1406,7 @@ func _update_audio(delta: float) -> void:
 		_feel.hush()
 	else:
 		_engine.update(delta, car, track, race.entries, weather, _weather.snowy)
-		if _is_out() or _show or _rest:
+		if _is_out() or _show or _rest or _bench:
 			_feel.hush()
 		else:
 			_feel.update(car, track, _weather.snowy)

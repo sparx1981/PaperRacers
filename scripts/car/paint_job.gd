@@ -2,7 +2,8 @@ class_name PaintJob
 extends RefCounted
 ## The player's own designs: three for every car, kept on the phone, and what has been won for the paint shop.
 ## A design holds only what differs from the car as it left the works: colours "body", "roof", "accent", "stripe" and
-## "wheels", "number", "pattern" (Paintwork.NAMES) and stickers "on_roof", "on_bonnet", "on_door" and "on_back" (Stickers.NAMES).
+## "wheels", "number", "pattern" (Paintwork.NAMES) and stickers "on_roof", "on_bonnet", "on_door" and "on_back" (Stickers.NAMES),
+## each with a "turn_roof" and so on when it is not upright: degrees clockwise.
 
 const SLOTS := 3
 const COLOURS := ["#fbf7ec", "#efe3c8", "#b9b3a6", "#6f6c68", "#35302c", "#1f1d1c",
@@ -67,6 +68,8 @@ static func _sound(from: Variant) -> Dictionary:
 			is_ok = from[key] is String and Paintwork.NAMES.has(from[key])
 		elif key is String and key.begins_with("on_") and Paintwork.PLACES.has(key.trim_prefix("on_")):
 			is_ok = from[key] is String and Stickers.NAMES.has(from[key])
+		elif key is String and key.begins_with("turn_") and Paintwork.PLACES.has(key.trim_prefix("turn_")):
+			is_ok = from[key] is int and from[key] > 0 and from[key] < 360
 		if is_ok:
 			out[key] = from[key]
 	return out

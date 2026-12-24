@@ -139,7 +139,7 @@ func _hint() -> String:
 	match tab:
 		"colour": return {"accent": "The stripes, the bumpers and wing, and the pattern's first colour.", "stripe": "The stripe along the doors and the pattern's second colour."}.get(part, "")
 		"number": return "Where there is a sticker there is no number."
-		"sticker": return "" if PaintJob.open_ones().size() == PaintJob.PRIZES.size() else "Win races and cups for the ones in grey."
+		"sticker": return "The arrows turn the sticker. Draw a finger over the car to see its other side." if PaintJob.open_ones().size() == PaintJob.PRIZES.size() else "Win races and cups for the ones in grey."
 	return "" if PaintJob.open_ones().size() == PaintJob.PRIZES.size() else "The colours are those of the two stripes. Win races and cups for the ones in grey."
 
 
@@ -239,9 +239,43 @@ func _stickers() -> void:
 			_fill(), (ROW - 8.0 * (where.size() - 1)) / where.size(), p == place, 50.0, 18))
 	var now: String = car.get("on_" + place, "")
 	var g := _grid(6)
-	g.add_child(_choice("", func(): _change("on_" + place, null), Vector2(73, 82), now == "", car))
+	g.add_child(_choice("", func(): _change("on_" + place, null), Vector2(73, 74), now == "", car))
 	for id: String in Stickers.NAMES:
-		g.add_child(_choice(id, func(): _change("on_" + place, id), Vector2(73, 82), id == now, car))
+		g.add_child(_choice(id, func(): _change("on_" + place, id), Vector2(73, 74), id == now, car))
+	var turn: int = car.get("turn_" + place, 0)
+	var turns := _row(8)
+	for by: int in [-90, -15, 0, 15, 90]:      # the middle one says how far it is turned, and puts it straight
+		var to := posmod(turn + by, 360) if by != 0 else 0
+		var b := _button("" if by != 0 else "%d°" % turn, "turn by %d" % by, _change.bind("turn_" + place, to if to > 0 else null), (ROW - 32.0) / 5.0, false, 50.0, 22)
+		if by != 0:
+			b.add_child(Turn.new(by))
+		b.disabled = now == ""
+		turns.add_child(b)
+	if now == "":
+		turns.modulate = Color(1, 1, 1, 0.4)
+
+
+## A bent arrow and how many degrees it stands for.
+class Turn:
+	extends Control
+	var _by := 0
+
+	func _init(by: int) -> void:
+		_by = by
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	func _draw() -> void:
+		var way := signf(_by)
+		var c := Vector2(size.x * 0.5 + 20.0 * way, size.y * 0.5 + 3.0)
+		var bow := PackedVector2Array()
+		for i in 13:
+			var a := lerpf(-2.7, 0.0, i / 12.0)
+			bow.append(c + Vector2(cos(a) * way, sin(a)) * 11.0)
+		draw_polyline(bow, TornBox.KERB, 5.0, true)
+		var tip := c + Vector2(11.0 * way, 0.0)
+		draw_colored_polygon(PackedVector2Array([tip + Vector2(-8, -1), tip + Vector2(8, -1), tip + Vector2(0, 9)]), TornBox.KERB)
+		draw_string(PaperCraft.font("cond", 900), Vector2(c.x - 28.0 * way - 20.0, size.y * 0.5 + 7.0), "%d°" % absi(_by), HORIZONTAL_ALIGNMENT_CENTER, 40.0, 20, Color("#2c231f"))
 
 
 ## Where this car has a panel a sticker will go on.

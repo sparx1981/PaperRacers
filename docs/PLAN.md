@@ -303,7 +303,16 @@ car in `Race.setup`, so replays, ghosts and photographs show it. Nothing in it t
 - Which triangles are bodywork is found by building the shell once in a colour nothing else has.
 - Eight patterns and eight stickers are free; the rest are won by races (any mode but time trial) or cups: `PaintJob.PRIZES`. The results page says so.
 - A rival whose body is close to the colour the player has chosen gets another colour (`PaintJob.keep_apart`). Pace and names stay the same.
+- A sticker can be turned in steps of 15 degrees ("turn_door" and so on in the design). The far door gets the turn mirrored, so both lean towards the nose.
 - After adding a car style: check its stickers have room (`Paintwork.NO_ROOM`).
+
+**Turning the car** (0.30.0, `car_preview.gd`). On the car page and in the paint shop a finger turns the car. It runs on after a flick and stays as it
+was left; another car brings the pose and the gentle sway back.
+
+**Benchmark** (0.30.0, Settings > Picture > Benchmark; `benchmark.gd`). The computer drives Autumn Lake, City Run and Rainy Harbour on Low, Medium and
+High, always in the same car and camera: 18 seconds each, with 8 seconds' rest on a still page before each. Each track starts with another setting, so
+heat is shared out. Meanwhile `main.gd` saves no settings, nothing shakes, and the player's own settings come back at the end. Pause, Back or leaving the
+app stops it, and a stopped run is not kept. The result is in `user://benchmark.cfg`; "Copy report" adds draws and triangles.
 
 **Controllers.** `pad_feel.gd` and `tools/pad_motor` feel for the motors over USB without taking the buttons away. A controller
 says something only when something changes, so holding the brake at a standstill is silence too: **never** let go of it, restart it or

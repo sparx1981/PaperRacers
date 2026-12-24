@@ -91,6 +91,9 @@ static func stickers_on(car: Dictionary, b: PaperKit.Builder) -> PaperKit.Builde
 			continue
 		for spot: Array in places(P, where):
 			var xf: Transform3D = spot[0]
+			# Clockwise as it is looked at. The far door gets it mirrored, so a rocket points to the nose on both.
+			var turn := deg_to_rad(float(car.get("turn_" + where, 0)))
+			xf.basis *= Basis(Vector3.BACK, turn if where == "door" and xf.basis.z.x > 0.0 else -turn)
 			var shapes := Stickers.layers(id).map(func(l): return [_sized(l[0], spot[1]), l[1]])
 			var skin := _depth(b, xf, spot[1])
 			_lay(out, b, paint, xf, shapes, 0.012, skin - 0.2, 0.35, true, skin + 0.05)
