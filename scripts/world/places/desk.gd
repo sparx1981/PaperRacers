@@ -552,8 +552,10 @@ func dress() -> void:
 		var b := PaperKit.Builder.new(190 + k)
 		crayon(b, Folds.I, 9.0, 0.75, CRAYONS[k % 8])
 		put(b.mesh(), Vector2(108, 72) + Vector2(cos(k * 2.3), sin(k * 2.3)) * (3.0 + k * 1.3), k * 1.1, 3.0, 0.6)
-	for q: Array in [[Vector2(-26, 78), 1.0, 0], [Vector2(-6, 84), -0.6, 1], [Vector2(24, 36), 0.4, 2], [Vector2(100, 92), 2.0, 3], [Vector2(136, 20), -1.0, 4], [Vector2(40, 142), 0.8, 5], [Vector2(-74, 104), 0.3, 6]]:
+	for q: Array in [[Vector2(-26, 78), 1.0, 0], [Vector2(-6, 84), -0.6, 1], [Vector2(24, 36), 0.4, 2], [Vector2(100, 92), 2.0, 3], [Vector2(40, 142), 0.8, 5]]:
 		put(_model(q[2]), q[0], q[1], 5.0, 0.7, 0.86)
+	for q: Array in [["toycar", Vector2(136, 20), -1.0, 5.4], ["toycar", Vector2(-74, 104), 0.3, 5.4], ["duck", Vector2(18, 123), 0.9, 4.6], ["jack", Vector2(63, 42), 0.5, 4.4], ["top", Vector2(-14, 125), 0.0, 3.4], ["yarn", Vector2(182, 93), 0.6, 4.0], ["duck", Vector2(-34, -24), -0.6, 4.6], ["yarn", Vector2(150, 190), 1.6, 4.0]]:
+		put(load("res://assets/models/statues/%s.res" % q[0]), q[1], q[2], q[3], 0.7)
 	for q: Array in [[Vector2(88, 72), RED], [Vector2(-22, 38), BLUE], [Vector2(34, 72), PURPLE], [Vector2(142, 88), GOLD], [Vector2(180, 108), GREEN], [Vector2(6, 146), PINK], [Vector2(-70, 66), RED]]:
 		put(_spool(q[1]), q[0], q[0].x * 0.3, 4.4, 0.7)
 	for q: Array in [[Vector2(46, 76), 0], [Vector2(50, 70), 1], [Vector2(6, 40), 2], [Vector2(118, 40), 0], [Vector2(172, 74), 1], [Vector2(70, 144), 2], [Vector2(-66, 122), 1]]:

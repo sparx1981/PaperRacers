@@ -202,7 +202,9 @@ func dress() -> void:
 	keep(Vector2(58, 40), 9.0)
 	keep(Vector2(96, 40), 9.0)
 	for h: Array in [[Vector2(108, 26), 0.0, 1.0], [Vector2(152, 80), -PI * 0.5, 1.1], [Vector2(100, 90), PI, 0.9], [Vector2(24, 131), 0.2, 1.1], [Vector2(-60, 26), PI * 0.5, 1.2], [Vector2(146, 170), PI, 1.0]]:
-		put(_head(), h[0], h[1], 4.0, 0.8, h[2])
+		put(preload("res://assets/models/statues/guardian.res"), h[0], h[1], 4.4, 0.8, h[2])
+	for h: Array in [[Vector2(-34, 22), 0.4], [Vector2(126, 52), 2.0], [Vector2(30, 84), -0.7], [Vector2(170, 128), 3.0]]:
+		put(preload("res://assets/models/statues/stump.res"), h[0], h[1], 3.4, 0.6, 0.9)
 	over_road(_gate(), 212, 74)
 	over_road(_gate(), -52, 110)
 	over_road(_gate(), 24, 108)
@@ -271,33 +273,6 @@ func _pyramid(tiers: int, wide: float) -> Mesh:
 		if absf(p.x) < 3.2 and absf(p.y) > edge_w * 0.8:
 			continue
 		Folds.fronds(b, Folds.at(p.x, t * 2.0 + 1.4, p.y), k, 6, rng.randf_range(0.7, 1.3), 0.35, 0.7, LEAF, 1.3)
-	return b.mesh()
-
-
-## A great stone head, half buried, one side gone green.
-func _head() -> Mesh:
-	var b := PaperKit.Builder.new(60)
-	b.skin = PaperKit.ROCK
-	var s: Color = STONE[0]
-	b.box(Vector3(0, 2.1, 0), Vector3(4.0, 5.2, 3.6), Folds.I, s, MOSS)
-	b.box(Vector3(0, 4.9, -0.1), Vector3(4.6, 1.2, 4.2), Folds.I, STONE[1], MOSS)
-	b.box(Vector3(0, 4.5, 1.95), Vector3(4.2, 0.45, 0.3), Folds.I, Color("#b5563a"))
-	for k in 5:
-		b.box(Vector3(-1.6 + k * 0.8, 5.0, 2.05), Vector3(0.5, 0.7, 0.2), Folds.I, STONE[2])
-	b.box(Vector3(0, 3.75, 1.95), Vector3(3.7, 0.5, 0.7), Folds.I, STONE[2])
-	b.box(Vector3(0, 2.7, 2.05), Vector3(0.9, 1.9, 0.9), Folds.I, STONE[2])
-	b.box(Vector3(0, 2.0, 2.2), Vector3(1.4, 0.6, 0.9), Folds.I, STONE[2])
-	for x: float in [-1.05, 1.05]:
-		b.box(Vector3(x, 3.15, 1.82), Vector3(1.0, 0.55, 0.14), Folds.I, Color("#3a3e34"))
-		b.box(Vector3(x, 3.12, 1.9), Vector3(0.42, 0.4, 0.1), Folds.I, Color("#ffb347"), Color(-1, 0, 0), true)
-		b.box(Vector3(x * 1.95, 2.8, 0.2), Vector3(0.5, 2.6, 1.2), Folds.I, STONE[1])
-		Folds.lathe(b, Transform3D(Basis(Vector3.BACK, -signf(x) * PI * 0.5), Vector3(x * 2.1, 1.5, 0.2)), [[0.6, 0.0], [0.6, 0.35], [0.0, 0.4]], [Color("#b5563a"), Color("#c9793f")], 9)
-	b.box(Vector3(0, 1.1, 1.95), Vector3(2.1, 0.75, 0.5), Folds.I, STONE[2])
-	b.box(Vector3(0, 1.1, 2.22), Vector3(1.8, 0.16, 0.08), Folds.I, Color("#3a3e34"))
-	for k in 6:
-		Folds.fronds(b, Folds.at(cos(k * 1.05) * 2.0, 5.4 if k % 2 == 0 else 0.2, sin(k * 1.05) * 1.9), k, 6, 1.0, 0.32, 0.7, LEAF, 1.4)
-	for k in 5:
-		b.box(Vector3(-1.7 + 0.15 * sin(k * 2.0), 4.4 - k * 0.55, 2.05), Vector3(0.45, 0.5, 0.08), Folds.I, LEAF[k % 3])
 	return b.mesh()
 
 

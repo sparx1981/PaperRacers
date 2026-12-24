@@ -481,7 +481,12 @@ func _furnish(b: PaperKit.Builder, xf: Transform3D, what: String, wide: float, t
 			_writing(b, back * Folds.at(0, tall * 0.52, 0), 6, 1, 0.8, 7)
 		"mummies":
 			for k in 4:
-				_coffin(b, xf * Folds.at((k - 1.5) * wide * 0.24, 0.1, 0.0), 1.15, k % 2 == 0)
+				if k % 2 == 0:
+					_coffin(b, xf * Folds.at((k - 1.5) * wide * 0.24, 0.1, 0.0), 1.15, true)
+				else:
+					b.add_mesh(preload("res://assets/models/statues/coffin.res"), xf * Folds.at((k - 1.5) * wide * 0.24, 0.1, 0.0))
+			for e: float in [-1.0, 0.0, 1.0]:
+				b.add_mesh(preload("res://assets/models/statues/canopic.res"), xf * Folds.at(e * wide * 0.24, 0.1, 1.0, PI * 0.5))
 			_bar(b, back * Folds.at(0, tall * 0.7, 0), 0.0, 0.0, wide * 0.9, 0.12, GOLD)
 			_writing(b, back * Folds.at(0, tall * 0.62, 0.01), 7, 1, 0.62, 12)
 		"eye":

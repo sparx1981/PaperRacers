@@ -259,6 +259,7 @@ func dress() -> void:
 		glow(Vector3(p.x, _track.ground(p) + 7.6, p.y), 5.5, LAMP, 2.2)
 	put(_office(), Vector2(20, -13.5), 0.0, 5.0, 0.7)
 	put(_office(), Vector2(-70, 88), 1.2, 5.0, 0.7)
+	put(preload("res://assets/models/statues/raptor.res"), Vector2(53, 20), PI * 0.5, 4.6, 0.8, 1.15)      # what the diggers have found
 	put(Works.drill(_mat, 2.0), Vector2(110, 186), 0.0, 3.0, 0.8)
 	put(Works.drill(_mat, 6.0), Vector2(264, 50), -1.0, 3.0, 0.8)
 	for s: Array in [[Vector2(120, -11), 0.0], [Vector2(192, 80), -PI * 0.5], [Vector2(112, 156), 0.0], [Vector2(96, 104), PI], [Vector2(-4, 140), 1.0]]:

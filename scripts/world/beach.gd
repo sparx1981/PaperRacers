@@ -18,6 +18,7 @@ var _world: World
 var _rng := RandomNumberGenerator.new()
 var _clock := 0.0
 var _sounds := {}
+var _sharks: Array = []         # [node, middle, how wide a circle, where on it]
 
 
 func build(world: World, track: Track) -> void:
@@ -33,6 +34,10 @@ func build(world: World, track: Track) -> void:
 	add_child(fair)
 	fair.setup(track, world.mat)
 	_hut_rows()
+	for k in 2:                 # sharks going round, one off the breakwater and one by the pier
+		var fish := Scenery.place_mesh(preload("res://assets/models/statues/shark.res"), world.mat, Folds.I)
+		add_child(fish)
+		_sharks.append([fish, [Vector2(21, 137), Vector2(76, 142)][k], [8.0, 6.5][k], k * 2.0])
 	for f: Array in FAIR:
 		glows.append([f[1], 15.0, Color(1.0, 0.72, 0.42) * 0.85])
 	for y in 8:                 # bulbs along the pier
@@ -289,6 +294,11 @@ func show_halos(_on: bool) -> void:
 func update(delta: float, car: Car, quiet: bool) -> void:
 	_clock += delta
 	fair.update(delta)
+	for q: Array in _sharks:
+		var a: float = _clock * 0.38 + q[3]
+		var fish: Node3D = q[0]
+		fish.position = Vector3(q[1].x + cos(a) * q[2], Terrain.SEA - 0.95 + 0.22 * sin(_clock * 0.9 + q[3]), q[1].y + sin(a) * q[2])
+		fish.rotation = Vector3(0.0, -a + 0.09 * sin(_clock * 3.2), 0.05 * sin(_clock * 1.3))
 	if _sounds.is_empty():
 		return
 	var sea := clampf(1.0 - (92.0 - car.pos.y) / 95.0, 0.0, 1.0)

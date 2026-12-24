@@ -897,6 +897,14 @@ func _quayside(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGe
 
 
 ## A ready-made landmark at a height of its own.
+static func place_mesh(mesh: Mesh, mat: Material, at: Transform3D) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.mesh = mesh
+	m.material_override = Boards.skin(mesh, mat)
+	m.transform = at
+	return m
+
+
 func _stand(node: Node3D, at: Vector2, turn: float, y: float, flap: float) -> void:
 	node.position = Vector3(at.x, y, at.y)
 	node.rotation.y = turn
@@ -1145,6 +1153,14 @@ func _seafront(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGe
 		if track.clearance(d[1]) > Track.WIDTH * 0.5 + 3.0 and not _in_gorge(d[1]):
 			_place({"mesh": Seaside.trinket(d[0], int(d[1].x) & 7)}, mat, d[1], d[2], 1.0, 0.5)
 			_keep_clear.append([d[1], 3.0])
+	# An old ship the tide has left on the sand, what it carried, and turtles on their way back to the sea.
+	var wreck := Node3D.new()
+	wreck.add_child(place_mesh(preload("res://assets/models/statues/wreck.res"), mat, Transform3D(Basis(Vector3.RIGHT, 0.06) * Basis(Vector3.BACK, -0.2), Vector3(0, -0.5, 0))))
+	_stand(wreck, Vector2(27, 86), 0.9, _floor(Vector2(27, 86), 3.0), 0.8)
+	_keep_clear.append([Vector2(27, 86), 8.5])
+	for q: Array in [["chest", Vector2(38.5, 88), -0.4, 1.0, 2.6], ["turtle", Vector2(108, 88), 0.3, 1.0, 1.4], ["turtle", Vector2(111, 91), -0.2, 0.7, 1.0], ["turtle", Vector2(104.5, 91), 0.1, 0.85, 1.2], ["turtle", Vector2(62, 89), 0.5, 1.0, 1.4]]:
+		_place({"mesh": load("res://assets/models/statues/%s.res" % q[0])}, mat, q[1], q[2], q[3], 0.4)
+		_keep_clear.append([q[1], q[4]])
 	var spots := [["board", Vector2(-20, 15.5), PI], ["board", Vector2(150, -4.5), PI]]
 	for k in 6:
 		spots.append(["flag", Vector2(6 + k * 8.0, -7.4), 0.0])

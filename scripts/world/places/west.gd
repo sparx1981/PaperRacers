@@ -529,7 +529,7 @@ func church() -> Mesh:
 	Folds.lathe(b, Folds.at(0, 11.9, -8.0), [[0.55, 0.0], [0.55, 0.9], [0.75, 0.95], [0.0, 1.7]], [wall, trim, Color("#4f8a94")], 8, 0.0)
 	for k in 6:
 		var a := TAU * k / 6.0
-		b.box(Vector3(sin(a) * 2.95, 7.7, -8.0 + cos(a) * 2.95), Vector3(0.7, 1.3, 0.2), Transform3D(Basis(Vector3.UP, a), Vector3.ZERO).affine_inverse() * Transform3D(Basis(Vector3.UP, a), Vector3.ZERO), Color("#ffd98a"), Color(-1, 0, 0), true)
+		b.box(Vector3.ZERO, Vector3(0.7, 1.3, 0.2), Folds.at(sin(a) * 2.95, 7.7, -8.0 + cos(a) * 2.95, a), Color("#ffd98a"), Color(-1, 0, 0), true)
 	# The front: a wall with three bells in it, stepped and scrolled up to a cross.
 	b.skin = PaperKit.PLASTER
 	var front := Folds.at(0, 0.5, 3.0)
