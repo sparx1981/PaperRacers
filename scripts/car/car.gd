@@ -66,6 +66,10 @@ var slip := 0.0
 var rear_lock := 0.0
 var half_wid := 0.95
 var half_len := 2.0
+# Where it glows, on the car's left: the headlamps, the tail lamps and the end of the exhaust.
+var head_lamp := Vector3.ZERO
+var tail_lamp := Vector3.ZERO
+var pipe := Vector3.ZERO
 var kerb := 0.0         # how far up on a rumble strip its outer wheels are, 0 to 1
 var progress := 0.0     # metres driven forward round the lap since the last line crossing
 var _was: Array = []     # [pos, y, h, s, lat] one step ago, and while a picture is drawn, what they really are
@@ -111,6 +115,14 @@ func setup(car_stats: Dictionary, trk: Track, mat: Material) -> void:
 		_glass_arrays = (_model.glazing as MeshInstance3D).mesh.surface_get_arrays(0)
 	half_len = float(m["length"]) * 0.5
 	half_wid = float(m["width"]) * 0.5
+	head_lamp = Vector3(half_wid * 0.62, 0.62, half_len + 0.04)
+	tail_lamp = Vector3(half_wid * 0.62, 0.62, -half_len - 0.04)
+	pipe = Vector3(-half_wid * 0.55, 0.36, -half_len - 0.35)
+	var own: Dictionary = CarModel.Concepts.Bodies.LAYOUT.get(String(stats["style"]), {})
+	if not own.is_empty():      # no two concept cars carry them in the same place
+		head_lamp = own.beam
+		tail_lamp = Vector3((own.brake as Rect2).position.x, (own.brake as Rect2).position.y, own.brake_z)
+		pipe = own.exhaust
 	place(Track.START_S)
 
 
