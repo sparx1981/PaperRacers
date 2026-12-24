@@ -106,9 +106,7 @@ func update(delta: float, car: Car, sfx: Sfx, quiet: bool) -> void:
 		node.rotation = Vector3(0, atan2(w.x, w.y), 0.008 * sin(_turn * 0.9 + float(c[1])))
 		for wheel: Node3D in c[2]:
 			wheel.rotation.x = _turn / float(c[3])
-	for r: Array in _rods:
-		var a: float = _turn / float(r[1]) + (0.0 if r[2] > 0.0 else PI * 0.5)
-		(r[0] as Node3D).position = Vector3(0, float(r[1]) + 0.03 + cos(a) * 0.4, sin(a) * 0.4)
+	_run_rods()
 	var engine: Node3D = _cars[0][0]
 	_smoke.emitting = engine.visible
 	if engine.visible:

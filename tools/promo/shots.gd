@@ -56,6 +56,9 @@ func all() -> Dictionary:
 		"t_safari": {"track": "safari", "long": _beats(4), "s": 518.0, "speed": 23.0, "warm": 1.6, "field": ["sandhopper", "scorpion", "jackrabbit", "mule", "badger", "drover", "vortex", "marmot"], "cars": TRAIN, "cam": beside_the_herd.bind(13.5, -4.8, 3.4, 62.0)},
 		"t_polar": {"track": "polar", "long": _beats(4), "s": 669.0, "speed": 24.0, "warm": 0.75, "field": FAST, "cars": TRAIN, "cam": chase.bind(12.0, 2.6, 2.5, -1.5, 74.0, 4.6)},
 		"t_pyramid": {"track": "pyramid", "long": _beats(4), "s": 205.0, "speed": 26.0, "warm": 1.2, "field": BRIGHT, "cars": TRAIN, "cam": before_the_ball},
+		# The Grand Final.
+		"t_turbine": {"track": "turbine", "dusk": true, "long": _beats(3), "s": 262.0, "speed": 27.0, "warm": 0.8, "field": BRIGHT, "cars": PACK, "cam": chase.bind(12.0, 3.6, -3.0, 2.0, 66.0)},
+		"t_chimney": {"track": "turbine", "dusk": true, "long": _beats(4), "s": 1546.0, "speed": 30.0, "warm": 0.45, "field": BRIGHT, "cars": [[0.0, 0.0], [31.0, 2.2], [42.0, -2.0], [54.0, 1.4], [68.0, -1.6], [-12.0, 2.0], [-22.0, -2.0], [80.0, 1.0]], "begin": last_lap, "cam": under_the_chimney},
 		# Night.
 		"city": {"track": "city", "night": true, "long": _beats(5), "s": 247.0, "speed": 24.0, "field": ["nimbus", "vortex", "mirage", "lynx", "relay", "alder", "marmot", "gazelle"], "cars": PACK, "cam": chase.bind(12.0, 4.0, -2.0, 3.0, 62.0)},
 		"fair": {"track": "fair", "night": true, "long": _beats(3), "s": 850.0, "speed": 24.0, "field": BRIGHT, "cars": PACK, "cam": chase.bind(15.0, 5.5, 5.0, -1.0, 60.0)},
@@ -112,6 +115,18 @@ func flat_out(_f, _t: float) -> void:
 	Input.action_press("accelerate")
 
 
+## At the roadside where the old chimney comes down.
+func under_the_chimney(f, cam, _who: Car, t: float, _dt: float) -> void:
+	var foot: Vector2 = f.m._world.place.OLD
+	var on: float = f.m.track.length * f.m.track.nearest(foot) / f.m.track.pts.size()
+	var near: Vector2 = f.m.track.pts[f.m.track.nearest(foot)]
+	var side: float = signf((foot - near).dot(f.m.track.nrm[f.m.track.nearest(foot)]))
+	var k: float = t / float(f.shot.long)
+	_stand(f, cam, f.spot(on - lerpf(50.0, 46.0, k), -side * 7.2, 2.6))
+	cam.fov = 66.0
+	cam.look_at(Vector3(foot.x, lerpf(13.0, 6.0, smoothstep(0.35, 0.8, k)), foot.y).lerp(f.spot(on - 10.0, 0.0, 6.0), 0.3))
+
+
 func by_the_gate(f, cam, who: Car, _t: float, dt: float) -> void:
 	if not f.mem.has("gate"):
 		return
@@ -138,6 +153,12 @@ func storm(f, t: float) -> void:
 	if t > 0.9 and not f.mem.has("bolt"):
 		f.mem["bolt"] = true
 		f.m._weather._bolt = 0.0
+
+
+## Two laps done, so that what waits for the last one happens.
+func last_lap(f) -> void:
+	for e: Dictionary in f.m.race.entries:
+		e.car.progress = f.m.track.length * 2.0 + e.car.s
 
 
 func erupt(f, _t: float) -> void:

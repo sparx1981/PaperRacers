@@ -396,3 +396,12 @@ who is in the water at any moment, and the sand slopes gently away from the road
 `Herd.still` keeps animals out of sight until they are given a place. Horses beside a wagon or a trough go through `_with_horses` in `west.gd`.
 After adding animals to a level, drive a lap both ways and check that none comes within what a car can reach
 (`Track.WIDTH / 2 + extra + soft` from the middle of the road).
+
+## Small moving things (since 0.25.1)
+
+- `scripts/world/western_train.gd` builds the train of Dusty Gulch and Red Canyon: engine No. 7 with spoked wheels, side rods and main rods that
+  work, tender, two coaches with people at the windows, logs, a goods van and a caboose. About 48,000 triangles in all. `Railway` runs it.
+- The cooling fans of the Scorpion and the Jackrabbit turn, faster on the throttle (`Car._fans`), and slowly on the car page.
+- The regatta in Venice rows at 3 metres a second and no longer tries to keep up with the player. While the player is behind the town it goes back
+  to the start straight.
+- Marketing video: two shots of Turbine Hall (`t_turbine`, `t_chimney`).

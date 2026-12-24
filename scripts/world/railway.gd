@@ -27,6 +27,7 @@ var _dir := 1.0
 var _wait := 2.0
 var _cars: Array = []        # [node, how far behind the engine, [wheels], radius]
 var _rods: Array = []
+var _mains: Array = []       # the long rods of the western engine: [node, side]
 var _smoke: CPUParticles3D
 var _whistled := false
 var _over: Array = []        # where it crosses the road: [lap distance, how far along the line]
@@ -253,6 +254,9 @@ func _make_train(world: World) -> void:
 			_add(_express(paint, k == 0, k == 5), car)
 			_cars.append([car, k * 13.2, [], 1.0])
 		_train = 6 * 13.2
+	elif _kind == "western":
+		_make_western(engine)
+		_puffs(world)
 	else:
 		_add(_loco(paint), engine)
 		var big := 0.82
@@ -273,21 +277,82 @@ func _make_train(world: World) -> void:
 		for k in 5 if _kind != "toy" else 4:
 			var car := Node3D.new()
 			add_child(car)
-			var freight := _kind == "western" and k % 2 == 1 or _kind == "toy"
+			var freight := _kind == "toy"
 			var half := 3.9 if freight else 4.6
 			_add(_wagon(k, paint) if freight else _coach(paint, k), car)
 			at += half + 0.35
 			_cars.append([car, at, _wheels(car, 0.42, [-half + 1.3, half - 1.3], DARK), 0.42])
 			at += half
 		_train = at
-		_smoke = world.puffs(34, 2.4, 2.6)
-		_smoke.color = Color(0.93, 0.92, 0.90, 0.75)
-		_smoke.direction = Vector3.UP
-		_smoke.spread = 14.0
-		_smoke.gravity = Vector3(0, 1.2, 0)
-		_smoke.initial_velocity_min = 3.0
-		_smoke.initial_velocity_max = 5.0
+		_puffs(world)
 	_head = -30.0
+
+
+func _puffs(world: World) -> void:
+	_smoke = world.puffs(34, 2.4, 2.6)
+	_smoke.color = Color(0.93, 0.92, 0.90, 0.75)
+	_smoke.direction = Vector3.UP
+	_smoke.spread = 14.0
+	_smoke.gravity = Vector3(0, 1.2, 0)
+	_smoke.initial_velocity_min = 3.0
+	_smoke.initial_velocity_max = 5.0
+
+
+func _set_wheels(under: Node3D, mesh: Mesh, r: float, zs: Array) -> Array:
+	var made: Array = []
+	for z: float in zs:
+		var w := MeshInstance3D.new()
+		w.mesh = mesh
+		w.material_override = _card
+		w.position = Vector3(0, r + 0.03, z)
+		under.add_child(w)
+		made.append(w)
+	return made
+
+
+func _make_western(engine: Node3D) -> void:
+	var line := "RED CANYON" if _track.id == "canyon" else "DUSTY GULCH"
+	var red := Color("#b8352a")
+	var small := WesternTrain.wheels(0.44, 8, red)
+	_add(WesternTrain.engine(), engine)
+	_cars.append([engine, 0.0, _set_wheels(engine, WesternTrain.wheels(0.82, 14, red, 0.4), 0.82, [-0.2, -2.0]), 0.82])
+	_cars.append([engine, 0.0, _set_wheels(engine, small, 0.44, [2.0, 3.1]), 0.44])
+	for s: float in [-1.0, 1.0]:
+		_rods.append([_add(WesternTrain.side_rod(s), engine), 0.82, s])
+		_mains.append([_add(WesternTrain.main_rod(s, 1.75), engine), s])
+	var tender := Node3D.new()
+	add_child(tender)
+	_add(WesternTrain.tender(line), tender)
+	_cars.append([tender, 6.3, _set_wheels(tender, small, 0.44, [-1.1, 1.1]), 0.44])
+	var iron := WesternTrain.wheels(0.42, 6, IRON)
+	var at := 6.3 + 2.0
+	for k in 5:
+		var car := Node3D.new()
+		add_child(car)
+		var half := 3.9 if k % 2 else 4.6
+		var axles := [half - 0.75, half - 1.95, 0.75 - half, 1.95 - half]
+		var b: PaperKit.Builder
+		match k:
+			1: b = WesternTrain.logs(axles)
+			3: b = WesternTrain.van(line, axles)
+			4: b = WesternTrain.caboose(line, axles)
+			_: b = WesternTrain.coach(k, line, axles)
+		_add(b, car)
+		at += half + 0.35
+		_cars.append([car, at, _set_wheels(car, iron, 0.42, axles), 0.42])
+		at += half
+	_train = at
+
+
+## Rods go round with the pins they are on; a main rod points at the crosshead that slides to and fro.
+func _run_rods() -> void:
+	for r: Array in _rods:
+		var a: float = _turn / float(r[1]) + (0.0 if r[2] > 0.0 else PI * 0.5)
+		(r[0] as Node3D).position = Vector3(0, float(r[1]) + 0.03 + cos(a) * 0.4, sin(a) * 0.4 - (0.0 if _mains.is_empty() else 1.1))
+	for r: Array in _mains:
+		var a: float = _turn / 0.82 + (0.0 if r[1] > 0.0 else PI * 0.5)
+		var y := 0.85 + cos(a) * 0.4
+		(r[0] as Node3D).transform = Transform3D(Basis(Vector3.RIGHT, asin((y - 0.88) / 1.75)), Vector3(0, y, -0.2 + sin(a) * 0.4))
 
 
 func _loco(paint: Array) -> PaperKit.Builder:
@@ -295,25 +360,15 @@ func _loco(paint: Array) -> PaperKit.Builder:
 	b.wear = 0.45 if _kind != "toy" else 0.15
 	var I := Transform3D()
 	var ahead := Basis(Vector3.RIGHT, PI * 0.5)      # lathes along z
-	var west := _kind == "western"
 	b.box(Vector3(0, 0.95, 0.2), Vector3(1.9, 0.3, 7.0), I, DARK, IRON)
 	Folds.lathe(b, Transform3D(ahead, Vector3(0, 2.05, 0)), [[0.94, -1.3], [0.94, 1.0], [0.99, 1.0], [0.99, 1.14], [0.92, 1.14], [0.92, 2.6], [0.98, 2.6], [0.98, 3.6], [0.80, 3.72], [0.0, 3.78]],
 		[paint[0], BRASS, BRASS, BRASS, paint[0].lightened(0.05), DARK, DARK, IRON, DARK], 14, 0.05)
 	b.box(Vector3(0, 2.05, 3.80), Vector3(0.36, 0.36, 0.1), I, BRASS)
-	if west:      # a diamond stack, a cow catcher and a great square lamp
-		Folds.lathe(b, Folds.at(0, 2.85, 2.95), [[0.26, 0.0], [0.26, 0.7], [0.72, 1.3], [0.40, 1.75], [0.0, 1.76]], [DARK, DARK, IRON, DARK], 10, 0.08)
-		b.box(Vector3(0, 3.35, 3.72), Vector3(0.62, 0.66, 0.6), I, BRASS)
-		b.box(Vector3(0, 3.35, 4.04), Vector3(0.46, 0.46, 0.06), I, Color("#fff0c0"), Color(-1, 0, 0), true)
-		for k in 9:
-			var x := -1.0 + k * 0.25
-			Folds.strut(b, Vector3(x, 1.0, 3.7), Vector3(x * 0.25, 0.18, 5.0 - absf(x) * 0.7), 0.12, paint[0])
-		b.box(Vector3(0, 0.98, 3.75), Vector3(2.2, 0.26, 0.3), I, BRASS)
-	else:
-		Folds.lathe(b, Folds.at(0, 2.85, 3.05), [[0.34, 0.0], [0.28, 0.25], [0.30, 0.95], [0.42, 1.02], [0.42, 1.2], [0.0, 1.21]], [DARK, DARK, DARK, BRASS, DARK], 10, 0.08)
-		b.box(Vector3(0, 1.0, 3.72), Vector3(2.4, 0.42, 0.18), I, Color("#c4302b"))
-		for s: float in [-0.8, 0.8]:
-			Folds.lathe(b, Transform3D(ahead, Vector3(s, 1.0, 3.8)), [[0.12, 0.0], [0.12, 0.3], [0.30, 0.3], [0.30, 0.4], [0.0, 0.41]], [IRON, IRON, Color("#9aa0a6"), IRON], 8, 0.05)
-		b.box(Vector3(0, 3.1, 3.78), Vector3(0.34, 0.34, 0.2), I, Color("#fff0c0"), Color(-1, 0, 0), true)
+	Folds.lathe(b, Folds.at(0, 2.85, 3.05), [[0.34, 0.0], [0.28, 0.25], [0.30, 0.95], [0.42, 1.02], [0.42, 1.2], [0.0, 1.21]], [DARK, DARK, DARK, BRASS, DARK], 10, 0.08)
+	b.box(Vector3(0, 1.0, 3.72), Vector3(2.4, 0.42, 0.18), I, Color("#c4302b"))
+	for s: float in [-0.8, 0.8]:
+		Folds.lathe(b, Transform3D(ahead, Vector3(s, 1.0, 3.8)), [[0.12, 0.0], [0.12, 0.3], [0.30, 0.3], [0.30, 0.4], [0.0, 0.41]], [IRON, IRON, Color("#9aa0a6"), IRON], 8, 0.05)
+	b.box(Vector3(0, 3.1, 3.78), Vector3(0.34, 0.34, 0.2), I, Color("#fff0c0"), Color(-1, 0, 0), true)
 	for d: Array in [[1.7, 0.36, BRASS if _kind != "steam" else paint[0]], [0.35, 0.32, BRASS]]:
 		Folds.lathe(b, Folds.at(0, 2.9, d[0]), [[d[1], 0.0], [d[1], 0.3], [d[1] * 0.7, 0.55], [0.0, 0.62]], [d[2], (d[2] as Color).lightened(0.1), d[2]], 10, 0.05)
 	for s: float in [-1.0, 1.0]:      # running boards, cylinders, handrail
@@ -342,11 +397,7 @@ func _tender(paint: Array) -> PaperKit.Builder:
 	b.box(Vector3(0, 1.72, 0), Vector3(2.24, 0.7, 2.7), Transform3D(), paint[0].lightened(0.1))
 	b.wear = 0.0
 	for k in 14:
-		var logs := _kind == "western"
-		if logs:
-			b.box(Vector3(-0.8 + (k % 5) * 0.4, 2.5 + 0.28 * (k / 5), 0.1 * sin(k * 2.0)), Vector3(0.32, 0.28, 2.6), Transform3D(), Color("#a87a4c").darkened(0.1 * (k % 3)), Color("#c9996a"))
-		else:
-			Folds.lathe(b, Folds.at(-0.7 + (k % 4) * 0.47, 2.36, -1.3 + (k / 4) * 0.8, k), [[0.42, 0.0], [0.38, 0.28], [0.0, 0.5]], [Color("#33302f"), Color("#46424a")], 6, 0.12)
+		Folds.lathe(b, Folds.at(-0.7 + (k % 4) * 0.47, 2.36, -1.3 + (k / 4) * 0.8, k), [[0.42, 0.0], [0.38, 0.28], [0.0, 0.5]], [Color("#33302f"), Color("#46424a")], 6, 0.12)
 	return b
 
 
@@ -375,19 +426,6 @@ func _wagon(k: int, paint: Array) -> PaperKit.Builder:
 	var I := Transform3D()
 	var col: Color = [paint[1], Color("#4f8a5a"), Color("#d8402f"), Color("#8a5fa8")][k % 4]
 	b.box(Vector3(0, 0.95, 0), Vector3(1.9, 0.24, 7.6), I, DARK)
-	if _kind == "western":
-		b.skin = PaperKit.PLANKS
-		b.box(Vector3(0, 1.15, 0), Vector3(2.4, 0.16, 7.6), I, Color("#a87a4c"))
-		b.skin = PaperKit.CARD
-		b.wear = 0.0
-		for q in 7:      # tree trunks, chained down
-			var row := 0 if q < 4 else 1
-			Folds.lathe(b, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(-0.85 + (q % 4) * 0.57 + row * 0.28, 1.5 + row * 0.5, -3.5)), [[0.0, 0.0], [0.28, 0.0], [0.27, 7.0], [0.0, 7.0]], [Color("#e2bc8a"), Color("#8a5a3b").darkened(0.06 * (q % 3)), Color("#e2bc8a")], 8, 0.08)
-		b.wear = 0.6
-		for z: float in [-2.4, 0.0, 2.4]:
-			for s: float in [-1.0, 1.0]:
-				b.box(Vector3(s * 1.2, 1.9, z), Vector3(0.12, 1.5, 0.14), I, IRON)
-		return b
 	b.box(Vector3(0, 1.7, 0), Vector3(2.4, 1.3, 7.4), I, col)
 	b.box(Vector3(0, 2.3, 0), Vector3(2.55, 0.16, 7.55), I, col.lightened(0.2))
 	b.box(Vector3(0, 2.36, 0), Vector3(2.0, 0.1, 7.0), I, DARK)
@@ -475,9 +513,7 @@ func update(delta: float, car: Car, sfx: Sfx, quiet: bool) -> void:
 		node.rotation = Vector3(0, atan2(w.x, w.y), 0.006 * sin(_turn * 0.9 + float(c[1])))
 		for wheel: Node3D in c[2]:
 			wheel.rotation.x = _turn / float(c[3])
-	for r: Array in _rods:
-		var a: float = _turn / float(r[1]) + (0.0 if r[2] > 0.0 else PI * 0.5)
-		(r[0] as Node3D).position = Vector3(0, float(r[1]) + 0.03 + cos(a) * 0.4, sin(a) * 0.4)
+	_run_rods()
 	var engine: Node3D = _cars[0][0]
 	var off := Vector2(engine.position.x, engine.position.z).distance_to(car.pos)
 	if _smoke:

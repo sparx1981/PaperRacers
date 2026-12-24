@@ -1028,18 +1028,20 @@ func move(delta: float, car: Car, _entries: Array, _dark: float, quiet: bool) ->
 		var way := signf(q[2])
 		var turn := atan((canal(x + 3.0) - canal(x - 3.0)) / 6.0)
 		(q[0] as Node3D).transform = Transform3D(Basis(Vector3.UP, way * PI * 0.5 - turn) * Basis(Vector3.BACK, 0.03 * sin(_clock * 1.1 + q[4])) * Basis(Vector3.RIGHT, 0.015 * sin(_clock * 0.9 + q[4])), Vector3(x, SEA + 0.12 + 0.05 * sin(_clock * 1.3 + q[4]), canal(x) + way * q[3]))
-	# The regatta keeps the player company along the lagoon.
-	var beside := car.pos.y < 20.0 and absf(car.fwd().x) > 0.7
+	# The regatta rows along the lagoon at a pace that arms can keep up. While the player is on the far side of the town it goes back
+	# to where they will come by it.
 	var hand := -1.0 if _track.back else 1.0
+	var away := car.pos.y > 95.0
 	for k in _racers.size():
 		var r: Array = _racers[k]
-		var lag: float = (car.pos.x - r[1]) * hand - 4.0 + k * 3.0
-		var pace := clampf(car.speed() * float(r[3]) + lag * 0.35, 2.0, 40.0) if beside else 2.2
+		if away and absf(r[1] - (20.0 + hand * (-30.0 - k * 7.0))) > 45.0:
+			r[1] = 20.0 + hand * (-30.0 - k * 7.0)
+		var pace: float = 3.0 * float(r[3]) + 0.25 * sin(_clock * 0.31 + k * 2.0)
 		r[1] += hand * pace * delta
 		if (r[1] - (264.0 if hand > 0.0 else -170.0)) * hand > 0.0:
 			r[1] = -168.0 if hand > 0.0 else 262.0
-		var beat := _clock * (2.0 + pace * 0.12) + k
-		(r[0] as Node3D).transform = Transform3D(Basis(Vector3.UP, hand * PI * 0.5) * Basis(Vector3.RIGHT, -0.02 - 0.03 * absf(sin(beat))), Vector3(r[1] + hand * 0.4 * sin(beat), SEA + 0.12, r[2]))
+		var beat := _clock * 2.4 + k
+		(r[0] as Node3D).transform = Transform3D(Basis(Vector3.UP, hand * PI * 0.5) * Basis(Vector3.RIGHT, -0.02 - 0.03 * absf(sin(beat))), Vector3(r[1] + hand * 0.18 * sin(beat), SEA + 0.12, r[2]))
 	near_sound("waves", car, Vector2(car.pos.x, -14.0) if car.pos.y < 40.0 else Vector2(car.pos.x, canal(car.pos.x)), 50.0, -17.0, quiet, delta)
 	if _sounds.has("wade"):
 		var wading := not car.airborne and _track.awash(car.s) and car.speed() > 4.0

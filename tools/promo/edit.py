@@ -54,6 +54,8 @@ CUT = [
     ("t_safari", 4, "safari", "tl", -2.2, ""),
     ("t_polar", 4, "polar", "tl", 2.4, ""),
     ("t_pyramid", 4, "pyramid", "tl", -2.0, ""),
+    ("t_turbine", 3, "turbine", "tl", 2.2, "tear"),
+    ("t_chimney", 4, "turbine", "tl", 2.2, ""),
     ("row_a", 3, "cars", "tl", 2.0, "tear"),
     ("row_b", 3, "cars", "tl", 2.0, ""),
     ("cup", 6, "cups", "bl", -2.0, "tear"),

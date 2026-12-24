@@ -89,6 +89,8 @@ var _parts: Array = []
 var _wheels: Array = []
 var _wheel_r := 0.4
 var _spin := 0.0
+var _fan := 0.0
+var _fans: Array[Node3D] = []
 var _pitch := 0.0
 var _roll := 0.0
 
@@ -101,6 +103,7 @@ func setup(car_stats: Dictionary, trk: Track, mat: Material) -> void:
 	add_child(m["root"])
 	_body = m["body"]
 	_model = m
+	_fans.assign(m["fans"].map(func(f: Node3D) -> Node: return f.get_child(0)))
 	_wheels = m["wheels"]
 	_wheel_r = m["wheel_r"]
 	_shell_arrays = (_model.get("seen", _body.get_child(0)) as MeshInstance3D).mesh.surface_get_arrays(0)
@@ -429,6 +432,10 @@ func sync_visual(delta: float) -> void:
 		var w: Node3D = _wheels[k]
 		w.rotation.y = -steer * 0.45 if k < 2 else 0.0
 		(w.get_child(0) as Node3D).rotation.x = _spin
+	# The cooling fans of a buggy: never quite still, and slow enough for the eye to follow the blades.
+	_fan = fmod(_fan + (7.0 + 9.0 * throttle + minf(absf(v_long) * 0.18, 5.0)) * delta, TAU)
+	for k in _fans.size():
+		_fans[k].rotation.z = _fan if k % 2 else -_fan
 
 
 ## The bodywork, for a second coat: the shell drawn at racing distance first, then the full one. Bumpers and mirrors go without,
