@@ -32,7 +32,7 @@ func all() -> Dictionary:
 			"cam": orbit.bind(-10.0, -150.0, 6.8, 2.8, 1.3, 70.0)},
 		# What the road is made of.
 		"mud": {"track": "mud", "long": _beats(3), "s": 728.0, "speed": 22.0, "field": BRIGHT, "cars": TRAIN, "cam": ahead.bind(10.0, 2.0, 3.0, 52.0)},
-		"sand": {"track": "beach", "long": _beats(2), "s": 838.0, "speed": 24.0, "field": ["sandhopper", "scorpion", "jackrabbit", "mule", "badger", "drover", "vortex", "marmot"], "cars": PACK, "cam": chase.bind(11.0, 3.4, 4.0, 2.0, 60.0)},
+		"sand": {"track": "beach", "long": _beats(2), "s": 914.0, "speed": 24.0, "field": ["scorpion", "jackrabbit", "sandhopper", "mule", "badger", "drover", "vortex", "marmot"], "cars": PACK, "cam": chase.bind(8.0, 2.8, 2.4, -1.0, 60.0)},
 		"snow": {"track": "pass", "weather": "snow", "long": _beats(3), "s": 820.0, "speed": 22.0, "field": FAST, "cars": PACK, "cam": chase.bind(12.0, 4.6, -3.0, 2.0, 60.0)},
 		# Things that give way.
 		"smash": {"fps": 600, "track": "lake", "long": _beats(4), "s": 128.0, "speed": 0.0, "warm": 0.1, "pace": [[0.0, 1.0], [0.4, 1.0], [0.62, 0.2], [9.0, 0.2]], "field": ["nimbus", "verbena"], "cars": [[0.0, 0.0], [-70.0, 0.0]], "begin": at_the_gate, "tick": flat_out,
