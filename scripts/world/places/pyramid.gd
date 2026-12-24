@@ -461,7 +461,7 @@ func _furnish(b: PaperKit.Builder, xf: Transform3D, what: String, wide: float, t
 			var at := xf * Folds.at(0, 0.55, 0.1)
 			b.box(Vector3(0, -0.25, 0), Vector3(6.6, 0.6, 2.2), xf * Folds.at(0, 0.3, 0.1), LAPIS, PALE)
 			b.box(Vector3(0, 0.72, 0), Vector3(4.6, 0.66, 1.7), at, GOLD, GOLD.lightened(0.15))
-			b.prism(PackedVector2Array([Vector2(-1.3, 1.02), Vector2(1.1, 1.02), Vector2(0.6, 1.72), Vector2(-1.0, 1.72)]), -0.72, 0.72, at, GOLD.darkened(0.08))
+			b.prism(PackedVector2Array([Vector2(-1.3, 1.02), Vector2(1.1, 1.02), Vector2(0.6, 1.72), Vector2(-1.0, 1.72)]), -0.72, 0.72, at * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO), GOLD.darkened(0.08))
 			b.box(Vector3(-2.2, 1.4, 0), Vector3(0.5, 0.1, 1.9), at, GOLD)
 			for e: float in [-1.0, 1.0]:
 				b.box(Vector3(-2.2, 1.2, e * 0.6), Vector3(0.12, 0.4, 0.12), at, GOLD)
@@ -499,7 +499,7 @@ func _coffin(b: PaperKit.Builder, xf: Transform3D, k: float, golden: bool) -> vo
 	var at := xf * Transform3D(Basis().scaled(Vector3.ONE * k), Vector3.ZERO)
 	var shape := PackedVector2Array([Vector2(-0.3, 0.0), Vector2(0.3, 0.0), Vector2(0.58, 1.75), Vector2(0.36, 1.98), Vector2(0.34, 2.45), Vector2(0.16, 2.66), Vector2(-0.16, 2.66), Vector2(-0.34, 2.45), Vector2(-0.36, 1.98), Vector2(-0.58, 1.75)])
 	b.skin = PaperKit.RELIEF if golden else PaperKit.PLANKS
-	b.prism(shape, -0.3, 0.3, at, c)
+	b.prism(shape, -0.3, 0.3, at * Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3.ZERO), c)
 	b.skin = PaperKit.CARD
 	var on := at * Folds.at(0, 0, 0.32)
 	for q in 6:
@@ -1093,7 +1093,7 @@ func _pylon() -> Node3D:
 					b.quad(turn * Vector3(s0 * u0, y0, o0), turn * Vector3(s1 * u0, y0, o0), turn * Vector3(s1 * u1, y1, o1), turn * Vector3(s0 * u1, y1, o1), turn.basis.z, PaperKit.lin((STONE[int(dice * 89.0) % 4] as Color).lerp(STONE[r % 4], 0.5)))
 		b.skin = PaperKit.PLASTER
 		b.box(Vector3(0, 15.9, 0), Vector3(13.4, 0.5, 4.9), at, PALE)
-		b.prism(PackedVector2Array([Vector2(-2.1, 16.1), Vector2(2.1, 16.1), Vector2(2.9, 17.4), Vector2(-2.9, 17.4)]), -6.4, 6.4, at * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO), LAPIS)
+		b.prism(PackedVector2Array([Vector2(-2.1, 16.1), Vector2(2.1, 16.1), Vector2(2.9, 17.4), Vector2(-2.9, 17.4)]), -6.4, 6.4, at, LAPIS)
 		b.box(Vector3(0, 17.55, 0), Vector3(14.2, 0.35, 6.2), at, GOLD)
 		b.skin = PaperKit.CARD
 		for f: float in [1.0, -1.0]:
@@ -1143,7 +1143,7 @@ func _ram() -> Mesh:
 			Folds.strut(b, Vector3(e * (0.34 + k * 0.03), 2.45 + sin(a0) * r0, 0.8 + cos(a0) * r0 * -1.0), Vector3(e * (0.37 + k * 0.03), 2.45 + sin(a1) * (r0 - 0.035), 0.8 - cos(a1) * (r0 - 0.035)), 0.2 - k * 0.012, STONE[k % 2])
 	b.skin = PaperKit.CARD
 	b.box(Vector3(0, 2.5, 0.85), Vector3(0.6, 0.72, 0.7), Folds.I, c.lightened(0.04))
-	b.prism(PackedVector2Array([Vector2(1.1, 2.15), Vector2(1.75, 2.1), Vector2(1.75, 2.4), Vector2(1.1, 2.8)]), -0.24, 0.24, Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3.ZERO), c)
+	b.prism(PackedVector2Array([Vector2(1.1, 2.15), Vector2(1.75, 2.1), Vector2(1.75, 2.4), Vector2(1.1, 2.8)]), -0.24, 0.24, Folds.I, c)
 	return b.mesh()
 
 

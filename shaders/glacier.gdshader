@@ -1,10 +1,10 @@
-// Old ice: snow-white where it is white, and the bluer the paint the more light comes out of it. Fine cracks run through it, and
-// edges seen from the side are brighter, as light gathers there.
+// Old ice: snow-white where it is white, and the bluer the paint the more light comes out of it. Fine cracks run through it, crystals
+// lie one behind the other under the surface, and edges seen from the side are brighter, as light gathers there.
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled, cull_disabled;
 #include "res://shaders/weather.gdshaderinc"
 
-uniform sampler2D relief : filter_linear_mipmap, repeat_enable;
+uniform sampler2D relief : filter_linear_mipmap, repeat_enable;      // tools/reliefs.py, glacier()
 uniform vec3 leak : source_color = vec3(0.45, 0.53, 0.77);
 uniform float shine = 0.26;
 varying vec3 wp;
@@ -18,11 +18,11 @@ void vertex() {
 void fragment() {
 	vec3 a = abs(wn);
 	vec2 uv = a.y > 0.6 ? wp.xz : (a.x > a.z ? wp.zy : wp.xy);
-	vec4 t = texture(relief, uv * 0.085);
+	vec4 t = texture(relief, uv * 0.115);
+	float wide = texture(relief, uv.yx * 0.037 + 0.3).b;
 	float blue = clamp((COLOR.b - COLOR.r) * 3.4, 0.0, 1.0);
-	float crack = 1.0 - smoothstep(0.015, 0.05, abs(t.a - 0.52));
-	vec3 c = COLOR.rgb * (0.90 + 0.22 * t.a);
-	c = mix(c, vec3(0.80, 0.92, 1.0), crack * 0.35 * blue);
+	vec3 c = COLOR.rgb * (0.86 + 0.28 * t.a) * (1.0 + ((0.5 - t.g) * 0.5 + (0.5 - t.r) * 0.35) * (0.35 + 0.65 * blue));
+	c = mix(c, vec3(0.80, 0.93, 1.0), max(t.b, wide * 0.8) * (0.10 + 0.45 * blue));
 	float rim = 1.0 - abs(dot(NORMAL, VIEW));
 	ALBEDO = pow(max(c, vec3(0.0)), vec3(0.9));
 	ROUGHNESS = 1.0;

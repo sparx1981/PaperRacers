@@ -182,6 +182,13 @@ def ice(root, n, k=0.9):
     return press(0.55 * deep / deep.std() - 0.35 * line, k, 0.20 * smooth(0.8, 2.5, line))
 
 
+def glacier(root, n=512):
+    """For shaders/glacier.gdshader: the slopes of the faces inside old ice, the cracks through it (blue) and how deep one sees (alpha)."""
+    crack = tall(root, "FrozenIceCracks", n); deep = blur(tall(root, "CrystalCluster", n), n / 110)
+    q = press(deep, 0.9)
+    return Image.fromarray((np.stack([q[..., 0], q[..., 1], smooth(0.9, 2.6, -crack), norm(deep)], -1) * 255).round().astype("uint8"), "RGBA")
+
+
 def plaster(root, n):
     """Lime plaster: long strokes of the trowel, a little sand, hair cracks, and a skin of paint lifting here and there."""
     rng = np.random.default_rng(12)
@@ -246,6 +253,6 @@ if __name__ == "__main__":
         relief(root / f"{src}_Normal.png", size, k).save(OUT / f"relief_{name}.png")
     sheets().save(OUT / "sheets.png")
     skins(root).save(OUT / "skins.png")
-    Image.fromarray((ice(root, 512, 1.0) * 255).round().astype("uint8"), "RGBA").save(OUT / "relief_ice.png")
+    glacier(root).save(OUT / "relief_ice.png")
     worn(root).save(OUT / "worn.png")
     water().save(OUT / "relief_water.png")

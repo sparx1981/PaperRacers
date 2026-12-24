@@ -21,6 +21,7 @@ const COLONY := Vector2(-30, 62)
 
 var _cave: Burrow
 var _ice: ShaderMaterial
+var _prop: Node3D
 var _dry: ShaderMaterial          # as card, with only a dusting of snow
 var _bits: PaperKit.Builder       # what hangs in the cave, which is not of ice
 var _whale: MultiMeshInstance3D
@@ -73,7 +74,7 @@ static func land(p: Vector2, t: Terrain) -> float:
 func make() -> void:
 	_ice = ShaderMaterial.new()
 	_ice.shader = preload("res://shaders/glacier.gdshader")
-	_ice.set_shader_parameter("relief", preload("res://assets/textures/relief_crust.png"))
+	_ice.set_shader_parameter("relief", preload("res://assets/textures/relief_ice.png"))
 	_world.materials.append(_ice)
 	_dry = Boards.worn.duplicate()
 	_dry.set_shader_parameter("winter", 0.22)
@@ -241,32 +242,40 @@ func _arch(b: PaperKit.Builder, c: Vector2) -> void:
 		b.quad(at.call(k, 0, -1.0), at.call(k + 1, 0, -1.0), at.call(k + 1, 0, 1.0), at.call(k, 0, 1.0), Vector3(-cos(mid), -sin(mid), 0), PaperKit.lin(DEEP[k % 3]))
 
 
-## Black teeth of rock standing out of the ice, a long way off beyond the first straight.
+## Black teeth of rock standing out of the ice, a long way off beyond the first straight: bare where they are steep, snow on every ledge.
 func _nunataks() -> void:
 	var b := PaperKit.Builder.new(14)
-	b.skin = PaperKit.ROCK
 	for q: Array in [[410, -30, 60, 46], [450, 60, 70, 34], [380, -110, 52, 38], [300, -150, 46, 30], [470, 150, 60, 30], [180, -168, 50, 26], [60, -176, 44, 30], [-80, -170, 54, 27], [-200, -150, 48, 31]]:
-		var n := 9
+		var n := 14
 		var rng := RandomNumberGenerator.new()
 		rng.seed = int(q[0]) + 500
+		var ribs: Array = []      # ridges and gullies, the same all the way up
+		for k in n:
+			ribs.append(rng.randf_range(1.08, 1.28) if k % 2 == 0 else rng.randf_range(0.66, 0.84))
+		var lean := Vector2(rng.randf_range(-0.16, 0.16), rng.randf_range(-0.16, 0.16)) * float(q[2])
 		var rows: Array = []
-		for w: Array in [[1.0, -0.1], [0.62, 0.34], [0.34, 0.68], [0.1, 0.93], [0.0, 1.0]]:
+		for w: Array in [[1.0, -0.1], [0.80, 0.15], [0.70, 0.30], [0.50, 0.44], [0.42, 0.62], [0.24, 0.74], [0.13, 0.92], [0.0, 1.0]]:
 			var row: Array = []
 			for k in n:
-				var a := TAU * k / n
-				var wide := float(q[2]) * float(w[0]) * rng.randf_range(0.8, 1.2)
-				row.append(Vector3(q[0] + cos(a) * wide, float(q[3]) * float(w[1]) * rng.randf_range(0.93, 1.07), q[1] + sin(a) * wide))
+				var a := TAU * k / n + 0.12 * sin(k * 2.1 + float(w[1]) * 5.0)
+				var wide := float(q[2]) * float(w[0]) * lerpf(ribs[k], 1.0, float(w[1]) * 0.35) * rng.randf_range(0.94, 1.06)
+				row.append(Vector3(q[0] + cos(a) * wide + lean.x * float(w[1]), float(q[3]) * (float(w[1]) + (0.05 if k % 2 == 0 else -0.03) * minf(float(w[0]) * 3.0, 1.0)), q[1] + sin(a) * wide + lean.y * float(w[1])))
 			rows.append(row)
 		for r in rows.size() - 1:
 			for k in n:
 				var v := [rows[r][k], rows[r][(k + 1) % n], rows[r + 1][(k + 1) % n], rows[r + 1][k]]
-				var nn: Vector3 = ((v[3] - v[0]) as Vector3).cross(v[1] - v[0]).normalized()
-				nn = nn if nn.y > 0.0 else -nn
-				b.quad(v[0], v[1], v[2], v[3], nn, PaperKit.lin([Color("#e6edf5"), Color("#c9d6e6"), Color("#6f7a90"), Color("#dbe5ef"), Color("#7f8aa0")][(k * 2 + r * 3) % 5] if r > 0 else SNOW[k % 3]))
-	add(b, _dry, false)
+				for t: Array in [[0, 1, 2], [0, 2, 3]]:
+					var nn: Vector3 = ((v[t[1]] - v[t[0]]) as Vector3).cross(v[t[2]] - v[t[0]])
+					if nn.length() < 0.01:
+						continue
+					nn = nn.normalized() * (1.0 if nn.y > 0.0 else -1.0)
+					var bare := nn.y < (0.74 if r > 0 else 0.0)
+					b.skin = PaperKit.ROCK if bare else PaperKit.CARD
+					var tone: Color = [Color("#6a7488"), Color("#5d677c"), Color("#78829a")][(k + r * 2) % 3] if bare else (SNOW[(k + r) % 3] as Color).darkened(0.03 * (k % 2))
+					b.tri3(v[t[0]], v[t[1]], v[t[2]], nn, PaperKit.lin(tone), PaperKit.lin(tone), PaperKit.lin(tone))
+	add(b, null, false)
 
 
-## Snow blown low over the ground at the exposed corners.
 func _spindrift() -> void:
 	var spots: Array = []
 	for q: Array in [[-206, 24, 8.1], [-176, 12, 5.6], [180, -10, 1.0], [-92, 112, 0.0], [-20, -14, 0.4], [66, 12, 0.2], [214, 134, 0.4], [-222, 90, 4.0]]:
@@ -528,6 +537,7 @@ func _mast(tall: float, wide: float, seed_v: int) -> Mesh:
 		Folds.bar(b, Vector3(-half, y, 0.5), Vector3(half, y, 0.5), 0.2, 0.2, [WOOD[2]], 6)
 		var drop := tall * 0.19
 		var strips := 8
+		b.skin = PaperKit.CANVAS
 		for k in strips:      # each sail in strips, some torn short, all of them stiff with frost
 			var x0 := -half * 0.92 + k * half * 1.84 / strips
 			var x1 := x0 + half * 1.84 / strips
@@ -540,6 +550,7 @@ func _mast(tall: float, wide: float, seed_v: int) -> Mesh:
 				var v := [belly.call(x0, t0), belly.call(x1, t0), belly.call(x1, t1 - (0.06 if q == 2 else 0.0)), belly.call(x0, t1)]
 				b.quad(v[0], v[1], v[2], v[3], Vector3(0, 0.15, 0.98), PaperKit.lin(tone))
 				b.quad(v[0] - Vector3(0, 0, 0.05), v[1] - Vector3(0, 0, 0.05), v[2] - Vector3(0, 0, 0.05), v[3] - Vector3(0, 0, 0.05), Vector3(0, -0.15, -0.98), PaperKit.lin(tone.darkened(0.14)))
+	b.skin = PaperKit.CARD
 	for s: float in [-1.0, 1.0]:      # shrouds
 		for k in 4:
 			Folds.strut(b, Vector3(s * 9.6, 1.2, -2.4 + k * 1.3), Vector3(s * 0.3, tall * 0.62, 0), 0.07, DARK)
@@ -555,30 +566,71 @@ func _mast(tall: float, wide: float, seed_v: int) -> Mesh:
 
 # --- the station -------------------------------------------------------------------------------------------------
 
-## A pod on hydraulic legs, bright enough to find in a blizzard.
+## A pod on hydraulic legs, bright enough to find in a blizzard: ribbed panels, rows of lit windows, a number, a door with a stair to
+## it, and everything that is bolted to the roof of a house at the end of the world.
 func _pod(k: int, long := 9.0) -> Mesh:
 	var b := PaperKit.Builder.new(130 + k)
 	b.wear = 0.25
 	var paint: Color = [ORANGE, Color("#3f7396"), Color("#d9a441"), ORANGE][k % 4]
+	var grey := Color("#8d9aa8")
 	var cut := [Vector2(-2.5, 0.9), Vector2(2.5, 0.9), Vector2(3.3, 1.9), Vector2(3.3, 3.3), Vector2(2.3, 4.6), Vector2(-2.3, 4.6), Vector2(-3.3, 3.3), Vector2(-3.3, 1.9)]
-	var pts := PackedVector2Array(cut.map(func(q: Vector2) -> Vector2: return q + Vector2(0, 1.5)))
-	var bands := 5
+	var ring := func(grow: float) -> PackedVector2Array: return PackedVector2Array(cut.map(func(q: Vector2) -> Vector2: return (q - Vector2(0, 2.7)) * grow + Vector2(0, 4.2)))
+	var lie := Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3.ZERO)      # a prism runs along x; the pod runs along z
+	var bands := 6
 	for q in bands:
-		b.prism(pts, -long * 0.5 + long * q / bands, -long * 0.5 + long * (q + 0.96) / bands, Folds.I, paint if q % 2 == 0 else paint.lightened(0.08))
-	b.prism(PackedVector2Array(cut.map(func(q: Vector2) -> Vector2: return (q - Vector2(0, 2.7)) * 0.95 + Vector2(0, 4.2))), -long * 0.5 + 0.1, long * 0.5 - 0.1, Folds.I, DARK)
+		b.prism(ring.call(1.0), -long * 0.5 + long * q / bands + 0.06, -long * 0.5 + long * (q + 1) / bands - 0.06, lie, paint if q % 2 == 0 else paint.lightened(0.07))
+	for q in bands + 1:      # a frame over every joint
+		var z := -long * 0.5 + long * q / bands
+		b.prism(ring.call(1.05), z - 0.09, z + 0.09, lie, paint.darkened(0.10) if q in [0, bands] else paint.darkened(0.28))
 	for s: float in [-1.0, 1.0]:
+		b.box(Vector3(s * 3.33, 3.62, 0), Vector3(0.05, 0.34, long - 0.2), Folds.I, CREAM)      # a white line down the side
 		for z: float in [-long * 0.34, long * 0.34]:
-			Folds.strut(b, Vector3(s * 1.7, -0.2, z), Vector3(s * 1.7, 2.6, z), 0.42, Color("#8d9aa8"))
-			b.box(Vector3(s * 1.7, 0.1, z), Vector3(1.5, 0.3, 1.5), Folds.I, DARK)
-			Folds.strut(b, Vector3(s * 1.7, 0.7, z), Vector3(s * 0.4, 2.4, z), 0.16, Color("#8d9aa8"))
-		for q in 3:
-			var z := -long * 0.3 + q * long * 0.3
-			var xf := Transform3D(Basis(Vector3.UP, s * PI * 0.5), Vector3(s * 3.32, 4.1, z))
-			b.box(Vector3.ZERO, Vector3(1.5, 1.0, 0.1), xf, CREAM)
-			b.box(Vector3(0, 0, 0.05), Vector3(1.24, 0.76, 0.1), xf, LAMP, Color(-1, 0, 0), true)
-	b.box(Vector3(0, 6.3, 0), Vector3(3.4, 0.5, long * 0.7), Folds.I, CREAM.darkened(0.1), SNOW[0])
+			Folds.bar(b, Vector3(s * 1.7, -0.2, z), Vector3(s * 1.7, 1.5, z), 0.2, 0.2, [Color("#c3ccd4")], 7)
+			Folds.bar(b, Vector3(s * 1.7, 1.2, z), Vector3(s * 1.7, 2.7, z), 0.32, 0.32, [grey, paint.darkened(0.2)], 7)
+			b.box(Vector3(s * 1.7, 0.1, z), Vector3(1.6, 0.26, 1.6), Folds.I, DARK, SNOW[1])
+			Folds.strut(b, Vector3(s * 1.7, 0.5, z), Vector3(s * 0.3, 2.4, z), 0.14, grey)
+			Folds.strut(b, Vector3(s * 1.7, 0.5, z), Vector3(s * 1.7, 2.4, z * 0.55), 0.14, grey)
+		for q in 5:
+			var z := -long * 0.36 + q * long * 0.18
+			var xf := Transform3D(Basis(Vector3.UP, s * PI * 0.5), Vector3(s * 3.32, 4.28, z))
+			var lit := (q + k + int(s)) % 4 != 0
+			b.box(Vector3.ZERO, Vector3(1.08, 0.94, 0.12), xf, CREAM)
+			b.box(Vector3(0, 0, 0.05), Vector3(0.86, 0.72, 0.1), xf, LAMP if lit else Color("#33404c"), Color(-1, 0, 0), lit)
+			b.box(Vector3(0, 0, 0.11), Vector3(0.07, 0.72, 0.03), xf, CREAM)
+			b.box(Vector3(0, -0.5, 0.1), Vector3(1.2, 0.09, 0.2), xf, SNOW[0])
+		var end := Transform3D(Basis(Vector3.UP, 0.0 if s > 0.0 else PI), Vector3(0, 0, s * (long * 0.5 + 0.1)))
+		b.prism(ring.call(0.93), -0.02, 0.05, end * lie, CREAM)
+		for e: float in [-1.0, 1.0]:
+			b.box(Vector3(e * 2.25, 4.0, 0.1), Vector3(1.0, 0.9, 0.12), end, paint.darkened(0.25))
+			b.box(Vector3(e * 2.25, 4.0, 0.16), Vector3(0.78, 0.68, 0.06), end, LAMP, Color(-1, 0, 0), true)
+		b.box(Vector3(0, 5.75, 0.09), Vector3(3.4, 0.5, 0.1), end, paint)
+		b.box(Vector3(0, 3.7, 0), Vector3(1.6, 2.2, 0.14), end, paint.darkened(0.1))
+		b.box(Vector3(0, 3.7, 0.06), Vector3(1.24, 1.9, 0.1), end, paint.darkened(0.35))
+		b.box(Vector3(0, 4.2, 0.12), Vector3(0.6, 0.5, 0.06), end, LAMP, Color(-1, 0, 0), true)
+		b.box(Vector3(0, 5.05, 0.4), Vector3(2.0, 0.14, 0.9), end, grey, SNOW[0])
+		b.box(Vector3(0, 2.5, 0.7), Vector3(2.4, 0.14, 1.4), end, grey, SNOW[2])
+		for e: float in [-1.0, 1.0]:
+			for q in 3:
+				Folds.strut(b, end * Vector3(e * 1.15, 2.5, 0.1 + q * 0.62), end * Vector3(e * 1.15, 3.6, 0.1 + q * 0.62), 0.07, Color("#e2b75a"))
+			Folds.strut(b, end * Vector3(e * 1.15, 3.6, 0.0), end * Vector3(e * 1.15, 3.6, 1.4), 0.08, Color("#e2b75a"))
+			Folds.strut(b, end * Vector3(e * 0.62, 2.5, 1.4), end * Vector3(e * 0.62, 0.0, 3.0), 0.12, grey)
+			Folds.letters(b, end * Folds.at(e * 1.3, 5.75, 0.17), str(k + 1), 0.42, CREAM, 0.05)
+		for q in 7:
+			b.box(Vector3(0, 2.25 - q * 0.34, 1.55 + q * 0.22), Vector3(1.3, 0.07, 0.28), end, grey, SNOW[1])
+	b.box(Vector3(0, 6.2, 0), Vector3(4.2, 0.24, long * 0.94), Folds.I, SNOW[2], SNOW[0])
 	for q in 2:
-		Folds.lathe(b, Folds.at(-1.0 + q * 2.0, 6.5, long * 0.2 - q * 2.0), [[0.35, 0.0], [0.35, 0.7], [0.55, 0.75], [0.0, 1.1]], [Color("#a8b2bc"), Color("#8d9aa8")], 8)
+		Folds.lathe(b, Folds.at(-1.0 + q * 2.0, 6.3, long * 0.2 - q * 2.0), [[0.35, 0.0], [0.35, 0.7], [0.55, 0.75], [0.0, 1.1]], [Color("#a8b2bc"), grey], 8)
+	b.box(Vector3(0.9, 6.7, long * 0.24), Vector3(1.6, 0.8, 1.4), Folds.I, grey, SNOW[1])      # the air plant, with its fan
+	Folds.lathe(b, Folds.at(0.9, 7.1, long * 0.24), [[0.52, 0.0], [0.52, 0.16], [0.42, 0.16], [0.42, 0.04], [0.0, 0.04]], [DARK, grey, DARK, DARK], 10, 0.03)
+	Folds.strut(b, Vector3(-1.5, 6.2, -long * 0.32), Vector3(-1.5, 9.6, -long * 0.32), 0.1, DARK)
+	for q in 3:
+		Folds.strut(b, Vector3(-2.2 + q * 0.12, 8.2 + q * 0.6, -long * 0.32), Vector3(-0.8 - q * 0.12, 8.2 + q * 0.6, -long * 0.32), 0.06, DARK)
+	if k % 2 == 0:      # a dish for calling home
+		Folds.lathe(b, Transform3D(Basis(Vector3.UP, 0.6) * Basis(Vector3.RIGHT, 0.9), Vector3(1.2, 7.0, -long * 0.26)), [[0.0, 0.0], [0.7, 0.16], [1.05, 0.46], [0.66, 0.24], [0.0, 0.1]], [CREAM.darkened(0.1), CREAM.darkened(0.1), CREAM, CREAM], 11, 0.05)
+		Folds.strut(b, Vector3(1.2, 6.2, -long * 0.26), Vector3(1.2, 7.0, -long * 0.26), 0.16, DARK)
+	else:      # sun panels, for the half of the year there is any
+		for q in 2:
+			b.box(Vector3(0.6, 6.9, -long * 0.32 + q * 1.5), Vector3(1.9, 0.08, 1.3), Transform3D(Basis(Vector3.BACK, 0.0), Vector3.ZERO), Color("#2c4a70"), Color("#3f6390"))
 	b.hearths.append([Vector3(0, 7.4, long * 0.2), 0.6])
 	return b.mesh()
 
@@ -634,23 +686,25 @@ static func _explorer(b: PaperKit.Builder, xf: Transform3D, k: int, pose := "wav
 	Folds.person(b, xf, [ORANGE, Color("#3f7396"), Color("#d9a441"), Color("#b8382c")][posmod(k, 4)], [DARK, Color("#4a5a70")][posmod(k, 2)], Folk.SKINS[posmod(k * 2 + 1, 5)], [CREAM, ORANGE, Color("#3f7396")][posmod(k, 3)], {"pose": pose, "sit": sit, "hat": "wool"})
 
 
-## A little red aeroplane on skis.
-func _plane() -> Mesh:
+## A little red aeroplane on skis, its engine kept running so that it does not freeze.
+func _plane() -> Node3D:
 	var b := PaperKit.Builder.new(138)
-	b.wear = 0.3
-	Folds.lathe(b, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 1.9, -4.6)), [[0.0, 0.0], [0.3, 0.2], [0.75, 2.4], [0.98, 5.0], [0.95, 7.6], [0.7, 8.8], [0.0, 9.1]], [Color("#c4382c"), Color("#c4382c"), Color("#e6e2d8"), Color("#c4382c"), Color("#b83226"), DARK], 10, 0.05)
-	b.box(Vector3(0, 2.9, 1.2), Vector3(14.6, 0.22, 2.0), Folds.I, Color("#c4382c"), Color("#d8503c"))
-	for s: float in [-1.0, 1.0]:
-		b.box(Vector3(s * 5.4, 3.03, 1.2), Vector3(1.6, 0.04, 2.0), Folds.I, CREAM)
-		Folds.strut(b, Vector3(s * 0.7, 1.3, 1.2), Vector3(s * 4.0, 2.8, 1.2), 0.14, DARK)
-		b.box(Vector3(s * 1.2, 0.12, 1.6), Vector3(0.5, 0.12, 3.4), Folds.I, Color("#8d9aa8"))
-		Folds.strut(b, Vector3(s * 0.5, 1.2, 1.4), Vector3(s * 1.2, 0.18, 1.6), 0.16, DARK)
-		b.box(Vector3(s * 0.72, 2.35, 2.3), Vector3(0.5, 0.6, 1.4), Folds.I, Color("#9cc4d8"))
-	b.box(Vector3(0, 2.0, -4.2), Vector3(4.6, 0.16, 1.2), Folds.I, Color("#c4382c"), Color("#d8503c"))
-	b.box(Vector3(0, 2.9, -4.3), Vector3(0.18, 1.9, 1.2), Folds.I, Color("#c4382c"))
-	for k in 2:
-		b.box(Vector3(0, 1.9, 4.62), Vector3(0.2, 3.0, 0.1), Transform3D(Basis(Vector3.BACK, k * PI * 0.5), Vector3(-1.9 * sin(k * PI * 0.5) * -1.0, 1.9 - 1.9 * cos(k * PI * 0.5), 0)), DARK)
-	return b.mesh()
+	b.wear = 0.2
+	b.add_mesh(preload("res://assets/models/statues/plane.res"), Folds.at(0, 0.3, 0))
+	for s: float in [-1.0, 1.0]:      # pegged down at the wing tips, a drum of fuel under each
+		Folds.strut(b, Vector3(s * 5.0, 4.1, 2.6), Vector3(s * 5.9, 0.0, 2.2), 0.05, DARK)
+		Folds.lathe(b, Folds.at(s * 4.4, 0, 0.4 - s, s), [[0.42, -0.1], [0.45, 0.4], [0.42, 0.42], [0.45, 0.9], [0.42, 1.2], [0.0, 1.2]], [Color("#d9a441"), DARK, Color("#d9a441"), Color("#d9a441"), DARK], 10, 0.04)
+	var node := node_of(b.mesh(), _dry)
+	var p := PaperKit.Builder.new(139)
+	Folds.lathe(p, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO), [[0.3, -0.1], [0.3, 0.15], [0.16, 0.45], [0.0, 0.55]], [CREAM], 9, 0.04)
+	for k in 3:
+		var turn := Transform3D(Basis(Vector3.BACK, TAU * k / 3.0), Vector3(0, 0, 0.12))
+		p.prism(PackedVector2Array([Vector2(-0.12, 0.2), Vector2(0.12, 0.2), Vector2(0.21, 1.0), Vector2(0.15, 1.75), Vector2(-0.12, 1.75), Vector2(-0.2, 1.0)]), -0.05, 0.05, turn * Transform3D(Basis(Vector3.UP, 0.35 - PI * 0.5), Vector3.ZERO), DARK)
+		p.box(Vector3(0.01, 1.62, 0), Vector3(0.28, 0.26, 0.12), turn * Transform3D(Basis(Vector3.UP, 0.35), Vector3.ZERO), Color("#e2b75a"))
+	_prop = node_of(p.mesh())
+	_prop.position = Vector3(0, 2.95, 6.2)
+	node.add_child(_prop)
+	return node
 
 
 func _mast_wire() -> Mesh:
@@ -672,6 +726,7 @@ func _tent(k: int) -> Mesh:
 	var b := PaperKit.Builder.new(140 + k)
 	var paint: Color = [Color("#d9a441"), ORANGE, Color("#3f7396")][k % 3]
 	var n := 4
+	b.skin = PaperKit.CANVAS
 	for q in n:      # a pyramid tent, with its skirt weighed down
 		var a := TAU * (q + 0.5) / n
 		var c := TAU * (q + 1.5) / n
@@ -681,7 +736,14 @@ func _tent(k: int) -> Mesh:
 		b.quad(p, e, e * 0.06 + Vector3(0, 3.4, 0), p * 0.06 + Vector3(0, 3.4, 0), (out + Vector3(0, 0.45, 0)).normalized(), PaperKit.lin(paint.darkened(0.08 * (q % 2))))
 		b.quad(p * 1.25, e * 1.25, e, p, (out * 0.3 + Vector3.UP).normalized(), PaperKit.lin(SNOW[q % 2]))
 		Folds.strut(b, p * 1.02, Vector3(0, 3.5, 0) - p * 0.08, 0.1, DARK)
-	b.box(Vector3(0, 0.8, 1.62), Vector3(1.0, 1.4, 0.3), Transform3D(Basis(Vector3.RIGHT, -0.42), Vector3(0, 0.1, 0.1)), DARK)
+	b.skin = PaperKit.CARD
+	var flap := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)      # a round way in, with its sleeve tied open, and lamplight inside
+	for q in 2:
+		var face := Transform3D(Basis(Vector3.UP, q * PI), Vector3.ZERO) * Transform3D(Basis(Vector3.RIGHT, -0.46), Vector3(0, 0.95, 1.28))
+		Folds.lathe(b, face * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO), [[0.62, 0.0], [0.70, 0.34], [0.52, 0.34], [0.5, 0.05]], [paint.darkened(0.12), DARK, DARK], 10, 0.04)
+		b.box(Vector3(0, 0, 0.06), Vector3(0.8, 0.8, 0.04), face, LAMP.darkened(0.2) if q == 0 else DARK, Color(-1, 0, 0), q == 0)
+	for q in 3:
+		b.box(Vector3(2.7 + 0.35 * q, 0.2, 0.9 - 0.7 * q), Vector3(0.6, 0.4, 0.9), flap * Folds.at(0, 0, 0, 0.4 * q), [ORANGE, Color("#5f6d78"), WOOD[1]][q], SNOW[q])
 	return b.mesh()
 
 
@@ -772,7 +834,7 @@ func dress() -> void:
 	put(_pole(), Vector2(62, -21), 0.0, 7.0, 0.9)
 	put(_mast_wire(), Vector2(-26, -40), 0.0, 3.0, 1.0)
 	put(_mast_wire(), Vector2(-216, 6), 0.0, 3.0, 1.0)
-	put(node_of(_plane(), _dry), Vector2(-52, -24), 1.9, 7.0, 0.7)
+	put(_plane(), Vector2(-52, -24), 1.9, 7.0, 0.7)
 	for q: Array in [[-70, 26, 0], [-62, 32, 1], [-76, 34, 2], [-182, -14, 1], [-190, -8, 0], [166, 40, 2], [174, 46, 0]]:
 		put(_tent(q[2]), Vector2(q[0], q[1]), q[0], 3.0, 0.8)
 	_play()
@@ -922,6 +984,8 @@ func loops(_kit: Sfx) -> Array:
 
 
 func move(delta: float, car: Car, _entries: Array, _dark: float, quiet: bool) -> void:
+	if is_instance_valid(_prop):
+		_prop.rotate_z(delta * 16.0)
 	_cave.chased = chased
 	_cave.update(delta, car)
 	near_sound("waves", car, Vector2(clampf(car.pos.x, 0, 180), 172) if car.pos.x > -30.0 else WHALE, 70.0, -13.0, quiet, delta)
