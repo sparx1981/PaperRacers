@@ -30,6 +30,7 @@ var _made := {}
 var barrels: Array = []                # [place, radius]: no plants here
 var _pots: PaperKit.Builder
 var _jets: Array = []                  # {at, before, after, mat, light, nodes, burn}
+var _smokes: Array = []                # SmokeFan
 var _view: SubViewport
 var _back: ColorRect
 var _small: Label
@@ -73,9 +74,22 @@ func build(world: World, track: Track) -> void:
 		glows.append([m[0], 15.0, Color(1.0, 0.95, 0.86) * 0.5])
 	_picture()
 	_flames()
+	_smoke_fans()
 	fireworks = Fireworks.new()
 	add_child(fireworks)
 	fireworks.burst.connect(_on_burst)
+
+
+## Two people in the front row, in stands far apart, with coloured smoke. It blows up over the seats, never over the road.
+## Scenery puts them in their stands, so they fold away with them.
+func _smoke_fans() -> void:
+	var low := bays.filter(func(b: Dictionary) -> bool: return b.rows > 4 and not b.high)
+	for k in 2:
+		var b: Dictionary = low[int(low.size() * (0.2 + 0.5 * k))]
+		var fan := SmokeFan.new(k, [Color("#ff7a1e"), Color("#9a3fe0")][k], -Vector2(0, 1).rotated(-float(b.yaw)))
+		fan.position = Vector3(0, 1.0, -0.45)
+		b["fan"] = fan
+		_smokes.append(fan)
 
 
 ## Within the arena, as against the car parks round it.
@@ -475,6 +489,8 @@ func update(delta: float, car: Car, race: Race, mode: String) -> void:
 		for node: Node3D in jet.nodes:
 			node.visible = jet.burn > 0.01
 	fireworks.update(delta)
+	for fan: SmokeFan in _smokes:
+		fan.update(delta)
 	_story(delta, car, race, mode)
 	if _sounds.has("crowd"):
 		(_sounds["crowd"] as LoopPlayer).loud = -80.0 if _off else lerpf(-24.0, -10.0, _cheer)

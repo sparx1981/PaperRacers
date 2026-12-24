@@ -405,3 +405,11 @@ After adding animals to a level, drive a lap both ways and check that none comes
 - The regatta in Venice rows at 3 metres a second and no longer tries to keep up with the player. While the player is behind the town it goes back
   to the start straight.
 - Marketing video: two shots of Turbine Hall (`t_turbine`, `t_chimney`).
+
+### Coloured smoke, softer damage smoke, bending rails (since 0.25.2)
+
+- `SmokeFan` (`scripts/world/smoke_fan.gd`): somebody in the crowd with a smoke canister. Two on the Night Funfair (pink, turquoise)
+  and two at Thunder Stadium (orange, purple). Burns 9 seconds, rests 13 to 22, always blows away from the road. It uses the
+  aeroplanes' `SmokeTrail`, smaller. Keep it to a couple per level: it is background.
+- Smoke from a damaged car is pale and thin (`main.gd`, `c.smoking`), so the road can always be seen through it.
+- `World.bends` says which barriers dent: Armco, and painted steel rails (Funfair, the Desk, Turbine Hall). Posts keep their foot in the ground.

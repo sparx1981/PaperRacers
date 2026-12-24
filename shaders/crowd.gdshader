@@ -53,9 +53,9 @@ void vertex() {
 	if (held > 1.5) {
 		fore = held > 2.5 ? mix(1.5, hold, max(up, 0.5)) : hold;
 		out_a = held > 2.5 ? -0.32 : 0.18 + 0.06 * sin(t * 3.0) * up;
-	} else if (held > 0.5 && side > 0.0) {
+	} else if (held > 0.5 && side > -0.5) {      // the raised arm, and with it (side 0) what is in the hand
 		fore = 2.7;
-		out_a = 0.25 + (0.2 + 0.35 * up) * sin(t * (1.6 + 1.6 * up));
+		out_a = held > 1.1 ? 0.08 + 0.05 * sin(t) : 0.25 + (0.2 + 0.35 * up) * sin(t * (1.6 + 1.6 * up));
 	} else if (way < 0.5) {      // clapping
 		fore = mix(fore, 1.75, up);
 		out_a = mix(out_a, -0.12 - 0.42 * abs(sin(t * 6.5)), up);
@@ -124,7 +124,7 @@ void vertex() {
 				v = mid + vec3(u * mix(0.98, 1.0, scarf), mix(0.34, 0.05 - 0.10 * (1.0 - 4.0 * u * u), scarf) + (UV2.y - 0.5) * mix(0.62, 0.20, scarf), 0.05);
 				v.z += 0.04 * sin(u * 9.0 + t * 5.0) * scarf;
 				print = scarf > 0.5 ? 14.0 : 21.0 + floor(fract(who * 29.0) * 8.0);
-			} else if (held > 0.5) { // a flag on a stick, rippling
+			} else if (held > 0.5 && held < 1.1) { // a flag on a stick, rippling
 				vec3 fist = vec3(0.29 + reach.x * hand, 0.54 + reach.y * hand, reach.z * hand);
 				vec2 lean = vec2(sin(out_a), cos(out_a));
 				float u2 = UV2.x;
@@ -142,6 +142,10 @@ void vertex() {
 			vec3 fist = vec3(0.29 + reach.x * hand, 0.54 + reach.y * hand, reach.z * hand);
 			v = held > 0.5 && held < 1.5 ? fist + vec3(turn(vec2(v.x, v.y), -out_a), 0.0) : vec3(0.0);
 			base = vec3(0.52, 0.32, 0.16);
+			if (held > 1.1 && held < 1.5) {      // a smoke canister: short and fat
+				v = fist + vec3(VERTEX.x * 3.2, VERTEX.y * 0.26, 0.05);
+				base = COLOR.rgb;
+			}
 		}
 		v.xy = turn(v.xy, sway);
 		v.yz = turn(v.yz, -bow);

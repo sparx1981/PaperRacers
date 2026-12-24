@@ -51,13 +51,32 @@ func lay(who: int, at: Vector3, tint: Color) -> void:
 	var far := from.distance_to(at)
 	var many := int(far / STEP)
 	for k in many:
-		var p := from.lerp(at, (k + 1) * STEP / far)
-		multimesh.set_instance_transform(_at, Transform3D(Basis(), p))
-		multimesh.set_instance_color(_at, tint.lightened(_rng.randf_range(0.0, 0.14)).srgb_to_linear())
-		multimesh.set_instance_custom_data(_at, Color(_clock / ROUND, _rng.randf(), 0, 0))
-		_at = (_at + 1) % multimesh.instance_count
+		_set_down(from.lerp(at, (k + 1) * STEP / far), tint)
 	if many > 0 or not _last.has(who):
 		_last[who] = from.lerp(at, many * STEP / far) if many > 0 else at
+
+
+## One puff by itself.
+func puff(at: Vector3, tint: Color) -> void:
+	visible = true
+	_until = _life
+	_set_down(at, tint)
+
+
+func _set_down(at: Vector3, tint: Color) -> void:
+	multimesh.set_instance_transform(_at, Transform3D(Basis(), at))
+	multimesh.set_instance_color(_at, tint.lightened(_rng.randf_range(0.0, 0.14)).srgb_to_linear())
+	multimesh.set_instance_custom_data(_at, Color(_clock / ROUND, _rng.randf(), 0, 0))
+	_at = (_at + 1) % multimesh.instance_count
+
+
+## For smoke that is not an aeroplane's: how it blows, how big a puff is at first and how much it grows, and how thick it is.
+func drift(wind: Vector3, small: float, grows: float, thick: float) -> void:
+	var m := material_override as ShaderMaterial
+	m.set_shader_parameter("wind", wind)
+	m.set_shader_parameter("small", small)
+	m.set_shader_parameter("grows", grows)
+	m.set_shader_parameter("thick", thick)
 
 
 func lift(who: int) -> void:

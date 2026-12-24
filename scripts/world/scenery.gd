@@ -1180,7 +1180,10 @@ func _arena(track: Track, mat: Material, pal: Dictionary, rng: RandomNumberGener
 	for q: Array in stadium.barrels:
 		_keep_clear.append(q)
 	for bay: Dictionary in stadium.bays:
-		_stand(stadium.bay(bay.rows, bay.seed, bay.tint, bay.high), bay.at, bay.yaw, bay.y, 0.7)
+		var seats := stadium.bay(bay.rows, bay.seed, bay.tint, bay.high)
+		if bay.has("fan"):
+			seats.add_child(bay.fan)
+		_stand(seats, bay.at, bay.yaw, bay.y, 0.7)
 		var out := Vector2(-sin(bay.yaw), -cos(bay.yaw))
 		for k in 3:
 			_keep_clear.append([bay.at + out * 4.0 + out.orthogonal() * (k - 1) * 4.0, 5.2])

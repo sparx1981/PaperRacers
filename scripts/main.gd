@@ -411,7 +411,7 @@ func _on_hit(at: Vector2, strength: float, c: Car) -> void:
 		var at_edge := absf(c.lat + (at - c.pos).dot(track.nrm[near])) > edge - 0.6
 		var fence: int = track.kind[0 if way >= 0.0 else 1][near]
 		_fx.burst(Vector3(at.x, c.level_at(at) + 0.6, at.y), strength, "snow" if at_edge and fence == Track.BANK else "paper")
-		if at_edge and fence == Track.ARMCO:
+		if at_edge and _world.bends(fence):
 			_world.armco.bend(at, c.y, track.nrm[near] * way, strength)
 	if strength > 4.0:
 		c.add_damage(at, strength)
@@ -1084,9 +1084,9 @@ func _update_effects(delta: float) -> void:
 		var dusty := (off or loose) and not track.awash(c.s) and track.paving_at(c.s) != "wash" and not c.airborne and c.speed() > 5.0 and not _weather.snowy and not e.has("rescue") and not (track.dirt and not off and weather == "rain")
 		# On a dirt road everyone trails dust, thickest when sliding and thin for cars far from the player.
 		var dust := 1.0 if off or not loose else (0.30 + clampf(c.slip * 2.0, 0.0, 0.7)) * (1.0 if c == car else 0.6)
-		if c.smoking > 0.0 and randf() < delta * 16.0 * c.smoking:
-			var grey := (0.16 if night else 0.32) + randf() * 0.12
-			_puff(c.position + Vector3(c.fwd().x, 0, c.fwd().y) * c.half_len * 0.6 + Vector3(randf_range(-0.3, 0.3), 1.0, randf_range(-0.3, 0.3)), Color(grey, grey, grey * 1.04, 0.6), 1.0, 2.6, c)
+		if c.smoking > 0.0 and randf() < delta * (5.0 + 7.0 * c.smoking):
+			var grey := 0.80 - 0.18 * c.smoking + randf() * 0.08      # pale wisps, a shade darker once the engine is really done for
+			_puff(c.position + Vector3(c.fwd().x, 0, c.fwd().y) * c.half_len * 0.6 + Vector3(randf_range(-0.3, 0.3), 1.0, randf_range(-0.3, 0.3)), _airy(Color(grey, grey, grey * 1.03), 0.24 + 0.08 * c.smoking), 0.8, 2.6, c)
 		if not _mark_prev.has(c):
 			_mark_prev[c] = [null, null]
 		for w in 2:

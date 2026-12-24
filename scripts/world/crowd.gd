@@ -5,6 +5,8 @@ extends RefCounted
 
 const CLOTH := [Color("#e85a48"), Color("#3f8fc4"), Color("#f2b63c"), Color("#5fae72"), Color("#9a62bc"), Color("#f4ecdc"), Color("#ef8fb0"), Color("#38a3a0"), Color("#46516b")]
 
+const SMOKE := 1.25      # what somebody holds: a smoke canister, straight up (see smoke_fan.gd)
+
 static var _figure: ArrayMesh
 static var _finer: ArrayMesh
 static var _mat: ShaderMaterial

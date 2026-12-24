@@ -610,7 +610,7 @@ func _road() -> void:
 			var inward := Vector3(track.nrm[i].x, 0, track.nrm[i].y) * -side
 			var a := _v(i, side * e0, h0)
 			var c := _v(j, side * e1, h1)
-			_barrier(armco.at(si, mid) if type == Track.ARMCO else wall, type, i, a, c, inward, mid, s0)
+			_barrier(armco.at(si, mid) if bends(type) else wall, type, i, a, c, inward, mid, s0)
 			# Below a raised road: a grass bank where there is room, a card face where there is not.
 			var bank: float = track.slope[si][i]
 			var o0 := _v(i, side * (e0 + 0.45), h0)
@@ -728,6 +728,11 @@ func _paper() -> ShaderMaterial:
 	m.shader = preload("res://shaders/paper.gdshader")
 	m.set_shader_parameter("leak", mat.get_shader_parameter("leak"))
 	return m
+
+
+## Barriers of steel, which a car can dent: the Armco, and the painted steel rails of the Funfair, the Desk and Turbine Hall.
+func bends(type: int) -> bool:
+	return type == Track.ARMCO or type == Track.RAIL and city == null and track.look.get("rail", "") == "steel"
 
 
 ## One half-metre of barrier from a to c.
