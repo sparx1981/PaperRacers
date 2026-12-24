@@ -13,6 +13,7 @@ const I := Transform3D()
 const WHEEL_R := 9.5
 const HUB := 11.6
 const PODS := 10
+const LONG := 5              # cars to a train
 ## The coaster's course, in the world: it swoops over the pier road twice, well above the cars.
 const COURSE := [Vector3(144, 3.2, 177), Vector3(166, 2.8, 181), Vector3(188, 4.5, 177), Vector3(193, 10.5, 160), Vector3(189, 14.5, 142), Vector3(180, 10.0, 126), Vector3(162, 5.0, 121), Vector3(145, 7.5, 126),
 	Vector3(128, 10.6, 131), Vector3(108, 11.5, 131), Vector3(95, 8.0, 142), Vector3(94, 9.5, 158), Vector3(106, 11.2, 169), Vector3(128, 10.4, 170)]
@@ -27,16 +28,14 @@ var _carousel: Node3D
 var _swings: Node3D
 var _chairs: Array = []
 var _curve := Curve3D.new()
-var _cars: Array = []
-var _at := 0.0
-var _fast := 9.0
+var _trains: Array = []       # {at: how far round, fast, cars}
 var _clock := 0.0
 
 
 func _node(b: PaperKit.Builder, under: Node3D = self, shadows := true) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	m.mesh = b.mesh()
-	m.material_override = _mat
+	m.material_override = Boards.skin(m.mesh, _mat)
 	if not shadows:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if under:
@@ -177,6 +176,7 @@ func swings() -> Node3D:
 ## A striped tower with a slide winding down it.
 static func helter_skelter() -> Mesh:
 	var b := PaperKit.Builder.new(9)
+	b.skin = PaperKit.PLANKS
 	var n := 12
 	for r in 7:
 		var y0 := r * 1.5
@@ -193,7 +193,9 @@ static func helter_skelter() -> Mesh:
 		var p := Vector3(cos(TAU * k / n), 0, sin(TAU * k / n)) * 2.3 + Vector3(0, 12.1, 0)
 		var q := Vector3(cos(TAU * (k + 1) / n), 0, sin(TAU * (k + 1) / n)) * 2.3 + Vector3(0, 12.1, 0)
 		var ink := PaperKit.lin(BLUE if k % 2 == 0 else CREAM)
+		b.skin = PaperKit.CANVAS
 		b.tri3(Vector3(0, 14.2, 0), p, q, ((p + q) * Vector3(1, 0, 1) + Vector3(0, 3, 0)).normalized(), ink, ink, ink)
+		b.skin = PaperKit.PLANKS
 	var steps := 54
 	for k in steps:       # the slide, two and a half times round
 		var ends: Array = []
@@ -204,25 +206,32 @@ static func helter_skelter() -> Mesh:
 			var y := lerpf(10.2, 0.5, u)
 			var r := lerpf(2.5, 1.5, y / 10.5)
 			ends.append([out * r + Vector3(0, y, 0), out * (r + 1.1) + Vector3(0, y, 0), out * (r + 1.1) + Vector3(0, y + 0.4, 0), out])
+		b.skin = PaperKit.CARD
 		b.quad(ends[0][0], ends[0][1], ends[1][1], ends[1][0], Vector3.UP, PaperKit.lin(GOLD if k % 4 < 2 else GOLD.lightened(0.2)))
 		b.quad(ends[0][1], ends[1][1], ends[1][2], ends[0][2], ends[0][3], PaperKit.lin(BLUE))
 		b.quad(ends[0][1], ends[1][1], ends[1][2], ends[0][2], -ends[0][3], PaperKit.lin(BLUE.lightened(0.15)))
+		b.skin = PaperKit.PLANKS
 	return b.mesh()
 
 
 ## The way on to the pier: two striped towers and an arch of bulbs. Faces +z.
 static func gateway() -> Mesh:
 	var b := PaperKit.Builder.new(10)
+	b.skin = PaperKit.PLANKS
 	for side: float in [-1.0, 1.0]:
 		for r in 6:
 			b.box(Vector3(side * 8.6, 0.6 + r * 1.2, 0), Vector3(2.0, 1.2, 2.0), I, RED if r % 2 == 0 else CREAM)
+		b.skin = PaperKit.CARD
 		b.box(Vector3(side * 8.6, 7.4, 0), Vector3(2.5, 0.3, 2.5), I, GOLD)
+		b.skin = PaperKit.PLANKS
 		for f in 4:
 			var out := Vector3(sin(f * PI * 0.5), 0, cos(f * PI * 0.5))
 			var across := out.cross(Vector3.UP) * 1.2
 			var ink := PaperKit.lin(BLUE if f % 2 == 0 else BLUE.lightened(0.2))
 			var c := Vector3(side * 8.6, 7.55, 0) + out * 1.2
+			b.skin = PaperKit.CARD
 			b.tri3(c - across, c + across, Vector3(side * 8.6, 10.2, 0), (out + Vector3(0, 0.5, 0)).normalized(), ink, ink, ink)
+			b.skin = PaperKit.PLANKS
 	var n := 12
 	for k in n:
 		var a := PI * k / n
@@ -281,9 +290,24 @@ func _coaster() -> void:
 				b.box(row[0] - x * 0.3, Vector3(0.26, 0.26, 0.26), I, LAMP, Color(-1, 0, 0), true)
 		prev = row
 	_node(b)
-	for k in 4:
-		var c := PaperKit.Builder.new(20 + k)
-		var paint: Color = [GOLD, RED, BLUE, GREEN][k]
+	# As many trains as there is room for, each in its own colours and a like time behind the one ahead.
+	var many := clampi(int(long / 62.0), 2, 4)
+	for n_train in many:
+		_trains.append({"at": 0.0, "fast": 9.0, "cars": []})
+	var lap := 0.0
+	var probe: Dictionary = {"at": 0.0, "fast": 9.0}
+	while probe.at < long:
+		_roll(probe, 0.05)
+		lap += 0.05
+	for n_train in many:
+		for step in int(lap * n_train / many / 0.05):
+			_roll(_trains[n_train], 0.05)
+	for number in many * LONG:
+		var k := number % LONG
+		var team := number / LONG
+		var c := PaperKit.Builder.new(20 + number)
+		c.wear = 0.3
+		var paint: Color = [[GOLD, RED], [BLUE, CREAM], [GREEN, GOLD], [RED, BLUE]][team][k % 2]
 		c.box(Vector3(0, 0.42, 0), Vector3(1.4, 0.62, 2.0), I, paint)
 		c.box(Vector3(0, 0.95, -0.85), Vector3(1.3, 0.6, 0.2), I, paint.darkened(0.15))
 		if k == 0:
@@ -292,7 +316,14 @@ func _coaster() -> void:
 			c.box(Vector3(side, 0.95, -0.2), Vector3(0.42, 0.6, 0.36), I, [BLUE, CREAM, RED, GOLD][(k + int(side > 0.0)) % 4])
 			c.box(Vector3(side, 1.4, -0.2), Vector3(0.28, 0.3, 0.28), I, Color("#e6b48c") if (k + int(side > 0.0)) % 3 != 0 else Color("#7a4f38"))
 			c.box(Vector3(side, 1.75, -0.05), Vector3(0.1, 0.6, 0.1), I, Color("#e6b48c"))      # hands up
-		_cars.append(_node(c))
+		_trains[team].cars.append(_node(c))
+
+
+## A train slows over the tops and hurtles through the dips.
+func _roll(t: Dictionary, delta: float) -> void:
+	var high := _curve.sample_baked(fposmod(t.at - 4.0, _curve.get_baked_length())).y
+	t.fast = lerpf(t.fast, 4.0 + sqrt(2.0 * 9.0 * maxf(15.0 - high, 0.2)), 1.0 - exp(-2.5 * delta))
+	t.at += t.fast * delta
 
 
 func _frame(s: float) -> Transform3D:
@@ -318,9 +349,7 @@ func update(delta: float) -> void:
 		_swings.position.y = 8.0 + 0.4 * sin(_clock * 0.5)
 		for seat: Node3D in _chairs:
 			seat.rotation.z = 0.62 + 0.05 * sin(_clock * 2.0)
-	# It slows over the tops and hurtles through the dips.
-	var high := _curve.sample_baked(fposmod(_at - 3.0, _curve.get_baked_length())).y
-	_fast = lerpf(_fast, 4.0 + sqrt(2.0 * 9.0 * maxf(15.0 - high, 0.2)), 1.0 - exp(-2.5 * delta))
-	_at += _fast * delta
-	for k in _cars.size():
-		(_cars[k] as Node3D).transform = _frame(_at - k * 2.35)
+	for t: Dictionary in _trains:
+		_roll(t, delta)
+		for k in LONG:
+			(t.cars[k] as Node3D).transform = _frame(t.at - k * 2.35)

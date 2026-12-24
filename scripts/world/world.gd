@@ -7,8 +7,11 @@ var mat: ShaderMaterial
 var bales: Array = []    # Transform3D of every straw bale
 var tyres: Array = []    # [position, colour] of every loose tyre
 var snowmen: Array = []  # [place, turn]
+var fences: Array = []   # [style, Transform3D] of every panel of wooden fence
+var _fence_line: Array = [[], []]      # on either side: [i, from, to, inward]
 var sun: DirectionalLight3D
 var env: Environment
+var grade: Grade
 var materials: Array = []   # every material here, so the weather can tint their shadows
 var wintry: Array = []      # the card ones that snow settles on
 var _tarmac: ShaderMaterial
@@ -16,6 +19,11 @@ var _gravel: ShaderMaterial
 var _grass: ShaderMaterial
 var card_ground: ShaderMaterial   # the torn patches of coloured ground
 var armco := Armco.new()
+var _flanks: Flanks      # the walls under the road and along it
+var meadow: Meadow
+var birds: Birds
+var heavens: Heavens
+var _turf: Callable                # the colour of the turf where the land is flat
 var snowfield: ShaderMaterial     # hills and rock under snow
 var wood: ShaderMaterial          # card that never gets snowed on
 var mountain: Mountain            # only on the snowy pass
@@ -30,6 +38,7 @@ var beach: Beach                  # only by the sea
 var place: Place                  # on a level with a script of its own
 var _dirt: ShaderMaterial         # a loose road
 var _setts: ShaderMaterial        # cobbles
+var _beds: Array                  # which of them each step of the road is laid with
 
 
 ## One of the textured surfaces: which relief and grain, how strong, and tarmac wear or grass patches.
@@ -49,6 +58,147 @@ func _surface(relief: String, grain: String, channel: Vector4, values: Dictionar
 	return m
 
 
+## The same surface, spilling over its neighbour with a ragged edge.
+func _spill(of: ShaderMaterial) -> ShaderMaterial:
+	var m: ShaderMaterial = of.duplicate()
+	m.shader = preload("res://shaders/spill.gdshader")
+	m.render_priority = -20      # under skid marks, prints and shadows
+	materials.append(m)
+	return m
+
+
+## Where one kind of the same surface follows another (dry sand, damp sand) its colour drifts over `reach` steps each way.
+func _ease(cols: PackedColorArray, sorts: PackedStringArray, reach: int, lay: Array = []) -> void:
+	var n := cols.size()
+	var was := cols.duplicate()
+	for i in n:
+		var j := (i + 1) % n
+		if sorts[i] == sorts[j] or sorts[i] == "" or sorts[j] == "" or not lay.is_empty() and (lay[i] == null or lay[j] == null or lay[i][0] != lay[j][0]):
+			continue
+		for way: int in [1, -1]:
+			var other := was[i] if way > 0 else was[j]
+			for k in reach:
+				var here := posmod((j if way > 0 else i) + k * way, n)
+				if sorts[here] != sorts[j if way > 0 else i]:
+					break
+				cols[here] = cols[here].lerp(other, 0.5 * (1.0 - smoothstep(0.0, 1.0, (k + 0.5) / reach)))
+
+
+## The joins along the road. `lay` holds [builder, colour] for each stretch and `rank` how loose each builder's surface is:
+## [material, rank, how far it is dragged].
+func _joins(lay: Array, rank: Dictionary, spills: Spills) -> void:
+	var n := lay.size()
+	var half := Track.WIDTH * 0.5 - 0.03
+	for i in n:
+		var j := (i + 1) % n
+		if lay[i] == null or lay[j] == null or lay[i][0] == lay[j][0] or not rank.has(lay[i][0]) or not rank.has(lay[j][0]):
+			continue
+		var ahead: bool = rank[lay[i][0]][1] > rank[lay[j][0]][1]      # which way it is dragged
+		var from: Array = lay[i] if ahead else lay[j]
+		var over: Variant = (lay[j] if ahead else lay[i])[0]
+		var what: Array = rank[from[0]]
+		if what[0] == null or what[1] == rank[over][1]:
+			continue
+		var steps := maxi(2, int(float(what[2]) * (0.6 if rank[over][1] == 0 else 1.0) * n / track.length))
+		# No farther than what it lies on goes, or it would end in a line there.
+		for k in steps:
+			var here := posmod(j + (k if ahead else -1 - k), n)
+			if lay[here] == null or lay[here][0] != over:
+				steps = maxi(k, 1)
+				break
+		# It rises out of its own surface a step before the join, so no crack shows there.
+		var start := posmod(i if ahead else j + 1, n)
+		var ha := track.height(start * track.length / n) + 0.021
+		var hb := track.height(j * track.length / n) + 0.036
+		spills.piece(what[0], _v(start, -half, ha), _v(start, half, ha), _v(j, half, hb), _v(j, -half, hb), 1.0, 1.0, from[1])
+		for k in steps:
+			var here := posmod(j + (k if ahead else -1 - k), n)
+			var near := here if ahead else (here + 1) % n
+			var far := (here + 1) % n if ahead else here
+			var h0 := track.height(near * track.length / n) + 0.036
+			var h1 := track.height(far * track.length / n) + 0.036
+			spills.piece(what[0], _v(near, -half, h0), _v(near, half, h0), _v(far, half, h1), _v(far, -half, h1), 1.0 - float(k) / steps, 1.0 - float(k + 1) / steps, from[1])
+
+
+## What the ground of each level is made of: two reliefs that take turns in patches, as [name, tiles to a metre, depth].
+const GROUND := {
+	"lake": [["litter", 0.21, 0.7], ["moss", 0.17, 0.8]], "forest": [["litter", 0.17, 0.8], ["moss", 0.19, 0.9]],
+	"lakes": [["moss", 0.17, 0.8], ["dirt", 0.22, 0.5]], "blossom": [["moss", 0.17, 0.8], ["litter", 0.30, 0.45]],
+	"mud": [["dirt", 0.20, 0.7], ["cracked", 0.12, 0.8]], "hill": [["moss", 0.17, 0.8], ["pebbles", 0.17, 0.6]],
+	"volcano": [["dirt", 0.20, 0.6], ["crust", 0.10, 1.0]], "quarry": [["slate", 0.085, 0.8], ["pebbles", 0.17, 0.8]],
+	"mountain": [["drift", 0.06, 1.6], ["moss", 0.17, 0.8]], "aurora": [["drift", 0.06, 1.6], ["moss", 0.17, 0.8]],
+	"canyon": [["ripples", 0.10, 0.45], ["cracked", 0.11, 0.8]], "beach": [["ripples", 0.10, 0.42], ["dirt", 0.20, 0.25]],
+	"greek": [["dirt", 0.17, 0.5], ["pebbles", 0.19, 0.65]], "jungle": [["litter", 0.13, 0.8], ["moss", 0.17, 0.9]],
+	"harbour": [["moss", 0.17, 0.6], ["setts", 0.22, 0.9]], "city": [["moss", 0.17, 0.8], ["dirt", 0.22, 0.4]],
+	"stadium": [["dirt", 0.20, 0.5], ["pebbles", 0.26, 0.5]], "fair": [["moss", 0.17, 0.6], ["setts", 0.22, 0.8]],
+	"airfield": [["moss", 0.17, 0.8], ["dirt", 0.22, 0.5]],
+	"venice": [["setts", 0.22, 0.8], ["moss", 0.17, 0.5]], "west": [["dirt", 0.20, 0.5], ["cracked", 0.11, 0.8]],
+	"safari": [["dirt", 0.20, 0.5], ["cracked", 0.12, 0.7]], "polar": [["drift", 0.06, 1.5], ["crust", 0.08, 0.35]],
+	"pyramid": [["ripples", 0.10, 0.45], ["dirt", 0.20, 0.3]], "turbine": [["dirt", 0.20, 0.5], ["pebbles", 0.24, 0.5]],
+}
+
+
+## What lies on the ground besides colour: a relief map (see tools/reliefs.py) flat on the land, another up its cliffs, and
+## torn sheets of paper. A level names its own cliff in look(): "cliff": ["slate", strength].
+func _land(values: Dictionary, relief := ["moss", 0.17, 0.7], cliff := ["slate", 0.9], sheets := 0.8) -> ShaderMaterial:
+	var here: Array = GROUND.get(track.def.theme, [relief])
+	relief = here[0]
+	cliff = track.look.get("cliff", cliff)
+	var all := {"relief_scale": relief[1], "relief_k": relief[2], "cliff_k": cliff[1], "sheets": track.look.get("sheets", sheets)}
+	all.merge(values)
+	var m := _surface("relief_" + relief[0], "surf_ground", Vector4(1, 0, 0, 0), all)
+	m.set_shader_parameter("cliff_tex", load("res://assets/textures/relief_%s.png" % cliff[0]))
+	m.set_shader_parameter("sheets_tex", preload("res://assets/textures/sheets.png"))
+	m.set_shader_parameter("wander", 7.0)
+	return _mixed(m, here)
+
+
+func _mixed(m: ShaderMaterial, here: Array) -> ShaderMaterial:
+	if here.size() > 1:
+		m.set_shader_parameter("other_tex", load("res://assets/textures/relief_%s.png" % here[1][0]))
+		m.set_shader_parameter("other_scale", here[1][1])
+		m.set_shader_parameter("other_k", here[1][2])
+	return m
+
+
+var _bed: ImageTexture
+var _lake: Lake
+
+
+## Water lying at `level`. It is told how high the land is, for the shallows and the foam along the shore; `flow` is the
+## current, in metres a second. `depth`, where the land's own heights are not the bed, gives the bed's height at a point.
+func sea(level: float, flow := Vector2.ZERO, depth := Callable()) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/water.gdshader")
+	m.set_shader_parameter("relief", preload("res://assets/textures/relief_water.png"))
+	m.set_shader_parameter("flow", flow)
+	m.set_shader_parameter("level", level)
+	var land := track.terrain      # none on a flat level
+	var area := land.area if land else track.bounds.grow(90.0)
+	var cell := 1.5 if land and not land.quays.is_empty() else Terrain.CELL
+	var size := Vector2i((area.size / cell).ceil()) + Vector2i.ONE
+	if not _bed:
+		var high := PackedFloat32Array()
+		if land and land.quays.is_empty() and not depth.is_valid() and land.heights.size() == (land.nx + 1) * (land.nz + 1):
+			high = land.heights
+			size = Vector2i(land.nx + 1, land.nz + 1)
+		else:
+			for j in size.y:
+				for i in size.x:
+					var p := area.position + Vector2(i, j) * cell
+					high.append(depth.call(p) if depth.is_valid() else land.at(p))
+		var im := Image.create_from_data(size.x, size.y, false, Image.FORMAT_RF, high.to_byte_array())
+		im.convert(Image.FORMAT_RH)
+		_bed = ImageTexture.create_from_image(im)
+	var n := Vector2(_bed.get_size())
+	# Texel centres lie on the grid's corners.
+	var from := area.position - Vector2.ONE * cell * 0.5
+	m.set_shader_parameter("bed", _bed)
+	m.set_shader_parameter("bed_rect", Vector4(from.x, from.y, 1.0 / (n.x * cell), 1.0 / (n.y * cell)))
+	materials.append(m)      # the weather hands it the lamp map
+	return m
+
+
 ## Soft round drops for spray. The node is the caller's to place, and rides on the world.
 func puffs(amount: int, size: float, life: float) -> CPUParticles3D:
 	var p := Weather.puff_kit(amount, size, life)
@@ -63,9 +213,13 @@ func build(trk: Track, paper: ShaderMaterial) -> void:
 	wintry.append(mat)
 	_tarmac = _surface("subcraft_fine_tarmac", "surf_road", Vector4(0, 1, 0, 0), {"grain": 0.75, "relief_k": 0.7, "wear": 1.0, "snow_tint": Color(0.5, 0.56, 0.68)})
 	_gravel = _surface("subcraft_fine_gravel", "surf_road", Vector4(1, 0, 0, 0), {"grain": 0.55, "relief_k": 1.0, "relief_scale": 0.26, "rut": Color("#43332a"), "snow_tint": Color(0.68, 0.72, 0.82)})
-	_grass = _surface("relief_dirt", "surf_ground", Vector4(1, 0, 0, 0), {"grain": 0.7, "relief_k": 0.5, "relief_scale": 0.21, "patchy": 0.8})
+	Boards.grit = _gravel
+	_grass = _land({"grain": 0.6, "patchy": 0.6}, ["litter", 0.21, 0.7])
 	card_ground = _surface("relief_dirt", "surf_ground", Vector4(1, 0, 0, 0), {"grain": 0.35, "relief_k": 0.3, "relief_scale": 0.21})
 	_light()
+	Crowd._groups.clear()
+	materials.append(Crowd.fresh())
+	materials.append(Chalk.fresh())
 	prints = ShaderMaterial.new()
 	prints.shader = preload("res://shaders/print.gdshader")
 	prints.set_shader_parameter("sheet", preload("res://assets/textures/boards.png"))
@@ -78,7 +232,7 @@ func build(trk: Track, paper: ShaderMaterial) -> void:
 		var rut: Color = track.look.get("rut", Color("#3a2718"))
 		_dirt = _surface("subcraft_fine_gravel", "surf_road", Vector4(1, 0, 0, 0), {"grain": 0.5, "relief_k": 0.9, "relief_scale": 0.21, "rut": rut, "snow_tint": Color(0.62, 0.64, 0.72)})
 		_setts = _surface("subcraft_fine_gravel", "surf_road", Vector4(1, 0, 0, 0), {"grain": 0.5, "relief_k": 1.3, "relief_scale": 0.35, "wear": 0.35, "snow_tint": Color(0.62, 0.66, 0.76)})
-		snowfield = _surface("relief_dirt", "surf_ground", Vector4(1, 0, 0, 0), {"grain": 0.7, "relief_k": 0.7, "relief_scale": 0.21, "strata": 0.45, "snow_tint": Color(0.70, 0.76, 0.88)})
+		snowfield = _land({"grain": 0.6, "strata": 0.3, "snow_tint": Color(0.70, 0.76, 0.88)}, ["drift", 0.07, 0.5], ["slate", 1.0], 0.5)
 		place = own.new()
 		add_child(place)
 		place.build(self, track)
@@ -112,7 +266,7 @@ func build(trk: Track, paper: ShaderMaterial) -> void:
 		add_child(beach)
 		beach.build(self, track)
 	elif track.terrain:
-		snowfield = _surface("relief_dirt", "surf_ground", Vector4(1, 0, 0, 0), {"grain": 0.7, "relief_k": 0.7, "relief_scale": 0.21, "strata": 0.45, "snow_tint": Color(0.70, 0.76, 0.88)})
+		snowfield = _land({"grain": 0.6, "strata": 0.3, "snow_tint": Color(0.70, 0.76, 0.88)}, ["drift", 0.07, 0.5], ["slate", 1.0], 0.5)
 		wood = mat.duplicate()
 		materials.append(wood)
 		mountain = Mountain.new()
@@ -120,30 +274,59 @@ func build(trk: Track, paper: ShaderMaterial) -> void:
 		mountain.build(self, track)
 	else:
 		_ground()
-		Dressing.new().build(self, track, mat, Lake.new(track))
+		_lake = Lake.new(track)
+		Dressing.new().build(self, track, mat, _lake)
 	_road()
 	_start_line()
+	materials.append_array(Chalk.on_road(track, _beds, self))
+	heavens = Heavens.new()
+	add_child(heavens)
+	birds = Birds.new()
+	add_child(birds)
+	birds.settle(track)
+	materials.append_array(birds.materials)
 	for m: Array in track.def.get("snowmen", []):
 		var i := track.nearest(Vector2(m[0], m[1]))
-		var p := track.pts[i] + track.nrm[i] * float(m[2])
+		var lat := float(m[2]) * track.hand
+		var p := track.pts[i] + track.nrm[i] * lat
 		var on_edge := absf(m[2]) < Track.WIDTH * 0.5 + 1.2
-		var look := -track.tang[i] - track.nrm[i] * signf(m[2]) * 0.7      # half toward the cars, half toward the road
+		var look := -track.tang[i] - track.nrm[i] * signf(lat) * 0.7      # half toward the cars, half toward the road
 		snowmen.append([Vector3(p.x, track.elev[i] if on_edge else track.ground(p), p.y), atan2(look.x, look.y)])
 
 
 ## Ground that takes ruts, for land whose colours are painted on. It wears a pale rut: sand, not earth.
 func sand() -> ShaderMaterial:
-	return _surface("relief_dirt", "surf_ground", Vector4(1, 0, 0, 0), {"grain": 0.4, "relief_k": 0.55, "relief_scale": 0.21, "strata": 1.0 if canyon else track.look.get("strata", 0.0), "rut": Color("#a87a48")})
+	return _land({"grain": 0.4, "strata": 0.8 if canyon else track.look.get("strata", 0.0), "rut": Color("#a87a48")}, ["ripples", 0.10, 0.45], ["strata", 0.8], 0.6)
 
 
 ## Quays and decks: puddles stand on it, and it shines under the lamps.
 func concrete() -> ShaderMaterial:
-	return _surface("subcraft_fine_tarmac", "surf_road", Vector4(0, 1, 0, 0), {"grain": 0.55, "relief_k": 0.5, "wear": 0.7, "snow_tint": Color(0.66, 0.70, 0.80)})
+	var m := _surface("subcraft_fine_tarmac", "surf_road", Vector4(0, 1, 0, 0), {"grain": 0.55, "relief_k": 0.5, "wear": 0.7, "snow_tint": Color(0.66, 0.70, 0.80)})
+	return _mixed(m, GROUND[track.def.theme] if track.def.theme in ["harbour", "fair"] else [])
 
 
 ## Mossy ground: wheels turn up dark earth.
 func woodland() -> ShaderMaterial:
-	return _surface("relief_dirt", "surf_ground", Vector4(1, 0, 0, 0), {"grain": 0.6, "relief_k": 0.6, "relief_scale": 0.21, "patchy": track.look.get("patchy", 0.45), "strata": track.look.get("strata", 0.0), "rut": track.look.get("rut", Color("#4a3322")), "snow_tint": Color(0.68, 0.74, 0.86)})
+	return _land({"grain": 0.55, "patchy": track.look.get("patchy", 0.45), "strata": track.look.get("strata", 0.0) * 0.6, "rut": track.look.get("rut", Color("#4a3322")), "snow_tint": Color(0.68, 0.74, 0.86)}, ["litter" if forest else "moss", 0.17, 0.8])
+
+
+## Grass, once the scenery stands: `keep` is where.
+func sow(quality: String, keep: Array) -> void:
+	if meadow == null:
+		meadow = Meadow.new()
+		add_child(meadow)
+		materials.append(meadow.mat)
+	var how: Variant = place.grass() if place else track.look.get("grass", {})
+	if track.look.get("snow", false) or mountain or canyon:
+		how = false
+	var tone := (func(p: Vector2) -> Color:      # none in the lake
+		var c: Color = _turf.call(p)
+		c.a *= 1.0 - smoothstep(-1.7, -1.1, _lake.field(p)) if _lake else 1.0
+		return c) if track.terrain == null else func(p: Vector2) -> Color:
+		var c := track.terrain.tone(p)
+		c.a *= Meadow.green(c)
+		return c
+	meadow.sow(track, quality, keep, tone, how)
 
 
 func _light() -> void:
@@ -152,7 +335,8 @@ func _light() -> void:
 	sun.light_color = Color("#ffe2bb")
 	sun.light_energy = 0.95
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 170.0
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL      # one map: everything in view is about as far away
+	sun.directional_shadow_fade_start = 0.9
 	sun.shadow_bias = 0.12
 	sun.shadow_normal_bias = 2.0
 	add_child(sun)
@@ -165,6 +349,8 @@ func _light() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
+	grade = Grade.new()
+	add_child(grade)
 
 
 func _add(b: PaperKit.Builder, shadows := true, with: Material = null) -> void:
@@ -174,6 +360,21 @@ func _add(b: PaperKit.Builder, shadows := true, with: Material = null) -> void:
 	if not shadows:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(m)
+
+
+## The same faces sorted into squares, so only those near the view are drawn.
+func _squares(b: PaperKit.Builder, wide: float) -> Array:
+	var parts := {}
+	for t in range(0, b.v.size(), 3):
+		var key := Vector2i((Vector2(b.v[t].x, b.v[t].z) / wide).floor())
+		if not parts.has(key):
+			parts[key] = PaperKit.Builder.new(1)
+		var part: PaperKit.Builder = parts[key]
+		for k in range(t, t + 3):
+			part.v.append(b.v[k])
+			part.n.append(b.n[k])
+			part.c.append(b.c[k])
+	return parts.values()
 
 
 func _flat(b: PaperKit.Builder, a: Vector3, c: Vector3, d: Vector3, e: Vector3, col: Color) -> void:
@@ -202,6 +403,7 @@ func _ground() -> void:
 			b.quad4(Vector3(p.x, -0.12, p.y), Vector3(q.x, -0.12, p.y), Vector3(q.x, -0.12, q.y), Vector3(p.x, -0.12, q.y), Vector3.UP,
 				tone.call(p), tone.call(Vector2(q.x, p.y)), tone.call(q), tone.call(Vector2(p.x, q.y)))
 	_add(b, false, _grass)
+	_turf = func(p: Vector2) -> Color: return tone.call(p)
 
 
 func _v(i: int, lat: float, yy: float) -> Vector3:
@@ -230,6 +432,19 @@ func _road() -> void:
 	var n := track.pts.size()
 	var half := Track.WIDTH * 0.5
 	var under := [Color("#6d6f7a"), Color("#7d7c84")] if not track.dirt else [Color("#b5683f"), Color("#a65b36")]
+	_flanks = Flanks.new(track.def.theme, look)
+	_flanks.mat.set_shader_parameter("leak", mat.get_shader_parameter("leak"))
+	materials.append(_flanks.mat)
+	wintry.append(_flanks.mat)
+	var spills := Spills.new()
+	var stones := _spill(_gravel)
+	var lay: Array = []      # what each stretch is laid with, for the joins between
+	lay.resize(n)
+	var decks: Array = []      # the plain pieces of the road, coloured once it is known what lies on either side of each
+	var tars := PackedColorArray()
+	tars.resize(n)
+	var sorts := PackedStringArray()
+	sorts.resize(n)
 	var bends := PackedByteArray()     # where a bend is near enough to want kerbs
 	bends.resize(n)
 	if woods:
@@ -247,6 +462,20 @@ func _road() -> void:
 			if absf(track.curvature(i)) > 0.018:
 				for k in range(-14, 15):
 					bends[posmod(i + k, n)] = 1
+	var loams := PackedColorArray()      # the run-off beside each stretch
+	var earths := PackedStringArray()
+	for i in n:
+		var at := (i + 0.5) * track.length / n
+		var loam := Color("#93816a") if not spare else Color("#c2a272") if track.dirt else Color("#8a7350") if woods else Color("#7d7a74")
+		if own:
+			loam = look.get("loam", loam)
+		elif arena:
+			loam = Color("#a98660")
+		elif shore:
+			loam = Color("#a0825a") if track.paving_at(at) == "wash" else Color("#dfc28d") if track.on_mud(at) else Color("#cdb596")
+		loams.append(loam)
+		earths.append(loam.to_html())
+	_ease(loams, earths, int(10.0 * n / track.length))
 	for i in n:
 		var j := (i + 1) % n
 		var s0 := i * track.length / n
@@ -289,7 +518,7 @@ func _road() -> void:
 				tar = (Color("#8a8480") if int(mid / 5.5) % 2 == 0 else Color("#817b78")).darkened(clampf(-grade, 0.0, 0.4) * 0.6)
 			"wash":      # sand the sea has just left
 				deck = muck
-				tar = Color("#a98a60")
+				tar = Color("#a4865c")
 			"deck":
 				tar = tar.lightened(0.05) if fposmod(mid, 12.0) > 0.5 else Color("#2f2f35")
 		if bridge and look.has("boards"):
@@ -313,6 +542,8 @@ func _road() -> void:
 			elif not card:
 				tar = Color("#94704b") if not muddy else Color("#5d412a")
 				tar = tar.lightened(grade * 0.5) if grade > 0.0 else tar.darkened(minf(-grade * 0.8, 0.5))
+		if not logs and made not in ["steel", "boxes", "roof", "deck"]:
+			lay[i] = [setts if made == "cobbles" else deck, tar]
 		if logs:   # the ramp is felled trunks laid side by side, a metre apart
 			var log := int(mid / 1.0)
 			var hump := 0.16
@@ -337,15 +568,10 @@ func _road() -> void:
 				if l1 > l0:
 					var tone := fposmod(sin(i * 12.9 + w * 78.2) * 437.5, 1.0)
 					_flat(setts, _v(i, l0, h0), _v(j, l0, h1), _v(j, l1, h1), _v(i, l1, h0), Color("#5d5a5c").lerp(Color("#8a8178"), tone))
-		elif track.mud.any(func(m): return absf(mid - m.x) < 4.0 or absf(mid - m.y) < 4.0):   # the two meet in tongues
-			for w in 12:
-				var l0 := lerpf(-half + 0.9, half - 0.9, w / 12.0)
-				var l1 := lerpf(-half + 0.9, half - 0.9, (w + 1) / 12.0)
-				var shift := 3.6 * sin(w * 2.7 + mid * 0.0) * cos(w * 1.3)
-				var mucky := track.on_mud(mid + shift)
-				_flat(muck if mucky else tarmac, _v(i, l0, h0), _v(j, l0, h1), _v(j, l1, h1), _v(i, l1, h0), (look.get("mud", Color("#7b5a3a")) if not shore else Color("#b99d74")) if mucky and not arena else Color("#5d412a") if mucky else Color("#94704b") if arena else Color("#8f7858") if made == "wash" else look.get("road", Color("#56555b")))
 		else:
-			_flat(deck, _v(i, -half + 0.9, h0), _v(j, -half + 0.9, h1), _v(j, half - 0.9, h1), _v(i, half - 0.9, h0), tar)
+			decks.append([deck, _v(i, -half + 0.9, h0), _v(j, -half + 0.9, h1), _v(j, half - 0.9, h1), _v(i, half - 0.9, h0), i])
+			tars[i] = tar
+			sorts[i] = "%s %s %s" % [made, muddy, card] if deck != road and not style.has("joint") else ""
 		for jump: Dictionary in track.jumps:
 			var d: float = track.past_lip(mid, jump)
 			if d > -2.4 and d <= 0.0 and not logs:   # orange stripes at the lip
@@ -359,28 +585,38 @@ func _road() -> void:
 			if logs:
 				pass
 			elif spare and not bends[i]:   # on the straights only a painted line marks the edge
-				_flat(deck, _v(i, side * (half - 0.9), h0), _v(j, side * (half - 0.9), h1), _v(j, side * half, h1), _v(i, side * half, h0), tar)
+				if made == "cobbles":
+					_flat(deck, _v(i, side * (half - 0.9), h0), _v(j, side * (half - 0.9), h1), _v(j, side * half, h1), _v(i, side * half, h0), tar)
+				else:
+					decks.append([deck, _v(i, side * (half - 0.9), h0), _v(j, side * (half - 0.9), h1), _v(j, side * half, h1), _v(i, side * half, h0), i])
 				_flat(road, _v(i, side * (half - 0.75), h0 + 0.03), _v(j, side * (half - 0.75), h1 + 0.03), _v(j, side * (half - 0.45), h1 + 0.03), _v(i, side * (half - 0.45), h0 + 0.03), look.get("line", Color("#e6d6bb")))
 			else:
-				_flat(road, _v(i, side * (half - 0.9), h0 + 0.03), _v(j, side * (half - 0.9), h1 + 0.03), _v(j, side * half, h1 + 0.05), _v(i, side * half, h0 + 0.05), kerb)
+				_kerb(road, i, j, side, h0, h1, kerb)
+				track.kerbed[si][i] = 1
 			if e0 > half + 0.15:   # run-off: trodden earth and gravel
 				var sink := 0.012 - 0.01 * float(i) / n
-				var loam := Color("#93816a") if not spare else Color("#c2a272") if track.dirt else Color("#8a7350") if woods else Color("#7d7a74")
-				if own:
-					loam = look.get("loam", loam)
-				elif arena:
-					loam = Color("#a98660")
-				elif shore:
-					loam = Color("#8f7858") if made == "wash" else Color("#dfc28d") if muddy else Color("#cdb596")
+				var loam := loams[i]
 				_flat(gravel, _v(i, side * half, h0 - sink), _v(j, side * half, h1 - sink), _v(j, side * e1, h1 - sink), _v(i, side * e0, h0 - sink), loam)
+				if type != Track.RAIL and type != Track.WALL:      # and it thins out into whatever grows beyond
+					var row: Array = []
+					for w in 4:
+						for q: Array in [[i, e0, h0], [j, e1, h1]]:
+							var at := _v(q[0], side * (float(q[1]) - 0.5 + w * 1.1), 0.0)
+							var low: float = track.ground(Vector2(at.x, at.z)) if track.terrain else -0.045
+							row.append(Vector3(at.x, (float(q[2]) + 0.01 if w == 0 else maxf(low, -99.0) + 0.05), at.z))
+					if absf(row[2].y - h0) < 0.55 and absf(row[6].y - h0) < 0.9:
+						for w in 3:
+							spills.piece(stones, row[w * 2], row[w * 2 + 1], row[w * 2 + 3], row[w * 2 + 2], [1.0, 0.86, 0.45][w], [0.86, 0.45, 0.0][w], loam)
 			var inward := Vector3(track.nrm[i].x, 0, track.nrm[i].y) * -side
 			var a := _v(i, side * e0, h0)
 			var c := _v(j, side * e1, h1)
-			_barrier(armco.at(si, mid) if type == Track.ARMCO else wall, type, i, a, c, inward, mid)
+			_barrier(armco.at(si, mid) if bends(type) else wall, type, i, a, c, inward, mid, s0)
 			# Below a raised road: a grass bank where there is room, a card face where there is not.
 			var bank: float = track.slope[si][i]
 			var o0 := _v(i, side * (e0 + 0.45), h0)
 			var o1 := _v(j, side * (e1 + 0.45), h1)
+			var n0 := Vector3(track.nrm[i].x, 0, track.nrm[i].y) * side
+			var n1 := Vector3(track.nrm[j].x, 0, track.nrm[j].y) * side
 			if track.on_card(mid):
 				if not civic:
 					_folded_side(wall, o0, o1, -inward, mid)
@@ -409,9 +645,9 @@ func _road() -> void:
 					for r in rows:
 						wall.quad(b0.lerp(o0, float(r) / rows), b1.lerp(o1, float(r) / rows), b1.lerp(o1, float(r + 1) / rows), b0.lerp(o0, float(r + 1) / rows), -inward, PaperKit.lin([Color("#80582f"), Color("#5f4126"), Color("#946a3d")][(r + int(mid / 6.0)) % 3]))
 				else:
-					wall.quad(b0, b1, o1, o0, -inward, PaperKit.lin(under[int(mid / 3.0) % 2]))
+					_flanks.wall(i, o0, o1, b0, b1, n0, n1, s0, under[0])
 			elif type == Track.RAIL and look.get("legs", "") in ["stone", "none"]:
-				_bridge_side(wall, i, o0, o1, -inward, mid)
+				_bridge_side(wall, i, o0, o1, n0, n1, mid)
 			elif type == Track.RAIL:
 				wall.quad(o0 - Vector3(0, 0.55, 0), o1 - Vector3(0, 0.55, 0), o1, o0, -inward, PaperKit.lin(look.get("leg_col", Color("#6f4a2c"))))
 				if track.terrain:
@@ -425,7 +661,8 @@ func _road() -> void:
 					var f1 := _v(j, side * (e1 + 0.45 + track.slope[si][j]), -0.12)
 					_flat(banks, o0, o1, f1, f0, Color("#83913c"))
 				else:
-					wall.quad(Vector3(o0.x, -0.13, o0.z), Vector3(o1.x, -0.13, o1.z), o1, o0, -inward, PaperKit.lin(Color("#77706a")))
+					_flanks.wall(i, o0, o1, Vector3(o0.x, -0.13, o0.z), Vector3(o1.x, -0.13, o1.z), n0, n1, s0, Color("#8a8278"))
+	_fence_off()
 	# End faces of the road slabs at each jump.
 	for jump: Dictionary in track.jumps:
 		for s: float in [jump.lip - 0.05, jump.lip + jump.gap + 0.3]:
@@ -437,20 +674,30 @@ func _road() -> void:
 				continue      # the buildings under the road have walls of their own
 			if civic:
 				base = -3.6
-			wall.quad(_v(i, -half, base), _v(i, half, base), _v(i, half, top + 0.03), _v(i, -half, top + 0.03), dir, PaperKit.lin(look.ends if look.has("ends") else Color("#3b3734") if not track.terrain else (Color("#b07d4c") if track.dirt else Color("#6f4a2c") if shore else Color("#5b5f6e"))))
-			if (woods or own and not track.dirt) and jump.get("gorge", false):   # beds of rock
-				for r in 5:
-					var y0 := lerpf(base, top - 0.8, r / 5.0)
-					var y1 := lerpf(base, top - 0.8, (r + 1) / 5.0)
-					var lift := dir * 0.04 * (1 + r % 2)
-					wall.quad(_v(i, -half, y0) + lift, _v(i, half, y0) + lift, _v(i, half, y1) + lift, _v(i, -half, y1) + lift, dir, PaperKit.lin(Forest.STONE[r % 4] if woods else (look.get("ends", Color("#7f786c")) as Color).darkened([0.0, 0.14, 0.05, 0.2][r % 4])))
-			if track.dirt and not look.get("plain_ends", false):
+			var folded: bool = track.dirt and not look.get("plain_ends", false)
+			var end: Color = look.ends if look.has("ends") else Color("#3b3734") if not track.terrain else (Color("#b07d4c") if track.dirt else Color("#6f4a2c") if shore else Color("#5b5f6e"))
+			if folded:
+				wall.quad(_v(i, -half, base), _v(i, half, base), _v(i, half, top + 0.03), _v(i, -half, top + 0.03), dir, PaperKit.lin(end))
+			else:
+				var made := PaperKit.ROCK if jump.get("gorge", false) and not track.dirt else PaperKit.PLANKS if shore else -1.0
+				_flanks.face(_v(i, -half, top + 0.03), _v(i, half, top + 0.03), _v(i, -half, base), _v(i, half, base), dir, dir, 0.0, end.lightened(0.08), made)
+			if folded:
 				_folded_end(wall, i, half, base, top, dir)
 			elif not jump.water and not jump.get("gorge", false):   # piers holding up the flyover
 				for side: float in [-1.0, 1.0]:
 					var p := _v(i, side * (half - 0.8), top * 0.5 - 0.3)
-					wall.box(p, Vector3(1.2, top - 0.6, 1.2), Transform3D(), Color("#8d8a86"))
-	_add(tarmac, false, _dirt if track.dirt else _tarmac)
+					wall.box(p, Vector3(1.2, top - 0.6, 1.2), Transform3D(), look.get("pier", Color("#8d8a86")))
+	var hard := _dirt if track.dirt else _tarmac
+	var rank := {tarmac: [_spill(hard), 2 if track.dirt else 1, 13.0 if track.dirt else 6.0], setts: [null, 0, 0.0], road: [null, 0, 0.0], paved: [null, 1, 0.0]}
+	if _dirt:
+		rank[muck] = [_spill(_dirt), 3, 15.0]
+	_joins(lay, rank, spills)
+	_ease(tars, sorts, int(9.0 * n / track.length), lay)
+	for q: Array in decks:
+		_flat(q[0], q[1], q[2], q[3], q[4], tars[q[5]])
+	_beds = lay.map(func(what: Variant) -> Variant: return {tarmac: hard, muck: _dirt, paved: _tarmac, setts: _setts}.get(what[0]) if what else null)
+	spills.finish(self)
+	_add(tarmac, false, hard)
 	if not track.mud.is_empty():
 		_add(muck, false, _dirt)
 	if arena:
@@ -460,31 +707,48 @@ func _road() -> void:
 	_add(gravel, false, _gravel)
 	_add(banks, false, _grass)
 	# Kerbs and bridge boards keep their colour under snow, so the road's edge stays clear.
-	var kerbs: ShaderMaterial = mat.duplicate()
+	var kerbs := _paper()
 	materials.append(kerbs)
 	_add(road, false, kerbs)
-	# Barriers get Paper Rally's stone blocks and corrugated Armco. Their own copy, so cars stay plain.
-	var barrier: ShaderMaterial = mat.duplicate()
+	# Barriers get Paper Rally's corrugated Armco. Their own copy, so cars stay plain.
+	var barrier := _paper()
 	barrier.set_shader_parameter("relief", 1.0)
-	barrier.set_shader_parameter("stone_relief", 1.0)
 	materials.append(barrier)
 	wintry.append(barrier)
-	_add(wall, true, barrier)
+	for part: PaperKit.Builder in _squares(wall, 72.0):
+		_add(part, true, barrier)
+	_flanks.finish(self)
 	add_child(armco)
 	armco.finish(barrier)
 
 
+## Cars, kerbs and barriers are drawn with the plain card.
+func _paper() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/paper.gdshader")
+	m.set_shader_parameter("leak", mat.get_shader_parameter("leak"))
+	return m
+
+
+## Barriers of steel, which a car can dent: the Armco, and the painted steel rails of the Funfair, the Desk and Turbine Hall.
+func bends(type: int) -> bool:
+	return type == Track.ARMCO or type == Track.RAIL and city == null and track.look.get("rail", "") == "steel"
+
+
 ## One half-metre of barrier from a to c.
-func _barrier(b: PaperKit.Builder, type: int, i: int, a: Vector3, c: Vector3, inward: Vector3, mid: float) -> void:
+func _barrier(b: PaperKit.Builder, type: int, i: int, a: Vector3, c: Vector3, inward: Vector3, mid: float, s0: float) -> void:
 	var up := Vector3.UP
 	var out := -inward * 0.45
+	var j := (i + 1) % track.pts.size()
+	var side := signf(Vector3(track.nrm[i].x, 0, track.nrm[i].y).dot(inward))
+	var n0 := Vector3(track.nrm[i].x, 0, track.nrm[i].y) * side      # facing the road at either end, so that pieces meet on a bend
+	var n1 := Vector3(track.nrm[j].x, 0, track.nrm[j].y) * side
 	match type:
 		Track.WALL:   # stacked stone card
 			var made_of: Array = track.look.get("wall", [Color("#a39a8c"), Color("#8f887b"), Color("#c9c4ba")])
-			var stone: Color = made_of[int(mid / 2.0) % 2]
-			b.quad(a, c, c + up * 0.75, a + up * 0.75, inward, PaperKit.lin(stone))
-			_flat(b, a + up * 0.75, c + up * 0.75, c + out + up * 0.75, a + out + up * 0.75, made_of[2])
-			b.quad(a + out, c + out, c + out + up * 0.75, a + out + up * 0.75, -inward, PaperKit.lin(Color("#77706a")))
+			_flanks.face(a + up * 0.72, c + up * 0.72, a, c, n0, n1, s0, made_of[0])
+			_flanks.face(a + out + up * 0.72, c + out + up * 0.72, a + out - up * 0.1, c + out - up * 0.1, -n0, -n1, s0, (made_of[1] as Color).darkened(0.06))
+			_coping(b, a, c, n0, n1, out, 0.72, 0.14, made_of[2])
 		Track.ARMCO:   # two silver rails on dark posts
 			for y: float in [0.28, 0.68]:
 				b.quad(a + up * y, c + up * y, c + up * (y + 0.24), a + up * (y + 0.24), inward, PaperKit.lin(Color("#b4b8bb")))
@@ -509,10 +773,11 @@ func _barrier(b: PaperKit.Builder, type: int, i: int, a: Vector3, c: Vector3, in
 		Track.BANK:   # snow thrown up by the plough, in lumps two metres long
 			var lump := func(at_s: float, k: float) -> float: return 0.5 + 0.5 * sin(at_s * 1.9 + k) * cos(at_s * 0.83 + k * 2.0)
 			var prev: Array = []
-			for q: Array in [[a, mid - 0.25], [c, mid + 0.25]]:
+			for q: Array in [[a, mid - 0.25, n0], [c, mid + 0.25, n1]]:
 				var h: float = 0.75 + 0.5 * lump.call(q[1], 0.0)
 				var w: float = 0.55 + 0.35 * lump.call(q[1], 2.0)
-				var row := [q[0] + inward * 0.25 * lump.call(q[1], 4.0), q[0] - inward * w * 0.6 + up * h * 0.8, q[0] - inward * (w + 0.55) + up * h, q[0] - inward * (w + 2.3) - up * 0.9]
+				var to: Vector3 = q[2]
+				var row := [q[0] + to * 0.25 * lump.call(q[1], 4.0), q[0] - to * w * 0.6 + up * h * 0.8, q[0] - to * (w + 0.55) + up * h, q[0] - to * (w + 2.3) - up * 0.9]
 				if not prev.is_empty():
 					for k in 3:
 						var n: Vector3 = (row[k] - prev[k]).cross(prev[k + 1] - prev[k]).normalized()
@@ -530,13 +795,8 @@ func _barrier(b: PaperKit.Builder, type: int, i: int, a: Vector3, c: Vector3, in
 				var p := a + out * 0.5
 				b.box(p + up * 0.35, Vector3(0.14, 0.7, 0.14), Transform3D(), Color("#f4ede0"))
 				b.box(p + up * 0.95, Vector3(0.15, 0.5, 0.15), Transform3D(), Color("#c4302b"))
-		Track.FENCE:   # two rough boards on posts
-			for y: float in [0.3, 0.72]:
-				var dip := 0.05 * sin(mid * 1.7 + y * 9.0)
-				b.quad(a + up * (y + dip), c + up * (y + dip), c + up * (y + dip + 0.27), a + up * (y + dip + 0.27), inward, PaperKit.lin(Color("#c29a6d") if int(mid / 3.0) % 2 == 0 else Color("#b18656")))
-				_flat(b, a + up * (y + dip + 0.27), c + up * (y + dip + 0.27), c + out * 0.35 + up * (y + dip + 0.27), a + out * 0.35 + up * (y + dip + 0.27), Color("#e0bf92"))
-			if i % 6 == 0:
-				b.box(a + out * 0.4 + up * 0.55, Vector3(0.28, 1.2, 0.28), Transform3D(), Color("#7a5230"))
+		Track.FENCE:   # loose boards, for Props to stand up and cars to smash
+			_fence_line[0 if inward.dot(Vector3(track.nrm[i].x, 0, track.nrm[i].y)) < 0.0 else 1].append([i, a + out * 0.4, c + out * 0.4, inward])
 		Track.RAIL when city != null:   # a concrete parapet with a painted rail
 			b.quad(a, c, c + up * 0.7, a + up * 0.7, inward, PaperKit.lin(Color("#b9b4ad") if int(mid / 4.0) % 2 == 0 else Color("#aca7a1")))
 			_flat(b, a + up * 0.7, c + up * 0.7, c + out + up * 0.7, a + out + up * 0.7, Color("#d6d1c9"))
@@ -555,17 +815,63 @@ func _barrier(b: PaperKit.Builder, type: int, i: int, a: Vector3, c: Vector3, in
 				b.box(a + out * 0.4 + up * 0.6, Vector3(0.3, 1.25, 0.3), Transform3D(), Color("#5a3b28"))
 
 
+## The flat stones on top of a wall `out` thick, a little wider than it is.
+func _coping(b: PaperKit.Builder, a: Vector3, c: Vector3, n0: Vector3, n1: Vector3, out: Vector3, foot: float, thick: float, col: Color) -> void:
+	var lift := Vector3.UP * foot
+	var top := Vector3.UP * (foot + thick)
+	var l0 := n0 * 0.07
+	var l1 := n1 * 0.07
+	_flat(b, a + l0 + top, c + l1 + top, c + out - l1 + top, a + out - l0 + top, col)
+	b.quad(a + l0 + lift, c + l1 + lift, c + l1 + top, a + l0 + top, n0, PaperKit.lin(col.darkened(0.12)))
+	b.quad(a + out - l0 + lift, c + out - l1 + lift, c + out - l1 + top, a + out - l0 + top, -n0, PaperKit.lin(col.darkened(0.16)))
+
+
+## Half a metre of rumble strip: cast blocks that rise from the road in saw teeth to a hand's breadth, and stop dead on the outside.
+func _kerb(b: PaperKit.Builder, i: int, j: int, side: float, h0: float, h1: float, col: Color) -> void:
+	var half := Track.WIDTH * 0.5
+	var row := func(at: int, h: float, up: float) -> Array:
+		return [_v(at, side * (half - 0.9), h + 0.015), _v(at, side * (half - 0.52), h + 0.05 + up * 0.8), _v(at, side * (half - 0.1), h + 0.075 + up), _v(at, side * half, h + 0.04 + up), _v(at, side * (half + 0.03), h - 0.03)]
+	var a: Array = row.call(i, h0, 0.015)
+	var c: Array = row.call(j, h1, 0.06)
+	var next: Array = row.call(j, h1, 0.015)      # the foot of the next tooth
+	var tones := [col.darkened(0.10), col, col.darkened(0.06), col.darkened(0.34)]
+	for k in 4:
+		var n := (c[k] - a[k] as Vector3).cross(a[k + 1] - a[k]).normalized()
+		if n.y < 0.0 and k < 3 or k == 3 and n.dot(Vector3(track.nrm[i].x, 0, track.nrm[i].y) * side) < 0.0:
+			n = -n
+		b.quad(a[k], c[k], c[k + 1], a[k + 1], n, PaperKit.lin(tones[k]))
+	var way := Vector3(track.tang[i].x, 0, track.tang[i].y)
+	for k in [1, 2]:
+		b.quad(next[k], next[k + 1], c[k + 1], c[k], way, PaperKit.lin(col.darkened(0.3)))
+
+
+## Cut each unbroken stretch of fence into panels.
+func _fence_off() -> void:
+	var runs := 0
+	for list: Array in _fence_line:
+		var line := PackedVector3Array()
+		var inward := Vector3.ZERO
+		for k in list.size():
+			if line.is_empty():
+				line.append(list[k][1])
+				inward = list[k][3]
+			line.append(list[k][2])
+			if k == list.size() - 1 or list[k + 1][0] != list[k][0] + 1 or (line.size() > 40 and (list[k][3] as Vector3).dot(inward) < 0.2):
+				fences += Fences.along(track.id, runs, line, list[k][3])
+				line = PackedVector3Array()
+				runs += 1
+		list.clear()
+
+
 ## The sides of a bridge in the level's own manner.
 func _own_rail(b: PaperKit.Builder, i: int, a: Vector3, c: Vector3, inward: Vector3, out: Vector3, mid: float) -> void:
 	var up := Vector3.UP
 	var cols: Array = track.look.get("rail_cols", [Color("#b9b4ad"), Color("#aca7a1"), Color("#d6d1c9")])
 	match track.look.rail:
 		"stone":      # a parapet with a coping, thicker every few metres
-			b.quad(a, c, c + up * 0.85, a + up * 0.85, inward, PaperKit.lin(cols[int(mid / 1.5) % 2]))
-			b.quad(a + out - up * 0.1, c + out - up * 0.1, c + out + up * 0.85, a + out + up * 0.85, -inward, PaperKit.lin((cols[1] as Color).darkened(0.12)))
-			var lip := inward * 0.08
-			_flat(b, a + lip + up * 0.93, c + lip + up * 0.93, c + out - lip + up * 0.93, a + out - lip + up * 0.93, cols[2])
-			b.quad(a + lip + up * 0.8, c + lip + up * 0.8, c + lip + up * 0.93, a + lip + up * 0.93, inward, PaperKit.lin((cols[2] as Color).darkened(0.1)))
+			_flanks.face(a + up * 0.82, c + up * 0.82, a, c, inward, inward, mid - 0.25, cols[0], PaperKit.STONE)
+			_flanks.face(a + out + up * 0.82, c + out + up * 0.82, a + out - up * 0.1, c + out - up * 0.1, -inward, -inward, mid - 0.25, (cols[1] as Color).darkened(0.05), PaperKit.STONE)
+			_coping(b, a, c, inward, inward, out, 0.82, 0.14, cols[2])
 			if i % 16 == 0:
 				var turn := Transform3D(Basis(up, atan2(c.x - a.x, c.z - a.z)), a + out * 0.5)
 				b.box(up * 0.55, Vector3(0.85, 1.3, 0.85), turn, cols[0], cols[2])
@@ -594,7 +900,7 @@ func _own_rail(b: PaperKit.Builder, i: int, a: Vector3, c: Vector3, inward: Vect
 
 ## The outer face of a stone or arched bridge: a band of stone, and arches springing from piers that go down to the
 ## water or the ground.
-func _bridge_side(b: PaperKit.Builder, i: int, o0: Vector3, o1: Vector3, out: Vector3, mid: float) -> void:
+func _bridge_side(b: PaperKit.Builder, i: int, o0: Vector3, o1: Vector3, out: Vector3, n1: Vector3, mid: float) -> void:
 	var cols: Array = track.look.get("rail_cols", [Color("#b9b4ad"), Color("#aca7a1"), Color("#d6d1c9")])
 	var base: Color = track.look.get("leg_col", cols[1])
 	var span := 11.0
@@ -608,7 +914,7 @@ func _bridge_side(b: PaperKit.Builder, i: int, o0: Vector3, o1: Vector3, out: Ve
 	var f1: float = foot.call(o1)
 	var y0 := maxf(o0.y - d0, minf(f0, o0.y - 0.3))
 	var y1 := maxf(o1.y - d1, minf(f1, o1.y - 0.3))
-	b.quad(Vector3(o0.x, y0, o0.z), Vector3(o1.x, y1, o1.z), o1, o0, out, PaperKit.lin(base.darkened(0.07 * (int(mid / 1.5) % 2))))
+	_flanks.face(o0, o1, Vector3(o0.x, y0, o0.z), Vector3(o1.x, y1, o1.z), out, n1, mid - 0.25, base, PaperKit.STONE if track.look.legs == "stone" else -1.0)
 	var lift := out * 0.06
 	b.quad(o0 - Vector3(0, 0.35, 0) + lift, o1 - Vector3(0, 0.35, 0) + lift, o1 + lift, o0 + lift, out, PaperKit.lin(cols[2]))
 	# The underside of the arch, seen against the light.

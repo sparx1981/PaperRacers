@@ -12,6 +12,7 @@ const REASONS := ["unknown", "the game closed itself", "stopped by a signal", "o
 var report := ""          # empty unless the last run ended badly
 var _lines: PackedStringArray = []
 var _wait := 0.0
+var _phone := ""          # what the whole app holds, the graphics driver's share included
 
 
 func _ready() -> void:
@@ -35,8 +36,8 @@ static func last_stop() -> String:
 
 
 func note(what: String) -> void:
-	_lines.append("%s  %s  [%d fps, %d MB, video %d MB]" % [Time.get_time_string_from_system(), what, Engine.get_frames_per_second(),
-		OS.get_static_memory_usage() / 1048576, int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0)])
+	_lines.append("%s  %s  [%d fps, %d MB, video %d MB%s]" % [Time.get_time_string_from_system(), what, Engine.get_frames_per_second(),
+		OS.get_static_memory_usage() / 1048576, int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0), _phone])
 	if _lines.size() > KEEP + 6:
 		_lines = _lines.slice(-KEEP)
 	var f := FileAccess.open(FILE, FileAccess.WRITE)
@@ -52,6 +53,32 @@ func _process(delta: float) -> void:
 		if _lines[-1].contains("  running  "):
 			_lines.remove_at(_lines.size() - 1)
 		note("running")
+		WorkerThreadPool.add_task(_weigh)      # its answer goes in with the next line
+
+
+## What the system says this app holds: memory in all, and pieces of it. The game's own count leaves out the
+## graphics driver, and an app is stopped at 65,530 pieces however small they are.
+func _weigh() -> void:
+	var up := "user://" + "../".repeat(12)      # the only way past Android's own file rules
+	var f := FileAccess.open(up + "proc/self/status", FileAccess.READ)
+	if f == null:
+		return
+	var mb := 0
+	for line in f.get_buffer(8192).get_string_from_ascii().split("\n"):
+		if line.begins_with("VmRSS"):
+			mb = int(line.trim_prefix("VmRSS:").strip_edges().get_slice(" ", 0)) / 1024
+	f = FileAccess.open(up + "proc/self/maps", FileAccess.READ)
+	var pieces := 0
+	while f:
+		var some := f.get_buffer(65536)
+		pieces += some.count(10)
+		if some.size() < 1:
+			break
+	_set_phone.call_deferred(", all %d MB in %d pieces" % [mb, pieces])
+
+
+func _set_phone(said: String) -> void:
+	_phone = said
 
 
 ## Leaving or closing the game is a proper ending; Android may do as it likes with it after that.

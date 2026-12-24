@@ -17,28 +17,34 @@ var _now := 0.0          # as heard, 0 to 1: it follows within a few frames, so 
 var _set := INF
 
 
-func _init(sound: AudioStream = null) -> void:
+func _init(sound: AudioStream = null, group := &"World") -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	stream = sound
 	bus = _channel()
-	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(bus), SILENT)
+	var at := AudioServer.get_bus_index(bus)
+	AudioServer.set_bus_volume_db(at, SILENT)
+	AudioServer.set_bus_send(at, group)
 
 
 ## Channels are kept and used again by the next level, as taking one away would disturb the sound thread.
 static func _channel() -> StringName:
+	Mixer.open()
 	if not _spare.is_empty():
 		return _spare.pop_back()
 	_made += 1
 	var at := AudioServer.bus_count
 	AudioServer.add_bus()
 	AudioServer.set_bus_name(at, "Loop%d" % _made)
-	AudioServer.set_bus_send(at, &"Master")
 	return AudioServer.get_bus_name(at)
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and bus != &"Master":
 		_spare.append(bus)
+
+
+func heard() -> bool:
+	return _now > 0.002
 
 
 func _process(delta: float) -> void:

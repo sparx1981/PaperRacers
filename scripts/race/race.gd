@@ -19,6 +19,7 @@ var laps_total := 3           # 0 = time trial: laps for ever
 var time := -COUNTDOWN
 var props: Props
 var player_car := "comet"
+var day := -1                 # in a cup: which race it is. Every rival has better and worse days
 
 
 func setup(trk: Track, mat: Material, level_id: String, laps: int, field: int, auto_player := false) -> void:
@@ -30,6 +31,8 @@ func setup(trk: Track, mat: Material, level_id: String, laps: int, field: int, a
 	var looks := Roster.rivals_of(player_car, FIELD - 1)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
+	var form := RandomNumberGenerator.new()
+	form.seed = 101 + day * 37
 	for i in field:
 		# The player starts at the back of the grid.
 		var is_player := i == field - 1
@@ -49,7 +52,10 @@ func setup(trk: Track, mat: Material, level_id: String, laps: int, field: int, a
 		var entry := {"car": car, "driver": null, "name": display, "laps": 0, "lap_start": 0.0, "best": INF, "finish": INF, "falls": 0, "resets": 0, "last": INF}
 		if not is_player:
 			car.ramp_share = Car.RAMP_SHARE_RIVAL
-			entry.driver = AIDriver.new(car, level_id, rng.randf_range(0.9, 1.05), rng.randf() * TAU)
+			var skill := rng.randf_range(0.9, 1.05)
+			if day >= 0:
+				skill = lerpf(skill, form.randf_range(0.9, 1.05), 0.55)
+			entry.driver = AIDriver.new(car, level_id, skill, rng.randf() * TAU)
 		else:
 			player = entry
 			if auto_player:
@@ -83,6 +89,19 @@ func _on_fell(entry: Dictionary) -> void:
 		rescue.push = out * 5.0
 	add_child(rescue)
 	rescue.setup(car, water, track.safe_s(car.s), _mat)
+	# Several in at the same place: each has a lane of its own to come back to, and the rivals' cranes take turns.
+	var lanes := [0.0, 2.9, -2.9]
+	var ahead := 0
+	for e: Dictionary in entries:
+		if e.has("rescue") and absf(wrapf(e.rescue.to_s - rescue.to_s, -track.length * 0.5, track.length * 0.5)) < 5.0:
+			lanes.erase(e.rescue.to_lat)
+			ahead += 1
+	if ahead > 2:
+		rescue.to_s = fposmod(rescue.to_s + 6.0, track.length)
+		lanes = [[0.0, 2.9, -2.9][ahead % 3]]
+	rescue.to_lat = lanes[0] if not lanes.is_empty() else 0.0
+	if entry != player:
+		rescue.late = 0.3 * mini(ahead, 3)
 	rescue.splashed.connect(func(at, k): splashed.emit(entry, at, k))
 	rescue.thumped.connect(func(at, k): thumped.emit(entry, at, k))
 	rescue.done.connect(_on_rescued.bind(entry, rescue))
@@ -91,15 +110,15 @@ func _on_fell(entry: Dictionary) -> void:
 
 func _on_rescued(entry: Dictionary, rescue: Rescue) -> void:
 	entry.erase("rescue")   # the crane flies off and frees itself
-	respawn(entry, rescue.to_s, true)
+	respawn(entry, rescue.to_s, true, rescue.to_lat)
 
 
-func respawn(entry: Dictionary, at_s: float, set_down := false) -> void:
+func respawn(entry: Dictionary, at_s: float, set_down := false, lat := 0.0) -> void:
 	if entry.has("rescue"):
 		return
 	var car: Car = entry.car
 	car.progress += wrapf(at_s - car.s, -track.length * 0.5, track.length * 0.5)
-	car.place(at_s)
+	car.place(at_s, lat)
 	if not set_down:
 		respawned.emit(entry)
 
@@ -156,11 +175,14 @@ func _contacts() -> void:
 			for j in range(i + 1, entries.size()):
 				var b: Car = entries[j].car
 				var reach := a.half_len + b.half_len + 1.0
-				if entries[i].has("rescue") or entries[j].has("rescue") or a.pos.distance_squared_to(b.pos) > reach * reach or absf(a.y - b.y) > 1.4:
+				if a.pos.distance_squared_to(b.pos) > reach * reach or absf(a.y - b.y) > 1.4:
 					continue
 				var push := _overlap(a, b)
 				var deep := push.length()
 				if deep < 0.001:
+					continue
+				if entries[i].has("rescue") or entries[j].has("rescue"):
+					_make_room(entries[i], entries[j], push)
 					continue
 				touched = true
 				var n := push / deep
@@ -179,6 +201,18 @@ func _contacts() -> void:
 		for e: Dictionary in entries:
 			if not e.car.airborne:
 				e.car._walls()
+
+
+## One of them (or both) has fallen, or hangs from a crane. Whoever can still move gives way; nobody is slowed.
+func _make_room(a: Dictionary, b: Dictionary, push: Vector2) -> void:
+	var fast_a: bool = a.has("rescue") and not a.rescue.loose()
+	var fast_b: bool = b.has("rescue") and not b.rescue.loose()
+	if fast_a and fast_b:
+		return
+	if not fast_b:
+		b.car.pos += push * (1.0 if fast_a else 0.5)
+	if not fast_a:
+		a.car.pos -= push * (1.0 if fast_b else 0.5)
 
 
 ## Separating-axis test. Returns how far, and which way, `b` must move to clear `a`; zero if clear.

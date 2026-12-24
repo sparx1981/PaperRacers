@@ -32,10 +32,9 @@ func build(world: World, track: Track) -> void:
 	_graffiti(world)
 
 
-## Chalk drawings on the road, and on card walls beside it.
+## Card walls beside the road, with a drawing here and there.
 func _graffiti(world: World) -> void:
 	var ink := Chalk.new()
-	ink.on_road(_track)
 	var b := PaperKit.Builder.new(9)
 	_wall(b, ink, _track.def.walls[0], 0)
 	_wall(b, ink, _track.def.walls[1], 5)
@@ -46,20 +45,21 @@ func _graffiti(world: World) -> void:
 	ink.finish(self)
 
 
-## A high card wall on the left of the road, leaning back from it, with a drawing on every bay.
+## A high card wall on the left of the road, leaning back from it, with a drawing on every third bay.
 func _wall(b: PaperKit.Builder, ink: Chalk, ends: Array, shift: int) -> void:
 	var from := _track.nearest(Vector2(ends[0][0], ends[0][1]))
 	var to := _track.nearest(Vector2(ends[1][0], ends[1][1]))
+	var step := -1 if _track.back else 1
 	var bay := 6.0
-	var n := int((to - from) * Track.STEP / bay)
+	var n := int(absi(to - from) * Track.STEP / bay)
 	var foot := func(k: int) -> Vector3:
-		var i := from + int(k * bay / Track.STEP)
-		var p: Vector2 = _track.pts[i] + _track.nrm[i] * (Track.WIDTH * 0.5 + _track.extra[0][i] + 0.9)
+		var i := from + step * int(k * bay / Track.STEP)
+		var p: Vector2 = _track.pts[i] + _track.nrm[i] * _track.hand * (Track.WIDTH * 0.5 + _track.extra[1 if _track.back else 0][i] + 0.9)
 		return Vector3(p.x, _track.elev[i] - 0.2, p.y)
 	var lean := func(k: int) -> Vector3:      # the same for both bays that meet there, so no gap opens on a bend
-		var i := from + int(k * bay / Track.STEP)
-		return Vector3(_track.nrm[i].x, 0, _track.nrm[i].y)
-	var pictures := [6, 1, 7, 5, 9, 4, 10, 3, 8]
+		var i := from + step * int(k * bay / Track.STEP)
+		return Vector3(_track.nrm[i].x, 0, _track.nrm[i].y) * _track.hand
+	var pictures := Chalk.run("canyon", 4 + shift)
 	for k in n:
 		var a: Vector3 = foot.call(k)
 		var c: Vector3 = foot.call(k + 1)
@@ -73,13 +73,16 @@ func _wall(b: PaperKit.Builder, ink: Chalk, ends: Array, shift: int) -> void:
 		var face := along.cross(rise).normalized()
 		if face.dot(out) > 0.0:
 			face = -face
+		b.skin = PaperKit.PLANKS
 		b.quad(a, c, tc, ta, face, PaperKit.lin([CARD, Color("#b5875a")][k % 2]))
 		b.quad(ta, tc, tc + oc * 0.3, ta + oa * 0.3, Vector3.UP, PaperKit.lin(CARD_PALE))
 		b.quad(ta + oa * 0.3, tc + oc * 0.3, c + oc * 3.0, a + oa * 3.0, out, PaperKit.lin(CARD_DARK))
+		b.skin = PaperKit.CARD
 		var mid := (a + c) * 0.5 + rise * 0.52 + face * 0.08
 		var up := rise.normalized() * 2.35
 		var side := along * 2.35
-		ink.quad([mid - side - up, mid + side - up, mid + side + up, mid - side + up], pictures[(k + shift) % pictures.size()], 0.0, 1.0, face)
+		if k % 3 == 1:
+			ink.quad([mid - side - up, mid + side - up, mid + side + up, mid - side + up], pictures[k], face)
 	for end: int in [0, n]:
 		var a: Vector3 = foot.call(end)
 		var c: Vector3 = foot.call(end + 1)
@@ -112,19 +115,76 @@ static func _limb(b: PaperKit.Builder, a: Vector3, c: Vector3, r0: float, r1: fl
 			b.tri3(c + p * r1, c + q * r1, c + way * r1 * 0.55, (way + (p + q) * 0.4).normalized(), col, col, col)
 
 
+## Ribbed all the way up, its arms growing out and turning to the sky in one curve, some with a crown of flowers.
 static func saguaro(seed_v: int) -> Mesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_v
 	var b := PaperKit.Builder.new(seed_v)
-	var greens := [Color("#4f8f3c"), Color("#3f7a33"), Color("#66a548")]
-	var h := rng.randf_range(3.2, 4.4)
-	_limb(b, Vector3(0, -0.2, 0), Vector3(0, h, 0), 0.42, 0.36, greens)
+	var h := rng.randf_range(3.3, 4.5)
+	_ribbed(b, [[Vector3(0, -0.2, 0), 0.33], [Vector3(0, h * 0.30, 0), 0.42], [Vector3(rng.randf_range(-0.06, 0.06), h * 0.72, 0), 0.40], [Vector3(0, h, 0), 0.34]], 8, seed_v % 2 == 0)
 	for side: float in ([-1.0, 1.0] if seed_v % 3 > 0 else [1.0]):
-		var y := h * rng.randf_range(0.32, 0.52)
-		var out := rng.randf_range(0.95, 1.2) * side
-		_limb(b, Vector3(0, y, 0), Vector3(out, y + 0.25, 0), 0.24, 0.25, greens, false)
-		_limb(b, Vector3(out, y + 0.12, 0), Vector3(out * 1.04, y + h * rng.randf_range(0.26, 0.4), 0), 0.27, 0.23, greens)
+		var y := h * rng.randf_range(0.32, 0.50)
+		var out := rng.randf_range(0.92, 1.15) * side
+		var lean := rng.randf_range(-0.25, 0.25)
+		var top := y + h * rng.randf_range(0.30, 0.44)
+		_ribbed(b, [[Vector3(side * 0.2, y, 0), 0.20], [Vector3(out * 0.72, y + 0.10, lean * 0.6), 0.23], [Vector3(out, y + 0.48, lean), 0.25], [Vector3(out * 1.03, top, lean), 0.22]], 6, rng.randf() < 0.5)
 	return b.mesh()
+
+
+## A fluted stem through `line` ([place, radius]), closed at the top by a dome.
+static func _ribbed(b: PaperKit.Builder, line: Array, ribs: int, flowers: bool) -> void:
+	var last := line.size() - 1
+	var rings: Array = []
+	for k in last:
+		for j in 2:
+			var before: Vector3 = line[k - 1][0] if k > 0 else line[0][0] * 2.0 - line[1][0]
+			var after: Vector3 = line[k + 2][0] if k + 2 <= last else line[last][0] * 2.0 - line[last - 1][0]
+			rings.append([(line[k][0] as Vector3).cubic_interpolate(line[k + 1][0], before, after, j * 0.5), lerpf(line[k][1], line[k + 1][1], j * 0.5)])
+	var end: Vector3 = line[last][0]
+	var tip: float = line[last][1]
+	var up := (end - rings[-1][0] as Vector3).normalized()
+	rings.append([end, tip])
+	rings.append([end + up * tip * 0.55, tip * 0.80])
+	rings.append([end + up * tip * 0.86, tip * 0.42])
+	var x := Vector3.BACK
+	var ridge := PaperKit.lin(Color("#86b858"))
+	var groove := PaperKit.lin(Color("#2f6430"))
+	var prev: Array = []
+	for k in rings.size():
+		var way: Vector3 = (rings[mini(k + 1, rings.size() - 1)][0] - rings[maxi(k - 1, 0)][0]).normalized()
+		x = (x - way * x.dot(way)).normalized()
+		var z := way.cross(x)
+		var ring: Array = []
+		for q in ribs * 2 + 1:
+			var a := PI * q / ribs
+			ring.append(rings[k][0] + (x * cos(a) + z * sin(a)) * rings[k][1] * (1.0 if q % 2 == 0 else 0.80))
+		if k > 0:
+			for q in ribs * 2:
+				var n: Vector3 = (prev[q + 1] - prev[q] as Vector3).cross(ring[q] - prev[q]).normalized()
+				if n.dot(prev[q] + prev[q + 1] - rings[k - 1][0] * 2.0) < 0.0:
+					n = -n
+				var c0 := ridge if q % 2 == 0 else groove
+				var c1 := groove if q % 2 == 0 else ridge
+				b.quad4(prev[q], prev[q + 1], ring[q + 1], ring[q], n, c0, c1, c1, c0)
+		prev = ring
+	var top: Vector3 = end + up * tip * 0.98
+	for q in ribs * 2:
+		var shade := PaperKit.lin(Color("#6fa04a") if q % 2 == 0 else Color("#4f8540"))
+		b.tri3(prev[q], prev[q + 1], top, up, shade, shade, shade)
+	if flowers:
+		for q in 5:
+			var a := TAU * q / 5.0 + tip * 9.0
+			var out := x * cos(a) + up.cross(x) * sin(a)
+			var at := end + up * tip * 0.72 + out * tip * 0.55
+			for p in 5:
+				var c := TAU * p / 5.0
+				var e := TAU * (p + 1) / 5.0
+				var lift := (up + out * 0.5).normalized()
+				var side_a := lift.cross(Vector3.RIGHT).normalized()
+				var side_b := lift.cross(side_a)
+				var pink := PaperKit.lin(Color("#f6e6ee") if p % 2 == 0 else Color("#ee9fc0"))
+				var gold := PaperKit.lin(Color("#f4c33a"))
+				b.tri3(at + lift * 0.02, at + lift * 0.09 + (side_a * cos(c) + side_b * sin(c)) * 0.13, at + lift * 0.09 + (side_a * cos(e) + side_b * sin(e)) * 0.13, lift, gold, pink, pink)
 
 
 ## Prickly pear: flat pads growing out of one another.
@@ -158,28 +218,30 @@ static func agave(seed_v: int, dry := false) -> Mesh:
 
 
 ## A stand with a roof, folded like the ones in the title picture: steps full of people, open to +z.
-static func grandstand(seed_v: int, wide := 13.0) -> Mesh:
+static func grandstand(seed_v: int, wide := 13.0) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_v
 	var b := PaperKit.Builder.new(seed_v)
 	var at := Transform3D()
 	var rows := 5
+	var folk: Array = []
+	var team: Color = [Color("#c4433a"), Color("#3f7fae"), Color("#e2a33c")][seed_v % 3]
 	for r in rows:
 		var top := 0.7 + r * 0.72
+		b.skin = PaperKit.PLANKS
 		b.box(Vector3(0, top * 0.5, -r * 1.15), Vector3(wide, top, 1.15), at, CARD if r % 2 == 0 else CARD_PALE)
-		var x := -wide * 0.5 + 0.8
-		while x < wide * 0.5 - 0.6:
-			if rng.randf() < 0.68:
-				var cloth: Color = [Color("#c4433a"), Color("#3f7fae"), Color("#e2a33c"), Color("#5d9b6a"), Color("#7a4f9a"), Color("#efe6d6")][rng.randi() % 6]
-				var p := Vector3(x, top, -r * 1.15 - 0.1)
-				b.box(p + Vector3(0, 0.45, 0), Vector3(0.44, 0.9, 0.32), at, cloth)
-				b.box(p + Vector3(0, 1.08, 0), Vector3(0.28, 0.32, 0.28), at, [Color("#e6b48c"), Color("#a8714b"), Color("#6f4a33")][rng.randi() % 3])
-				if rng.randf() < 0.25:   # an arm in the air
-					b.box(p + Vector3(0.28, 1.15, 0.05), Vector3(0.12, 0.6, 0.12), at, cloth)
-			x += rng.randf_range(0.75, 1.0)
+		b.skin = PaperKit.CARD
+		b.box(Vector3(0, top + 0.26, -r * 1.15 - 0.14), Vector3(wide - 0.4, 0.09, 0.46), at, team.lightened(0.1 * (r % 2)))
+		var x := -wide * 0.5 + 0.6
+		while x < wide * 0.5 - 0.5:
+			if rng.randf() < 0.84:
+				Crowd.add(folk, Transform3D(Basis(), Vector3(x, top, -r * 1.15 - 0.08)), rng, team, true, 0.4)
+			x += rng.randf_range(0.64, 0.78)
 	var back := -rows * 1.15 + 0.4
 	var high := 0.7 + rows * 0.72 + 2.6
+	b.skin = PaperKit.PLANKS
 	b.box(Vector3(0, high * 0.5, back - 0.25), Vector3(wide + 0.3, high, 0.2), at, CARD_DARK)
+	b.skin = PaperKit.CARD
 	for side: float in [-1.0, 1.0]:
 		var x := side * (wide * 0.5 + 0.1)
 		var n := Vector3(side, 0, 0)
@@ -194,12 +256,13 @@ static func grandstand(seed_v: int, wide := 13.0) -> Mesh:
 	for k in int(wide / 1.6):
 		if k % 2 == 0:
 			b.box(Vector3(-wide * 0.5 + 0.8 + k * 1.6, 0.0, 1.72), Vector3(1.6, 0.4, 0.06), roof, RED)
-	return b.mesh()
+	return [b.mesh(), Crowd.gather(folk)]
 
 
 ## Three garages side by side, open to +z.
 static func pits(seed_v: int) -> Mesh:
 	var b := PaperKit.Builder.new(seed_v)
+	b.skin = PaperKit.TIN
 	var at := Transform3D()
 	for k in 3:
 		var x := (k - 1) * 5.4
@@ -223,6 +286,7 @@ static func arch(span: float) -> Mesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 12
 	var b := PaperKit.Builder.new(12)
+	b.skin = PaperKit.SANDSTONE
 	var rings: Array = []
 	var steps := 14
 	for k in steps + 1:

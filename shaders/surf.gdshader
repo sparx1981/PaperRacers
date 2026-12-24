@@ -4,12 +4,14 @@ shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
 #include "res://shaders/weather.gdshaderinc"
 
+uniform sampler2D relief : filter_linear_mipmap, repeat_enable;
+uniform float clock = 0.0;      // the script keeps the same time, to know who is in the water: see Beach.level()
 varying vec3 wp;
 varying float land;
 
 float level(vec2 p, float back) {
-	float t = TIME * 0.95 - back;
-	return -2.90 + 0.13 * sin(t + p.x * 0.045 + 0.7 * sin(p.x * 0.11)) + 0.05 * sin(t * 1.9 + p.x * 0.17 + p.y * 0.2);
+	float t = clock * 0.95 - back;
+	return -2.86 + 0.13 * sin(t + p.x * 0.045 + 0.7 * sin(p.x * 0.11)) + 0.05 * sin(t * 1.9 + p.x * 0.17 + p.y * 0.2);
 }
 
 void vertex() {
@@ -20,12 +22,14 @@ void vertex() {
 
 void fragment() {
 	vec2 p = wp.xz;
-	float rag = 0.022 * sin(p.x * 1.7 + sin(p.y * 1.3) * 1.4) + 0.014 * sin(p.x * 4.1 - p.y * 2.7);
+	float a = texture(relief, p * 0.045 + 0.006 * clock).a - 0.6;
+	float b = texture(relief, p.yx * 0.13 - 0.004 * clock).a - 0.6;
+	float rag = 0.085 * a + 0.045 * b;
 	float deep = level(p, 0.0) - land + rag;
 	float was = level(p, 0.9) - land + rag * 1.6;      // a lace of foam left behind by the last wave
 	float wet = smoothstep(0.0, 0.015, deep);
 	float lip = wet * (1.0 - smoothstep(0.02, 0.055, deep));
-	float lace = wet * (1.0 - smoothstep(0.0, 0.03, abs(was - 0.05))) * step(0.35, sin(p.x * 2.3 + p.y * 1.1) * sin(p.y * 2.9 - p.x * 0.8) + 0.6);
+	float lace = wet * (1.0 - smoothstep(0.0, 0.03, abs(was - 0.05))) * smoothstep(-0.1, 0.0, b);
 	vec3 c = mix(vec3(0.62, 0.90, 0.86), vec3(0.30, 0.74, 0.76), smoothstep(0.03, 0.4, deep));
 	c = mix(c, vec3(1.0, 1.0, 0.98), clamp(lip + lace * 0.6, 0.0, 1.0));
 	c *= 1.0 - w_wet * 0.18;

@@ -3,31 +3,49 @@ extends Control
 ## The menus, in torn paper on cardboard like the title picture. Works by touch, mouse, keys and controller.
 
 const EDGE := 34.0    # from the sides of the screen
+const RIVALS := {"easy": "Gentle. Time to learn the jumps.", "medium": "A proper race. One mistake costs places.", "hard": "Fast and tidy. You will need every metre."}
 
 signal start(mode: String, level: String, laps: int)
+signal start_cup(n: int)
 signal resume
 signal restart
 signal quit_to_title
-signal quality_changed(quality: String)
-signal car_sound_changed(which: String)
+signal graphics_changed(to: String)
+signal effect_changed(what: String, to: Variant)
+signal view_changed(to: int)
+signal reset_page(page: String)
 signal map_changed(on: bool)
-signal glow_changed(on: bool)
+signal cards_changed(on: bool)
 signal jump_zoom_changed(on: bool)
+signal pad_way_changed(to: int)
+signal miles_changed(on: bool)
+signal popups_changed(on: bool)
 signal haptics_changed(on: bool, strength: float)
 signal haptics_tried(what: String)
+signal volume_changed(group: String, k: float)
+signal volume_tried(group: String)
+signal engine_changed(to: String)
+signal engine_tried(pack: String)
+signal photo
 signal car_changed(id: String)
 
 var mode := "race"
 var level := "medium"
 var laps := 3
-var quality := "high"
-var car_sound := "original"
+var look: Look
+var view := 0            # which of the camera's
 var minimap := true
-var glow := true
+var bend_cards := true
 var haptics := true
 var jump_zoom := true
+var miles := false
+var popups := true
 var haptic_strength := 0.7
+var volumes := Mixer.NORMAL.duplicate()
+var engine := EngineSound.BY_CAR
 var track_id := "lake"
+var reverse := false     # the lap run the other way round
+var cup: Championship
 var weather := "clear"   # the track's own to begin with
 var night := false
 var dusk := false       # starts at sunset and gets dark on the way
@@ -40,8 +58,11 @@ var showing_art := false    # the title picture covers the screen, so the race b
 var _tab := "look"          # the page of settings last open
 var _waiting := false       # for the first tap
 var _page_now := ""
+var pad_feel: PadFeel
+
 var _fresh := true          # this page has just been opened, rather than drawn again after a choice
 var paused := false         # opened from the pause page: settings go back there, and the race stays behind them
+var _choice_last: Variant   # and which of them
 var _touched := ""          # the line of choices last used, so keys and controllers carry on from there
 
 
@@ -72,6 +93,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if visible and _waiting and event.is_pressed() and (event is InputEventKey or event is InputEventJoypadButton):
 		get_viewport().set_input_as_handled()
 		_started()
+		return
+	if visible and _page_now == "Settings" and event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
+		var tabs := ["look", "sound", "shake", "pad", "more"]
+		_tab = tabs[posmod(tabs.find(_tab) + (1 if event.button_index == JOY_BUTTON_RIGHT_SHOULDER else -1), tabs.size())]
+		settings()
+		get_viewport().set_input_as_handled()
 		return
 	if visible and event.is_action_pressed("ui_cancel") and back():
 		get_viewport().set_input_as_handled()
@@ -245,7 +272,7 @@ func _board(wide: float, top := 104.0, bottom := 122.0) -> VBoxContainer:
 
 
 ## One line of a board: what it is on the left, the choices on the right. `choices` is [[value, label]...].
-func _choice(v: VBoxContainer, heading: String, note: String, choices: Array, chosen: Variant, pick: Callable, wide := 566.0, locked := false) -> void:
+func _choice(v: VBoxContainer, heading: String, note: String, choices: Array, chosen: Variant, pick: Callable, wide := 566.0, locked := false, tall := 68.0, on := Callable()) -> void:
 	if v.get_child_count() > 0:
 		v.add_child(TornBox.Strip.new(8))
 	var row := HBoxContainer.new()
@@ -257,17 +284,20 @@ func _choice(v: VBoxContainer, heading: String, note: String, choices: Array, ch
 	words.add_theme_constant_override("separation", 0)
 	row.add_child(words)
 	words.add_child(_big(heading, 27))
-	var small := _text(note, 18)
-	small.add_theme_color_override("font_color", Color("#5d4a3a"))
-	small.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	words.add_child(small)
-	var each := (wide - 18.0 * (choices.size() - 1)) / choices.size()
+	if note != "":
+		var small := _text(note, 18)
+		small.add_theme_color_override("font_color", Color("#5d4a3a"))
+		small.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		words.add_child(small)
+	var each := (wide - 18.0 * (choices.size() - 1)) / maxi(choices.size(), 1)
 	for o: Array in choices:
 		var b := _button(o[1], func():
 			_touched = heading
-			pick.call(o[0]), each, o[0] == chosen)
+			_choice_last = o[0]
+			pick.call(o[0]), each, on.call(o[0]) if on.is_valid() else o[0] == chosen)
 		b.disabled = locked
-		if o[0] == chosen and not locked and (heading == _touched or (_touched == "" and v.get_child_count() == 1)):
+		b.custom_minimum_size.y = tall
+		if (o[0] == _choice_last and heading == _touched if on.is_valid() else o[0] == chosen) and not locked and (heading == _touched or (_touched == "" and v.get_child_count() == 1)):
 			b.grab_focus.call_deferred()    # a Start button on the page takes it back
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(b)
@@ -328,7 +358,7 @@ func title() -> void:
 	var first: Button = null
 	for item: Array in [["Race", func():
 			mode = "race"
-			car_select()], ["Time Trial", func():
+			car_select()], ["Championship", cups], ["Time Trial", func():
 			mode = "trial"
 			car_select()], ["Settings", settings], ["Quit", func(): get_tree().quit()]]:
 		var b := _button(item[0], item[1], 350, false, first == null)
@@ -343,42 +373,85 @@ func title() -> void:
 	first.grab_focus.call_deferred()
 
 
-## Two pages of settings: what is seen, and what is heard and felt.
+func on_page(tab: String) -> bool:
+	return _page_now == "Settings" and _tab == tab
+
+
+## The pages of settings: what is seen, what is heard, and what is felt.
 func settings() -> void:
 	_page("Settings", pause if paused else title)
-	for k: Array in [["shake", "Vibration", 0], ["feel", "Sound & view", 1], ["look", "Picture", 2]]:
+	for k: Array in [["more", "More", 0], ["pad", "Controller", 1], ["shake", "Vibration", 2], ["sound", "Sound", 3], ["look", "Picture", 4]]:
 		var tab := _button(k[1], func():
 			_tab = k[0]
 			_page_now = ""
-			settings(), 230, _tab == k[0])
+			settings(), 158, _tab == k[0])
 		add_child(tab)
 		tab.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-		tab.offset_right = -EDGE - 248.0 * float(k[2])
-		tab.offset_left = tab.offset_right - 230.0
+		tab.offset_right = -EDGE - 166.0 * float(k[2])
+		tab.offset_left = tab.offset_right - 158.0
 		tab.offset_top = 18
 		tab.offset_bottom = 86
-	var v := _board(1260)
-	if _tab == "feel":
-		_choice(v, "Car sounds", "Rally: from Trollvei 84 by @matthewabides, CC BY 4.0", [["original", "Original"], ["rally", "Rally (test)"]], car_sound, func(o): car_sound_changed.emit(o))
+	if _tab == "look" or _tab == "sound":
+		_corner(_button("Reset to default", func():
+			_touched = ""
+			reset_page.emit(_tab), 300), true)
+	var v := _board(1260 if _tab != "look" else 1400, 92.0 if _tab == "look" else 104.0, 104.0 if _tab == "look" else 122.0)
+	if _tab == "look" or _tab == "sound":
+		v.add_theme_constant_override("separation", 7 if _tab == "look" else 10)
+	if _tab == "sound":
+		for k: Array in [["World", "Sound effects", "Weather, water, crowds, birds and crashes"], ["Engine", "Engine", "Your car, its tyres, and rivals close by"], ["Music", "Music", "Two radio stations on every level. Change over or switch off with the radio button"]]:
+			_slider(v, k[1], k[2], volumes[k[0]], true, func(to: float): volume_changed.emit(k[0], to), 0.0, func(): volume_tried.emit(k[0]))
+		var kinds: Array = [[EngineSound.BY_CAR, "By car"]]
+		for id: String in Engines.PACKS:
+			kinds.append([id, Engines.PACKS[id].name])
+		var playing := Engines.of(Roster.by_id(car_id)) if engine == EngineSound.BY_CAR else engine
+		_choice(v, "Engine type", "Tap to hear one, and race with it. Yours: %s" % String(Engines.PACKS[playing].name).to_lower(), kinds, engine, func(o: String):
+			engine_changed.emit(o)
+			engine_tried.emit(o), 830.0, false, 60.0)
+		return
+	if _tab == "more":
+		_choice(v, "Speed", "How your speed is shown", [[false, "km/h"], [true, "mph"]], miles, func(o): miles_changed.emit(o))
+		_choice(v, "Mini map", "The whole track and every car on it", [[false, "Off"], [true, "On"]], minimap, func(o): map_changed.emit(o))
+		_choice(v, "Bend cards", "Which way the next bend goes, and how sharp", [[false, "Off"], [true, "On"]], bend_cards, func(o): cards_changed.emit(o))
 		_choice(v, "Jump zoom", "The view closes in on your car as it flies (test)", [[false, "Off"], [true, "On"]], jump_zoom, func(o): jump_zoom_changed.emit(o))
 		var stop := BlackBox.last_stop()
 		if stop != "" and not paused:
 			_choice(v, "If the game stopped by itself", "What the phone said about it the last time", [["show", "Show me"]], null, func(_o): stopped(stop), 280.0)
+		return
+	if _tab == "pad":
+		_choice(v, "Controller", pad_feel.how(), [["report", "Copy report"], ["rumble", "Try"]], null, func(o: String):
+			if o == "report":
+				DisplayServer.clipboard_set(pad_feel.report())
+			else:
+				pad_feel.look()
+				pad_feel.taste(), 390.0, not PadFeel.connected())
+		_choice(v, "Razer Kishi feedback", "Without Razer Nexus. If you feel nothing with Way 1, try Way 2", [[3, "Off"], [0, "Way 1"], [2, "Way 2"]], pad_feel.way, func(o):
+			pad_way_changed.emit(o)
+			pad_feel.taste(), 390.0)
+		_choice(v, "Driving", "Stick or D-pad steers. Right trigger or A goes, left trigger or X brakes, B is the handbrake, Y puts you back on the track", [], null, Callable(), 0.0)
+		_choice(v, "Other buttons", "Menu pauses, the left shoulder changes the camera and the right one the radio. In these pages A chooses, B goes back, and the shoulders turn the page", [], null, Callable(), 0.0)
 		return
 	if _tab == "shake":
 		_choice(v, "Vibration", "The phone shakes with bumps, landings and crashes", [[false, "Off"], [true, "On"]], haptics, func(o): haptics_changed.emit(o, haptic_strength))
 		_slider(v, "Vibration strength", "Slide and let go to feel it", haptic_strength, haptics, func(k): haptics_changed.emit(haptics, k))
 		_choice(v, "Try the vibration", "Tap one to feel it now", [["bump", "Bump"], ["landing", "Landing"], ["crash", "Big crash"]], null, func(o): haptics_tried.emit(o))
 		return
-	_choice(v, "Graphics", "Scenery, weather and effects" if not paused else "Can only be changed from the main menu", [["low", "Low"], ["medium", "Medium"], ["high", "High"]], quality, func(o):
-		quality = o
-		quality_changed.emit(o), 566.0, paused)
-	_choice(v, "Glow and lens flare", "Halos round lights. Turn off for more speed", [[false, "Off"], [true, "On"]], glow, func(o): glow_changed.emit(o))
-	_choice(v, "Mini map", "The whole track and every car on it", [[false, "Off"], [true, "On"]], minimap, func(o): map_changed.emit(o))
+	_choice(v, "Graphics", "High draws everything. Choose Custom for a mix of your own" if not paused else "Can only be changed from the main menu", [["low", "Low"], ["medium", "Medium"], ["high", "High"], ["custom", "Custom"]], look.graphics, func(o): graphics_changed.emit(o), 640.0, paused, 58.0)
+	_choice(v, "Scenery and grass", "How much of it stands beside the track", [["low", "Little"], ["medium", "Some"], ["high", "Plenty"]], look.scenery(), func(o): effect_changed.emit("scenery", o), 640.0, paused, 58.0)
+	var ticked: Array = []
+	for e: Array in Look.EFFECTS:
+		ticked.append([e[0], e[1]])
+	_choice(v, "Effects", "Tap one to switch it on or off. Red is on", ticked, null, func(o): effect_changed.emit(o, not look.has(o)), 800.0, false, 58.0, func(o): return look.has(o))
+	var views: Array = []
+	for k in RaceCamera.VIEWS.size():
+		views.append([k, RaceCamera.VIEWS[k][0]])
+	_choice(v, "Camera", "", views, view, func(o): view_changed.emit(o), 960.0, false, 58.0)
+	_choice(v, "Pop-up scenery", "Trees and buildings unfold as you reach them, or simply stand there", [[false, "Off"], [true, "Standard"]], popups, func(o): popups_changed.emit(o), 420.0, false, 58.0)
 
 
-## A line of a board with a slider from 5 to 100 percent. `pick` is called once the finger lifts.
-func _slider(v: VBoxContainer, heading: String, note: String, value: float, on: bool, pick: Callable) -> void:
+## A line of a board with a slider up to 100 percent. `pick` is called once the finger lifts; with a
+## `let_go`, `pick` is called all the way and that one when the finger lifts.
+func _slider(v: VBoxContainer, heading: String, note: String, value: float, on: bool, pick: Callable, least := 0.05, let_go := Callable()) -> void:
 	v.add_child(TornBox.Strip.new(8))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 18)
@@ -393,7 +466,7 @@ func _slider(v: VBoxContainer, heading: String, note: String, value: float, on: 
 	small.add_theme_color_override("font_color", Color("#5d4a3a"))
 	words.add_child(small)
 	var bar := HSlider.new()
-	bar.min_value = 0.05
+	bar.min_value = least
 	bar.max_value = 1.0
 	bar.step = 0.05
 	bar.value = value
@@ -403,11 +476,15 @@ func _slider(v: VBoxContainer, heading: String, note: String, value: float, on: 
 	figure.custom_minimum_size.x = 86
 	figure.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	figure.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	bar.value_changed.connect(func(k: float): figure.text = "%d%%" % roundi(k * 100.0))
-	bar.drag_ended.connect(func(_changed: bool): pick.call(bar.value))
+	bar.value_changed.connect(func(k: float):
+		figure.text = "%d%%" % roundi(k * 100.0)
+		if let_go.is_valid():
+			pick.call(k))
+	var done := let_go if let_go.is_valid() else func(): pick.call(bar.value)
+	bar.drag_ended.connect(func(_changed: bool): done.call())
 	bar.gui_input.connect(func(e: InputEvent):       # keys and controllers do not drag
 		if e.is_action_released("ui_left") or e.is_action_released("ui_right"):
-			pick.call(bar.value))
+			done.call())
 	row.add_child(bar)
 	row.add_child(figure)
 	if not on:
@@ -415,7 +492,7 @@ func _slider(v: VBoxContainer, heading: String, note: String, value: float, on: 
 
 
 func car_select() -> void:
-	_page("Choose your car", title, "Race" if mode == "race" else "Time trial", true)
+	_page("Choose your car", cups if mode == "cup" else title, {"race": "Race", "cup": Championship.title(cup.cup), "trial": "Time trial"}[mode], true)
 	# The car stands on the painted ramp, so both move together to stay clear of the card on the right.
 	var k := maxf(size.x / 1700.0, size.y / 720.0)
 	var room := size.x - 588.0
@@ -460,7 +537,7 @@ func car_select() -> void:
 	sheet.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 20)
 	info.add_child(sheet)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
+	v.add_theme_constant_override("separation", 8)
 	sheet.add_child(v)
 	var name_l := _big("", 52)
 	v.add_child(name_l)
@@ -473,6 +550,16 @@ func car_select() -> void:
 	desc.custom_minimum_size.y = 80
 	desc.max_lines_visible = 3
 	v.add_child(desc)
+	var motor := HBoxContainer.new()
+	motor.add_theme_constant_override("separation", 14)
+	v.add_child(motor)
+	var motor_l := _text("", 20)
+	motor_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	motor_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	motor.add_child(motor_l)
+	var rev := _button("Rev", func(): engine_tried.emit(Engines.of(Roster.by_id(car_id)) if engine == EngineSound.BY_CAR else engine), 130)
+	rev.custom_minimum_size.y = 52
+	motor.add_child(rev)
 	var bars := {}
 	for stat in [["Top speed", "top"], ["Acceleration", "accel"], ["Grip", "grip"], ["Handling", "steer"], ["Off road", "offroad"]]:
 		var row := HBoxContainer.new()
@@ -512,6 +599,8 @@ func car_select() -> void:
 		name_l.custom_minimum_size.y = 60
 		type_l.text = "%s   •   %s DRIVE" % [String(c["class"]).to_upper().replace("0S", "0s"), {"rwd": "REAR", "fwd": "FRONT", "awd": "FOUR-WHEEL"}[c["drive"]]]
 		desc.text = c["desc"]
+		var pack: Dictionary = Engines.PACKS[Engines.of(c) if engine == EngineSound.BY_CAR else engine]
+		motor_l.text = "%s. %s" % [pack.name, pack.about]
 		for stat in bars.keys():
 			# Scaled between the weakest and strongest car in the garage.
 			var values := cars.map(func(other): return float(Roster.handling(other.id)[stat]))
@@ -543,7 +632,7 @@ func car_select() -> void:
 		b.position = Vector2(minf(92.0, room - 660.0 + 56.0) if dir < 0 else minf(836.0 * k, room - 96.0), size.y * 0.5 - 42)
 		b.size = Vector2(86, 84)
 		add_child(b)
-	_go("Select", track_select)
+	_go("Select", cup_page if mode == "cup" else track_select)
 	await get_tree().process_frame    # the row of cars has to be laid out before it can be scrolled
 	if is_instance_valid(scroll) and scroll.is_inside_tree():
 		refresh.call()
@@ -567,7 +656,8 @@ func track_select(group := -1) -> void:
 		group = Tracks.group_of(track_id)
 	_page("Choose your track", car_select, "Race" if mode == "race" else "Time trial")
 	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 16)
+	var tight := size.x < 1450.0
+	tabs.add_theme_constant_override("separation", 8 if tight else 14)
 	add_child(tabs)
 	tabs.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	tabs.offset_left = EDGE + 190.0
@@ -577,6 +667,8 @@ func track_select(group := -1) -> void:
 	for k in Tracks.GROUPS.size():
 		var tab := _button(Tracks.GROUPS[k][0], track_select.bind(k), 0.0, k == group)
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if tight:
+			tab.add_theme_font_size_override("font_size", 19)
 		tabs.add_child(tab)
 		if k == group and group != Tracks.group_of(track_id):
 			tab.grab_focus.call_deferred()
@@ -603,12 +695,13 @@ func track_select(group := -1) -> void:
 	pad.add_child(row)
 	# The row slides sideways; part of the next card always shows, so it is plain there are more.
 	var room := get_viewport_rect().size.x - 34.0
-	var wide := room / (roundf(room / 350.0) - 0.45) - 20.0
+	var wide := room / (roundf(room / 350.0) - 0.45) - 20.0 if Tracks.GROUPS[group][1].size() > 1 else 620.0
 	var n := 0
 	for id: String in Tracks.GROUPS[group][1]:
 		var def: Dictionary = Tracks.LIST[id]
 		var on: bool = id == track_id
 		var card := _button("", func():
+			reverse = reverse and track_id == id
 			track_id = id
 			weather = def.weather
 			night = def.get("night", false)
@@ -663,27 +756,476 @@ func building(track_name: String) -> void:
 func race_setup() -> void:
 	var def := Tracks.by_id(track_id)
 	_page("Race" if mode == "race" else "Time trial", track_select, def.name)
+	var five := mode == "race"
 	var v := _board(1330, 118.0, 120.0)
-	v.add_theme_constant_override("separation", 12)
-	if mode == "race":
-		_choice(v, "Rivals", {"easy": "Gentle. Time to learn the jumps.", "medium": "A proper race. One mistake costs places.", "hard": "Fast and tidy. You will need every metre."}[level],
+	v.add_theme_constant_override("separation", 6 if five else 12)
+	var tall := 58.0 if five else 68.0
+	if five:
+		_choice(v, "Rivals", RIVALS[level],
 				[["easy", "Easy"], ["medium", "Medium"], ["hard", "Hard"]], level, func(o):
 			level = o
-			race_setup(), 660.0)
+			race_setup(), 660.0, false, tall)
 		_choice(v, "Laps", "How long the race is", [[1, "1 lap"], [3, "3 laps"], [5, "5 laps"]], laps, func(o):
 			laps = o
-			race_setup(), 660.0)
+			race_setup(), 660.0, false, tall)
+	_choice(v, "Layout", "The lap run backwards, with its ramps turned round" if reverse else "The way the track was drawn", [[false, "Standard"], [true, "Reverse"]], reverse, func(o):
+		reverse = o
+		race_setup(), 660.0, false, tall)
 	_choice(v, "Weather", "Usually %s here" % String(Weather.KINDS[def.weather].name).to_lower(), Weather.KINDS.keys().map(func(k): return [k, Weather.KINDS[k].name]), weather, func(o):
 		weather = o
-		race_setup(), 660.0)
+		race_setup(), 660.0, false, tall)
 	var hours := [["day", "Day"], ["night", "Night"]]
 	if def.get("dusk", false):
 		hours.insert(1, ["dusk", "Sunset"])
 	_choice(v, "Time of day", "It gets dark as you race" if dusk else "Headlights come on at night", hours, "dusk" if dusk else "night" if night else "day", func(o):
 		night = o == "night"
 		dusk = o == "dusk"
-		race_setup(), 660.0)
+		race_setup(), 660.0, false, tall)
 	_go("Start", func(): start.emit(mode, level, laps))
+
+
+static func ordinal(n: int) -> String:
+	return str(n) + ({1: "st", 2: "nd", 3: "rd"}.get(n, "th"))
+
+
+## The five cups: a card for each, with its circuits, how it stands and what it has been won with. Under them the final.
+func cups() -> void:
+	mode = "cup"
+	_page("Championship", title, "Five cups of five races")
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = EDGE
+	row.offset_right = -EDGE
+	row.offset_top = 146
+	row.offset_bottom = -142
+	add_child(row)
+	var many := Championship.CUPS
+	var room := (size.x - EDGE * 2.0 - 14.0 * (many - 1)) / many - 40.0
+	var fits := 33
+	while fits > 18 and Tracks.GROUPS.slice(0, many).any(func(g): return PaperCraft.font("big").get_string_size(String(g[0]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fits).x > room):
+		fits -= 1
+	var next := range(Tracks.GROUPS.size()).filter(func(k): return cup.is_open(k) and not cup.best.has(k))
+	for k in many:
+		var open := cup.is_open(k)
+		var card := _button("", _to_cup.bind(k))
+		card.disabled = not open
+		_dress(card, "paper", {"card": true, "cut": 14.0, "kerb": open and k == (next[0] if not next.is_empty() else cup.cup)})
+		card.add_theme_stylebox_override("disabled", TornBox.make("paper", {"card": true, "cut": 14.0}))
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		row.add_child(card)
+		var v := VBoxContainer.new()
+		v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 18)
+		v.add_theme_constant_override("separation", 3)
+		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_child(v)
+		var pics := CupPictures.new(k)
+		pics.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		v.add_child(pics)
+		var won: int = cup.best[k].place if cup.best.has(k) else 0
+		var prize := Trophy.new(won, not open)
+		prize.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+		prize.offset_left = -58
+		prize.offset_right = 58
+		prize.offset_top = -62
+		prize.offset_bottom = 66
+		pics.add_child(prize)
+		v.add_child(_big(Tracks.GROUPS[k][0], fits))
+		for n in Championship.size(k):
+			var line := HBoxContainer.new()
+			line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var name := _text(Tracks.by_id(Championship.track(k, n)).name, 19, 600)
+			name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			line.add_child(name)
+			var came := cup.place_in(k, n)
+			if came > 0:
+				line.add_child(_text(ordinal(came), 19, 800))
+			v.add_child(line)
+		var says := "Finish the %s Cup in the top three to open this" % Tracks.GROUPS[k - 1][0]
+		if open:
+			says = "Not raced yet"
+			if cup.runs.has(k) and not cup.complete(k):
+				says = "Race %d of %d is next" % [cup.done(k) + 1, Championship.size(k)]
+			elif won > 0:
+				says = "Won on %s" % cup.best[k].level if won == 1 else "Best so far: %s, on %s" % [ordinal(won), cup.best[k].level]
+		v.add_child(TornBox.Strip.new(8))
+		var state := _text(says, 18, 800)
+		state.add_theme_color_override("font_color", TornBox.KERB if open else Color("#6b5842"))
+		state.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		state.custom_minimum_size.y = 46
+		v.add_child(state)
+		if not open:
+			pics.self_modulate = Color(1, 1, 1, 0.4)
+			for c in v.get_children():
+				if c != pics:
+					c.modulate = Color(1, 1, 1, 0.7)
+		_pop_in(card, 0.06 * k)
+		if open and (k == cup.cup or k == 0):
+			card.grab_focus.call_deferred()
+	_final_card()
+
+
+func _to_cup(k: int) -> void:
+	cup.cup = k
+	if cup.runs.has(k):
+		cup_page()
+	else:
+		car_select()
+
+
+## The Grand Final along the bottom: a slip of paper with its picture and a small trophy for each cup won so far.
+func _final_card() -> void:
+	var k := Championship.FINAL
+	var id := Championship.track(k, 0)
+	var open := cup.is_open(k)
+	var fresh: bool = open and not cup.best.has(k)
+	var card := _button("", _to_cup.bind(k), 0.0, fresh)
+	card.disabled = not open
+	_dress(card, "red" if fresh else "paper", {"card": true, "cut": 12.0, "fold": fresh})
+	card.add_theme_stylebox_override("disabled", TornBox.make("paper", {"card": true, "cut": 12.0}))
+	add_child(card)
+	card.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	card.offset_left = EDGE + 178.0
+	card.offset_right = -EDGE
+	card.offset_top = -122
+	card.offset_bottom = -22
+	var tight := size.x < 1450.0
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 10 if tight else 20)
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 12)
+	card.add_child(row)
+	var pic := TextureRect.new()
+	pic.texture = load("res://assets/tracks/%s.jpg" % id)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	pic.custom_minimum_size = Vector2(130 if tight else 190, 0)
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pic.modulate = Color.WHITE if open else Color(1, 1, 1, 0.55)
+	row.add_child(pic)
+	var words := VBoxContainer.new()
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.add_theme_constant_override("separation", -2)
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(words)
+	var ink := Color("#fff6e8") if fresh else Color("#2c231f")
+	words.add_child(_big("%s: %s" % [Tracks.GROUPS[k][0], Tracks.by_id(id).name], 28 if tight else 31, ink))
+	var says := "One last race. Win all five cups to open it."
+	if fresh:
+		says = "All five cups are yours. One race left to win."
+	elif open:
+		says = ("Won on %s" if cup.best[k].place == 1 else "Best so far: " + ordinal(cup.best[k].place) + ", on %s") % cup.best[k].level
+	var line := _text(says, 21, 700)
+	line.add_theme_color_override("font_color", ink if fresh else TornBox.KERB if open else Color("#5d4a3a"))
+	words.add_child(line)
+	var had: bool = cup.best.has(k)
+	for n in 1 if had else Championship.CUPS:
+		var won: bool = had or (cup.best.has(n) and cup.best[n].place == 1)
+		var prize := Trophy.new((cup.best[k].place if had else 1) if won else 0)
+		prize.custom_minimum_size = Vector2(76 if had else 42 if tight else 52, 0)
+		if not won:
+			prize.modulate = Color(1, 1, 1, 0.45)
+		row.add_child(prize)
+	row.add_child(Control.new())
+	_pop_in(card, 0.06 * k)
+	if open and k == cup.cup:
+		card.grab_focus.call_deferred()
+
+
+## Two sheets of paper side by side between the heading and the bottom buttons. Returns the columns to fill.
+func _two_sheets(left: float, right: float) -> Array:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 24)
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = EDGE
+	row.offset_right = -EDGE
+	row.offset_top = 144
+	row.offset_bottom = -124
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(row)
+	var out := []
+	for share: float in [left, right]:
+		var sheet := PanelContainer.new()
+		sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sheet.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sheet.size_flags_stretch_ratio = share
+		sheet.add_theme_stylebox_override("panel", TornBox.make("paper", {"cut": 14.0, "card": true, "margins": Vector4(24, 14, 24, 16)}))
+		row.add_child(sheet)
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 4)
+		sheet.add_child(v)
+		out.append(v)
+		if _fresh:
+			_pop_in(sheet, 0.08 * out.size() - 0.08)
+	return out
+
+
+## One cup: its five races on the left, and on the right who the rivals are, then how everybody stands.
+func cup_page() -> void:
+	mode = "cup"
+	var k := cup.cup
+	var on: bool = cup.runs.has(k)
+	var done := cup.done(k)
+	var over: bool = cup.complete(k)
+	var final := k == Championship.FINAL
+	_page(Championship.title(k), cups, "%s, %s rivals" % [Roster.by_id(cup.runs[k].car).name, cup.runs[k].level] if on else "One race for everything" if final else "Five races")
+	var sheets := _two_sheets(1.15, 1.0)
+	var races: VBoxContainer = sheets[0]
+	if final:
+		var pic := TrackCard.new()
+		pic.def = Tracks.by_id(Championship.track(k, 0))
+		pic.photo = load("res://assets/tracks/%s.jpg" % Championship.track(k, 0))
+		pic.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		pic.size_flags_stretch_ratio = 5.0
+		races.add_child(pic)
+	for n in Championship.size(k):
+		var def := Tracks.by_id(Championship.track(k, n))
+		var next := n == done and (on or n == 0)
+		var line := PanelContainer.new()
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		line.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var bare := StyleBoxEmpty.new()
+		for side in [SIDE_LEFT, SIDE_RIGHT]:
+			bare.set_content_margin(side, 14)
+		line.add_theme_stylebox_override("panel", TornBox.make("red", {"cut": 7.0, "margins": Vector4(14, 4, 14, 6)}) if next else bare)
+		races.add_child(line)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 14)
+		line.add_child(row)
+		var ink := Color("#fff6e8") if next else Color("#2c231f")
+		var number := _big("" if final else str(n + 1), 30, ink)
+		number.custom_minimum_size.x = 0 if final else 30
+		number.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(number)
+		var words := VBoxContainer.new()
+		words.add_theme_constant_override("separation", -4)
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(words)
+		words.add_child(_big(def.name, 24, ink))
+		var hour := "at sunset" if def.get("dusk", false) else "at night" if def.get("night", false) else ""
+		var sky := _text(("%s %s" % [Weather.KINDS[def.weather].name, hour]).strip_edges(), 18, 600)
+		sky.add_theme_color_override("font_color", Color("#ffe3d4") if next else Color("#5d4a3a"))
+		words.add_child(sky)
+		var came := cup.place_in(k, n)
+		if came > 0:
+			var score := _text(ordinal(came) if final else "%s   +%d" % [ordinal(came), Championship.points_for(came)], 23, 800)
+			score.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			row.add_child(score)
+			var again := _button("Again", func(): start_cup.emit(n), 104)
+			again.custom_minimum_size.y = 46
+			again.add_theme_font_size_override("font_size", 20)
+			again.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			row.add_child(again)
+	var side: VBoxContainer = sheets[1]
+	if not on:
+		side.add_theme_constant_override("separation", 10)
+		side.add_child(_big("Rivals", 27))
+		var pick := HBoxContainer.new()
+		pick.add_theme_constant_override("separation", 14)
+		for o: Array in [["easy", "Easy"], ["medium", "Medium"], ["hard", "Hard"]]:
+			var b := _button(o[1], func():
+				level = o[0]
+				cup_page(), 0.0, o[0] == level)
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			pick.add_child(b)
+		side.add_child(pick)
+		side.add_child(_note(RIVALS[level]))
+		side.add_child(TornBox.Strip.new(8))
+		side.add_child(_big("Your car", 27))
+		var mine := HBoxContainer.new()
+		mine.add_theme_constant_override("separation", 14)
+		var pic := TextureRect.new()
+		pic.texture = load("res://assets/cars/%s.png" % car_id)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.custom_minimum_size = Vector2(130, 74)
+		mine.add_child(pic)
+		var said := _text(String(Roster.by_id(car_id)["name"]), 25, 800)
+		said.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		said.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mine.add_child(said)
+		var change := _button("Change", car_select, 140)
+		change.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mine.add_child(change)
+		side.add_child(mine)
+		side.add_child(_note("One race of three laps. Win it and the championship is yours." if final else "The same car and the same seven rivals for all five races. Three laps each, in each track's own weather."))
+		_go("Start final" if final else "Start cup", func():
+			cup.begin(k, level, car_id)
+			start_cup.emit(0))
+		return
+	if done == 0:
+		side.add_child(_big("Standings", 27))
+		side.add_child(_note("Nobody has any points yet. First to eighth place score 10, 8, 6, 5, 4, 3, 2 and 1."))
+	else:
+		_standings(side, k)
+	var fresh := _button("New start", func(): pass, 190)
+	var sure := [false]
+	fresh.pressed.connect(func():
+		if sure[0]:
+			cup.give_up(k)
+			car_select()
+			return
+		sure[0] = true
+		fresh.text = "SURE? TAP AGAIN")
+	add_child(fresh)
+	fresh.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	fresh.offset_left = EDGE + 172.0
+	fresh.offset_right = EDGE + 172.0 + 250.0
+	fresh.offset_top = -98
+	fresh.offset_bottom = -30
+	if over:
+		_go("Finish", cup_end)
+	else:
+		_go("Race %d" % (done + 1), func(): start_cup.emit(done))
+
+
+func _note(text: String) -> Label:
+	var l := _text(text, 19, 600)
+	l.add_theme_color_override("font_color", Color("#5d4a3a"))
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return l
+
+
+func _standings(v: VBoxContainer, k: int) -> void:
+	v.add_theme_constant_override("separation", 0)
+	var final := k == Championship.FINAL      # one race: the points say nothing the places do not
+	v.add_child(_big("Result" if final else "Standings", 27))
+	var table := cup.table(k)
+	for i in table.size():
+		_line(v, ["%d." % (i + 1), table[i][0]] + ([] if final else [str(table[i][1])]), table[i][0] == Championship.ME, 24)
+
+
+## One line of a table; the player's own is on red paper.
+func _line(v: VBoxContainer, cells: Array, mine: bool, font_size: int) -> void:
+	var strip := PanelContainer.new()
+	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	strip.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var flat := StyleBoxEmpty.new()
+	flat.content_margin_left = 18
+	flat.content_margin_right = 18
+	flat.content_margin_top = 3
+	flat.content_margin_bottom = 4
+	strip.add_theme_stylebox_override("panel", TornBox.make("red", {"cut": 6.0, "margins": Vector4(18, 3, 18, 4)}) if mine else flat)
+	var row := HBoxContainer.new()
+	strip.add_child(row)
+	for n in cells.size():
+		var l := _text(str(cells[n]), font_size, 800 if mine else 600)
+		if mine:
+			l.add_theme_color_override("font_color", Color("#fff6e8"))
+		if n == 0:
+			l.custom_minimum_size.x = 60
+		elif n == 1:
+			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		elif n == 3:
+			l.custom_minimum_size.x = 84
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		row.add_child(l)
+	v.add_child(strip)
+
+
+## After a race of a cup: who came where and the points for it. `counts` is false for a second go that went worse.
+func cup_results(heading: String, lines: Array, mine: int, counts: bool) -> void:
+	paused = false
+	_clear()
+	_page_now = ""
+	_fresh = true
+	mode = "cup"
+	_back = func(): quit_to_title.emit()
+	_shade()
+	var last := cup.round == Championship.size(cup.cup) - 1
+	_heading(heading, Championship.title(cup.cup) if cup.cup == Championship.FINAL else "%s, race %d of %d" % [Championship.title(cup.cup), cup.round + 1, Championship.size(cup.cup)])
+	var v := _board(860, 126.0, 122.0)
+	v.add_theme_constant_override("separation", 1)
+	for i in lines.size():
+		_line(v, lines[i] + (["+%d" % Championship.points_for(i + 1)] if cup.cup != Championship.FINAL else []), i == mine, 25)
+	if not counts:
+		v.add_child(_note("Your earlier result was better, so that one still counts."))
+	_corner(_button("Main menu", func(): quit_to_title.emit(), 240), false)
+	var again := _button("Race again", func(): restart.emit(), 230)
+	add_child(again)
+	again.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	again.offset_left = EDGE + 262.0
+	again.offset_right = EDGE + 262.0 + 230.0
+	again.offset_top = -98
+	again.offset_bottom = -30
+	_go("Finish" if last and cup.complete(cup.cup) else "Standings", cup_end if last and cup.complete(cup.cup) else cup_page)
+
+
+## The end of a cup: the trophy, the final table and what it has opened.
+func cup_end() -> void:
+	mode = "cup"
+	var k := cup.cup
+	var place := cup.standing(k)
+	_page("%s: %s" % [Championship.title(k), "you won!" if place == 1 else ordinal(place)], cup_page)
+	if _fresh and sfx and place <= Championship.GOOD:
+		sfx.play("fanfare", -4.0)
+	var sheets := _two_sheets(0.85, 1.0)
+	var v: VBoxContainer = sheets[0]
+	var prize := Trophy.new(place if place <= 3 else 0)
+	prize.custom_minimum_size = Vector2(210, 230)
+	prize.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(prize)
+	var final := k == Championship.FINAL
+	var says := "On the podium. Run any race again to go one better."
+	if final:
+		says = "Paper Racers champion! Every cup and the Grand Final are yours." if place == 1 else "So close. Run it again and take the title."
+	elif cup.just_opened >= 0 and place <= Championship.GOOD:
+		says = "All five cups won: the Grand Final is open!" if cup.just_opened == Championship.FINAL else "The %s is open!" % Championship.title(cup.just_opened)
+	elif place > Championship.GOOD:
+		says = "The top three open the next cup. Run any race again to pick up more points." if k + 1 < Championship.CUPS else "Run any race again to pick up more points."
+	elif place == 1:
+		var left := Championship.CUPS - cup.won()
+		says = "A cup to keep. %s to win before the Grand Final." % ("One more" if left == 1 else "%d more" % left) if left > 0 else "A cup to keep."
+	cup.just_opened = -1
+	var words := _text(says, 23, 800)
+	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(words)
+	_standings(sheets[1], k)
+	_go("All cups", cups)
+	if place == 1:
+		_confetti(150 if final else 60)
+
+
+## Scraps of coloured paper come down over a page.
+func _confetti(many: int) -> void:
+	var p := CPUParticles2D.new()
+	p.amount = many
+	p.lifetime = 6.0
+	p.one_shot = many < 100
+	p.explosiveness = 0.25 if p.one_shot else 0.0
+	p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	p.emission_rect_extents = Vector2(size.x * 0.55, 30)
+	p.position = Vector2(size.x * 0.5, -60)
+	p.direction = Vector2.DOWN
+	p.spread = 30.0
+	p.initial_velocity_min = 60.0
+	p.initial_velocity_max = 170.0
+	p.gravity = Vector2(0, 46)
+	p.damping_min = 4.0
+	p.damping_max = 16.0
+	p.angle_max = 360.0
+	p.angular_velocity_min = -220.0
+	p.angular_velocity_max = 220.0
+	p.scale_amount_min = 7.0
+	p.scale_amount_max = 15.0
+	var dyes := Gradient.new()
+	dyes.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
+	dyes.offsets = PackedFloat32Array([0.0, 0.2, 0.4, 0.6, 0.8])
+	dyes.colors = PackedColorArray([TornBox.KERB, Color("#f0b93a"), Color("#3f8f8a"), Color("#fff6e8"), Color("#4a6fb0")])
+	p.color_initial_ramp = dyes
+	add_child(p)
+
+
+## Photo mode has the screen to itself.
+func hand_over(to: PhotoMode) -> void:
+	_clear()
+	_page_now = ""
+	_back = to.back
+	add_child(to)
 
 
 func pause() -> void:
@@ -698,6 +1240,7 @@ func pause() -> void:
 	var on := _button("Carry on", func(): resume.emit(), 0, false, true)
 	v.add_child(on)
 	v.add_child(_button("Start again", func(): restart.emit()))
+	v.add_child(_button("Photo mode", func(): photo.emit()))
 	v.add_child(_button("Settings", settings))
 	v.add_child(_button("Main menu", func(): quit_to_title.emit()))
 	on.grab_focus.call_deferred()
@@ -725,26 +1268,7 @@ func results(heading: String, lines: Array, mine := -1) -> void:
 	var v := _board(820, 112.0, 122.0)
 	v.add_theme_constant_override("separation", 3)
 	for i in lines.size():
-		var strip := PanelContainer.new()
-		strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var flat := StyleBoxEmpty.new()
-		flat.content_margin_left = 18
-		flat.content_margin_right = 18
-		flat.content_margin_top = 3
-		flat.content_margin_bottom = 4
-		strip.add_theme_stylebox_override("panel", TornBox.make("red", {"cut": 6.0, "margins": Vector4(18, 3, 18, 4)}) if i == mine else flat)
-		var row := HBoxContainer.new()
-		strip.add_child(row)
-		for cell in 3:
-			var l := _text(str(lines[i][cell]), 25, 800 if i == mine else 600)
-			if i == mine:
-				l.add_theme_color_override("font_color", Color("#fff6e8"))
-			if cell == 0:
-				l.custom_minimum_size.x = 60
-			elif cell == 1:
-				l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			row.add_child(l)
-		v.add_child(strip)
+		_line(v, lines[i], i == mine, 25)
 	_corner(_button("Main menu", func(): quit_to_title.emit(), 240), false)
 	_go("Race again", func(): restart.emit())
 
@@ -833,6 +1357,33 @@ class Thumb:
 			_b.add_theme_stylebox_override(state, TornBox.make("paper", {"cut": 7.0, "card": on, "kerb": on, "down": state.ends_with("pressed") and not on}))
 		_b.scale = Vector2.ONE * (1.1 if on else 1.0)
 		_b.rotation = 0.0 if on else _tilt
+
+
+## The five circuits of a cup, a slanted slice of each.
+class CupPictures:
+	extends Control
+	var _photos: Array
+
+	func _init(k: int) -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		clip_contents = true
+		_photos = Tracks.GROUPS[k][1].map(func(id): return load("res://assets/tracks/%s.jpg" % id))
+
+	func _draw() -> void:
+		var n := _photos.size()
+		var lean := 26.0
+		var each := (size.x + lean) / n
+		for i in n:
+			var x := i * each
+			var pts := PackedVector2Array([Vector2(x, 0), Vector2(x + each, 0), Vector2(x + each - lean, size.y), Vector2(x - lean, size.y)])
+			var frame := Vector2(_photos[i].get_size())
+			var k := size.y / frame.y
+			var uv := PackedVector2Array()
+			for p in pts:
+				uv.append(Vector2(0.5 + (p.x - x - each * 0.5 + lean * 0.5) / (frame.x * k), p.y / size.y))
+			draw_colored_polygon(pts, Color.WHITE, uv, _photos[i])
+			if i > 0:
+				draw_line(pts[0], pts[3], Color("#fffaf0"), 4.0, true)
 
 
 ## A photograph of a circuit with its map in the corner.

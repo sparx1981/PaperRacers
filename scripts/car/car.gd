@@ -66,7 +66,10 @@ var slip := 0.0
 var rear_lock := 0.0
 var half_wid := 0.95
 var half_len := 2.0
+var kerb := 0.0         # how far up on a rumble strip its outer wheels are, 0 to 1
 var progress := 0.0     # metres driven forward round the lap since the last line crossing
+var _was: Array = []     # [pos, y, h, s, lat] one step ago, and while a picture is drawn, what they really are
+var _real: Array = []
 
 var _accel := 0.0
 var _reverse_hold := 0.0
@@ -86,6 +89,8 @@ var _parts: Array = []
 var _wheels: Array = []
 var _wheel_r := 0.4
 var _spin := 0.0
+var _fan := 0.0
+var _fans: Array[Node3D] = []
 var _pitch := 0.0
 var _roll := 0.0
 
@@ -98,6 +103,7 @@ func setup(car_stats: Dictionary, trk: Track, mat: Material) -> void:
 	add_child(m["root"])
 	_body = m["body"]
 	_model = m
+	_fans.assign(m["fans"].map(func(f: Node3D) -> Node: return f.get_child(0)))
 	_wheels = m["wheels"]
 	_wheel_r = m["wheel_r"]
 	_shell_arrays = (_model.get("seen", _body.get_child(0)) as MeshInstance3D).mesh.surface_get_arrays(0)
@@ -125,7 +131,36 @@ func place(at_s: float, at_lat := 0.0) -> void:
 	slip = 0.0
 	tilt = 0.0
 	roll = 0.0
+	_was = []
+	_real = []
 	sync_visual(0.0)
+
+
+## The race moves in even steps, pictures come when they come. Between `lend` and `take_back` the car is where it would be at the
+## moment of the picture: `f` of the way from the last step but one to the last. Without it cars twitch in the close views.
+func remember() -> void:
+	_was = [pos, y, h, s, lat]
+
+
+func lend(f: float) -> void:
+	if _was.is_empty() or pos.distance_squared_to(_was[0]) > 9.0:      # set down somewhere else
+		return
+	_real = [pos, y, h, s, lat]
+	pos = (_was[0] as Vector2).lerp(pos, f)
+	y = lerpf(_was[1], y, f)
+	h = lerp_angle(_was[2], h, f)
+	s = fposmod(_was[3] + wrapf(s - _was[3], -track.length * 0.5, track.length * 0.5) * f, track.length)
+	lat = lerpf(_was[4], lat, f)
+
+
+func take_back() -> void:
+	if not _real.is_empty():
+		pos = _real[0]
+		y = _real[1]
+		h = _real[2]
+		s = _real[3]
+		lat = _real[4]
+		_real = []
 
 
 func fwd() -> Vector2:
@@ -148,7 +183,9 @@ func _ramp_help(dt: float) -> void:
 		var to_lip: float = -track.past_lip(s, jump)
 		if to_lip <= 0.0 or to_lip > float(jump.ramp_len):
 			continue
-		var enough: float = jump.need + 0.8
+		var across: Vector2 = track.nrm[ti]
+		vel -= across * vel.dot(across) * minf(2.2 * dt, 1.0)      # a car that slides up the ramp leaves it straighter
+		var enough: float = jump.need + 1.4
 		if going >= enough or going < TOP * float(stats["top"]) * ramp_share * float(jump.get("ease", 1.0)):
 			return
 		if fwd().dot(track.tang[ti]) > 0.7:
@@ -343,6 +380,12 @@ func _walls() -> void:
 	var n := track.nrm[i]
 	pos -= n * (off - side * limit)
 	var into := vel.dot(n) * side
+	if into > 0.0 and track.soft[k][i] > 0.5:      # through the bales or the fence and into the rough: it holds the car, but there is nothing to hit
+		vel -= n * side * into
+		vel *= 1.0 - clampf(into * 0.006, 0.0, 0.12)
+		var onward := track.tang[i] * (1.0 if fwd().dot(track.tang[i]) >= 0.0 else -1.0) - n * side * 0.12
+		h += wrapf(atan2(onward.x, onward.y) - h, -PI, PI) * clampf(into * 0.06, 0.0, 0.5)
+		return
 	if into > 0.0:
 		vel -= n * side * into * 1.25
 		vel *= 1.0 - clampf(into * 0.012, 0.0, 0.3)
@@ -371,6 +414,15 @@ func sync_visual(delta: float) -> void:
 		elif under == "boards":
 			position.y += 0.02 * sin(s * 3.1)
 	var side := fwd().dot(track.tang[ti]) * atan(track.tilt[ti])     # leaning with a banked road
+	# The outer wheels ride up on a rumble strip and rattle over its teeth.
+	var want := 0.0
+	if not airborne and track.kerbed[0 if lat >= 0.0 else 1][ti] == 1:
+		want = smoothstep(Track.WIDTH * 0.5 - 0.95, Track.WIDTH * 0.5 - 0.35, absf(lat) + half_wid - 0.15) * (1.0 - smoothstep(Track.WIDTH * 0.5 + 0.1, Track.WIDTH * 0.5 + 0.7, absf(lat) - half_wid))
+	kerb = lerpf(kerb, want, clampf(delta * 14.0, 0.0, 1.0))
+	if kerb > 0.02:
+		var teeth := sin(s * TAU / 0.5 * 0.31) * clampf(absf(v_long) * 0.08, 0.0, 1.0)      # not their true number, which would only blur
+		position.y += kerb * (0.045 + 0.018 * teeth)
+		side += kerb * (0.030 + 0.012 * teeth) * signf(lat) * -signf(fwd().dot(track.tang[ti]))
 	rotation = Vector3(_pitch + tilt, h, roll + side)
 	_roll = lerpf(_roll, clampf(yaw_rate * v_long * 0.0025, -0.07, 0.07), clampf(delta * 8.0, 0.0, 1.0))
 	if _body:
@@ -380,6 +432,21 @@ func sync_visual(delta: float) -> void:
 		var w: Node3D = _wheels[k]
 		w.rotation.y = -steer * 0.45 if k < 2 else 0.0
 		(w.get_child(0) as Node3D).rotation.x = _spin
+	# The cooling fans of a buggy: never quite still, and slow enough for the eye to follow the blades.
+	_fan = fmod(_fan + (7.0 + 9.0 * throttle + minf(absf(v_long) * 0.18, 5.0)) * delta, TAU)
+	for k in _fans.size():
+		_fans[k].rotation.z = _fan if k % 2 else -_fan
+
+
+## The bodywork, for a second coat: the shell drawn at racing distance first, then the full one. Bumpers and mirrors go without,
+## as each would be one more thing to draw for a coat nobody could see.
+func painted() -> Array:
+	if _model.is_empty():
+		return []
+	var parts: Array = [_model["seen"]]
+	if _body.get_child(0) != parts[0]:
+		parts.append(_body.get_child(0))
+	return parts.filter(func(p: Variant) -> bool: return is_instance_valid(p) and p is MeshInstance3D)
 
 
 ## Looks only: the bodywork folds in where it was struck, and a really hard hit breaks things. Nothing

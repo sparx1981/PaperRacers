@@ -12,9 +12,13 @@ const TIN := Color("#8d9a9c")
 const GLASS := Color("#2f4a60")
 const LAMP := Color("#ffe6a8")
 const CONCRETE := [Color("#8f9290"), Color("#9a9c98"), Color("#858886"), Color("#a3a49e")]
-const APRON := [Rect2(-60, 14, 190, 46), Rect2(-88, -20, 286, 11), Rect2(-88, 9, 286, 9), Rect2(-20, 181, 130, 11), Rect2(-20, 152, 130, 11), Rect2(130, 14, 70, 24), Rect2(128, 116, 60, 50)]
+const STRIP := Rect2(-12, 92, 185, 10)       # the short runway in the middle, where a fighter takes off over the road
+const APRON := [STRIP, Rect2(-60, 14, 190, 46), Rect2(-112, -20, 396, 11), Rect2(-112, 9, 396, 9), Rect2(-20, 181, 130, 11), Rect2(-20, 152, 130, 11), Rect2(130, 14, 150, 24), Rect2(128, 116, 60, 50)]
 
 var _biplane: Node3D
+var _flyer: Node3D      # the fighter on the short runway
+var _flyer_prop: Node3D
+var _flyer_from := 0.0
 var _prop: Node3D
 var _dish: Node3D
 var _socks: Array = []
@@ -66,8 +70,8 @@ func make() -> void:
 		for side: float in [-1.0, 1.0]:
 			var z := side * (10.2 + k * 1.1)
 			if absf(z) < 17.6 and k < 6:
-				m.quad(Vector3(-84, 0.12, z), Vector3(-66, 0.12, z), Vector3(-66, 0.12, z + 0.6), Vector3(-84, 0.12, z + 0.6), Vector3.UP, white)
-	var taxi := [Vector2(-54, 36), Vector2(-10, 36), Vector2(20, 26), Vector2(72, 26), Vector2(100, 40), Vector2(126, 40)]
+				m.quad(Vector3(-108, 0.12, z), Vector3(-90, 0.12, z), Vector3(-90, 0.12, z + 0.6), Vector3(-108, 0.12, z + 0.6), Vector3.UP, white)
+	var taxi := [Vector2(-54, 36), Vector2(-10, 36), Vector2(20, 26), Vector2(72, 26), Vector2(100, 40), Vector2(126, 40), Vector2(168, 28), Vector2(272, 28)]
 	for k in taxi.size() - 1:      # the yellow line the planes follow to their stands
 		var way: Vector2 = (taxi[k + 1] - taxi[k]).normalized()
 		var side := Vector2(-way.y, way.x) * 0.16
@@ -81,6 +85,10 @@ func make() -> void:
 			var v := Vector3(cos(c), 0, sin(c))
 			var at := Vector3(q.x, 0.13, q.y)
 			m.quad(at + u * 7.0, at + v * 7.0, at + v * 7.4, at + u * 7.4, Vector3.UP, yellow)
+	for k in 15:
+		m.box(Vector3(STRIP.position.x + 8.0 + k * 12.0, 0.12, 97), Vector3(6.0, 0.05, 0.5), Folds.I, Color("#e6e2d6"))
+	for k in 5:
+		m.box(Vector3(STRIP.position.x + 3.0, 0.12, 93.4 + k * 1.8), Vector3(5.0, 0.05, 0.8), Folds.I, Color("#e6e2d6"))
 	add(m, null, false)
 	var l := PaperKit.Builder.new(5)
 	var s := 10.0
@@ -93,7 +101,21 @@ func make() -> void:
 				l.box(Vector3(p.x, 0.22, p.y), Vector3(0.5, 0.3, 0.5), Folds.I, GOLD)
 				l.box(Vector3(p.x, 0.48, p.y), Vector3(0.36, 0.26, 0.36), Folds.I, Color("#fff2cc") if straight else Color("#58b4ff"), Color(-1, 0, 0), true)
 		s += 12.0
+	for k in 13:
+		for z: float in [91.2, 102.8]:
+			l.box(Vector3(STRIP.position.x + k * 15.0, 0.2, z), Vector3(0.5, 0.4, 0.5), Folds.I, GOLD)
+			l.box(Vector3(STRIP.position.x + k * 15.0, 0.5, z), Vector3(0.36, 0.26, 0.36), Folds.I, Color("#ff7a50") if k > 9 else Color("#8affa0"), Color(-1, 0, 0), true)
 	add(l, null, false)
+	_flyer = Node3D.new()
+	add_child(_flyer)
+	_flyer.scale = Vector3.ONE * 1.2
+	_flyer.add_child(node_of(plane("fighter", RED, CREAM, false)))
+	var blades := PaperKit.Builder.new(6)
+	for k in 3:
+		blades.box(Vector3(0, 0.8, 0), Vector3(0.24, 1.5, 0.08), Transform3D(Basis(Vector3.BACK, TAU * k / 3.0), Vector3.ZERO), Color("#33302f"), GOLD)
+	_flyer_prop = node_of(blades.mesh())
+	_flyer_prop.position = Transform3D(Basis(Vector3.RIGHT, -0.13), Vector3(0, 1.55, 0)) * Vector3(0, 0, 3.7)
+	_flyer.add_child(_flyer_prop)
 	_biplane = Node3D.new()
 	add_child(_biplane)
 	var plane_node := node_of(plane("biplane", RED, CREAM, false))
@@ -144,6 +166,7 @@ static func _airscrew(b: PaperKit.Builder, at: Vector3, r: float, blades: int, n
 ## Planes, nose toward +z and standing on their wheels: fighter, transport, biplane, bomber.
 static func plane(kind: String, paint: Color, trim: Color, screw := true) -> Mesh:
 	var b := PaperKit.Builder.new(80)
+	b.wear = 0.4
 	var nose := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO)      # lathes run nose to tail
 	var belly := paint.lightened(0.16)
 	match kind:
@@ -215,6 +238,8 @@ static func plane(kind: String, paint: Color, trim: Color, screw := true) -> Mes
 ## A half-round tin hangar with its doors open. Faces +z.
 func _hangar(k: int) -> Mesh:
 	var b := PaperKit.Builder.new(82 + k)
+	b.wear = 0.55
+	b.skin = PaperKit.TIN
 	var r := 8.6
 	var long := 17.0
 	var tin: Color = [TIN, Color("#7f8f78"), Color("#a08c74")][k % 3]
@@ -260,6 +285,8 @@ func _hangar(k: int) -> Mesh:
 ## What the bombs left of a hangar: bare arched ribs over the road, a few sheets still hanging on.
 func _ribs() -> Mesh:
 	var b := PaperKit.Builder.new(86)
+	b.wear = 1.0
+	b.skin = PaperKit.TIN
 	var r := 10.2
 	var n := 12
 	for z in 7:
@@ -289,23 +316,38 @@ func _ribs() -> Mesh:
 
 func _tower() -> Node3D:
 	var b := PaperKit.Builder.new(87)
+	b.skin = PaperKit.PLASTER
 	b.box(Vector3(0, 3.2, 0), Vector3(10.0, 6.6, 8.0), Folds.I, CREAM)
+	b.skin = PaperKit.GRANITE
 	b.box(Vector3(0, 6.7, 0), Vector3(11.4, 0.4, 9.4), Folds.I, CREAM.darkened(0.15), CONCRETE[1])
+	b.skin = PaperKit.PLASTER
+	b.skin = PaperKit.BRICK
 	b.box(Vector3(0, 0.5, 0), Vector3(10.2, 1.2, 8.2), Folds.I, OLIVE)
+	b.skin = PaperKit.PLASTER
+	b.skin = PaperKit.CARD
 	b.box(Vector3(0, 5.9, 0), Vector3(10.1, 0.5, 8.1), Folds.I, RED)
+	b.skin = PaperKit.PLASTER
 	for x: float in [-3.4, 0.0, 3.4]:
 		for y: float in [2.3, 4.6]:
 			if x != 0.0 or y > 3.0:
+				b.skin = PaperKit.CARD
 				Folds.window(b, Folds.at(x, y, 4.03), 1.6, 1.0, Color("#f0ead8"))
+				b.skin = PaperKit.PLASTER
+	b.skin = PaperKit.CARD
 	Folds.door(b, Folds.at(0, 0, 4.03), 1.3, 2.4, BLUE, Color("#f0ead8"))
+	b.skin = PaperKit.PLASTER
 	for s in 4:      # the balcony rail
 		var xf := Folds.at(0, 0, 0, s * PI * 0.5)
 		var half: float = 5.6 if s % 2 else 4.6
 		var wide: float = 4.6 if s % 2 else 5.6
 		for y: float in [7.4, 7.9]:
+			b.skin = PaperKit.CARD
 			b.box(Vector3(0, y, half), Vector3(wide * 2.0, 0.09, 0.09), xf, Color("#f0ead8"))
+			b.skin = PaperKit.PLASTER
 		for k in 7:
+			b.skin = PaperKit.CARD
 			b.box(Vector3(-wide + k * wide / 3.0, 7.4, half), Vector3(0.09, 1.1, 0.09), xf, Color("#f0ead8"))
+			b.skin = PaperKit.PLASTER
 	b.box(Vector3(0, 7.3, 0), Vector3(6.6, 1.0, 5.4), Folds.I, CREAM)
 	b.box(Vector3(0, 8.7, 0), Vector3(6.9, 1.9, 5.7), Folds.I, Color("#ffe9b4"), Color(-1, 0, 0), true)
 	for s in 4:
@@ -313,18 +355,28 @@ func _tower() -> Node3D:
 		var half: float = 3.5 if s % 2 else 2.9
 		var wide: float = 2.9 if s % 2 else 3.5
 		for k in 6:
+			b.skin = PaperKit.CARD
 			b.box(Vector3(-wide + k * wide * 0.4, 8.7, half), Vector3(0.16, 1.9, 0.16), xf, Color("#3d4448"))
+			b.skin = PaperKit.PLASTER
+	b.skin = PaperKit.CARD
 	b.box(Vector3(0, 9.9, 0), Vector3(8.4, 0.45, 7.2), Folds.I, Color("#4b5a58"), Color("#6a7c78"))
+	b.skin = PaperKit.PLASTER
 	for x: float in [-1.4, 1.2]:
-		Folds.person(b, Folds.at(x, 6.9, 4.0), BLUE, Color("#38425a"), Color("#e8bf98"), BLUE.darkened(0.3))
+		Folds.person(b, Folds.at(x, 6.9, 4.0), BLUE, Color("#38425a"), Folk.SKINS[0 if x < 0.0 else 2], BLUE.darkened(0.3), {"hat": "cap", "pose": "phone" if x < 0.0 else "point"})
 	for q in 12:      # outside stairs
+		b.skin = PaperKit.CARD
 		b.box(Vector3(5.6, 0.4 + q * 0.55, -3.4 + q * 0.55), Vector3(1.2, 0.12, 0.6), Folds.I, SILVER)
+		b.skin = PaperKit.PLASTER
+	b.skin = PaperKit.CARD
 	Folds.strut(b, Vector3(6.2, 1.4, -3.4), Vector3(6.2, 8.0, 3.0), 0.09, RED)
 	b.box(Vector3(-3.0, 12.0, -2.0), Vector3(0.14, 4.2, 0.14), Folds.I, RED)
+	b.skin = PaperKit.PLASTER
 	for k in 3:
 		b.box(Vector3(-3.0, 12.2 + k * 0.7, -2.0), Vector3(1.6 - k * 0.4, 0.07, 0.07), Folds.I, CREAM)
 	b.box(Vector3(-3.0, 14.2, -2.0), Vector3(0.34, 0.34, 0.34), Folds.I, Color("#ff4a3a"), Color(-1, 0, 0), true)
+	b.skin = PaperKit.CARD
 	b.box(Vector3(1.6, 10.6, 0), Vector3(0.4, 1.2, 0.4), Folds.I, SILVER)
+	b.skin = PaperKit.PLASTER
 	var node := node_of(b.mesh())
 	var d := PaperKit.Builder.new(88)
 	for k in 6:
@@ -342,11 +394,15 @@ func _tower() -> Node3D:
 func _sock() -> Node3D:
 	var b := PaperKit.Builder.new(89)
 	b.box(Vector3(0, 3.4, 0), Vector3(0.2, 7.0, 0.2), Folds.I, CREAM)
+	b.skin = PaperKit.GRANITE
 	b.box(Vector3(0, 0.2, 0), Vector3(1.2, 0.5, 1.2), Folds.I, CONCRETE[0])
+	b.skin = PaperKit.CARD
 	var node := node_of(b.mesh())
 	var s := PaperKit.Builder.new(90)
 	for k in 5:
+		s.skin = PaperKit.CANVAS
 		Folds.lathe(s, Transform3D(Basis(Vector3.BACK, -PI * 0.5 - 0.06 * k), Vector3(0.1 + k * 0.85, -0.05 * k * k, 0)), [[0.62 - k * 0.09, 0.0], [0.54 - k * 0.09, 0.87]], [RED if k % 2 == 0 else CREAM], 9, 0.03)
+		s.skin = PaperKit.CARD
 	var sock := node_of(s.mesh())
 	sock.position = Vector3(0, 6.6, 0)
 	node.add_child(sock)
@@ -409,44 +465,61 @@ func library(lib: Dictionary) -> void:
 	lib["puddled"] = d.mesh()
 
 
+func grass() -> Variant:
+	return {"tone": func(p: Vector2) -> Color:
+		if APRON.any(func(r: Rect2) -> bool: return r.grow(0.4).has_point(p)):
+			return Color(0, 0, 0, 0)
+		var c := _track.terrain.tone(p)
+		c.a *= Meadow.green(c)
+		return c}
+
+
 func dress() -> void:
-	for k in 2:      # the planes to be jumped
+	for k in 32:
+		scenery._keep_clear.append([Vector2(STRIP.position.x + k * 6.0, 97), 7.5])
+	for k in 3:      # the planes to be jumped
 		var j: Dictionary = _track.jumps[k]
 		var s: float = j.lip + j.gap * 0.5
 		var i := _track.index_at(s)
 		var p := _track.pos_at(s)
-		var node := node_of(plane("transport" if k == 0 else "bomber", SILVER if k == 0 else OLIVE, RED if k == 0 else CREAM))
-		node.scale = Vector3.ONE * (0.98 if k == 0 else 0.9)
+		var node := node_of(plane(["transport", "fighter", "bomber"][k], [SILVER, GOLD, OLIVE][k], [RED, BLUE, CREAM][k]))
+		node.scale = Vector3.ONE * [0.98, 1.3, 0.9][k]
 		stand(node, p, atan2(_track.nrm[i].x, _track.nrm[i].y), 12.0, 0.8, float(j.floor))
 	for q: Array in [["fighter", Vector2(-34, 28), 0.5, OLIVE, CREAM, 1.15], ["transport", Vector2(0, 46), PI - 0.4, SILVER, BLUE, 0.9], ["fighter", Vector2(36, 42), PI, SILVER, RED, 1.15], ["biplane", Vector2(66, 44), PI + 0.4, GOLD, BLUE, 1.2], ["fighter", Vector2(112, 28), 2.4, BLUE, CREAM, 1.15],
-			["bomber", Vector2(166, 134), -0.6, OLIVE, GOLD, 1.0], ["biplane", Vector2(178, 26), 0.3, RED, CREAM, 1.2], ["fighter", Vector2(140, 122), 0.6, OLIVE, RED, 1.15], ["transport", Vector2(48, 136), 0.2, CREAM, RED, 0.95], ["fighter", Vector2(8, 134), -0.5, OLIVE, CREAM, 1.15], ["biplane", Vector2(86, 132), 0.4, BLUE, GOLD, 1.2]]:
+			["bomber", Vector2(166, 134), -0.6, OLIVE, GOLD, 1.0], ["biplane", Vector2(178, 26), 0.3, RED, CREAM, 1.2], ["fighter", Vector2(140, 122), 0.6, OLIVE, RED, 1.15], ["transport", Vector2(48, 136), 0.2, CREAM, RED, 0.95], ["bomber", Vector2(222, 34), PI + 0.3, SILVER, BLUE, 1.0], ["fighter", Vector2(262, 30), PI - 0.4, OLIVE, RED, 1.15], ["biplane", Vector2(286, 56), -1.2, BLUE, CREAM, 1.2], ["transport", Vector2(230, 66), 1.5, OLIVE, CREAM, 0.9], ["fighter", Vector2(-108, 42), 1.0, SILVER, GOLD, 1.15], ["fighter", Vector2(8, 134), -0.5, OLIVE, CREAM, 1.15], ["biplane", Vector2(86, 132), 0.4, BLUE, GOLD, 1.2]]:
 		put(plane(q[0], q[3], q[4]), q[1], q[2], 9.0 if q[0] in ["transport", "bomber"] else 6.0, 0.75, q[5])
-	for q: Array in [[Vector2(-44, -32), 0], [Vector2(-22, -32), 1], [Vector2(84, -32), 2], [Vector2(106, -32), 0], [Vector2(172, -34), 1], [Vector2(20, 72), 2], [Vector2(74, 74), 1], [Vector2(-4, 206), 0], [Vector2(74, 206), 2], [Vector2(188, 146), 1]]:
+	for q: Array in [[Vector2(-44, -32), 0], [Vector2(-22, -32), 1], [Vector2(84, -32), 2], [Vector2(106, -32), 0], [Vector2(172, -34), 1], [Vector2(20, 72), 2], [Vector2(74, 74), 1], [Vector2(-4, 206), 0], [Vector2(74, 206), 2], [Vector2(150, 118), 1], [Vector2(216, -32), 0], [Vector2(244, -32), 2], [Vector2(182, 74), 0], [Vector2(-96, 118), 1]]:
 		put(_hangar(q[1]), q[0], PI if q[0].y > 190.0 or q[0].x < 80.0 and q[0].y > 60.0 else -PI * 0.5 if q[0].x > 180.0 else 0.0, 11.0, 0.85)
 	stand(_tower(), Vector2(34, -25), 0.0, 8.0, 0.8)
 	over_road(_ribs(), -6, 172, 0.8)
-	for p: Vector2 in [Vector2(12, 13), Vector2(150, 16), Vector2(-60, 46), Vector2(118, 80), Vector2(30, 156), Vector2(204, 130)]:
+	for p: Vector2 in [Vector2(12, 13), Vector2(150, 16), Vector2(-60, 46), Vector2(118, 80), Vector2(30, 156), Vector2(196, 130), Vector2(282, 16), Vector2(-120, 24)]:
 		stand(_sock(), p, 0.0, 1.6, 0.8)
-	var b := PaperKit.Builder.new(91)      # a fuel bowser and a fire engine
-	for q: Array in [[Vector2(18, 32), 1.2, "fuel"], [Vector2(52, 24), 0.1, "fire"], [Vector2(-12, 24), 1.9, "fuel"], [Vector2(130, 52), 0.8, "fire"], [Vector2(150, 142), 0.2, "fuel"], [Vector2(26, 140), 0.4, "fire"]]:
-		put(_truck(q[2]), q[0], q[1], 3.6, 0.7)
+	for q: Array in [["fuel", [[Vector2(20, 54), 0.0], [Vector2(-24, 62), 0.0], [Vector2(130, 60), 0.0]], 3.0], ["fire", [[Vector2(28, 116), 0.0], [Vector2(150, 78), 0.0], [Vector2(100, 116), 0.0]], 5.0], ["fuel", [[Vector2(210, 104), 0.0], [Vector2(186, 50), 0.0], [Vector2(150, 60), 0.0]], 3.4]]:
+		scenery.rounds(q[1], 14.0, 5.5, func(loop: PackedVector2Array, ground: Callable, card: Material) -> Rig:
+			var rig := Rig.new(card, q[2] * 3.0)
+			var body := rig.part(_truck(q[0]))
+			var axles := [Works.axle(rig, "lorry", Vector3(0, 0.5, 1.7), 0.5, [0.95], 0.32, CREAM, body), Works.axle(rig, "lorry", Vector3(0, 0.5, -1.9), 0.5, [0.95], 0.32, CREAM, body)]
+			Works.beacon(rig, Vector3(0.0, 2.42, 1.7), body, Color("#58b4ff") if q[0] == "fire" else Works.AMBER)
+			rig.drive([[body, 0.0, axles, 0.5]], loop, q[2], ground)
+			return rig)
 	put(_dart(), Vector2(-66, 26), 0.8, 6.0, 0.9)
-	put(_dart(), Vector2(206, 146), -2.2, 6.0, 0.9)
-	for q: Array in [[Vector2(-58, -14), 0.0], [Vector2(140, -14), 0.0], [Vector2(-30, 154), PI], [Vector2(112, 184), 0.0], [Vector2(206, 30), PI * 0.5]]:
+	put(_dart(), Vector2(244, 148), -2.2, 6.0, 0.9)
+	for q: Array in [[Vector2(-58, -14), 0.0], [Vector2(140, -14), 0.0], [Vector2(-30, 154), PI], [Vector2(112, 184), 0.0], [Vector2(300, 48), PI * 0.5]]:
 		put(_caravan(), q[0], q[1], 3.0, 0.6)
-	trackside([[52, -13, 0.0], [148, -12, 0.0], [90, 160, PI]], [[8, -9.6, 0.0, 3, 4.0, 0.0], [66, -9.6, 0.0, 3, 4.0, 0.0], [70, 181, 0.0, 2, 4.0, 0.0]])
+	trackside([[52, -13, 0.0], [176, -12, 0.0], [260, -12, 0.0], [90, 160, PI]], [[8, -9.6, 0.0, 3, 4.0, 0.0], [66, -9.6, 0.0, 3, 4.0, 0.0], [70, 181, 0.0, 2, 4.0, 0.0]])
 
 
 func _truck(what: String) -> Mesh:
 	var b := PaperKit.Builder.new(92)
+	b.wear = 0.5
 	var paint := OLIVE if what == "fuel" else RED
-	for s: float in [-0.95, 0.95]:
-		for z: float in [-1.9, 1.7]:
-			ArenaKit.wheel(b, Vector3(s, 0.5, z), 0.5, 0.32)
 	b.box(Vector3(0, 0.85, 0), Vector3(1.9, 0.3, 5.8), Folds.I, Color("#33302f"))
 	b.box(Vector3(0, 1.65, 1.6), Vector3(2.0, 1.4, 1.4), Folds.I, paint)
 	b.box(Vector3(0, 1.3, 2.6), Vector3(1.5, 0.9, 1.0), Folds.I, paint.lightened(0.06))
 	b.box(Vector3(0, 1.95, 2.32), Vector3(1.8, 0.6, 0.06), Folds.I, GLASS)
+	b.box(Vector3(0, 2.38, 1.6), Vector3(2.1, 0.08, 1.5), Folds.I, CREAM)
+	for k in 4:
+		b.box(Vector3(0, 1.0 + k * 0.18, 3.11), Vector3(0.8, 0.08, 0.06), Folds.I, SILVER)
 	for s: float in [-0.6, 0.6]:
 		b.box(Vector3(s, 1.2, 3.12), Vector3(0.3, 0.3, 0.08), Folds.I, LAMP, Color(-1, 0, 0), true)
 	if what == "fuel":
@@ -459,7 +532,6 @@ func _truck(what: String) -> Mesh:
 			b.box(Vector3(s, 2.45, -0.8), Vector3(0.1, 0.12, 5.0), Folds.I, CREAM)
 		for k in 9:
 			b.box(Vector3(0, 2.45, -3.0 + k * 0.55), Vector3(0.7, 0.08, 0.08), Folds.I, CREAM)
-		b.box(Vector3(0, 2.5, 1.7), Vector3(0.8, 0.26, 0.4), Folds.I, Color("#58b4ff"), Color(-1, 0, 0), true)
 	return b.mesh()
 
 
@@ -486,6 +558,7 @@ func _dart() -> Mesh:
 ## The chequered caravan at the runway's edge.
 func _caravan() -> Mesh:
 	var b := PaperKit.Builder.new(94)
+	b.wear = 0.45
 	for x in 6:
 		for y in 3:
 			for z: float in [-1.02, 1.02]:
@@ -500,8 +573,8 @@ func _caravan() -> Mesh:
 	return b.mesh()
 
 
-func loops(kit_sfx: Sfx) -> Array:
-	return [["prop", kit_sfx.rotor_loop()], ["wind", kit_sfx.wind_loop()]]
+func loops(_kit_sfx: Sfx) -> Array:
+	return [["prop", Sfx.loop("prop")], ["wind", Sfx.loop("wind")]]
 
 
 func move(delta: float, car: Car, _entries: Array, _dark: float, quiet: bool) -> void:
@@ -521,6 +594,22 @@ func move(delta: float, car: Car, _entries: Array, _dark: float, quiet: bool) ->
 	var x := side.rotated(way, -bank)
 	_biplane.transform = Transform3D(Basis(x, way.cross(x), way).scaled(Vector3.ONE * 1.25), p)
 	_prop.rotation.z = _clock * 31.0
+	_take_off(fposmod(_clock + 6.0, 27.0))
 	near_sound("prop", car, Vector2(p.x, p.z), 90.0, -14.0, quiet, delta)
 	if _sounds.has("wind"):
-		_sounds.wind.loud = move_toward(_sounds.wind.loud, -80.0 if quiet else -30.0, delta * 40.0)
+		_sounds.wind.loud = move_toward(_sounds.wind.loud, -80.0 if quiet else -19.0, delta * 40.0)
+
+
+## The fighter warms up at the end of its strip, runs, lifts, and climbs away banking over the road; then the next one rolls out.
+func _take_off(t: float) -> void:
+	var run := maxf(t - 5.0, 0.0)
+	var x := STRIP.position.x + 6.0 + 1.75 * run * run * (1.0 if run < 9.0 else 0.0) + (0.0 if run < 9.0 else 1.75 * 81.0 + 31.5 * (run - 9.0))
+	var up := maxf(run - 7.6, 0.0)
+	var y := 0.1 + 1.55 * up * up if up < 4.0 else 0.1 + 24.8 + 12.4 * (up - 4.0)
+	var turn := 0.55 * smoothstep(2.0, 7.0, up)
+	var bump := 0.03 * sin(t * 23.0) if up <= 0.0 else 0.0
+	_flyer.visible = t < 21.0
+	_flyer.position = Vector3(x, y + bump, 97.0 - 26.0 * turn * turn * up * 0.5)
+	# The tail lifts as it gathers speed, the nose as it leaves the ground.
+	_flyer.rotation = Vector3(0.12 * smoothstep(3.0, 6.0, run) - 0.42 * smoothstep(0.0, 1.6, up), PI * 0.5 + turn, turn * 1.1)
+	_flyer_prop.rotation.z = t * (9.0 + 26.0 * smoothstep(0.0, 5.0, t))

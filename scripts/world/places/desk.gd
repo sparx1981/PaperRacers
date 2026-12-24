@@ -29,7 +29,7 @@ static func look() -> Dictionary:
 			"ruler": {"cols": [Color("#e0b45c"), Color("#dcae54")], "long": 1.0, "joint": Color("#5a4326"), "card": true, "grip": 1.0},
 			"book": {"cols": [Color("#a83a2c"), Color("#a23628")], "long": 12.0, "joint": GOLD, "card": true, "grip": 1.0},
 			"mat": {"cols": [Color("#3f7d64"), Color("#3a765e")], "long": 5.0, "joint": Color("#a9c48c"), "card": true, "grip": 1.0}},
-		"sky": {"clear": [Color("#ffecd2"), 0.98, Color("#ffeedd"), 0.40, Color("#4a3a34"), Color("#7a4a34")]}}
+		"indoors": true, "sky": {"clear": [Color("#ffecd2"), 0.98, Color("#ffeedd"), 0.40, Color("#4a3a34"), Color("#7a4a34")]}}
 
 
 static func land(p: Vector2, _t: Terrain) -> float:
@@ -50,7 +50,7 @@ func make() -> void:
 			return Color([Color("#5c4650"), Color("#6b525a")][tile], 0.5)
 		if h > 0.9:      # up on the books
 			return Color([Color("#a83a2c"), Color("#2f5f86"), Color("#4a7a4c")][posmod(int(floorf(p.y / 46.0)), 3)], 0.5)
-		return Color("#ad8459"))
+		return Color("#ad8459"), false)
 	# The table's rim, a rounded lip of lighter wood.
 	var b := PaperKit.Builder.new(3)
 	for s: Array in [[Vector3(TABLE.get_center().x, -0.6, TABLE.position.y), Vector3(TABLE.size.x, 1.5, 3.0)], [Vector3(TABLE.get_center().x, -0.6, TABLE.end.y), Vector3(TABLE.size.x, 1.5, 3.0)], [Vector3(TABLE.position.x, -0.6, TABLE.get_center().y), Vector3(3.0, 1.5, TABLE.size.y + 3.0)], [Vector3(TABLE.end.x, -0.6, TABLE.get_center().y), Vector3(3.0, 1.5, TABLE.size.y + 3.0)]]:
@@ -466,7 +466,7 @@ func library(lib: Dictionary) -> void:
 		co.box(Vector3(cos(a), 0.04, sin(a)) * Vector3(0.24 * k * 0.6, 1, 0.24 * k * 0.6), Vector3(0.4, 0.04, 0.26), Folds.at(0, 0, 0, 0.0) if k % 2 else Transform3D(Basis(Vector3.UP, 0.4), Vector3.ZERO), CRAYONS[k % 8])
 	lib["confetti"] = co.mesh()
 	lib["crumb"] = lib["confetti"]
-	lib["crumple"] = Folds.heap(780, 1.0, 1.4, [PAPER, PAPER.darkened(0.08), Color("#c8d0d4")])
+	lib["crumple"] = Folds.rock(780, 1.0, 1.2, [PAPER, PAPER.darkened(0.05)], [PAPER, PAPER.darkened(0.08), Color("#c8d0d4")], PaperKit.CARD)
 	var sh := PaperKit.Builder.new(8)
 	for k in 3:      # pencil shavings, curled
 		var at := Vector3(cos(k * 2.0) * 0.6 * k, 0, sin(k * 2.0) * 0.6 * k)
@@ -552,8 +552,10 @@ func dress() -> void:
 		var b := PaperKit.Builder.new(190 + k)
 		crayon(b, Folds.I, 9.0, 0.75, CRAYONS[k % 8])
 		put(b.mesh(), Vector2(108, 72) + Vector2(cos(k * 2.3), sin(k * 2.3)) * (3.0 + k * 1.3), k * 1.1, 3.0, 0.6)
-	for q: Array in [[Vector2(-26, 78), 1.0, 0], [Vector2(-6, 84), -0.6, 1], [Vector2(24, 36), 0.4, 2], [Vector2(100, 92), 2.0, 3], [Vector2(136, 20), -1.0, 4], [Vector2(40, 142), 0.8, 5], [Vector2(-74, 104), 0.3, 6]]:
+	for q: Array in [[Vector2(-26, 78), 1.0, 0], [Vector2(-6, 84), -0.6, 1], [Vector2(24, 36), 0.4, 2], [Vector2(100, 92), 2.0, 3], [Vector2(40, 142), 0.8, 5]]:
 		put(_model(q[2]), q[0], q[1], 5.0, 0.7, 0.86)
+	for q: Array in [["toycar", Vector2(136, 20), -1.0, 5.4], ["toycar", Vector2(-74, 104), 0.3, 5.4], ["duck", Vector2(18, 123), 0.9, 4.6], ["jack", Vector2(63, 42), 0.5, 4.4], ["top", Vector2(-14, 125), 0.0, 3.4], ["yarn", Vector2(182, 93), 0.6, 4.0], ["duck", Vector2(-34, -24), -0.6, 4.6], ["yarn", Vector2(150, 190), 1.6, 4.0]]:
+		put(load("res://assets/models/statues/%s.res" % q[0]), q[1], q[2], q[3], 0.7)
 	for q: Array in [[Vector2(88, 72), RED], [Vector2(-22, 38), BLUE], [Vector2(34, 72), PURPLE], [Vector2(142, 88), GOLD], [Vector2(180, 108), GREEN], [Vector2(6, 146), PINK], [Vector2(-70, 66), RED]]:
 		put(_spool(q[1]), q[0], q[0].x * 0.3, 4.4, 0.7)
 	for q: Array in [[Vector2(46, 76), 0], [Vector2(50, 70), 1], [Vector2(6, 40), 2], [Vector2(118, 40), 0], [Vector2(172, 74), 1], [Vector2(70, 144), 2], [Vector2(-66, 122), 1]]:
@@ -564,10 +566,10 @@ func dress() -> void:
 		put(_notes(q[1]), q[0], 0.3 + q[1], 5.2, 0.6)
 	stand(_clockface(), Vector2(38, 128), 0.5, 8.0, 0.8)
 	over_road(_tape(Color("#4fa8a0")), 44, 0, 1.0, 0.0)
-	over_road(_tape(PINK), 4, 166, 1.0, 0.0)
+	over_road(_tape(PINK), 14, 166, 1.0, 0.0)
 	over_road(_gate(), 126, 0, 1.0)
-	over_road(_gate(), -46, 26, 1.0)
-	over_road(_gate(), 14, 92, 1.0)
+	over_road(_gate(), -46, 27, 1.0)
+	over_road(_gate(), 16, 80, 1.0)
 	for q: Array in [[0, 0], [96, 0], [156, 40], [62, 70], [40, 166], [-46, 118]]:
 		var b := PaperKit.Builder.new(181)
 		for s: float in [-9.4, 9.4]:

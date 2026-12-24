@@ -20,6 +20,7 @@ var _clock := 0.0
 
 func build(world: World, flare: Material, disc: Callable) -> void:
 	var b := PaperKit.Builder.new(90)
+	b.wear = 0.25
 	var n := 10
 	for k in HULL.size() - 1:
 		var p: Array = HULL[k]
@@ -65,7 +66,7 @@ func build(world: World, flare: Material, disc: Callable) -> void:
 	b.box(Vector3(0, -0.6, 2.02), Vector3(0.36, 0.3, 0.06), I, Color("#fff4d0"), Color(-1, 0, 0), true)
 	var body := MeshInstance3D.new()
 	body.mesh = b.mesh()
-	body.material_override = world.mat
+	body.material_override = Boards.skin(body.mesh, world.mat)
 	add_child(body)
 	var st := Neon.sheet()       # POLICE down both sides, and across the back where the camera sees it
 	for side: float in [-1.0, 1.0]:

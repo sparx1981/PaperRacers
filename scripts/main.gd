@@ -5,6 +5,7 @@ extends Node3D
 ##   --shots=DIR        play through the screens, save screenshots and quit (add --level=LEVEL)
 
 const SMOKE_MAX := 320
+const PUFF_LIFE := 1.7
 const MARK_MAX := 3000
 
 var track: Track
@@ -15,11 +16,12 @@ var cam: RaceCamera
 var scenery: Scenery
 var touch: TouchPad
 var menu: Menu
+var _cup := Championship.new()
 var ghost := Ghost.new()
 var mode := "title"            # title, race, trial
 var _paper: ShaderMaterial
-var _plants: ShaderMaterial   # the paper material, swaying in the wind
-var _scene: ShaderMaterial    # the paper material for the world, which snow settles on (cars stay clean)
+var _plants: ShaderMaterial   # the scenery's card, swaying in the wind
+var _scene: ShaderMaterial    # the scenery's card (cars, kerbs and barriers have their own)
 var _weather: Weather
 var _world: World
 var _lights: CarLights
@@ -27,29 +29,32 @@ var _life: RoadLife
 var weather := "clear"
 var night := false
 var _lake: Lake
-var quality := "high"
+var look := Look.new()
+var quality := "high"      # of the scenery and the weather
 var _buzz_until := 0
+var _feel: PadFeel
+var _view := 0
+var _pad_way := 0
+var _by_pad := false         # a controller was used last, not the screen
 var _buzz_k := 0.0
-var car_sound := "original"   # or "rally": the test sounds
-var _rally: RallyEngine
 var car_id := "comet"
 var _props: Props
 var _heaps: LeafHeaps          # only where leaves have been raked up
 var _fx: ImpactFx
 var _sfx: Sfx
-var _hud_box: PanelContainer
-var _banner_box: PanelContainer
 var _ghost_car: Node3D
 var minimap := true
-var glow := true             # halos round lights and lens flare
+var bend_cards := true
 var haptics := true
 var jump_zoom := true
+var miles := false           # speed in mph
+var popups := true           # scenery unfolds as it comes onto the screen
 var haptic_strength := 0.7
-var _map: MiniMap
 var _box: BlackBox
-var _hud: Label
+var _hud: Hud
+var _record_until := 0.0
+var _record := ""
 var _info: Label
-var _banner: Label
 var _steer := 0.0
 var _smoke: MultiMesh
 var _smoke_data: Array = []
@@ -58,8 +63,20 @@ var _marks: MultiMesh
 var _mark_i := 0
 var _mark_prev := {}
 var _mark_mat: StandardMaterial3D
-var _engine: LoopPlayer
-var _skid: LoopPlayer
+const BEDS := {"lake": [["birds", -9.0]], "lakes": [], "canyon": [["desert", -8.0]], "mountain": [["wind", -12.0]], "forest": [["forest", -4.0]], "harbour": [["harbour", -9.0]],
+	"city": [["city", -8.0]], "desk": [["desk", -3.0]], "greek": [["cicadas", -12.0]], "hill": [["birds", -13.0]], "airfield": [], "blossom": [],
+	"venice": [["harbour", -14.0]], "west": [["desert", -8.0]], "safari": [["cicadas", -11.0], ["birds", -15.0]], "polar": [["wind", -11.0]], "pyramid": [["desert", -9.0]], "turbine": [["works", -16.0]]}
+var _engine: EngineSound
+var _music: Jukebox
+var _station := 0
+var _bed: Array[LoopPlayer] = []      # the level's own air: birds, wind, traffic
+var _count := 9
+var _unsaved := 0
+var volumes := Mixer.NORMAL.duplicate()
+var _photo: PhotoMode
+var _looked := 0
+var _held := false       # dust stands still, see _hold_dust()
+var engine_choice := EngineSound.BY_CAR     # or one engine for every car, to compare them
 var _auto := false
 var _art_frames := 0
 var _shot_dir := ""
@@ -89,13 +106,30 @@ func _ready() -> void:
 		track = Track.new(track_id)
 		_race_test(test_level)
 		return
-	_plants = _paper.duplicate()
+	_scene = ShaderMaterial.new()
+	_scene.shader = preload("res://shaders/card.gdshader")
+	_scene.set_shader_parameter("leak", Color("#a0602c"))
+	_scene.set_shader_parameter("skins", preload("res://assets/textures/skins.png"))
+	_plants = _scene.duplicate()
 	_plants.set_shader_parameter("sway", 0.7)
-	_scene = _paper.duplicate()
+	Boards.mat = ShaderMaterial.new()
+	Boards.mat.shader = preload("res://shaders/leafcard.gdshader")
+	Boards.mat.set_shader_parameter("leaves", preload("res://assets/textures/leafprint.png"))
+	Boards.mat.set_shader_parameter("sway", 0.7)
+	Boards.worn = ShaderMaterial.new()
+	Boards.worn.shader = preload("res://shaders/worn.gdshader")
+	Boards.worn.set_shader_parameter("skins", preload("res://assets/textures/skins.png"))
+	Boards.worn.set_shader_parameter("worn", preload("res://assets/textures/worn.png"))
 	if _shot_dir == "":
 		_load_settings()
 	_sfx = Sfx.new()
 	add_child(_sfx)
+	_feel = PadFeel.new()
+	_feel.way = _pad_way
+	add_child(_feel)
+	_feel.set_strength(haptics, haptic_strength)
+	for group: String in volumes:
+		Mixer.turn(group, volumes[group])
 	_build_world()
 	_fx = ImpactFx.new()
 	add_child(_fx)
@@ -104,6 +138,7 @@ func _ready() -> void:
 	_life = RoadLife.new()
 	add_child(_life)
 	cam = RaceCamera.new()
+	cam.set_view(_view)
 	add_child(cam)
 	cam.current = true
 	cam.jump_zoom = jump_zoom
@@ -126,28 +161,39 @@ func _build_world() -> void:
 	_world.build(track, _scene)
 	_world.materials.append(_plants)
 	_world.materials.append(_paper)
+	_world.materials.append(Boards.mat)
+	_world.materials.append(Boards.worn)
 	_world.wintry.append(_plants)
+	_world.wintry.append(Boards.mat)
+	_world.wintry.append(Boards.worn)
 	_props = Props.new()
 	add_child(_props)
-	_props.build(_world.bales, _world.tyres, _world.snowmen, _scene, "crate" if _world.harbour else "chair" if _world.beach else track.look.get("props", "straw"), _world.beach.huts if _world.beach else [])
+	_props.build(_world.bales, _world.tyres, _world.snowmen, _scene, "crate" if _world.harbour else "chair" if _world.beach else track.look.get("props", "straw"), _world.beach.huts if _world.beach else [], _world.fences, _world.place.smash if _world.place else [])
 	_props.knocked.connect(_on_knocked)
 	_heaps = null
 	if track.def.has("heaps"):
 		_heaps = LeafHeaps.new()
 		_world.add_child(_heaps)
-		_heaps.build(track, _scene, track.def.heaps)
+		_heaps.build(track, _scene, track.def.heaps.map(func(h: Array) -> Array: return [track.turned(h[0]), h[1] * track.hand, h[2]]))
 	_weather = Weather.new()
 	add_child(_weather)
 	_weather.setup(track, _lake, _world, _sfx)
-	_weather.set_glow(glow)
+	_weather.wear(look)
 	for place: Node in [_world.city, _world.stadium, _world.beach, _world.place]:
 		if place:
 			place.sounds(_sfx)
+	_bed.clear()
+	for spec: Array in BEDS.get(track.def.theme, []):
+		var air := LoopPlayer.new(Sfx.loop(spec[0]))
+		air.set_meta("loud", spec[1])
+		_world.add_child(air)
+		air.play()
+		_bed.append(air)
 
 
 ## Clear one circuit away and build another. Takes a moment, so it is done behind the title picture.
 func set_track(id: String) -> void:
-	if id == track.id:
+	if id == track.key:
 		return
 	if race:
 		race.free()
@@ -162,36 +208,74 @@ func set_track(id: String) -> void:
 	scenery = null
 	track_id = id
 	_build_world()
-	_map.show_track(track)
+	_hud.show_track(track)
 	_save_settings()
 
 
 ## From the menus: change circuit first if need be.
 func _start_race(kind: String, level: String, laps: int) -> void:
-	if menu.track_id != track.id:
-		menu.building(Tracks.by_id(menu.track_id).name)
-		for k in 3:
-			await get_tree().process_frame
-		set_track(menu.track_id)
+	await _go_to(menu.track_id + ("~" if menu.reverse else ""))
 	_new_race(kind, level, laps)
 
 
+func _go_to(key: String) -> void:
+	if key == track.key:
+		return
+	menu.building(Tracks.by_id(key).name)
+	for k in 3:
+		await get_tree().process_frame
+	set_track(key)
+
+
+## A race of a cup: always the circuit's own layout, weather and time of day.
+func _start_cup(n: int) -> void:
+	_cup.round = n
+	await _go_to(Championship.track(_cup.cup, n))
+	_new_race("cup", _cup.runs[_cup.cup].level, Championship.LAPS)
+
+
+## The buttons on the screen are put away while a controller is in use, and come back with a touch.
+func _input(e: InputEvent) -> void:
+	var pad := e is InputEventJoypadButton or e is InputEventJoypadMotion and absf(e.axis_value) > 0.4
+	if pad != _by_pad and (pad or e is InputEventScreenTouch):
+		_by_pad = pad
+		if race and not menu.visible:
+			touch.release_all()
+			touch.visible = _touch_wanted()
+
+
+func _touch_wanted() -> bool:
+	return DisplayServer.is_touchscreen_available() and not (_by_pad and PadFeel.connected())
+
+
+## Buttons and sticks count from any controller: one that drops out for a moment may come back with another number.
 func _inputs() -> void:
 	var keys := {"accelerate": [KEY_W, KEY_UP], "brake": [KEY_S, KEY_DOWN], "steer_left": [KEY_A, KEY_LEFT],
-		"steer_right": [KEY_D, KEY_RIGHT], "handbrake": [KEY_SPACE], "reset": [KEY_R], "zoom": [KEY_Z], "pause": [KEY_ESCAPE, KEY_P]}
+		"steer_right": [KEY_D, KEY_RIGHT], "handbrake": [KEY_SPACE], "reset": [KEY_R], "zoom": [KEY_Z], "radio": [KEY_M], "pause": [KEY_ESCAPE, KEY_P]}
 	for name in keys:
 		InputMap.add_action(name, 0.15)
 		for k in keys[name]:
 			var e := InputEventKey.new()
 			e.physical_keycode = k
 			InputMap.action_add_event(name, e)
-	var pad := {"accelerate": JOY_BUTTON_A, "brake": JOY_BUTTON_X, "handbrake": JOY_BUTTON_B, "reset": JOY_BUTTON_Y, "zoom": JOY_BUTTON_BACK, "pause": JOY_BUTTON_START}
+	for d: Array in [["steer_left", JOY_BUTTON_DPAD_LEFT], ["steer_right", JOY_BUTTON_DPAD_RIGHT], ["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B]]:
+		var e := InputEventJoypadButton.new()
+		e.device = -1
+		e.button_index = d[1]
+		InputMap.action_add_event(d[0], e)
+	var pad := {"accelerate": JOY_BUTTON_A, "brake": JOY_BUTTON_X, "handbrake": JOY_BUTTON_B, "reset": JOY_BUTTON_Y, "zoom": JOY_BUTTON_LEFT_SHOULDER, "radio": JOY_BUTTON_RIGHT_SHOULDER, "pause": JOY_BUTTON_START}
 	for name in pad:
 		var e := InputEventJoypadButton.new()
+		e.device = -1
 		e.button_index = pad[name]
 		InputMap.action_add_event(name, e)
+	var view := InputEventJoypadButton.new()
+	view.device = -1
+	view.button_index = JOY_BUTTON_BACK
+	InputMap.action_add_event("zoom", view)
 	for m in [["accelerate", JOY_AXIS_TRIGGER_RIGHT, 1.0], ["brake", JOY_AXIS_TRIGGER_LEFT, 1.0], ["steer_left", JOY_AXIS_LEFT_X, -1.0], ["steer_right", JOY_AXIS_LEFT_X, 1.0]]:
 		var e := InputEventJoypadMotion.new()
+		e.device = -1
 		e.axis = m[1]
 		e.axis_value = m[2]
 		InputMap.action_add_event(m[0], e)
@@ -216,7 +300,12 @@ func _clear_race() -> void:
 		scenery.beach = _world.beach
 		scenery.place = _world.place
 		scenery.prints = _world.prints
+		scenery.still = _scene
+		scenery.materials = _world.materials
+		scenery.popups = popups
+		scenery.world = _world
 		scenery.build(track, _plants, quality, _lake)
+		_world.sow(quality, scenery._keep_clear)
 		_weather.relight()
 	else:
 		scenery.reset()
@@ -246,16 +335,23 @@ func _new_race(kind: String, level: String, laps: int) -> void:
 	add_child(race)
 	race.player_car = car_id
 	race.props = _props
-	_set_weather(menu.weather, menu.night, menu.dusk)
-	if kind == "race":
+	if kind == "cup":
+		race.player_car = _cup.runs[_cup.cup].car
+		race.day = _cup.cup * 10 + _cup.round
+		_set_weather(track.def.weather, track.def.get("night", false), track.def.get("dusk", false))
+	else:
+		_set_weather(menu.weather, menu.night, menu.dusk)
+	if kind != "trial":
 		race.setup(track, _paper, level, laps, Race.FIELD, _auto)
 	else:
 		race.setup(track, _paper, level, 0, 1, _auto)
 		car = race.player.car
 		# Each weather keeps its own best lap: the grip is not the same.
-		ghost.load_best(track.id, car_id if weather == "clear" and not night else "%s_%s%s" % [car_id, weather, "_night" if night else ""])
+		ghost.load_best(track.key.replace("~", "_back"), car_id if weather == "clear" and not night else "%s_%s%s" % [car_id, weather, "_night" if night else ""])
 		_ghost_car = _make_ghost()
 	car = race.player.car
+	if _world.place:
+		_world.place.laps = laps if laps > 0 else 3
 	for e: Dictionary in race.entries:
 		e.car.surface_grip = _weather.grip
 	_wire_cars()
@@ -265,11 +361,11 @@ func _new_race(kind: String, level: String, laps: int) -> void:
 	race.splashed.connect(_on_splashed)
 	race.thumped.connect(_on_thumped)
 	cam.snap(car)
-	_note("%s %s %d laps, %s%s, %s, scenery %s, sound %s" % [track.id, kind, laps, weather, " night" if night else "", car_id, quality, car_sound])
+	_note("%s %s %d laps, %s%s, %s, scenery %s" % [track.key, kind, laps, weather, " night" if night else "", car_id, quality])
 	_steer = 0.0
 	menu.visible = false
 	touch.release_all()
-	touch.visible = DisplayServer.is_touchscreen_available()
+	touch.visible = _touch_wanted()
 	get_tree().paused = false
 
 
@@ -313,7 +409,7 @@ func _on_hit(at: Vector2, strength: float, c: Car) -> void:
 		var at_edge := absf(c.lat + (at - c.pos).dot(track.nrm[near])) > edge - 0.6
 		var fence: int = track.kind[0 if way >= 0.0 else 1][near]
 		_fx.burst(Vector3(at.x, c.level_at(at) + 0.6, at.y), strength, "snow" if at_edge and fence == Track.BANK else "paper")
-		if at_edge and fence == Track.ARMCO:
+		if at_edge and _world.bends(fence):
 			_world.armco.bend(at, c.y, track.nrm[near] * way, strength)
 	if strength > 4.0:
 		c.add_damage(at, strength)
@@ -330,10 +426,10 @@ func _on_hit(at: Vector2, strength: float, c: Car) -> void:
 
 
 func _on_knocked(at: Vector3, strength: float, what: String) -> void:
-	_fx.burst(at + Vector3.UP * 0.3, strength, {"straw": "straw", "snow": "snow"}.get(what, "paper"))
+	_fx.burst(at + Vector3.UP * 0.3, strength, {"straw": "straw", "snow": "snow", "wood": "wood"}.get(what, "paper"))
 	if car and Vector2(at.x, at.z).distance_to(car.pos) < 6.0:
 		var k := clampf(strength / 25.0, 0.15, 0.7)
-		_sfx.impact(k, what != "tyre")
+		_sfx.impact(k, what if what in ["tyre", "wood"] else "card")
 		cam.kick(k * 0.6)
 		_buzz(k)
 
@@ -360,12 +456,13 @@ func _on_thumped(entry: Dictionary, at: Vector3, strength: float) -> void:
 	_mark_prev.erase(entry.car)
 	entry.car.add_damage(entry.car.pos + entry.car.fwd() * entry.car.half_len, 10.0)
 	if entry == race.player:
-		_sfx.impact(0.9, true)
+		_sfx.impact(0.9, "card")
 		cam.kick(0.9)
 		_buzz(0.9)
 
 
 func _buzz(k: float, always := false) -> void:
+	_feel.hit(k)
 	var now := Time.get_ticks_msec()      # scraping a wall asks for this over and over; the motor takes one at a time
 	if now < _buzz_until and k <= _buzz_k:
 		return
@@ -392,36 +489,90 @@ func _make_ghost() -> Node3D:
 func _load_settings() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load("user://settings.cfg") == OK:
-		quality = cfg.get_value("graphics", "scenery", quality)
-		car_sound = cfg.get_value("sound", "car", car_sound)
+		look.read(cfg)
+		_view = cfg.get_value("graphics", "view", 0)
 		minimap = cfg.get_value("graphics", "map", minimap)
-		glow = cfg.get_value("graphics", "glow", glow)
+		bend_cards = cfg.get_value("graphics", "cards", bend_cards)
 		haptics = cfg.get_value("feel", "vibration", haptics)
 		jump_zoom = cfg.get_value("feel", "jump_zoom", jump_zoom)
+		miles = cfg.get_value("graphics", "miles", miles)
+		popups = cfg.get_value("graphics", "popups", popups)
 		haptic_strength = clampf(cfg.get_value("feel", "strength", haptic_strength), 0.05, 1.0)
+		_pad_way = cfg.get_value("sound", "pad_way", 0)
+		_station = clampi(cfg.get_value("sound", "station", 0), 0, 2)
+		for group: String in volumes:
+			volumes[group] = clampf(cfg.get_value("sound", group, volumes[group]), 0.0, 1.0)
+		engine_choice = cfg.get_value("sound", "engine", engine_choice)
+		if not Engines.PACKS.has(engine_choice):
+			engine_choice = EngineSound.BY_CAR
 		car_id = cfg.get_value("player", "car", car_id)
 		track_id = cfg.get_value("player", "track", track_id)
-	if not Scenery.SPACING.has(quality):
-		quality = "high"
+	quality = look.scenery()
 
 
-func _set_quality(q: String) -> void:
-	quality = q
+func _set_graphics(to: String) -> void:
+	look.graphics = to
+	_relook()
+
+
+## One effect, or how much scenery there is.
+func _set_effect(what: String, to: Variant) -> void:
+	look.change(what, to)
+	_relook()
+
+
+func _relook() -> void:
 	_save_settings()
-	_show_title()
+	_weather.wear(look)
+	if quality != look.scenery():
+		quality = look.scenery()
+		TitleDust.few = quality == "low"
+		_show_title()
 	menu.settings()
 
 
+func _set_view(to: int) -> void:
+	cam.set_view(to)
+	menu.view = to
+	_save_settings()
+	menu.settings()
+
+
+## Back to how a page of the settings was when the game was new.
+func _reset_page(page: String) -> void:
+	if page == "sound":
+		for group: String in Mixer.NORMAL:
+			volumes[group] = Mixer.NORMAL[group]
+			menu.volumes[group] = volumes[group]
+			Mixer.turn(group, volumes[group])
+		engine_choice = EngineSound.BY_CAR
+		menu.engine = engine_choice
+		_engine.choice = engine_choice
+		_save_settings()
+		menu.settings()
+	elif page == "look":
+		look.custom = Look.MIXES.high.duplicate()
+		if not menu.paused:
+			look.graphics = "high"
+		cam.set_view(0)
+		menu.view = 0
+		popups = true
+		menu.popups = true
+		if scenery:
+			scenery.popups = true
+		_relook()
+
+
 func _set_car(id: String) -> void:
+	_engine.stop_show()
 	car_id = id
 	_save_settings()
 
 
-func _set_car_sound(which: String) -> void:
-	car_sound = which
+func _set_cards(on: bool) -> void:
+	bend_cards = on
+	menu.bend_cards = on
 	_save_settings()
-	menu.car_sound = which
-	menu.settings()
 
 
 func _set_map(on: bool) -> void:
@@ -431,11 +582,21 @@ func _set_map(on: bool) -> void:
 	menu.settings()
 
 
-func _set_glow(on: bool) -> void:
-	glow = on
+func _set_miles(on: bool) -> void:
+	miles = on
 	_save_settings()
-	menu.glow = on
-	_weather.set_glow(on)
+	menu.miles = on
+	if _hud:
+		_hud.miles = on
+	menu.settings()
+
+
+func _set_popups(on: bool) -> void:
+	popups = on
+	_save_settings()
+	menu.popups = on
+	if scenery:
+		scenery.popups = on
 	menu.settings()
 
 
@@ -447,6 +608,37 @@ func _set_jump_zoom(on: bool) -> void:
 	menu.settings()
 
 
+## Heard at once, written down when the slider has come to rest.
+func _set_volume(group: String, k: float) -> void:
+	volumes[group] = k
+	menu.volumes[group] = k
+	Mixer.turn(group, k)
+	_unsaved += 1
+	var mine := _unsaved
+	await get_tree().create_timer(0.7).timeout
+	if mine == _unsaved:
+		_save_settings()
+
+
+func _try_volume(group: String) -> void:
+	if group == "World":
+		_sfx.play("splash", -2.0)
+	elif group == "Engine":
+		_engine.taste(_own_engine())
+
+
+func _own_engine() -> String:
+	return Engines.of(Roster.by_id(car_id)) if engine_choice == EngineSound.BY_CAR else engine_choice
+
+
+func _set_engine(to: String) -> void:
+	engine_choice = to
+	menu.engine = to
+	_engine.choice = to
+	_save_settings()
+	menu.settings()
+
+
 ## Turning it on, or letting go of the slider, gives a taste of it.
 func _set_haptics(on: bool, strength: float) -> void:
 	var switched := on != haptics
@@ -455,6 +647,7 @@ func _set_haptics(on: bool, strength: float) -> void:
 	_save_settings()
 	menu.haptics = on
 	menu.haptic_strength = strength
+	_feel.set_strength(on, strength)
 	_buzz(0.6)
 	if switched:
 		menu.settings()
@@ -462,13 +655,20 @@ func _set_haptics(on: bool, strength: float) -> void:
 
 func _save_settings() -> void:
 	var cfg := ConfigFile.new()
-	cfg.set_value("graphics", "scenery", quality)
+	look.write(cfg)
+	cfg.set_value("graphics", "view", cam.zoom)
 	cfg.set_value("graphics", "map", minimap)
-	cfg.set_value("graphics", "glow", glow)
+	cfg.set_value("graphics", "cards", bend_cards)
 	cfg.set_value("feel", "vibration", haptics)
 	cfg.set_value("feel", "jump_zoom", jump_zoom)
+	cfg.set_value("graphics", "miles", miles)
+	cfg.set_value("graphics", "popups", popups)
 	cfg.set_value("feel", "strength", haptic_strength)
-	cfg.set_value("sound", "car", car_sound)
+	cfg.set_value("sound", "pad_way", _feel.way)
+	cfg.set_value("sound", "station", _station)
+	cfg.set_value("sound", "engine", engine_choice)
+	for group: String in volumes:
+		cfg.set_value("sound", group, volumes[group])
 	cfg.set_value("player", "car", car_id)
 	cfg.set_value("player", "track", track_id)
 	cfg.save("user://settings.cfg")
@@ -507,14 +707,53 @@ func _show_pause() -> void:
 	menu.pause()
 
 
+func _open_photo() -> void:
+	_photo = PhotoMode.new(menu, cam, car, track.def.name, _sfx)
+	_photo.closed.connect(_close_photo)
+	menu.hand_over(_photo)
+	_survey(true)
+
+
+func _close_photo() -> void:
+	_photo.leave()
+	_photo = null
+	_survey(true)
+	_weather.haze_from(RaceCamera.VIEWS[cam.zoom][2])
+	menu.pause()
+
+
+## What depends on where the camera is, while the race stands still for photo mode.
+func _survey(all := false) -> void:
+	_looked += 1
+	if all or _looked % 6 == 0:
+		scenery.survey(cam)
+	_lights.update(0.0, race.entries, cam, track, "snow" if _weather.snowy else weather, night)
+	var far := cam.position.distance_to(Vector3(car.pos.x, car.y, car.pos.y))
+	_weather.haze_from(maxf(far, 30.0))
+	_weather.glare(cam, 0.0 if track.in_tunnel(car.s, 3.0) else 1.0, 0.2 if not all else 5.0)
+	_world.sun.directional_shadow_max_distance = clampf(far * 1.6 + 40.0, 60.0, 170.0)
+
+
+## Dust, spray and sparks hang in the air while the race is paused.
+func _hold_dust(still: bool) -> void:
+	_held = still
+	for p: CPUParticles3D in find_children("*", "CPUParticles3D", true, false):
+		if still:
+			p.set_meta("pace", p.speed_scale)
+			p.speed_scale = 0.0
+		elif p.has_meta("pace"):
+			p.speed_scale = p.get_meta("pace")
+
+
 func _resume() -> void:
 	menu.visible = false
-	touch.visible = DisplayServer.is_touchscreen_available()
+	touch.visible = _touch_wanted()
 	get_tree().paused = false
 
 
 func _show_results() -> void:
 	_note("you finished: results page")
+	_sfx.play("fanfare", -4.0)
 	touch.release_all()
 	touch.visible = false
 	var rows: Array = []
@@ -523,19 +762,25 @@ func _show_results() -> void:
 		var e: Dictionary = list[i]
 		rows.append(["%d." % (i + 1), e.name, _clock(e.finish) if e.finish != INF else "still racing"])
 	var place := race.position_of(race.player)
-	menu.results("You won!" if place == 1 else "You finished %s" % _ordinal(place), rows, place - 1)
+	var heading := "You won!" if place == 1 else "You finished %s" % _ordinal(place)
+	if mode == "cup":
+		menu.cup_results(heading, rows, place - 1, _cup.record(list.map(func(e): return e.name)))
+	else:
+		menu.results(heading, rows, place - 1)
 	_note("results page is up")
 
 
 func _on_lap(entry: Dictionary, time: float) -> void:
-	if entry.finish == INF and mode == "race":
+	if entry == race.player and entry.finish == INF:
+		_sfx.play("chime", -9.0)
+	if entry.finish == INF and mode != "trial":
 		_note("%s lap %d at %.0f s" % [entry.name, entry.laps, race.time])
 	if mode == "trial" and entry == race.player:
 		var record := time < ghost.best_time
 		ghost.finish_lap(time)
 		if record:
-			_banner.text = "NEW BEST  %s" % _clock(time)
-			_banner.set_meta("until", _t + 2.5)
+			_record = "NEW BEST  %s" % _clock(time)
+			_record_until = _t + 2.5
 
 
 func _on_respawn(entry: Dictionary) -> void:
@@ -562,6 +807,12 @@ func _drive(dt: float) -> void:
 	var thr := Input.get_action_strength("accelerate")
 	var brk := Input.get_action_strength("brake")
 	var hb := Input.get_action_strength("handbrake")
+	var hands := _feel.hands() if _by_pad else []
+	if not hands.is_empty():
+		s = hands[0]
+		thr = hands[1]
+		brk = hands[2]
+		hb = hands[3]
 	if touch.visible:
 		thr = maxf(thr, touch.throttle)
 		brk = maxf(brk, touch.brake)
@@ -588,6 +839,8 @@ func _physics_process(dt: float) -> void:
 		car.steer = 0.0
 	else:
 		_drive(dt)
+	for e: Dictionary in race.entries:
+		e.car.remember()
 	race.step(dt)
 
 
@@ -595,23 +848,40 @@ func _process(delta: float) -> void:
 	# The race is drawn for a few frames under the title picture, so its shaders are ready, then rested.
 	_art_frames = _art_frames + 1 if menu.visible and menu.showing_art else 0
 	get_viewport().disable_3d = _art_frames > 20
+	_world.grade.offset.x = 0.0 if _art_frames <= 20 else 9999.0      # nothing there to colour
 	if race == null:
 		return
 	if Input.is_action_just_pressed("pause") or touch.take_menu():
 		_show_pause()
 	var paused := get_tree().paused
+	if paused != _held:
+		_hold_dust(paused)
+	if _photo:
+		_survey()
 	if not paused:
 		_t += delta
 		if mode != "title" and race.started():
 			if Input.is_action_just_pressed("reset") or touch.take_reset():
 				race.respawn(race.player, track.safe_s(car.s))
 		if Input.is_action_just_pressed("zoom") or touch.take_zoom():
-			cam.zoom = (cam.zoom + 1) % RaceCamera.DISTANCES.size()
+			_hud.note(cam.turn())
+			menu.view = cam.zoom
+			_save_settings()
+		if mode != "title" and (Input.is_action_just_pressed("radio") or touch.take_radio()):
+			_hud.note(_music.turn())
+			_station = _music.station
+			touch.show_station((_station + 1) % 3)
+			_save_settings()
+		var part := Engine.get_physics_interpolation_fraction()
 		for e: Dictionary in race.entries:
+			e.car.lend(part)
 			e.car.sync_visual(delta)
 		cam.follow(car, delta)
 		scenery.update(cam, delta)
+		if scenery.shows:
+			scenery.shows.update(delta, car, _sfx, mode == "title")
 		if _world.mountain:
+			_world.mountain.chased = cam.low()
 			_world.mountain.update(delta, car)
 		if _world.harbour:
 			_world.harbour.update(delta, car, night)
@@ -627,19 +897,25 @@ func _process(delta: float) -> void:
 			_world.stadium.update(delta, car, race, mode)
 		if _world.beach:
 			_world.beach.update(delta, car, mode == "title")
+		_world.sun.directional_shadow_max_distance = cam.reach()
+		_world.birds.sfx = _sfx
+		_world.birds.update(delta, car, race.entries, mode == "title")
+		if _world.meadow:
+			_world.meadow.mat.set_shader_parameter("car", Vector3(car.pos.x, car.y, car.pos.y))
 		if _world.place:
+			_world.place.chased = cam.low()
 			_world.place.update(delta, car, race.entries, _weather.dark, mode == "title")
 		var underfoot := "snow" if _weather.snowy else "sand" if _world.beach and weather == "clear" else weather   # no leaves or wet shine on the mountain
-		_lights.update(delta, race.entries, cam, track, underfoot, night, car if car_sound == "rally" and mode != "title" else null)
+		_lights.update(delta, race.entries, cam, track, underfoot, night)
 		_life.update(delta, race.entries, car, cam, _lake, underfoot, night, quality)
 		_update_effects(delta)
 		_update_ghost()
 	_weather.update(delta, race.entries, cam, car, mode == "title", paused)
+	_world.heavens.follow(cam, _world.env, track.look, _weather.dark, weather != "clear")
 	_update_audio(delta)
 	_update_hud()
-	_hud_box.visible = _hud.text != ""
-	_banner_box.visible = _banner.text != ""
-	_hud_box.reset_size()
+	for e: Dictionary in race.entries:
+		e.car.take_back()
 	if _shot_dir != "":
 		_shots(delta)
 
@@ -655,28 +931,16 @@ func _update_ghost() -> void:
 
 func _update_hud() -> void:
 	_info.text = "%d fps" % Engine.get_frames_per_second()
-	_map.visible = minimap and mode != "title" and not menu.visible
-	if _map.visible:
-		_map.show_cars(race)
+	_hud.visible = mode != "title" and not menu.visible
 	if mode == "title":
-		_hud.text = ""
-		_banner.text = ""
+		_hud.shout("")
 		return
-	var p: Dictionary = race.player
-	var speed := roundi(car.speed() * Car.PACE * Car.DISPLAY_KPH)
-	var lap_time := maxf(race.time - p.lap_start, 0.0)
-	if mode == "race":
-		var place := race.position_of(p)
-		_hud.text = "%s of %d\nLap %d / %d    %s\n%d km/h" % [_ordinal(place), race.entries.size(), mini(p.laps + 1, race.laps_total), race.laps_total,
-			_clock(maxf(race.time if p.finish == INF else p.finish, 0.0)), speed]
-	else:
-		_hud.text = "%s\nLap %d    Best %s    Last %s\n%d km/h" % [_clock(lap_time), p.laps + 1, _clock(ghost.best_time), _clock(p.last), speed]
-	if race.time < 0.0:
-		_banner.text = str(int(ceil(-race.time)))
-	elif race.time < 0.8:
-		_banner.text = "GO!"
-	elif _t > float(_banner.get_meta("until", 0.0)):
-		_banner.text = ""
+	if _hud.visible:
+		_hud.show_map = minimap
+		_hud.show_cards = bend_cards
+		_hud.miles = miles
+		_hud.drive(car, race, mode == "trial", ghost.best_time)
+	_hud.shout(str(int(ceil(-race.time))) if race.time < 0.0 else "GO!" if race.time < 0.8 else _record if _t < _record_until else "")
 
 
 func _ordinal(n: int) -> String:
@@ -702,71 +966,76 @@ func _ui() -> void:
 	layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(layer)
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_hud_box = PaperTheme.tag("", 26)
-	_hud_box.theme = PaperTheme.get_theme()
-	_hud_box.position = Vector2(20, 14)
-	layer.add_child(_hud_box)
-	_hud = _hud_box.get_child(0)
-	_hud.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_info = _label(layer, 18)
-	_info.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_info.position.y = 12
-	var middle := CenterContainer.new()
-	middle.set_anchors_and_offsets_preset(Control.PRESET_HCENTER_WIDE)
-	middle.offset_top = -230
-	middle.offset_bottom = -80
-	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(middle)
-	_banner_box = PaperTheme.tag("", 80)
-	_banner_box.theme = PaperTheme.get_theme()
-	middle.add_child(_banner_box)
-	_banner = _banner_box.get_child(0)
-	_map = MiniMap.new()
-	_map.position = Vector2(20, 148)
-	layer.add_child(_map)
-	_map.show_track(track)
+	_hud = Hud.new()
+	layer.add_child(_hud)
+	_hud.show_track(track)
+	_info = _hud.fps
 	touch = TouchPad.new()
 	layer.add_child(touch)
 	menu = Menu.new()
-	menu.quality = quality
-	menu.car_sound = car_sound
+	menu.look = look
+	menu.view = cam.zoom
+	TitleDust.few = quality == "low"
 	menu.minimap = minimap
-	menu.glow = glow
+	menu.bend_cards = bend_cards
 	menu.haptics = haptics
 	menu.jump_zoom = jump_zoom
+	menu.miles = miles
+	menu.popups = popups
 	menu.haptic_strength = haptic_strength
+	menu.volumes = volumes.duplicate()
+	menu.pad_feel = _feel
+	_feel.changed.connect(func():
+		if menu.visible and menu.on_page("pad"):
+			menu.settings())
+	menu.pad_way_changed.connect(func(to: int):
+		_feel.way = to
+		_feel.look()
+		_save_settings()
+		menu.settings())
 	menu.car_id = car_id
+	_cup.load_book()
+	menu.cup = _cup
 	menu.track_id = track.id
+	menu.reverse = track.back
 	menu.weather = track.def.weather
 	menu.dusk = track.def.get("dusk", false)
 	menu.mat = _paper
 	menu.sfx = _sfx
 	layer.add_child(menu)
 	menu.car_changed.connect(_set_car)
-	menu.quality_changed.connect(_set_quality)
-	menu.car_sound_changed.connect(_set_car_sound)
+	menu.graphics_changed.connect(_set_graphics)
+	menu.effect_changed.connect(_set_effect)
+	menu.view_changed.connect(_set_view)
+	menu.reset_page.connect(_reset_page)
 	menu.map_changed.connect(_set_map)
-	menu.glow_changed.connect(_set_glow)
+	menu.cards_changed.connect(_set_cards)
 	menu.haptics_changed.connect(_set_haptics)
+	menu.volume_changed.connect(_set_volume)
+	menu.volume_tried.connect(_try_volume)
+	menu.engine = engine_choice
+	menu.engine_changed.connect(_set_engine)
+	menu.engine_tried.connect(func(pack: String): _engine.show_off(_own_engine() if pack == EngineSound.BY_CAR else pack))
 	menu.haptics_tried.connect(func(what: String): _buzz({"bump": 0.15, "landing": 0.5, "crash": 1.0}[what], true))
 	menu.jump_zoom_changed.connect(_set_jump_zoom)
+	menu.miles_changed.connect(_set_miles)
+	menu.popups_changed.connect(_set_popups)
 	menu.start.connect(_start_race)
+	menu.start_cup.connect(_start_cup)
 	menu.resume.connect(_resume)
-	menu.restart.connect(func(): _new_race(mode, menu.level, menu.laps))
+	menu.photo.connect(_open_photo)
+	menu.restart.connect(func():
+		if mode == "cup":
+			_start_cup(_cup.round)
+		else:
+			_new_race(mode, menu.level, menu.laps))
 	menu.quit_to_title.connect(_show_title)
 
 
 func _effects() -> void:
-	var smoke_mat := StandardMaterial3D.new()
-	smoke_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	smoke_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	smoke_mat.vertex_color_use_as_albedo = true
-	var puff := SphereMesh.new()
-	puff.radius = 0.5
-	puff.height = 1.0
-	puff.radial_segments = 7
-	puff.rings = 3
-	puff.material = smoke_mat
+	var puff := QuadMesh.new()
+	puff.size = Vector2(1.35, 1.35)
+	puff.material = Weather.puff_mat()
 	_smoke = _pool(puff, SMOKE_MAX)
 	_smoke_data.resize(SMOKE_MAX)
 	_mark_mat = StandardMaterial3D.new()
@@ -784,7 +1053,8 @@ func _effects() -> void:
 func _pool(mesh: Mesh, count: int) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = mesh is SphereMesh
+	mm.use_colors = mesh is QuadMesh       # puffs of smoke
+	mm.use_custom_data = mesh is QuadMesh
 	mm.mesh = mesh
 	mm.instance_count = count
 	for i in count:
@@ -804,12 +1074,12 @@ func _update_effects(delta: float) -> void:
 		var off := absf(c.lat) > Track.WIDTH * 0.5 + 0.3
 		var loose := track.loose(c.s)
 		var muddy := loose and not track.dirt and not off
-		var dusty := (off or loose) and track.paving_at(c.s) != "wash" and not c.airborne and c.speed() > 5.0 and not _weather.snowy and not e.has("rescue") and not (track.dirt and not off and weather == "rain")
+		var dusty := (off or loose) and not track.awash(c.s) and track.paving_at(c.s) != "wash" and not c.airborne and c.speed() > 5.0 and not _weather.snowy and not e.has("rescue") and not (track.dirt and not off and weather == "rain")
 		# On a dirt road everyone trails dust, thickest when sliding and thin for cars far from the player.
 		var dust := 1.0 if off or not loose else (0.30 + clampf(c.slip * 2.0, 0.0, 0.7)) * (1.0 if c == car else 0.6)
-		if c.smoking > 0.0 and randf() < delta * 16.0 * c.smoking:
-			var grey := (0.16 if night else 0.32) + randf() * 0.12
-			_puff(c.position + Vector3(c.fwd().x, 0, c.fwd().y) * c.half_len * 0.6 + Vector3(randf_range(-0.3, 0.3), 1.0, randf_range(-0.3, 0.3)), Color(grey, grey, grey * 1.04, 0.6), 1.0, 2.6)
+		if c.smoking > 0.0 and randf() < delta * (5.0 + 7.0 * c.smoking):
+			var grey := 0.80 - 0.18 * c.smoking + randf() * 0.08      # pale wisps, a shade darker once the engine is really done for
+			_puff(c.position + Vector3(c.fwd().x, 0, c.fwd().y) * c.half_len * 0.6 + Vector3(randf_range(-0.3, 0.3), 1.0, randf_range(-0.3, 0.3)), _airy(Color(grey, grey, grey * 1.03), 0.24 + 0.08 * c.smoking), 0.8, 2.6, c)
 		if not _mark_prev.has(c):
 			_mark_prev[c] = [null, null]
 		for w in 2:
@@ -817,7 +1087,7 @@ func _update_effects(delta: float) -> void:
 			var p2 := c.pos - c.fwd() * (c.half_len - 0.6) + c.right_axis() * side * c.half_wid * 0.8
 			var p := Vector3(p2.x, c.level_at(p2) + 0.09, p2.y)
 			if dusty and randf() < delta * (12.0 + c.speed()) * dust:
-				_puff(p + Vector3(randf_range(-0.4, 0.4), 0.2, randf_range(-0.4, 0.4)), _dust(c), 0.9 if not muddy else 0.55, 1.3 if not muddy else 0.7)
+				_puff(p + Vector3(randf_range(-0.4, 0.4), 0.2, randf_range(-0.4, 0.4)), _dust(c), 0.9 if not muddy else 0.55, 1.3 if not muddy else 0.7, c)
 			if not sliding or (loose and quality != "low") or (off and not _weather.snowy and quality != "low"):   # off the road wheels dig ruts instead
 				_mark_prev[c][w] = null
 				continue
@@ -830,26 +1100,33 @@ func _update_effects(delta: float) -> void:
 				_marks.set_instance_transform(_mark_i, Transform3D(basis, (p + prev) * 0.5))
 				_mark_i = (_mark_i + 1) % MARK_MAX
 				_mark_prev[c][w] = p
-			if randf() < delta * 18.0:
-				var shade := 0.42 if night else 1.0
+			if randf() < delta * 24.0:
 				if weather != "rain":
-					_puff(p + Vector3(randf_range(-0.3, 0.3), 0.3, randf_range(-0.3, 0.3)), Color(0.93 * shade, 0.91 * shade, 0.88 * shade, 0.5), 1.0, 0.8)
+					_puff(p + Vector3(randf_range(-0.3, 0.3), 0.3, randf_range(-0.3, 0.3)), _airy(Color("#eef4ff") if _weather.snowy else Color("#f4f0ea"), 0.5), 1.1, 0.9, c)
 	for i in SMOKE_MAX:
 		var d = _smoke_data[i]
 		if d == null:
 			continue
 		d.age += delta
-		if d.age > 1.3:
+		if d.age > PUFF_LIFE:
 			_smoke_data[i] = null
 			_smoke.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))
 			continue
-		var k: float = d.age / 1.3
-		_smoke.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * (0.6 + k * 2.2) * d.size), d.p + Vector3.UP * k * d.rise))
-		_smoke.set_instance_color(i, Color(d.c, d.c.a * (1.0 - k)))
+		var k: float = d.age / PUFF_LIFE
+		var gone := 1.0 - (1.0 - k) * (1.0 - k)       # quick at first, then it hangs in the air
+		_smoke.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * (0.7 + gone * 2.5) * d.size), d.p + d.v * gone + Vector3.UP * (0.3 + gone * d.rise)))
+		_smoke.set_instance_color(i, Color(d.c, minf(d.c.a * 1.6, 0.95) * minf(k * 10.0, 1.0) * pow(1.0 - k, 1.25)))
 
 
-func _puff(at: Vector3, colour: Color, size: float, rise: float) -> void:
-	_smoke_data[_smoke_i] = {"p": at, "age": 0.0, "c": colour, "size": size, "rise": rise}
+## A puff of dust or smoke, carried a little way along with the car that made it. None for cars too far off to be seen.
+func _puff(at: Vector3, colour: Color, size: float, rise: float, by: Car = null) -> void:
+	if car and Vector2(at.x, at.z).distance_squared_to(car.pos) > 100.0 * 100.0:
+		return
+	var v := Vector3(randf_range(-0.7, 0.7), 0.0, randf_range(-0.7, 0.7))
+	if by:
+		v += Vector3(by.vel.x, 0.0, by.vel.y) * randf_range(0.05, 0.16)
+	_smoke_data[_smoke_i] = {"p": at, "age": 0.0, "c": colour, "size": size * randf_range(0.8, 1.25), "rise": rise, "v": v}
+	_smoke.set_instance_custom_data(_smoke_i, Color(0, 0, randf(), 0))
 	_smoke_i = (_smoke_i + 1) % SMOKE_MAX
 
 
@@ -860,51 +1137,64 @@ func _dust(c: Car) -> Color:
 	if track.look.has("dust"):
 		col = track.look.dust
 	elif track.dirt:
-		col = Color("#e3c79c") if _world.stadium == null else Color("#b08a60")
+		col = Color("#e3c79c") if _world.stadium == null else Color("#cfa878")
 	elif _world.beach:
 		col = Color("#f0dcae")
 	elif track.on_mud(c.s):
 		col = Color("#6d4c30")
 	if weather == "rain":
 		col = Color("#5b4633")
-	var shade := 0.42 if night else 1.0
-	return Color(col.r * shade, col.g * shade, col.b * shade, 0.55)
+	return _airy(col.lightened(0.15), 0.55)       # dust in the air is paler than the ground it came from
 
 
-func _loop(path: String) -> LoopPlayer:
-	var stream: AudioStreamWAV = load(path)
-	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	stream.loop_end = roundi(stream.get_length() * stream.mix_rate) - 1     # the mixer reads one sample on
-	var p := LoopPlayer.new(stream)
-	add_child(p)
-	p.play()
-	return p
+## The colour of a puff that hangs in the light: brighter than the same colour on the ground, dimmer and bluer at night.
+func _airy(col: Color, thick: float) -> Color:
+	var c := col.srgb_to_linear() * 1.45
+	if night:
+		c *= Color(0.95, 0.9, 0.85) if _world.stadium else Color(0.50, 0.60, 0.70)      # floodlights light the dust too
+	return Color(c.r, c.g, c.b, thick)
 
 
 func _audio() -> void:
-	_engine = _loop("res://audio/compact_power_2.wav")
-	_skid = _loop("res://audio/gravel_scrub.wav")
-	_rally = RallyEngine.new()
-	add_child(_rally)
-	_rally.popped.connect(func(): _lights.flame(car))
+	_engine = EngineSound.new()
+	add_child(_engine)
+	_engine.setup(_sfx)
+	_engine.choice = engine_choice
+	_engine.crackled = func():
+		if mode != "title" and car:
+			_lights.flame(car)
+	_music = Jukebox.new()
+	_music.station = _station
+	touch.show_station((_station + 1) % 3)
+	add_child(_music)
+	_lights.popped = func(c: Car):
+		if c == car and mode != "title":
+			_engine.bang(-7.0)
+		elif car and mode != "title":
+			_sfx.play_at("pop", c.pos, car.pos, 40.0, -14.0, randf_range(0.9, 1.2))
 
 
 func _update_audio(delta: float) -> void:
-	var quiet := get_tree().paused or mode == "title"
-	if car_sound == "rally":
-		_engine.loud = -80.0
-		_skid.loud = -80.0
-		if quiet:
-			_rally.silence()
-		else:
-			_rally.update(car, delta)
-		return
-	_rally.silence()
-	# Pitch rises through five gears.
-	_engine.pitch_scale = 0.45 + car.rpm / 6900.0 * 0.85 + car.gear * 0.03
-	_engine.loud = -60.0 if quiet else linear_to_db(0.22 + car.throttle * 0.25)
-	var skid := clampf((car.slip - 0.12) * 2.5, 0.0, 1.0) * (0.0 if car.airborne or quiet else 1.0)
-	_skid.loud = linear_to_db(maxf(skid * 0.5, 0.001))
+	var paused := get_tree().paused
+	var quiet := paused or mode == "title"
+	_music.play("title" if mode == "title" else track.def.theme)
+	_music.duck(mode != "title" and menu.visible or _engine.showing())
+	if quiet:
+		_engine.hush(delta)
+		_feel.hush()
+	else:
+		_engine.update(delta, car, track, race.entries, weather, _weather.snowy)
+		_feel.update(car, track, _weather.snowy)
+	for air in _bed:
+		air.loud = LoopPlayer.SILENT if quiet else float(air.get_meta("loud"))
+	# Three, two, one, go.
+	var left := ceili(-race.time) if race.time < 0.0 else 0
+	if not quiet and left != _count:
+		if left == 0 and _count == 1:
+			_sfx.play("go", -5.0)
+		elif left > 0 and left < 4:
+			_sfx.play("beep", -5.0)
+	_count = left
 
 
 ## Simulates a whole race without drawing, so the levels can be compared.

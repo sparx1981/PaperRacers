@@ -10,8 +10,6 @@ const CARD := Color("#d8ae74")
 const DARK := Color("#2f3138")
 const STEEL := Color("#5d6873")
 const SEATS := [Color("#c4433a"), Color("#2f7f8c"), Color("#e2a33c"), Color("#4a6fae")]
-const CLOTH := [Color("#e85a48"), Color("#3f8fc4"), Color("#f2b63c"), Color("#5fae72"), Color("#9a62bc"), Color("#f4ecdc"), Color("#ef8fb0"), Color("#303a4c")]
-const SKIN := [Color("#efbf98"), Color("#b87d54"), Color("#7a4f38"), Color("#dba47c")]
 const GOLDEN := Color("#e2a33c")
 const SCREEN := Vector2(13.0, 6.5)
 const CALM := [Rect2(6, 12, 66, 18), Rect2(52, 164, 36, 26), Rect2(-94, -30, 34, 24)]     # kept free of seats: the pits, and two of the screens
@@ -21,7 +19,6 @@ var masts: Array = []                  # [place, turn]
 var screens: Array = []                # [place, turn]
 var glows: Array = []                  # [place, radius, colour]
 var halos: Array = []
-var crowd: ShaderMaterial
 var halo: ShaderMaterial
 var face: ShaderMaterial               # the giant screens' picture
 var fireworks: Fireworks
@@ -33,6 +30,7 @@ var _made := {}
 var barrels: Array = []                # [place, radius]: no plants here
 var _pots: PaperKit.Builder
 var _jets: Array = []                  # {at, before, after, mat, light, nodes, burn}
+var _smokes: Array = []                # SmokeFan
 var _view: SubViewport
 var _back: ColorRect
 var _small: Label
@@ -53,9 +51,6 @@ func build(world: World, track: Track) -> void:
 	_world = world
 	_track = track
 	_rng.seed = 61
-	crowd = ShaderMaterial.new()
-	crowd.shader = preload("res://shaders/crowd.gdshader")
-	world.materials.append(crowd)
 	halo = ShaderMaterial.new()
 	halo.shader = preload("res://shaders/halo.gdshader")
 	halo.set_shader_parameter("spread", 4.2)
@@ -79,12 +74,22 @@ func build(world: World, track: Track) -> void:
 		glows.append([m[0], 15.0, Color(1.0, 0.95, 0.86) * 0.5])
 	_picture()
 	_flames()
+	_smoke_fans()
 	fireworks = Fireworks.new()
 	add_child(fireworks)
 	fireworks.burst.connect(_on_burst)
-	var ink := Chalk.new()
-	ink.on_road(track)
-	ink.finish(self)
+
+
+## Two people in the front row, in stands far apart, with coloured smoke. It blows up over the seats, never over the road.
+## Scenery puts them in their stands, so they fold away with them.
+func _smoke_fans() -> void:
+	var low := bays.filter(func(b: Dictionary) -> bool: return b.rows > 4 and not b.high)
+	for k in 2:
+		var b: Dictionary = low[int(low.size() * (0.2 + 0.5 * k))]
+		var fan := SmokeFan.new(k, [Color("#ff7a1e"), Color("#9a3fe0")][k], -Vector2(0, 1).rotated(-float(b.yaw)))
+		fan.position = Vector3(0, 1.0, -0.45)
+		b["fan"] = fan
+		_smokes.append(fan)
 
 
 ## Within the arena, as against the car parks round it.
@@ -105,8 +110,9 @@ func _seats() -> void:
 		s += 0.5
 		if _track.on_card(s) and _track.elev[i] > 0.3:
 			continue
-		var out := _track.nrm[i]
-		var edge: float = half + _track.extra[0][i] + _track.soft[0][i] + 2.0
+		var out := _track.nrm[i] * _track.hand
+		var side_k := 1 if _track.back else 0
+		var edge: float = half + _track.extra[side_k][i] + _track.soft[side_k][i] + 2.0
 		var front := _track.pts[i] + out * edge
 		if front.distance_to(last) < WIDE + 0.15 or CALM.any(func(r): return r.has_point(front + out * 3.0)):
 			continue
@@ -147,53 +153,7 @@ func _land() -> void:
 			return PaperKit.lin((tar[_rng.randi() % 3] if at.y < 0.2 and patch.get_noise_2d(p.x, p.y) < 0.25 else far[_rng.randi() % 2]).darkened(dim))
 		if _track.clearance(p, true) > 15.0:      # mown in stripes
 			return PaperKit.lin((turf[posmod(int(floorf((p.x + p.y) / 9.0)), 2)] as Color).darkened(dim * 0.5))
-		return PaperKit.lin((dirt[_rng.randi() % 3] as Color).darkened(dim)))
-
-
-# --- what stands in it --------------------------------------------------------------------------------
-
-static func _block(st: SurfaceTool, at: Vector3, size: Vector3, col: Color, who: float, low: float, high: float, arm := Vector3.ZERO) -> void:
-	var h := size * 0.5
-	var c := func(x: float, y: float, z: float) -> Vector3: return at + Vector3(x * h.x, y * h.y, z * h.z)
-	for f: Array in [[1.12, [-1, 1, 1], [1, 1, 1], [1, 1, -1], [-1, 1, -1]], [1.0, [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]], [0.80, [1, -1, 1], [1, -1, -1], [1, 1, -1], [1, 1, 1]],
-			[0.74, [-1, -1, -1], [-1, -1, 1], [-1, 1, 1], [-1, 1, -1]]]:
-		var ink := PaperKit.lin(Color(minf(col.r * f[0], 1.0), minf(col.g * f[0], 1.0), minf(col.b * f[0], 1.0)))
-		for k: int in [1, 2, 3, 1, 3, 4]:
-			var q: Array = f[k]
-			st.set_color(ink)
-			st.set_uv(Vector2(who, high if q[1] > 0 else low))
-			st.set_uv2(Vector2(arm.y if q[1] > 0 else arm.x, arm.z))      # how far down the arm its foot and its top are, and which arm
-			st.add_vertex(c.call(q[0], q[1], q[2]))
-
-
-const HAIR := [Color("#2e2320"), Color("#6b4428"), Color("#c99a4e"), Color("#8a8580"), Color("#1f1c22"), Color("#a5482c")]
-
-
-## Somebody in the stands: legs, a jumper, a head with hair or a cap, two arms, and perhaps a flag, scarf or card.
-static func _person(st: SurfaceTool, at: Vector3, rng: RandomNumberGenerator, team: Color) -> void:
-	var who := rng.randf()
-	var cloth: Color = team if rng.randf() < 0.30 else CLOTH[rng.randi() % CLOTH.size()]
-	var skin: Color = SKIN[rng.randi() % 4]
-	var tall := rng.randf_range(0.92, 1.10)
-	_block(st, at + Vector3(0, 0.20, 0.10), Vector3(0.40, 0.40, 0.44), [Color("#38425a"), Color("#4a3f3a"), Color("#6b7486"), Color("#2c2c34")][rng.randi() % 4], who, 0.0, 0.6)
-	_block(st, at + Vector3(0, 0.40 + 0.29 * tall, 0), Vector3(0.46, 0.58 * tall, 0.30), cloth, who, 0.6, 1.0)
-	var neck := 0.40 + 0.58 * tall
-	_block(st, at + Vector3(0, neck + 0.15, 0), Vector3(0.26, 0.28, 0.26), skin, who, 1.0, 1.0)
-	var cap := rng.randf() < 0.38
-	_block(st, at + Vector3(0, neck + 0.32, 0.05 if cap else -0.03), Vector3(0.30, 0.10, 0.40 if cap else 0.30), team.lightened(0.1) if cap else HAIR[rng.randi() % 6], who, 1.0, 1.0)
-	for side: float in [-1.0, 1.0]:
-		_block(st, at + Vector3(side * 0.29, neck + 0.22, 0.04), Vector3(0.12, 0.52, 0.13), cloth, who, 1.0, 1.0, Vector3(0.0, 0.85, side))
-		_block(st, at + Vector3(side * 0.29, neck + 0.54, 0.04), Vector3(0.12, 0.13, 0.13), skin, who, 1.0, 1.0, Vector3(0.85, 1.0, side))
-	var held := rng.randf()
-	if held < 0.10:            # a flag on a stick
-		_block(st, at + Vector3(0.29, neck + 0.95, 0.04), Vector3(0.05, 0.8, 0.05), Color("#c9a071"), who, 1.0, 1.0, Vector3(1.0, 1.4, 1.0))
-		_block(st, at + Vector3(0.64, neck + 1.16, 0.04), Vector3(0.66, 0.40, 0.04), CLOTH[rng.randi() % 7], who, 1.0, 1.0, Vector3(1.25, 1.5, 1.0))
-	elif held < 0.19:          # a scarf stretched out
-		_block(st, at + Vector3(0, neck + 0.58, 0.06), Vector3(0.86, 0.17, 0.05), team, who, 1.0, 1.0, Vector3(1.0, 1.0, 2.0))
-		_block(st, at + Vector3(0, neck + 0.58, 0.075), Vector3(0.30, 0.17, 0.05), Color("#f4ecdc"), who, 1.0, 1.0, Vector3(1.0, 1.0, 2.0))
-	elif held < 0.27:          # a card with a number on
-		_block(st, at + Vector3(0, neck + 0.80, 0.06), Vector3(0.74, 0.54, 0.05), Color("#f6eedd"), who, 1.0, 1.0, Vector3(1.0, 1.0, 2.0))
-		_block(st, at + Vector3(0, neck + 0.80, 0.09), Vector3(0.16, 0.38, 0.04), Color("#c4302b"), who, 1.0, 1.0, Vector3(1.0, 1.0, 2.0))
+		return PaperKit.lin((dirt[_rng.randi() % 3] as Color).darkened(dim)), Callable(), func(p: Vector2) -> bool: return inside(p) and _track.clearance(p, true) <= 15.0)
 
 
 ## One block of seats and the people in it, its front edge along x and climbing away toward -z.
@@ -203,8 +163,7 @@ func bay(rows: int, seed_v: int, tint: int, high: bool) -> Node3D:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 900 + seed_v
 		var b := PaperKit.Builder.new(seed_v)
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var folk: Array = []
 		var I := Transform3D()
 		var seat: Color = SEATS[tint]
 		for r in rows:
@@ -219,7 +178,7 @@ func bay(rows: int, seed_v: int, tint: int, high: bool) -> Node3D:
 					b.box(Vector3(x, top + 0.24, z - 0.02), Vector3(0.52, 0.09, 0.42), I, tone)
 					b.box(Vector3(x, top + 0.46, z - 0.27), Vector3(0.52, 0.48, 0.08), I, tone.darkened(0.12))
 					if rng.randf() < 0.84:
-						_person(st, Vector3(x + rng.randf_range(-0.04, 0.04), top, z + 0.02), rng, seat)
+						Crowd.add(folk, Transform3D(Basis(), Vector3(x + rng.randf_range(-0.04, 0.04), top, z + 0.04)), rng, seat, true, 0.55)
 				x += 0.70
 			for k in 2:          # steps up the gangway
 				b.box(Vector3(0, top - 0.02 + k * RISE * 0.5, z + 0.25 - k * 0.5), Vector3(1.1, 0.06 + k * RISE, 0.46), I, Color("#8f8570"), Color("#a89d86"))
@@ -245,15 +204,11 @@ func bay(rows: int, seed_v: int, tint: int, high: bool) -> Node3D:
 				b.box(Vector3(side * (WIDE * 0.5 - 0.3), tall * 0.5, -deep + 1.8), Vector3(0.16, tall, 0.16), I, STEEL)
 		if high:          # what it stands on, beside the banking
 			b.box(Vector3(0, -3.0, -deep * 0.5), Vector3(WIDE, 6.0, deep), I, CARD.darkened(0.22))
-		_made[key] = [b.mesh(), st.commit(), ads.commit()]
+		_made[key] = [b.mesh(), Crowd.gather(folk), ads.commit()]
 	var node := MeshInstance3D.new()
 	node.mesh = _made[key][0]
 	node.material_override = _world.mat
-	var people := MeshInstance3D.new()
-	people.mesh = _made[key][1]
-	people.material_override = crowd
-	people.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.add_child(people)
+	node.add_child(Crowd.node(_made[key][1]))
 	node.add_child(Neon.node(_made[key][2], _world.prints))
 	return node
 
@@ -464,8 +419,7 @@ func _burner(places: Array, s: float, before: float, after: float, tall: float) 
 
 ## Oil drums alight on the infield and between the stands.
 func _barrels() -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var fires: Array = []
 	var made: Array = []
 	var s := 6.0
 	while s < _track.length:
@@ -481,28 +435,15 @@ func _barrels() -> void:
 			var at := Folds.at(p.x, y, p.y, s)
 			var paint: Color = [Color("#c4433a"), Color("#2f7f8c"), Color("#4a4d55")][made.size() % 3]
 			Folds.lathe(_pots, at, [[0.62, 0.0], [0.62, 0.5], [0.67, 0.54], [0.62, 0.6], [0.62, 1.05], [0.67, 1.1], [0.62, 1.16], [0.62, 1.6], [0.54, 1.6], [0.52, 1.2], [0.0, 1.2]], [paint, STEEL, STEEL, paint.lightened(0.1), STEEL, STEEL, paint, DARK, DARK, Color("#ff6a1e")], 10, 0.1)
-			for f: Array in [[Vector3(0, 1.3, 0), 1.35, 2.5], [Vector3(0.2, 1.3, 0.15), 0.9, 1.7], [Vector3(-0.2, 1.3, -0.1), 0.85, 1.5]]:
-				st.set_color(Color(_rng.randf(), 0, 0))
-				st.set_uv2(Vector2(f[1], f[2]))
-				st.set_normal(Vector3.UP)
-				for c: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
-					st.set_uv(c)
-					st.add_vertex(at * (f[0] as Vector3))
+			fires.append([at * Vector3(0, 1.25, 0), 1.35, 2.7])
 			glows.append([p, 8.0, Color(1.0, 0.55, 0.2) * 0.9])
 			barrels.append([p, 1.6])
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://shaders/blaze.gdshader")
-	var node := MeshInstance3D.new()
-	node.mesh = st.commit()
-	node.material_override = m
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.extra_cull_margin = 4.0
-	add_child(node)
+	add_child(Blaze.of(fires))
 
 
 func sounds(sfx: Sfx) -> void:
 	_sfx = sfx
-	var p := LoopPlayer.new(sfx.crowd_loop())
+	var p := LoopPlayer.new(Sfx.loop("crowd"))
 	add_child(p)
 	p.play()
 	_sounds["crowd"] = p
@@ -522,7 +463,7 @@ func new_race() -> void:
 func _on_burst(at: Vector3) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if _sfx and cam and not _off and at.distance_to(cam.global_position) < 170.0:
-		_sfx.play("boom", -9.0, randf_range(0.8, 1.25))
+		_sfx.play("firework", -8.0, randf_range(0.8, 1.25))
 
 
 func _shell(car: Car, wait: float) -> void:
@@ -548,9 +489,9 @@ func update(delta: float, car: Car, race: Race, mode: String) -> void:
 		for node: Node3D in jet.nodes:
 			node.visible = jet.burn > 0.01
 	fireworks.update(delta)
+	for fan: SmokeFan in _smokes:
+		fan.update(delta)
 	_story(delta, car, race, mode)
-	crowd.set_shader_parameter("cheer", _cheer)
-	crowd.set_shader_parameter("star", car.pos)
 	if _sounds.has("crowd"):
 		(_sounds["crowd"] as LoopPlayer).loud = -80.0 if _off else lerpf(-24.0, -10.0, _cheer)
 

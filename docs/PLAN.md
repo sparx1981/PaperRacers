@@ -160,7 +160,7 @@ Next, the tracks, each with its own weather:
 Also in 0.16.0: settings have two pages. "Sound and feel" holds vibration on or off with a strength slider, and Jump zoom, a test
 setting that closes the camera in on the car while it is in the air. The track page slides sideways, ready for more levels.
 
-## The level queue: about twenty in all
+## The level queue: the first twenty
 
 Asked for on 22 December 2026. "Asked" levels come from the project owner; "idea" levels were suggestions, agreed the same night.
 
@@ -201,6 +201,15 @@ through grass, chalk graffiti on ramps and retaining walls, kerbs that run right
 `scripts/black_box.gd` notes what the game is doing in `user://last_run.txt`. If the last run did not end properly, the next
 launch shows those notes and the reason Android gives. Nothing leaves the phone.
 
+**Never turn on `Environment.adjustment_enabled`, glow, or 3D scaling while MSAA is on.** On phones Godot 4.4.1 then sets up a
+new framebuffer in every drawn frame and never frees it (`RenderSceneBuffersGLES3::_check_render_buffers`; fixed upstream in
+4.8 by pull request 124643). After a minute or two the graphics driver has no memory left and the game stops: reports from the
+phone show `scudo reportMapError` under `libGLESv2_adreno.so` in the drawing thread. This was in the game from 0.10.0 to 0.19.0.
+The colour moods are laid on by `Grade` (`scripts/world/grade.gd`) instead. The notes now say how much memory the whole app
+holds and in how many pieces; Android stops an app at 65,530 pieces.
+
+Things drawn with `draw_circle` or `draw_polyline` in every frame make the driver set up new buffers each time: use a picture.
+
 Never set `volume_db` on a sound that is playing. In Godot 4.4.1 the sound thread may still be reading the memory the main
 thread then frees (godotengine/godot pull request 126635), and at 120 frames a second that stops the game sooner or later.
 `LoopPlayer` (`scripts/audio/loop_player.gd`) gives each loop a mixer channel of its own: set `loud` on it instead. One-off
@@ -217,3 +226,195 @@ that is more than `Track.EDGE` below it hits it and falls.
 `place.gd` has `blaze` (fires that burn all the time), `plume` (steam, sparks, spouts, smoke) and `meadow` (grass that leans in
 the wind). Each is one mesh, or a few, moved by a small shader. The wavering air over the magma re-reads the picture, so it is
 only drawn on High. A shader that picks a pattern from where a thing stands needs a fixed `number` if the thing moves.
+
+## Things that happen (since 0.20.0)
+
+`scripts/world/shows.gd` holds what each level puts on when the player comes by (`BILL`, by theme): something that rolls along
+beside the road, a slide of rock, snow or lava, a tree that falls into an arch, a dragon, jets, a banner plane, a monster truck
+that jumps the race, magma bubbles. Each looks for its own room beside the road, so a circuit may change shape. Stadium,
+funfair, harbour and city have their own events instead.
+
+`scripts/world/railway.gd` lays a straight line on a viaduct over the lake, French lakes, canyon and desk circuits (`LINES`).
+Keep its crossings away from jumps. The train is sent off so that it crosses as the player gets there, and hurries or dawdles
+to be on time.
+
+`scripts/world/hearths.gd` is all the chimney smoke of a level in one draw. A builder that makes a chimney adds its top to
+`hearths`; each fire is lit for part of a slow cycle, more often where it is cold.
+
+`scripts/world/herd.gd` and `shaders/beast.gdshader` walk the Meshy animals without bones: `tools/beasts.py` finds the legs by
+which corners hang together and `tools/beasts.gd` stores the height of the hips. `Herd.stride` ties the step to the pace.
+
+Big pieces set down with `put` look for level ground when the slope would bury them.
+
+Cars that fall in at the same place come back in different lanes, and the rivals' cranes take turns.
+
+## Reverse layouts, cups, views and radio (since 0.21.0)
+
+A circuit's name with a "~" after it ("lake~") is the same lap run backwards. `Track` turns the corner list round and moves the
+start line so that it stays in the same place; ramps go to the far side of their gaps. Where the run-up is too short that way,
+the jump in `tracks.gd` has a `back` with a ramp of its own. Anything in the scenery that asks for left or right multiplies by
+`track.hand`, and lap distances written for the usual direction go through `track.turned`. Best laps and ghosts are kept apart.
+
+`scripts/race/championship.gd`: five cups, one for each page of the track book, five races of three laps each. The weather and
+hour are the circuit's own and cannot be changed. The car, the seven rivals and how hard they drive stay the same for the whole
+cup. 10, 8, 6, 5, 4, 3, 2, 1 points. The top three open the next cup. Any race can be run again and the better result counts.
+Kept in `user://championship.cfg` after every race.
+
+Six views: four from above and two chases (`chase_camera.gd`). A chase drops down behind the car to go under a bridge of the
+same lap (`Track.covered`).
+
+The radio (`jukebox.gd`) has two stations for each level and off. No tune has singing in it.
+
+Cars standing about in the scenery (`parked.gd`) are the garage's own cars with the smallest folds left out.
+
+The app is built for 64-bit phones only, which saves about 25 MB.
+
+## Closer cameras, closer looks (since 0.22.0)
+
+**Picture settings.** `look.gd` knows Low, Medium and High as fixed mixes and Custom as anything else. Each effect has a switch of
+its own: colour mood, soft glow, sun flare and rays, shiny reflections, wavering heat. Low has none, Medium colour and glow, High all.
+Colour mood is on every level, soft glow wherever it is dark, the sun flare on every level with a sun, sunbeams on the six wooded
+ones, reflections on every car and on any wet road, heat over the volcano's magma. They are `grade`, `halo`, `lens_flare.gd`,
+`sunbeams.gd` and `shine.gd`, each with a small shader of its own; none uses the engine's glow or colour adjustments (see
+"When the game stops by itself").
+
+**Movement.** Cars are drawn between two steps of the physics, or a chase view shakes although the game runs fast. The chase camera
+looks ahead along the lap for bridges and comes down in one long sweep.
+
+**Controllers.** `pad_feel.gd` and `tools/pad_motor` feel for the motors over USB without taking the buttons away. A controller
+says something only when something changes, so holding the brake at a standstill is silence too: **never** let go of it, restart it or
+switch the shaking off because it is quiet (the game did until 0.25.3, and that is what killed the buttons). If only the motors stop
+answering they are asked again after 2, 6 and 20 seconds. The car is driven by what Android's
+window sees (`PadFeel.hands`), not by the engine's count: Android may take the controller away for a moment and give it back under
+another number, and a brake held just then stayed on for good. What it saw is in `user://pad_report.txt` and behind "Copy report".
+
+**Engines.** `engines.gd` has four, made by `tools/engines.py` out of ElevenLabs takes: flat four, five-cylinder, twin cam, modern
+rally. The car decides, or the player does in the sound settings. Nine loops of each run together in step and only their loudness
+and speed change.
+
+**Paint on the road.** `chalk.gd` cuts a picture into the road's own half-metre strips, so it goes over every hump. `paint.gdshader`
+is the road's surface shader with the picture on top: it takes the relief of the ground, breaks up on loose ground, wears off
+under wheels and lies under a dusting of snow.
+
+**Where surfaces meet.** After Paper Rally's `road_patch`: the looser one lies over the harder and thins out unevenly over 6 to 15
+metres (`_joins`, `spill.gdshader`; the noise only bends the middle of the fade, so it never starts or ends in a line). Two kinds
+of the same surface drift into each other's colour (`_ease`).
+
+**Fences.** `fences.gd` makes twenty styles of fence and eleven gates out of loose boards; `props.gd` lets a car smash any panel.
+The card of a kerb is raised, so it shows from behind the car.
+
+**Beside and under the road.** `flanks.gd` builds what a raised road stands on: masonry, sleepers, piling, rock or concrete, with
+buttresses. Loose rocks are cut by planes (`Folds.hewn`) and heaps are gullied (`Folds.heap`). Mist lies along the land.
+
+**People.** `folk.gd` folds everybody who is not in a stand; nobody is made of boxes any more. `crowd.gd` has the stands.
+
+**Fire and smoke.** Every fire that burns all the time is `blaze.gd`; aeroplanes leave `smoke_trail.gd`, which hangs and fades.
+
+**Photo mode** (`photo_mode.gd`) is on the pause page: free camera, looks, frames, and saving to the phone's gallery.
+
+**What far things cost.** A bed of plants (one MultiMesh for each 40 m square and kind) is only drawn while something in it stands:
+folded plants are drawn as nothing but still have to be worked out by the phone. Grass stops at 210 m and loose props at 240 m,
+further than any view but a chase dipping under a bridge. The worst moment (City, after the metro bridge) went from 1,650,000
+triangles to 660,000.
+
+## The sky and the marketing video (since 0.22.1)
+
+- **Sky** (`shaders/sky.gdshader`, `scripts/world/heavens.gd`): torn washes of paper, clouds cut from card with shadows, three
+  ridges of far hills, stars at night. Seen only by views that can look up to the horizon: a chase dipping under a bridge, and photo
+  mode. Its colours follow the level's light; a level may give its own with `"heaven"` ([high, low, land, cloud]), leave the hills
+  out with `"open_sea"`, or do without a sky with `"indoors"`.
+- **Dust and tyre smoke** are paler (`_airy` in `main.gd`): they came out nearly black at night, on snow and on the volcano.
+- **Video** (`tools/promo/`): `film.gd` films a scene of `shots.gd` in the real game, picture by picture, with a camera of its own
+  (`"own": true` keeps the player's camera and race screen); `labels.gd` draws the words in the title's lettering, `splash.gd` the
+  title picture; `edit.py` cuts it all to the beat of the title music (118 a minute; past its end the tune goes on at its loop point, as in the
+  game). 77 seconds. About an hour of filming for the whole of it on four cores; only new scenes need filming again. Slow motion is a scene with `"fps": 600` and a `pace` in tenths, so that every picture is a whole number of steps (at
+  240 every fifth picture moved twice as far). The Google Play badge is Google's and is not kept here.
+
+## World Tour (since 0.23.0)
+
+The fifth cup, chosen by the owner; it opens after a top three in the fourth cup. Each place has a file of its own in
+`scripts/world/places/`.
+
+- **Venice Canals** (`venice`): jump over the Grand Canal with gondolas beneath, St Mark's Square with cafe tables and pigeons, a run
+  of humpback bridges, a flooded street
+- **Dusty Gulch** (`west`): a steam train beside the road and a jump over its line, through the saloon, gold mine tunnel, stampede and
+  tumbleweeds
+- **Safari Plains** (`safari`): river crossing with hippos, jump over the watering hole with elephants, running with the herd, through a
+  giant baobab
+- **Frozen Shelf** (`polar`): jumps between ice floes, glowing ice cave, a whale that leaps over the road, over the deck of a ship stuck
+  in the ice
+- **Pharaoh's Run** (`pyramid`): through a pyramid, jump past the Sphinx, sandstorm, rolling stone ball
+
+A herd that runs beside the road is a `Drove`: it waits until a car is within about 34 m, matches its speed for a stretch, then stops.
+Ten Meshy animals cost 300 credits. Ten tunes and the hoofbeats cost about 6,760 ElevenLabs credits; each tune was checked for singing
+by splitting off the voice, and a hummed passage was taken out of the second Venice tune.
+
+## Materials and models (since 0.24.0)
+
+**Materials.** The sheet of pressed materials (`assets/textures/skins.png`, made by `tools/reliefs.py` from Subcraft's recipes) has twenty
+cells in two sets of rows. `PaperKit` names them: card, planks, brick, tiles, stone, bark, rock, tin, and since 0.24.0 dressed blocks,
+sandstone, granite, ice, plaster, canvas, thatch, gold relief and bone. A face says what it is made of in the alpha of its colour
+(`shaders/skins.gdshaderinc`), so a new material costs no texture, no draw call and no time. Set `b.skin` before drawing, or give
+`PaperKit.lin(colour, PaperKit.CANVAS)` for a single face. All 25 levels use them: plaster on the Greek houses, blocks on the jungle
+temples and the chateau, canvas on tents and awnings.
+
+- On anything that wears (a builder with `wear`), plain card shows plates and rivets: use plaster, granite or planks there.
+- `Folds.gable` and `Folds.hip` make tiles unless told otherwise (their last argument), and give the walls back their own material.
+- A place's `library()` comes last, so that its own stones take the place of the shared ones of the same name.
+
+**Models from elsewhere.** `tools/statues.py` (Meshy) and `tools/marblix.py` (the owner's game Marblix) cut a model down to a few hundred to
+2,500 flat facets; `tools/statues.gd` saves them in `assets/models/statues/`. Of 245 Marblix models 14 were better than what was there and are used;
+the rest are marble-run parts, too fine to read from our cameras, or no better than our own.
+
+## Turbine Hall and the Grand Final (since 0.25.0)
+
+**The place** (`scripts/world/places/turbine.gd`), track 26, after Paper Rally's level of the same name: the brick hall, the tall
+chimney and the corkscrew are kept, on a longer and wider lap of 1,662 m made for our jumps. An orange evening; `dusk_ends` in its
+look stops the sun before night falls. The four moments the owner chose:
+
+- **Between the turbines**: the road goes in at one end of the hall and out at the other, past six machines with turning blades,
+  steam, sparks and lit gauges
+- **Corkscrew**: up and round the chimney on trestles, and over its own road
+- **Belt and roofs**: up a coal belt with arrows running along it (`shaders/belt.gdshader`), then a jump from roof to roof
+- **Falling chimney**: on the last lap the old chimney beside the start straight tips over and lands as the player gets there, in a cloud
+  of paper dust. It starts 112 m before the line, so it works with any number of laps and both ways round. `Place.laps` tells a place
+  how long the race is.
+
+**The Grand Final** is the last page of the track book and of the championship: one race on Turbine Hall. It opens once all five cups
+have been won outright, against rivals of any strength (`Championship.won`). As a single race or a time trial the track is always open.
+`Championship.CUPS` is the number of real cups; the final is the page after them.
+
+## Water on the road, and animals (since 0.25.0)
+
+**Water's edge.** `scripts/world/flood.gd` lays water over the road (the drowned street in Venice, the ford on the safari). A level gives its
+height as `"tide"` in its look; `Track.awash` says where the road lies below it. The sheet is laid close over the ground for a little way
+up the shore and `flood.gdshader` moves the edge about in bays and nicks, so it never crosses the road in a straight line. What it has just
+left is damp and dark. On the beach the waves come and go: `Beach.level` is the same sum as in `surf.gdshader`, so the game knows
+who is in the water at any moment, and the sand slopes gently away from the road there (`_shelf`).
+
+**Spray.** `scripts/world/wake.gd`: two torn sheets of water from the front wheels (`fan.gdshader`), folded drops and fine spray, a trail of foam
+(`wake.gdshader`) and a crown of drops where a car goes in. For every car, less of it on Medium and Low.
+
+**Animals** have no collision, so none may stand or walk where a car can drive: neither the road nor the run-off and rough beside it.
+`Herd` places only as many as there is room for and looks at the whole way before one sets off, not just at where it is going.
+`Herd.still` keeps animals out of sight until they are given a place. Horses beside a wagon or a trough go through `_with_horses` in `west.gd`.
+After adding animals to a level, drive a lap both ways and check that none comes within what a car can reach
+(`Track.WIDTH / 2 + extra + soft` from the middle of the road).
+
+## Small moving things (since 0.25.1)
+
+- `scripts/world/western_train.gd` builds the train of Dusty Gulch and Red Canyon: engine No. 7 with spoked wheels, side rods and main rods that
+  work, tender, two coaches with people at the windows, logs, a goods van and a caboose. About 48,000 triangles in all. `Railway` runs it.
+- The cooling fans of the Scorpion and the Jackrabbit turn, faster on the throttle (`Car._fans`), and slowly on the car page.
+- The regatta in Venice rows at 3 metres a second and no longer tries to keep up with the player. While the player is behind the town it goes back
+  to the start straight.
+- Marketing video: two shots of Turbine Hall (`t_turbine`, `t_chimney`).
+
+### Coloured smoke, softer damage smoke, bending rails (since 0.25.2)
+
+- `SmokeFan` (`scripts/world/smoke_fan.gd`): somebody in the crowd with a smoke canister. Two each on the Night Funfair (pink,
+  turquoise), Thunder Stadium (orange, purple), Mud Bowl (green, violet) and Turbine Hall (blue, red). `Place.smoke_fans` puts them
+  beside the road, never within reach of a car (clearance over 7 m). Burns 9 seconds, rests 4 to 9, always blows away from the road. It uses the
+  aeroplanes' `SmokeTrail`, smaller. Keep it to a couple per level: it is background.
+- Smoke from a damaged car is pale and thin (`main.gd`, `c.smoking`), so the road can always be seen through it.
+- `World.bends` says which barriers dent: Armco, and painted steel rails (Funfair, the Desk, Turbine Hall). Posts keep their foot in the ground.

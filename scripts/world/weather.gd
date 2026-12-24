@@ -4,6 +4,7 @@ extends Node3D
 ## values, drops the rain and snow, lights the lamps and headlights, and keeps the puddles and the grooves
 ## cut in the snow. Each track names its own weather, which can be changed before the race.
 
+const PUFFS := preload("res://assets/textures/puffs.png")
 const KINDS := {
 	"clear": {"name": "Clear", "grip": 1.0},
 	"rain": {"name": "Rain", "grip": 0.82},
@@ -36,6 +37,8 @@ var dark := 0.0       # 0 broad day, 1 night
 var snowy := false    # snow on the ground: always so on the mountain, whatever the sky does
 var grip := 1.0
 var glow := true
+var colour := true
+var sunny := true
 
 var _track: Track
 var _lake: Lake
@@ -54,12 +57,20 @@ var _puddles: Array = []      # [centre, radius]
 var _rain: MultiMeshInstance3D
 var _snow: MultiMeshInstance3D
 var _mists: Array = []
+var _lies := false            # the mist follows the land, and stays where it is
+var _lie := PackedFloat32Array()
+var _lie_w := 0
+var _lie_d := 0
+const LIE := 3                # in cells of the terrain
 var _banks: Array = []        # fog lying in the hollows: {node, at, r}
+var _shine: Shine
+var _beams: Sunbeams
+var _haze := Vector2(100, 400)
 var _thick := 0.0             # how deep in one of them the view is, 0 to 1
 var _field: SnowField
 var _sprays := {}             # car -> CPUParticles3D
 var _splashes: Array[CPUParticles3D] = []
-var _wades := {}
+var _wake: Wake              # what cars throw up where water lies over the road
 var _splash_i := 0
 var _wet_cars := {}           # car -> the puddle it is in
 var _wheels := {}             # car -> where its wheels last cut
@@ -101,15 +112,21 @@ func setup(track: Track, lake: Lake, world: World, sfx: Sfx) -> void:
 		p.gravity = Vector3(0, -22, 0)
 		p.color = Color(0.86, 0.94, 1.0, 0.8)
 		_splashes.append(p)
+	_wake = Wake.new()
+	add_child(_wake)
 	var over := CanvasLayer.new()
 	over.layer = 0
 	add_child(over)
 	_flare = LensFlare.new()
 	over.add_child(_flare)
 	_flare.visible = false
+	_shine = Shine.new(world)
+	_beams = Sunbeams.new()
+	add_child(_beams)
+	_beams.build(track)
 	_head_mat = _unshaded(Color("#fff3c4"))
 	_tail_mat = _unshaded(Color("#ff3b2a"))
-	_rain_sound = LoopPlayer.new(sfx.rain_loop())
+	_rain_sound = LoopPlayer.new(Sfx.loop("rain"))
 	add_child(_rain_sound)
 	_rain_sound.play()
 
@@ -122,6 +139,7 @@ func apply(weather_kind: String, at_night: bool, quality: String, at_dusk := fal
 	dark = 1.0 if night else 0.0
 	_shown = -1.0
 	_quality = quality
+	_wake.setup(quality)
 	snowy = kind == "snow" or _track.def.theme == "mountain" or _track.look.get("snow", false)
 	grip = minf(KINDS[kind].grip, KINDS["snow"].grip) if snowy else KINDS[kind].grip * (DIRT if _track.dirt else 1.0)
 	var sky: Array = (SKIES["night"] if night else SKIES[kind]).duplicate()
@@ -141,7 +159,6 @@ func apply(weather_kind: String, at_night: bool, quality: String, at_dusk := fal
 		sky[5] = Color("#8a5a48")
 	if night and _world.city:     # streets this bright are never quite blue
 		sky = DUSK[2].duplicate()
-	_world.sun.directional_shadow_max_distance = 170.0 if _world.city == null else 125.0
 	if night and snowy:   # snow doubles the blue, so it is greyed a little
 		sky[1] = 0.26
 		sky[2] = Color("#6e7cae")
@@ -200,16 +217,27 @@ func apply(weather_kind: String, at_night: bool, quality: String, at_dusk := fal
 		(bank.node.material_override as ShaderMaterial).set_shader_parameter("ink", Color(tint, (0.44 - 0.06 * bank.layer) * (1.0 if kind == "fog" else 0.6)))
 	_lamp_node.visible = night or dusk
 	_world.sun.rotation_degrees = Vector3(-50, 35, 0)
+	_shine.wet = kind == "rain" and not snowy
+	_shine.tone(dark, kind == "clear")
+	_beam_light()
 	_lamps_lit()
-	_world.env.adjustment_enabled = quality != "low"
-	_world.env.adjustment_color_correction = Mood.table(kind, night, dusk or (night and _world.city != null)) if quality != "low" else null
+	_regrade()
 	new_race()
 
 
-## The soft halos and the lens flare, which can be switched off.
-func set_glow(on: bool) -> void:
-	glow = on
+## Which of the effects are wanted.
+func wear(look: Look) -> void:
+	glow = look.has("glow")
+	colour = look.has("colour")
+	sunny = look.has("sun")
+	_shine.on = look.has("shine")
+	_beam_light()
 	_lamps_lit()
+	_regrade()
+
+
+func _regrade() -> void:
+	_world.grade.use(Mood.table(_track.look.get("mood", kind) if kind == "clear" else kind, night, dusk or (night and _world.city != null)) if colour else null)
 
 
 func _lamps_lit() -> void:
@@ -218,12 +246,15 @@ func _lamps_lit() -> void:
 	for place: Node in [_world.city, _world.stadium, _world.beach, _world.place]:
 		if place:
 			place.show_halos(glow and dark > 0.02)
+			if place is Place:
+				place.show_lanterns(glow)
 
 
 ## How far the light has gone, 0 at sunset to 1 at night. `now` jumps there instead of easing.
 func darken(want: float, delta: float, now := false) -> void:
 	if not dusk:
 		return
+	want *= float(_track.look.get("dusk_ends", 1.0))      # on some levels the sun never quite goes down
 	dark = clampf(want, 0.0, 1.0) if now else move_toward(dark, clampf(want, 0.0, 1.0), delta * 0.08)
 	if absf(dark - _shown) < 0.004 and _shown >= 0.0:
 		return
@@ -249,6 +280,8 @@ func darken(want: float, delta: float, now := false) -> void:
 	for m: ShaderMaterial in _world.materials:
 		m.set_shader_parameter("leak", leak)
 	_share("w_night", dark)
+	_shine.tone(dark, kind == "clear")
+	_beam_light()
 	var was := night
 	night = dark > NIGHTFALL
 	if was != night or dark < 0.1:
@@ -270,6 +303,10 @@ func _resize_field(pixels: int) -> void:
 
 ## Fresh snow, and nothing left over from the last race.
 func new_race() -> void:
+	if _shine:
+		_shine.new_race()
+	if _wake:
+		_wake.new_race()
 	if _field == null:
 		return
 	if _field.get_child_count() > 0:
@@ -285,6 +322,30 @@ func new_race() -> void:
 	_rumble = -1.0
 
 
+## The sun in the lens, if the camera looks its way.
+func glare(cam: Camera3D, share: float, delta: float) -> void:
+	var up := _world.sun.global_basis.z
+	var look := -cam.global_basis.z
+	var k: float = {"clear": 0.62, "fog": 0.30}.get(kind, 0.0) if not snowy or kind == "clear" else 0.0
+	if dusk:
+		k = clampf(1.0 - dark * 2.1, 0.0, 1.0) if kind != "rain" else 0.0
+	elif night:
+		k = 0.0
+	_flare.shine(Vector2(up.x, up.z).normalized(), atan2(look.x, look.z), k * share if sunny else 0.0, delta, 1.0 if dusk else 0.0)
+
+
+## Shafts of light between the trees: strongest in mist, gone after dark and in rain or snow.
+func _beam_light() -> void:
+	var k: float = {"clear": 0.55, "fog": 0.7}.get(kind, 0.0) if sunny and not (night or snowy) and _quality != "low" else 0.0
+	_beams.light(_world.sun.global_basis.z, _world.sun.light_color, k * (1.0 - dark))
+
+
+## The mist starts beyond the car, however far off that is.
+func haze_from(reach: float) -> void:
+	_world.env.fog_depth_begin = reach + _haze.x
+	_world.env.fog_depth_end = reach + _haze.y
+
+
 ## Called every frame with the race's entries and the camera.
 func update(delta: float, entries: Array, cam: RaceCamera, player: Car, quiet: bool, paused: bool) -> void:
 	if _field == null:
@@ -292,14 +353,14 @@ func update(delta: float, entries: Array, cam: RaceCamera, player: Car, quiet: b
 	_rain_sound.loud = -60.0 if kind != "rain" or paused else (-17.0 if quiet else -11.0)
 	if paused:
 		return
-	var reach: float = RaceCamera.DISTANCES[cam.zoom]
+	var reach: float = RaceCamera.VIEWS[cam.zoom][2]      # as far away as the car
 	var focus := Vector3(cam.focus.x, cam.ground, cam.focus.y)
-	var span := reach * 0.85 + 18.0
+	var span := cam.spread() * 0.85 + 18.0
 	for fall: MultiMeshInstance3D in [_rain, _snow]:
 		var m := fall.material_override as ShaderMaterial
 		m.set_shader_parameter("center", focus + Vector3(0, 0.5, 0))
 		m.set_shader_parameter("box", Vector3(span, 22.0, span))
-	for i in _mists.size():
+	for i in _mists.size() if not _lies else 0:
 		(_mists[i] as MeshInstance3D).position = focus + Vector3(0, 2.2 + i * 2.8, 0)
 	var far := {"fog": [-4.0, 34.0], "rain": [15.0, 190.0], "snow": [10.0, 130.0], "clear": [100.0, 400.0]}
 	var haze: Array = far[kind]
@@ -309,20 +370,20 @@ func update(delta: float, entries: Array, cam: RaceCamera, player: Car, quiet: b
 			deep = maxf(deep, 1.0 - smoothstep(bank.r * 0.55, bank.r * 1.25, bank.at.distance_to(cam.focus)))
 		_thick = lerpf(_thick, deep, 1.0 - exp(-2.5 * delta))
 		haze = [lerpf(12.0, -8.0, _thick), lerpf(130.0, 30.0, _thick)]
-	_world.env.fog_depth_begin = reach + float(haze[0])
-	_world.env.fog_depth_end = reach + float(haze[1])
+	_haze = Vector2(haze[0], haze[1])
+	haze_from(reach)
 	_lightning(delta)
-	var low := glow and dusk and _quality != "low" and not quiet and kind != "rain"
-	_flare.shine(Vector2(0.95, -0.31), cam.yaw, clampf(1.0 - dark * 2.1, 0.0, 1.0) if low else 0.0, delta)
+	glare(cam, 0.0 if quiet or _track.in_tunnel(player.s, 3.0) else 1.0, delta)
+	_shine.update(entries, _track)
 	_headlights(entries)
 	for e: Dictionary in entries:
 		var c: Car = e.car
 		var moving := not c.airborne and not e.has("rescue") and c.speed() > 6.0
-		var wading := _track.paving_at(c.s) == "wash" and not snowy
-		if (kind == "rain" and not snowy) or (snowy and _quality == "high") or wading or (_world.beach and _sprays.has(c)):
-			_spray(c, moving and (kind != "clear" and kind != "fog" or wading))
-		if wading and moving:
-			_wade(c, delta, c == player)
+		var wading := _track.awash(c.s) and not (snowy and _track.paving_at(c.s) == "wash") and not c.airborne and not e.has("rescue")
+		if (kind == "rain" and not snowy) or (snowy and _quality == "high") or _sprays.has(c):
+			_spray(c, moving and kind != "clear" and kind != "fog" and not wading)
+		if _wake.update(c, wading, _track.water_at(c.s) if wading else 0.0, 1.0 if night else dark, delta) and c == player and not quiet:
+			_sfx.play("splash", -5.0, _rng.randf_range(1.0, 1.15))
 		if kind == "rain" and not snowy and not _track.dirt:
 			_puddle_splash(c, moving, c == player)
 		if _quality != "low":
@@ -386,20 +447,6 @@ func _spray(c: Car, moving: bool) -> void:
 	spray.emitting = moving
 
 
-## Sheets of water thrown up again and again as a car runs through the edge of the sea.
-func _wade(c: Car, delta: float, is_player: bool) -> void:
-	_wades[c] = float(_wades.get(c, 0.0)) - delta * c.speed()
-	if _wades[c] > 0.0:
-		return
-	_wades[c] = _rng.randf_range(5.0, 9.0) * (1.0 if is_player else 2.4)
-	var p := _splashes[_splash_i]
-	_splash_i = (_splash_i + 1) % _splashes.size()
-	p.position = c.position + Vector3(0, 0.15, 0)
-	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	p.emission_sphere_radius = 1.2
-	p.restart()
-
-
 func _puddle_splash(c: Car, moving: bool, is_player: bool) -> void:
 	var inside := -1
 	if moving:
@@ -415,7 +462,7 @@ func _puddle_splash(c: Car, moving: bool, is_player: bool) -> void:
 		p.emission_sphere_radius = 1.2
 		p.restart()
 		if is_player:
-			_sfx.play("splash", -9.0, _rng.randf_range(1.3, 1.6))
+			_sfx.play("puddle", -6.0, _rng.randf_range(0.85, 1.2))
 	_wet_cars[c] = inside
 
 
@@ -496,31 +543,24 @@ func _puffs(amount: int, size: float, life: float) -> CPUParticles3D:
 	return p
 
 
+## What every soft puff is drawn with.
+static func puff_mat() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/puff.gdshader")
+	m.set_shader_parameter("sheet", PUFFS)
+	return m
+
+
 static func puff_kit(amount: int, size: float, life: float) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.emitting = false
 	p.amount = amount
 	p.lifetime = life
 	p.local_coords = false
-	var grad := Gradient.new()
-	grad.set_color(0, Color(1, 1, 1, 1))
-	grad.set_color(1, Color(1, 1, 1, 0))
-	var tex := GradientTexture2D.new()
-	tex.gradient = grad
-	tex.width = 32
-	tex.height = 32
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5, 0.5)
-	tex.fill_to = Vector2(0.5, 0.0)
-	var m := _unshaded(Color.WHITE)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.vertex_color_use_as_albedo = true
-	m.albedo_texture = tex
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	m.particles_anim_h_frames = 1
+	p.anim_offset_max = 1.0      # each at its own moment of the churning
 	var q := QuadMesh.new()
-	q.size = Vector2(size, size)
-	q.material = m
+	q.size = Vector2.ONE * size * 1.35
+	q.material = puff_mat()
 	p.mesh = q
 	p.scale_amount_min = 0.5
 	p.scale_amount_max = 1.4
@@ -563,11 +603,14 @@ func _mist_sheets() -> void:
 	var tex := NoiseTexture2D.new()
 	tex.noise = noise
 	tex.seamless = true
+	_lies = _track.terrain != null and not _track.terrain.heights.is_empty()
+	if _lies:
+		_lay()
 	for i in 2:
 		var plane := PlaneMesh.new()
 		plane.size = Vector2(230, 230)
 		var m := MeshInstance3D.new()
-		m.mesh = plane
+		m.mesh = _veil(2.4 + i * 2.6) if _lies else plane
 		var mat := ShaderMaterial.new()
 		mat.shader = preload("res://shaders/mist.gdshader")
 		mat.set_shader_parameter("noise", tex)
@@ -585,31 +628,98 @@ func _mist_sheets() -> void:
 			var mat := (_mists[layer % 2].material_override as ShaderMaterial).duplicate() as ShaderMaterial
 			var m := MeshInstance3D.new()
 			mat.set_shader_parameter("even", 0.8)
-			m.mesh = _round_sheet(float(h[2]) * (1.0 - 0.12 * layer))
+			var lies := _lies and not river
+			m.mesh = _round_sheet(float(h[2]) * (1.0 - 0.12 * layer), at, 1.7 + layer * 1.5 if lies else -1.0)
 			m.material_override = mat
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			# Over a river it lies down in the gorge, and only wisps come up as high as the road.
 			var low: float = _track.elev[i] + 1.9 + layer * 1.5 if not river else lerpf(2.0, _track.elev[i] - 0.8, layer / 3.0)
-			m.position = Vector3(at.x, low, at.y)
+			m.position = Vector3(at.x, 0.0 if lies else low, at.y)
 			add_child(m)
 			_banks.append({"node": m, "at": at, "r": float(h[2]), "layer": layer, "river": river})
 
 
-## A disc that thins out to nothing at its rim.
-func _round_sheet(r: float) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var stops := [[0.0, 1.0], [0.5, 1.0], [0.78, 0.5], [1.0, 0.0]]
-	for k in 24:
-		var a := Vector3(cos(TAU * k / 24.0), 0, sin(TAU * k / 24.0)) * r
-		var c := Vector3(cos(TAU * (k + 1) / 24.0), 0, sin(TAU * (k + 1) / 24.0)) * r
-		for q in 3:
-			var near: Array = stops[q]
-			var far: Array = stops[q + 1]
-			for v: Array in [[a, near], [a, far], [c, far], [a, near], [c, far], [c, near]]:
-				st.set_color(Color(1, 1, 1, v[1][1]))
-				st.add_vertex(v[0] * v[1][0])
-	return st.commit()
+## How high mist lies over every ninth metre: no lower than anything within ten metres, and smoothed, so that no slope
+## cuts through a sheet of it in a straight line.
+func _lay() -> void:
+	var land: Terrain = _track.terrain
+	_lie_w = land.nx / LIE
+	_lie_d = land.nz / LIE
+	var high := PackedFloat32Array()
+	for j in _lie_d + 1:
+		for i in _lie_w + 1:
+			var h := -INF
+			for y in range(-3, 4):
+				for x in range(-3, 4):
+					h = maxf(h, land.heights[clampi(j * LIE + y, 0, land.nz) * (land.nx + 1) + clampi(i * LIE + x, 0, land.nx)])
+			high.append(h)
+	for j in _lie_d + 1:
+		for i in _lie_w + 1:
+			var sum := 0.0
+			for y in range(-1, 2):
+				for x in range(-1, 2):
+					sum += high[clampi(j + y, 0, _lie_d) * (_lie_w + 1) + clampi(i + x, 0, _lie_w)]
+			_lie.append(maxf(sum / 9.0, high[j * (_lie_w + 1) + i]))
+
+
+func _lie_at(p: Vector2) -> float:
+	var q := (p - _track.terrain.area.position) / (LIE * Terrain.CELL)
+	var i := clampi(int(q.x), 0, _lie_w - 1)
+	var j := clampi(int(q.y), 0, _lie_d - 1)
+	var f := Vector2(clampf(q.x - i, 0.0, 1.0), clampf(q.y - j, 0.0, 1.0))
+	var w := _lie_w + 1
+	return lerpf(lerpf(_lie[j * w + i], _lie[j * w + i + 1], f.x), lerpf(_lie[(j + 1) * w + i], _lie[(j + 1) * w + i + 1], f.x), f.y)
+
+
+func _veil(up: float) -> ArrayMesh:
+	var w := _lie_w + 1
+	var v := PackedVector3Array()
+	var c := PackedColorArray()
+	var n := PackedInt32Array()
+	for j in _lie_d + 1:
+		for i in w:
+			var h := _lie[j * w + i]
+			var steep := 0.0
+			for q: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				steep = maxf(steep, absf(_lie[clampi(j + q.y, 0, _lie_d) * w + clampi(i + q.x, 0, _lie_w)] - h))
+			var p := _track.terrain.area.position + Vector2(i, j) * LIE * Terrain.CELL
+			v.append(Vector3(p.x, h + up, p.y))
+			c.append(Color(1, 1, 1, clampf(minf(minf(i, _lie_w - i), minf(j, _lie_d - j)) / 4.0, 0.0, 1.0) * (1.0 - smoothstep(4.0, 11.0, steep))))
+			if i < _lie_w and j < _lie_d:
+				var a := j * w + i
+				n.append_array([a, a + 1, a + w + 1, a, a + w + 1, a + w])
+	return _mesh_of(v, c, n)
+
+
+## A disc of it round `at`, thinning out to nothing at its rim, over the land or (without `up`) flat.
+func _round_sheet(r: float, at := Vector2.ZERO, up := -1.0) -> ArrayMesh:
+	const SIDES := 32
+	const RINGS := 8
+	var v := PackedVector3Array()
+	var c := PackedColorArray()
+	var n := PackedInt32Array()
+	for q in RINGS + 1:
+		var far := float(q) / RINGS
+		for k in SIDES:
+			var p := Vector2(cos(TAU * k / SIDES), sin(TAU * k / SIDES)) * r * far
+			v.append(Vector3(p.x, _lie_at(at + p) + up if up >= 0.0 else 0.0, p.y))
+			c.append(Color(1, 1, 1, 1.0 - smoothstep(0.45, 1.0, far)))
+			if q < RINGS:
+				var a := q * SIDES + k
+				var b := q * SIDES + (k + 1) % SIDES
+				n.append_array([a, a + SIDES, b + SIDES, a, b + SIDES, b])
+	return _mesh_of(v, c, n)
+
+
+func _mesh_of(v: PackedVector3Array, c: PackedColorArray, n: PackedInt32Array) -> ArrayMesh:
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_COLOR] = c
+	arr[Mesh.ARRAY_INDEX] = n
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
 
 
 ## Add the lights a level put up along with its scenery.

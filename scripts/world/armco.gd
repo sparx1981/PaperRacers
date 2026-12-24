@@ -1,6 +1,6 @@
 class_name Armco
 extends Node3D
-## The steel barriers, in lengths of a dozen metres so one can be bent without rebuilding the rest. A hit
+## The steel barriers (World.bends says which), in lengths of a dozen metres so one can be bent without rebuilding the rest. A hit
 ## buckles the rail outward and it stays bent until the next race.
 
 const LENGTH := 12.0
@@ -62,7 +62,7 @@ func _buckle(p: Dictionary, hit: Vector3, out: Vector3, depth: float, reach: flo
 			if near <= 0.0:
 				continue
 			moved = true
-			near = near * near * (3.0 - 2.0 * near)
+			near = near * near * (3.0 - 2.0 * near) * smoothstep(-0.05, 0.28, from.y - hit.y + 0.5)      # a post keeps its foot in the ground
 			# Card does not bend smoothly: every seam goes its own way a little. Corners that met still meet.
 			var grain := sin(from.x * 9.7 + from.z * 7.3) * 0.5 + sin(from.x * 4.1 - from.z * 6.9 + from.y * 5.0) * 0.5
 			var high := clampf(from.y - hit.y + 0.5, 0.0, 1.0)

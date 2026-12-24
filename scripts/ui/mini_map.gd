@@ -13,6 +13,20 @@ var _scale := 1.0
 var _dots: Dots
 
 
+static var _disc: ImageTexture
+
+
+## A plain round dot, white, to be tinted.
+static func disc() -> ImageTexture:
+	if _disc == null:
+		var img := Image.create_empty(32, 32, false, Image.FORMAT_RGBA8)
+		for y in 32:
+			for x in 32:
+				img.set_pixel(x, y, Color(1, 1, 1, clampf(15.5 - Vector2(x - 15.5, y - 15.5).length(), 0.0, 1.0)))
+		_disc = ImageTexture.create_from_image(img)
+	return _disc
+
+
 func _init() -> void:
 	size = BOX
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -57,7 +71,8 @@ func _draw() -> void:
 		draw_line(g[0], g[1], TornBox.KERB, 5.0, true)
 
 
-## Drawn on its own, so moving the dots does not draw the road again.
+## Drawn on its own, so moving the dots does not draw the road again. The dots are pictures, not draw_circle: that
+## would make the graphics driver set up and throw away sixteen new shapes every frame.
 class Dots:
 	extends Control
 	var at := PackedVector2Array()
@@ -65,5 +80,8 @@ class Dots:
 	func _draw() -> void:
 		for i in at.size():
 			var mine := i == at.size() - 1
-			draw_circle(at[i], 7.5 if mine else 5.0, PaperCraft.INK)
-			draw_circle(at[i], 5.5 if mine else 3.4, TornBox.KERB if mine else Color("#f7f0e0"))
+			_dot(at[i], 7.5 if mine else 5.0, PaperCraft.INK)
+			_dot(at[i], 5.5 if mine else 3.4, TornBox.KERB if mine else Color("#f7f0e0"))
+
+	func _dot(p: Vector2, r: float, ink: Color) -> void:
+		draw_texture_rect(MiniMap.disc(), Rect2(p - Vector2.ONE * r, Vector2.ONE * r * 2.0), false, ink)

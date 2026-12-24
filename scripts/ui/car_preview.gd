@@ -9,6 +9,7 @@ var mat: Material
 var still := false   # for photographs
 var _vp: SubViewport
 var _holder: Node3D
+var _fans: Array = []
 var _t := 0.0
 var _landed := 1.0
 
@@ -63,7 +64,9 @@ func shot() -> Image:
 func show_car(c: Dictionary) -> void:
 	for ch in _holder.get_children():
 		ch.queue_free()
-	_holder.add_child(CarModel.build(c, hash(c.id) % 90 + 1, mat)["root"])
+	var made := CarModel.build(c, hash(c.id) % 90 + 1, mat)
+	_holder.add_child(made["root"])
+	_fans = made["fans"].map(func(f: Node3D) -> Node: return f.get_child(0))
 	_t = 0.0
 	_landed = 0.0
 
@@ -74,4 +77,6 @@ func _process(delta: float) -> void:
 	_t += delta
 	_landed = minf(_landed + delta * 3.2, 1.0)
 	_holder.rotation.y = POSE + sin(_t * 0.7) * 0.3
+	for k in _fans.size():
+		_fans[k].rotation.z = _t * (5.0 if k % 2 else -5.0)
 	_holder.position.y = 0.7 * (1.0 - _landed) * (1.0 - _landed)   # set down on the ramp

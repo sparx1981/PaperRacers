@@ -5,6 +5,7 @@ extends RefCounted
 
 const CELL := 1.6
 const CHUNK := 48.0
+const SHEET := 80.0      # the big flat things are cut into squares this wide, so only those in view are drawn
 
 var _root: Node3D
 var _track: Track
@@ -37,7 +38,7 @@ func _poly(b: PaperKit.Builder, pts: Array, y: float, col: Color) -> void:
 	for i in range(1, pts.size() - 1):
 		var p := Vector3(pts[i].x, y, pts[i].y)
 		var q := Vector3(pts[i + 1].x, y, pts[i + 1].y)
-		b.quad(a, p, q, q, Vector3.UP, c)
+		b.tri3(a, p, q, Vector3.UP, c, c, c)
 
 
 ## The part of a grid cell where the field is at least `level` (marching squares).
@@ -54,9 +55,21 @@ func _clip(corners: Array, values: Array, level: float) -> Array:
 	return out
 
 
+const BANDS := [[-1.3, -0.026, Color("#c9a86a"), false], [-0.45, -0.021, Color("#e9ddb8"), false],
+	[0.0, -0.016, Color("#4fb4b0"), true], [1.6, -0.011, Color("#2f8c9c"), true], [3.6, -0.006, Color("#256f88"), true]]
+
+
+## The builder for the square of land that p is in.
+func _square(all: Dictionary, p: Vector2) -> PaperKit.Builder:
+	var key := Vector2i((p / SHEET).floor())
+	if not all.has(key):
+		all[key] = PaperKit.Builder.new(23)
+	return all[key]
+
+
 func _water() -> void:
-	var shore := PaperKit.Builder.new(21)
-	var water := PaperKit.Builder.new(22)
+	var shore := {}
+	var water := {}
 	var area := _track.bounds.grow(90.0)
 	var lo := area.position
 	var nx := int(area.size.x / CELL)
@@ -75,17 +88,19 @@ func _water() -> void:
 			var o := lo + Vector2(i, j) * CELL
 			var c := [o, o + Vector2(CELL, 0), o + Vector2(CELL, CELL), o + Vector2(0, CELL)]
 			# Stacked card: a tan beach, a pale lip of foam, then shallow and deep water.
-			for band: Array in [[-1.3, -0.026, Color("#c9a86a"), false], [-0.45, -0.021, Color("#e9ddb8"), false],
-					[0.0, -0.016, Color("#4fb4b0"), true], [1.6, -0.011, Color("#2f8c9c"), true], [3.6, -0.006, Color("#256f88"), true]]:
+			var low := minf(minf(v[0], v[1]), minf(v[2], v[3]))
+			for k in BANDS.size():
+				var band: Array = BANDS[k]
+				if k < BANDS.size() - 1 and low >= float(BANDS[k + 1][0]):      # the next sheet covers all of it
+					continue
 				var poly := _clip(c, v, band[0])
 				if poly.size() >= 3:
-					_poly(water if band[3] else shore, poly, band[1], band[2])
-	var wm := ShaderMaterial.new()
-	wm.shader = preload("res://shaders/water.gdshader")
-	if _root is World:
-		(_root as World).materials.append(wm)   # the weather hands it the lamp map
-	_add(shore, _paper, false)
-	_add(water, wm, false)
+					_poly(_square(water if band[3] else shore, o), poly, band[1], band[2])
+	var wm := (_root as World).sea(0.0, Vector2.ZERO, func(p: Vector2) -> float: return -maxf(_lake.field(p), -1.0) * 0.42)
+	for b: PaperKit.Builder in shore.values():
+		_add(b, _paper, false)
+	for b: PaperKit.Builder in water.values():
+		_add(b, wm, false)
 
 
 func _dry(p: Vector2, margin: float) -> bool:
@@ -94,7 +109,7 @@ func _dry(p: Vector2, margin: float) -> bool:
 
 ## Big torn-paper patches on the ground, each with a darker edge peeking out below it.
 func _patches() -> void:
-	var b := PaperKit.Builder.new(23)
+	var all := {}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 41
 	var cols := [Color("#7f9a3a"), Color("#93a445"), Color("#b39a3e"), Color("#c4883a"), Color("#6f8c35"), Color("#a9652f")]
@@ -125,10 +140,12 @@ func _patches() -> void:
 			continue
 		laid.append([p, reach, layer])
 		var lift := -0.105 + layer * 0.009
+		var b := _square(all, p)
 		_poly(b, ring.map(func(q): return q + Vector2(0.28, 0.34)), lift - 0.0045, col.darkened(0.3))
 		_poly(b, ring, lift, col)
 		placed += 1
-	_add(b, (_root as World).card_ground if _root is World else _paper, false)
+	for b: PaperKit.Builder in all.values():
+		_add(b, (_root as World).card_ground if _root is World else _paper, false)
 
 
 ## Fallen leaves and grass blades, batched by square so only those in view are drawn.

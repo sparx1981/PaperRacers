@@ -22,6 +22,9 @@ extends Node3D
 ##   dust, props, shade
 
 var glows: Array = []       # [Vector2, radius, Color]: light on the ground after dark
+var smash: Array = []       # [kind, place, turn]: furniture the cars can go through, see smash_kit.gd. `make` fills it
+var laps := 3               # how many the race has, for what waits until the last one
+var chased := false         # the camera is a low one, that drives in under roofs
 var scenery: Scenery
 var _track: Track
 var _world: World
@@ -32,11 +35,11 @@ var _halos: MeshInstance3D
 var _halo_list: Array = []  # [place, radius, colour]
 var _halos_on := false
 var _halo_mat: ShaderMaterial
+var _lit: Array = []        # [place, reach, colour] of lanterns in tunnels
+var _lantern_glow: MeshInstance3D
 var _first := [0, 0]        # how many lights there were before the pop-ups
 var _sounds := {}
 var _sfx: Sfx
-var _grass_box: Node3D
-var _grass_mat: ShaderMaterial
 
 
 static func look() -> Dictionary:
@@ -54,6 +57,7 @@ func build(world: World, track: Track) -> void:
 	_mat = world.mat
 	_rng.seed = 5
 	make()
+	_light_lanterns()
 	_first = [_halo_list.size(), glows.size()]
 	_light_halos()
 
@@ -63,7 +67,29 @@ func furnish() -> void:
 	_halo_list.resize(_first[0])
 	glows.resize(_first[1])
 	dress()
+	if _track.def.theme in ["fair", "lakes", "airfield"]:
+		balloons(34.0 if _track.def.theme == "fair" else 85.0)
+	_workers()
 	_light_halos()
+
+
+## Whoever is busy in the fields, on the slopes or about the hangars.
+func _workers() -> void:
+	match _track.def.theme:
+		"lakes":
+			scenery.rounds([[Vector2(188, 86), 0.0], [Vector2(192, 78), 0.0], [Vector2(118, 42), 0.0], [Vector2(-26, 84), 0.0], [Vector2(-44, 78), 0.0]], 11.0, 6.0, func(loop: PackedVector2Array, ground: Callable, card: Material) -> Rig:
+				return Works.tractor(card, Color("#2f6fa8"), "cart", loop, 2.6, ground))
+			scenery.rounds([[Vector2(-50, 78), 0.0], [Vector2(-32, 102), 0.0], [Vector2(4, 216), 0.0], [Vector2(238, 42), 0.0], [Vector2(-68, -18), 0.0]], 12.0, 6.5, func(loop: PackedVector2Array, ground: Callable, card: Material) -> Rig:
+				return Works.tractor(card, Color("#3f8a4a"), "sprayer", loop, 2.2, ground, 6.0))
+		"hill":
+			scenery.rounds([[Vector2(16, -19), 0.0], [Vector2(-8, -19), 0.0], [Vector2(-20, -19), 0.0], [Vector2(46, -19), 0.0], [Vector2(-32, 36), 0.0]], 10.0, 5.0, func(loop: PackedVector2Array, ground: Callable, card: Material) -> Rig:
+				return Works.tractor(card, Color("#c8402f"), "bales", loop, 2.6, ground), 0.3)
+		"blossom":
+			scenery.rounds([[Vector2(18, -17), 0.0], [Vector2(6, -17), 0.0], [Vector2(-12, 103), 0.0], [Vector2(-24, 103), 0.0], [Vector2(-30, 91), 0.0]], 9.0, 5.0, func(loop: PackedVector2Array, ground: Callable, card: Material) -> Rig:
+				return Works.tractor(card, Color("#e07a34"), "cart", loop, 2.2, ground))
+		"aurora":
+			scenery.rounds([[Vector2(118, -18), 0.0], [Vector2(-14, -18), 0.0], [Vector2(34, 72), 0.0], [Vector2(184, 66), 0.0], [Vector2(112, 18), 0.0]], 10.0, 5.2, func(loop: PackedVector2Array, ground: Callable, card: Material) -> Rig:
+				return Works.groomer(card, Color("#d8402f"), loop, 2.4, ground), 0.35)
 
 
 # --- for each level to fill in ---------------------------------------------------------------------------
@@ -93,6 +119,11 @@ func library(_lib: Dictionary) -> void:
 	pass
 
 
+## How the grass grows, see Meadow.sow. By itself it covers whatever land was painted green.
+func grass() -> Variant:
+	return _track.look.get("grass", {})
+
+
 ## Stand up the landmarks.
 func dress() -> void:
 	pass
@@ -115,8 +146,8 @@ func new_race() -> void:
 
 func update(delta: float, car: Car, entries: Array, dark: float, quiet: bool) -> void:
 	_clock += delta
-	if _grass_mat:
-		_grass_mat.set_shader_parameter("car", Vector3(car.pos.x, car.y, car.pos.y))
+	for fan: SmokeFan in _smokes:
+		fan.update(delta)
 	move(delta, car, entries, dark, quiet)
 
 
@@ -151,6 +182,30 @@ func glow(at: Vector3, r: float, col: Color, ground := 1.6) -> void:
 		glows.append([Vector2(at.x, at.z), r * ground, col])
 
 
+## A lantern somewhere dark, that shines by day as well.
+func lantern(at: Vector3, r: float, col: Color) -> void:
+	_lit.append([at, r, col])
+
+
+func show_lanterns(on: bool) -> void:
+	if _lantern_glow:
+		_lantern_glow.visible = on
+
+
+func _light_lanterns() -> void:
+	if _lit.is_empty():
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for h: Array in _lit:
+		st.set_color(h[2])
+		st.set_uv2(Vector2(h[1], 0.0))
+		_card(st, h[0], -1.0)
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/lantern.gdshader")
+	_lantern_glow = _drift(st, m)
+
+
 func _light_halos() -> void:
 	if _halos:
 		_halos.queue_free()
@@ -183,7 +238,7 @@ func _light_halos() -> void:
 func add(b: PaperKit.Builder, mat: Material = null, shadows := true, under: Node = self) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	m.mesh = b.mesh()
-	m.material_override = mat if mat else _mat
+	m.material_override = mat if mat else Boards.skin(m.mesh, _mat)
 	if not shadows:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if under:
@@ -192,17 +247,21 @@ func add(b: PaperKit.Builder, mat: Material = null, shadows := true, under: Node
 
 
 ## The ground, in one material, painted by `paint(p: Vector2, height, normal) -> Color`.
-func ground(mat: Material, paint: Callable, soft := false) -> void:
+func ground(mat: Material, paint: Callable, soft: Variant = true) -> void:
 	_track.terrain.build_mesh(self, mat, func(at: Vector3, n: Vector3) -> Color:
 		var c: Color = paint.call(Vector2(at.x, at.z), at.y, n)
-		return PaperKit.lin(c.darkened(_rng.randf() * 0.05)), Callable(), (func(_p: Vector2) -> bool: return true) if soft else Callable())
+		return PaperKit.lin(c.darkened(_rng.randf() * 0.05)), Callable(), soft)
 
 
 ## Water wherever the land lies below `level`, tinted by `tint(p) -> Color`.
 func water(level: float, tint: Callable, shader := "water", within := Rect2()) -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/%s.gdshader" % shader)
-	_world.materials.append(m)
+	var m: ShaderMaterial
+	if shader == "water":
+		m = _world.sea(level)
+	else:
+		m = ShaderMaterial.new()
+		m.shader = load("res://shaders/%s.gdshader" % shader)
+		_world.materials.append(m)
 	var b := PaperKit.Builder.new(4)
 	var r := _track.terrain.area if within.size == Vector2.ZERO else within
 	var cell := 6.0
@@ -261,9 +320,8 @@ func scenery_gorge(p: Vector2) -> bool:
 
 ## A flat strip of water along the bottom of a gorge, between a and c, both ways as far as the land will hold it.
 func stream(a: Vector2, c: Vector2, out: Vector2, far: float, level: float, tint: Color) -> void:
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://shaders/water.gdshader")
-	_world.materials.append(m)
+	var m := _world.sea(level, out.normalized() * -1.6)
+	m.set_shader_parameter("sunk", 0.85)
 	var mid := (a + c) * 0.5
 	var back := 0.0
 	while back > -70.0 and absf(_track.ground(mid + out * (back - 3.0)) - level) < 0.9:
@@ -294,54 +352,15 @@ func stream(a: Vector2, c: Vector2, out: Vector2, far: float, level: float, tint
 
 
 ## Falling water between two top points, spilling out by `throw` and down to `foot`, in its own material.
-func curtain(a: Vector3, c: Vector3, throw: Vector3, foot: float, tint := Color("#8fd6e6"), solid := 0.95) -> ShaderMaterial:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var wide := a.distance_to(c)
-	var rows := 10
-	var n := maxi(int(wide / 1.5), 1)
-	var at := func(u: float, v: float) -> Vector3:
-		var p := a.lerp(c, u)
-		var fall := p.y - foot
-		return p + throw * sqrt(v) + Vector3(0, -fall * v, 0)
-	for r in rows:
-		for k in n:
-			var u0 := float(k) / n
-			var u1 := float(k + 1) / n
-			var v0 := float(r) / rows
-			var v1 := float(r + 1) / rows
-			for q: Array in [[u0, v0], [u1, v0], [u1, v1], [u0, v0], [u1, v1], [u0, v1]]:
-				var edge_soft := 1.0 - 0.7 * pow(absf(q[0] * 2.0 - 1.0), 8.0)
-				st.set_color(Color(tint, solid * edge_soft))
-				st.set_uv(Vector2(q[0] * wide, q[1] * (a.y - foot + throw.length())))
-				st.set_normal(Vector3.UP)
-				st.add_vertex(at.call(q[0], q[1]))
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://shaders/curtain.gdshader")
-	_world.materials.append(m)
-	var node := MeshInstance3D.new()
-	node.mesh = st.commit()
-	node.material_override = m
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(node)
-	return m
+func curtain(a: Vector3, c: Vector3, throw: Vector3, foot: float, tint := Color("#8fd6e6"), solid := 0.95, pool := true) -> ShaderMaterial:
+	return Waterfall.add(self, _world, a, c, throw, foot, tint, solid, pool)
 
 
-## Fires that never go out, all in one mesh: [[foot, width, height], ...]. Three flames to a fire.
+## Fires that never go out, all in one mesh: [[foot, width, height], ...].
 func blaze(spots: Array) -> MeshInstance3D:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for f: Array in spots:
-		for k in 3:
-			var size: float = [1.0, 0.72, 0.6][k]
-			var a := k * 2.4 + float(f[1])
-			var foot: Vector3 = f[0] + (Vector3(cos(a), 0, sin(a)) * float(f[1]) * 0.3 if k else Vector3.ZERO)
-			st.set_color(Color(_rng.randf(), 0, 0))
-			st.set_uv2(Vector2(float(f[1]), float(f[2])) * size)
-			_card(st, foot)
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://shaders/blaze.gdshader")
-	return _drift(st, m)
+	var node := Blaze.of(spots)
+	add_child(node)
+	return node
 
 
 ## Puffs, sparks or spouts, all in one mesh: [[place, first size, how many, phase], ...]. `how` sets the shader.
@@ -355,86 +374,17 @@ func plume(spots: Array, cols: Array, how: Dictionary) -> MeshInstance3D:
 			_card(st, f[0])
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/plume.gdshader")
+	m.set_shader_parameter("sheet", Weather.PUFFS)
 	for key: String in how:
 		m.set_shader_parameter(key, how[key])
 	_world.materials.append(m)
 	return _drift(st, m)
 
 
-## Grass over the land beside the road. `tone(p) -> Color`, or a colour with no alpha where none should grow.
-## `gap` is metres between tufts and `reach` how far from the road it goes.
-func meadow(gap: float, reach: float, tone: Callable) -> void:
-	if _grass_box:
-		_grass_box.queue_free()
-		_grass_box = null
-	if scenery.quality == "low":
-		return
-	if scenery.quality == "medium":
-		gap *= 1.35
-	_grass_box = Node3D.new()
-	add_child(_grass_box)
-	if _grass_mat == null:
-		_grass_mat = ShaderMaterial.new()
-		_grass_mat.shader = preload("res://shaders/grass.gdshader")
-		_world.materials.append(_grass_mat)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for k in 9:
-		var a := k * 2.4
-		var foot := Vector3(cos(a), 0, sin(a)) * (0.08 + 0.05 * k)
-		var tip := foot * 1.9 + Vector3(0, 0.62 + 0.34 * sin(k * 2.7) * 0.6 + 0.12, 0)
-		var side := Vector3(-sin(a), 0, cos(a)) * 0.085
-		for q: Array in [[foot - side, 0.0], [foot + side, 0.0], [tip, 1.0]]:
-			st.set_uv(Vector2(0.5, q[1]))
-			st.set_color(Color.WHITE)
-			st.set_normal(Vector3.UP)
-			st.add_vertex(q[0] - Vector3(0, 0.05, 0))
-	var tuft := st.commit()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 91
-	var patches := {}
-	var area := _track.terrain.area
-	var z := area.position.y
-	while z < area.end.y:
-		var x := area.position.x
-		while x < area.end.x:
-			var p := Vector2(x + rng.randf_range(-0.5, 0.5) * gap, z + rng.randf_range(-0.5, 0.5) * gap)
-			x += gap
-			var near := _track.clearance(p)
-			if near < Track.WIDTH * 0.5 + 1.0 or near > reach:
-				continue
-			var c: Color = tone.call(p)
-			if c.a <= 0.0:
-				continue
-			var key := Vector2i((p / 28.0).floor())
-			if not patches.has(key):
-				patches[key] = []
-			var size := rng.randf_range(0.9, 1.65) * c.a
-			var lin := PaperKit.lin(c.darkened(rng.randf() * 0.16))
-			lin.a = rng.randf()
-			patches[key].append([Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(size, size, size)), Vector3(p.x, _track.ground(p), p.y)), lin])
-		z += gap
-	for key: Vector2i in patches:
-		var list: Array = patches[key]
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = true
-		mm.mesh = tuft
-		mm.instance_count = list.size()
-		for k in list.size():
-			mm.set_instance_transform(k, list[k][0])
-			mm.set_instance_color(k, list[k][1])
-		var node := MultiMeshInstance3D.new()
-		node.multimesh = mm
-		node.material_override = _grass_mat
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_grass_box.add_child(node)
-
-
-func _card(st: SurfaceTool, at: Vector3) -> void:
+func _card(st: SurfaceTool, at: Vector3, low := 0.0) -> void:
 	st.set_normal(Vector3.UP)
 	for c: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
-		st.set_uv(c)
+		st.set_uv(Vector2(lerpf(low, 1.0, c.x), lerpf(low, 1.0, c.y)))
 		st.add_vertex(at)
 
 
@@ -453,20 +403,59 @@ func s_near(x: float, z: float) -> float:
 # --- landmarks that pop up --------------------------------------------------------------------------------
 
 ## Stand a mesh at p, unfolding with the rest. False if it would be on the road.
-func put(mesh: Mesh, p: Vector2, yaw := 0.0, clear := 3.0, flap := 0.6, size := 1.0, mat: Material = null) -> bool:
+func put(mesh: Variant, p: Vector2, yaw := 0.0, clear := 3.0, flap := 0.6, size := 1.0, mat: Material = null) -> bool:
 	var need := Track.WIDTH * 0.5 + minf(clear, 6.0) * 0.75 + 0.6
+	var wish := p
 	for step in 9:      # shuffled back from the road if it stands too near
 		var i := _track.nearest(p)
 		if i < 0 or _track.clearance(p) >= need:
 			break
 		p += (p - _track.pts[i]).normalized()
-	if _track.clearance(p) < need:
-		if OS.has_feature("editor"):
-			print("%s: no room at %s" % [_track.id, p.round()])
-		return false
-	scenery._place({"mesh": mesh}, mat if mat else scenery_mat, p, yaw, size, flap)
+	if _track.clearance(p) < need:      # between two roads: the nearest open ground instead
+		p = _open_ground(wish, need, clear)
+		if p == Vector2.INF:
+			if OS.has_feature("editor"):
+				print("%s: no room at %s" % [_track.id, wish.round()])
+			return false
+	if clear >= 4.0 and _climb(p, clear * 0.8) > 2.6:      # or half of it would be inside the hill
+		var level := _open_ground(p, need, clear)
+		if OS.has_environment("WHERE"):
+			print("%s: too steep at %s (%.1f), now at %s (%.1f)" % [_track.id, p.round(), _climb(p, clear * 0.8), level.round(), _climb(level, clear * 0.8) if level != Vector2.INF else 0.0])
+		if level != Vector2.INF:
+			p = level
+	if mesh is Node3D:
+		mesh.scale *= size
+		scenery._stand(mesh, p, yaw, scenery._floor(p, flap * 3.0), flap)
+	else:
+		scenery._place({"mesh": mesh}, mat if mat else scenery_mat, p, yaw, size, flap)
 	scenery._keep_clear.append([p, clear])
 	return true
+
+
+## How much the ground rises and falls within r of p.
+func _climb(p: Vector2, r: float) -> float:
+	if not _track.terrain:
+		return 0.0
+	var low := _track.ground(p)
+	var high := low
+	for k in 8:
+		var h := _track.ground(p + Vector2.from_angle(TAU * k / 8.0) * r)
+		low = minf(low, h)
+		high = maxf(high, h)
+	return high - low
+
+
+func _open_ground(from: Vector2, need: float, clear: float) -> Vector2:
+	for ring in 12:
+		var r := 4.0 + ring * 3.0
+		for k in 14:
+			var q := from + Vector2.from_angle(TAU * k / 14.0 + ring) * r
+			if _track.clearance(q) < need + 0.5 or _track.over_water(q) or (_track.terrain and (_track.terrain.normal(q).y < 0.93 or absf(_track.ground(q) - _track.ground(from)) > 5.0 or _climb(q, clear * 0.8) > 1.8)):
+				continue
+			if scenery._keep_clear.all(func(c: Array) -> bool: return q.distance_to(c[0]) > float(c[1]) * 0.8 + clear * 0.8):
+				return q
+	return Vector2.INF
+
 
 var scenery_mat: Material
 
@@ -481,7 +470,7 @@ func stand(node: Node3D, p: Vector2, yaw := 0.0, clear := 3.0, flap := 0.8, y: V
 func node_of(mesh: Mesh, mat: Material = null) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	m.mesh = mesh
-	m.material_override = mat if mat else _mat
+	m.material_override = mat if mat else Boards.skin(mesh, _mat)
 	return m
 
 
@@ -499,10 +488,16 @@ func over_road(mesh: Mesh, x: float, z: float, flap := 0.9, sink := 0.3) -> void
 
 
 ## Beside the road at lap distance s, `off` metres beyond its edge, facing it.
-func beside(mesh: Mesh, s: float, left: bool, off: float, clear := 3.0, flap := 0.6, size := 1.0, turn := 0.0) -> bool:
+func beside(mesh: Variant, s: float, left: bool, off: float, clear := 3.0, flap := 0.6, size := 1.0, turn := 0.0) -> bool:
 	var i := _track.index_at(s)
 	var out := _track.nrm[i] * (1.0 if left else -1.0)
 	var p: Vector2 = _track.pts[i] + out * (Track.WIDTH * 0.5 + _track.extra[0 if left else 1][i] + _track.soft[0 if left else 1][i] + off)
+	if mesh is Node3D:
+		if _track.clearance(p) < Track.WIDTH * 0.5 + 1.0:
+			mesh.free()
+			return false
+		stand(mesh, p, atan2(-out.x, -out.y) + turn, clear, flap)
+		return true
 	return put(mesh, p, atan2(-out.x, -out.y) + turn, clear, flap, size)
 
 
@@ -523,6 +518,26 @@ func trackside(boards: Array = [], crowds: Array = []) -> void:
 		_small(scenery._variant("board", pal, int(absf(c[0] + c[1]))), Vector2(c[0], c[1]), c[2], 2.4)
 
 
+var _smokes: Array = []      # SmokeFan
+
+## People with coloured smoke beside the road: [where, which way they face, colour]. It blows away behind them.
+func smoke_fans(list: Array) -> void:
+	for q: Array in list:
+		var fan := SmokeFan.new(_smokes.size(), q[2], -Vector2(0, 1).rotated(-float(q[1])))
+		stand(fan, q[0], q[1], 0.8, 0.5)
+		_smokes.append(fan)
+
+
+## Bunches of balloons along the lap. See balloons.gd.
+func balloons(gap := 70.0, more: Array = [], cols: Array = Balloons.COLS) -> void:
+	var all := Balloons.new()
+	add_child(all)
+	all.along(_track, gap, cols, func(p: Vector2) -> bool: return scenery._keep_clear.any(func(k): return p.distance_to(k[0]) < float(k[1]) * 0.8 + 0.4))
+	for q: Array in more:      # [where, how many]
+		all.bunch(Vector3(q[0].x, _track.ground(q[0]), q[0].y), q[1], cols)
+	all.raise_all(_world.materials, _mat)
+
+
 func _small(v: Dictionary, p: Vector2, yaw: float, clear := 1.6) -> void:
 	if _track.clearance(p) > Track.WIDTH * 0.5 + 1.0 and not scenery._in_gorge(p):
 		scenery._place(v, scenery_mat, p, yaw, 1.0, 0.5)
@@ -531,25 +546,14 @@ func _small(v: Dictionary, p: Vector2, yaw: float, clear := 1.6) -> void:
 
 # --- people and vehicles shared between levels --------------------------------------------------------------
 
-var _crowd: ShaderMaterial
 var _crowd_rng := RandomNumberGenerator.new()
-
-
-## The watching crowd's own material, which has them jump up as cars come by.
-func crowd() -> ShaderMaterial:
-	if not _crowd:
-		_crowd = ShaderMaterial.new()
-		_crowd.shader = preload("res://shaders/crowd.gdshader")
-		_world.materials.append(_crowd)
-	return _crowd
 
 
 ## Rows of plank seats on a scaffold with people on them, their backs along z = 0 and climbing toward -z.
 func bleacher(rows: int, wide: float, seed_v: int, seat: Color, team: Color) -> Node3D:
 	_crowd_rng.seed = 700 + seed_v
 	var b := PaperKit.Builder.new(seed_v)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var folk: Array = []
 	for r in rows:
 		var y := 0.7 + r * 0.62
 		var z := -(r + 0.5) * 0.95
@@ -558,7 +562,7 @@ func bleacher(rows: int, wide: float, seed_v: int, seat: Color, team: Color) -> 
 		var x := -wide * 0.5 + 0.4
 		while x < wide * 0.5 - 0.2:
 			if _crowd_rng.randf() < 0.86:
-				Stadium._person(st, Vector3(x + _crowd_rng.randf_range(-0.05, 0.05), y, z), _crowd_rng, team)
+				Crowd.add(folk, Transform3D(Basis(), Vector3(x + _crowd_rng.randf_range(-0.05, 0.05), y - 0.26, z + 0.04)), _crowd_rng, team)
 			x += 0.72
 	var deep := rows * 0.95
 	var tall := 0.7 + rows * 0.62
@@ -570,14 +574,14 @@ func bleacher(rows: int, wide: float, seed_v: int, seat: Color, team: Color) -> 
 	b.box(Vector3(0, 0.45, 0.06), Vector3(wide, 0.8, 0.08), Folds.I, team)
 	b.box(Vector3(0, 0.45, 0.11), Vector3(wide, 0.12, 0.03), Folds.I, Color("#efe6d4"))
 	var node := node_of(b.mesh())
-	var people := node_of(st.commit(), crowd())
-	people.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.add_child(people)
+	node.add_child(Crowd.node(Crowd.gather(folk)))
 	return node
 
 
 ## One of the printed-card vehicles and stands, with its advert.
-func kit(kind: String, seed_v: int) -> Node3D:
+func kit(kind: String, seed_v: int, show := false) -> Node3D:
+	if kind in ["lorry", "van", "camera", "monster"]:
+		return Works.arena(kind, seed_v, _mat, _world.prints, show)
 	var made := ArenaKit.make(kind, seed_v)
 	var node := node_of(made["mesh"])
 	if made.get("poster"):

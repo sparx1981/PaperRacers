@@ -39,4 +39,6 @@ static func make(kind: String, length: float, sink := 0.0) -> Node3D:
 	var mid := box.get_center()
 	model.scale = Vector3.ONE * k
 	model.position = Vector3(-mid.x * k, -box.position.y * k - sink, -mid.z * k)
+	if kind == "cabin":
+		holder.set_meta("hearths", [[Vector3(0.241, 0.95, -0.367) * length - Vector3(0, sink, 0), 0.75]])
 	return holder

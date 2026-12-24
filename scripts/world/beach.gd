@@ -16,10 +16,11 @@ var huts: Array = []            # [place, turn, tint]: rows of huts to scatter
 var _track: Track
 var _world: World
 var _rng := RandomNumberGenerator.new()
-var _wings: MultiMesh
-var _gulls: Array = []
 var _clock := 0.0
+var _edge: ShaderMaterial       # the strip where the waves come and go
+static var _swell := 0.0        # the time it goes by
 var _sounds := {}
+var _sharks: Array = []         # [node, middle, how wide a circle, where on it]
 
 
 func build(world: World, track: Track) -> void:
@@ -29,13 +30,17 @@ func build(world: World, track: Track) -> void:
 	_land()
 	_sea()
 	_surf()
+	_shelves()
 	_decks()
 	_breakwater()
 	fair = Funfair.new()
 	add_child(fair)
 	fair.setup(track, world.mat)
-	_flock()
 	_hut_rows()
+	for k in 2:                 # sharks going round, one off the breakwater and one by the pier
+		var fish := Scenery.place_mesh(preload("res://assets/models/statues/shark.res"), world.mat, Folds.I)
+		add_child(fish)
+		_sharks.append([fish, [Vector2(21, 137), Vector2(76, 142)][k], [8.0, 6.5][k], k * 2.0])
 	for f: Array in FAIR:
 		glows.append([f[1], 15.0, Color(1.0, 0.72, 0.42) * 0.85])
 	for y in 8:                 # bulbs along the pier
@@ -43,9 +48,6 @@ func build(world: World, track: Track) -> void:
 	for x in 5:
 		glows.append([Vector2(118 - x * 10.0, 192), 10.0, Color(1.0, 0.78, 0.48) * 0.5])
 	glows.append([LIGHTHOUSE, 22.0, Color(1.0, 0.9, 0.7) * 0.6])
-	var ink := Chalk.new()
-	ink.on_road(track)
-	ink.finish(self)
 
 
 ## Paving and gardens, as against sand.
@@ -84,14 +86,12 @@ func _land() -> void:
 		if paved(p):
 			return PaperKit.lin((slab[posmod(int(floorf(p.x / 6.0)) + int(floorf(p.y / 6.0)), 2)] as Color).darkened(dim * 0.3))
 		var dry := Color("#cbb48e").lerp(Color("#bda27a"), clampf(tone.get_noise_2d(p.x, p.y) * 1.5 + 0.45, 0.0, 1.0))
-		return PaperKit.lin(dry.lerp(Color("#94795a"), 1.0 - smoothstep(-2.8, -2.35, at.y))), Callable(), func(p: Vector2) -> bool: return not lawn(p) and not paved(p))
+		return PaperKit.lin(dry.lerp(Color("#94795a"), 1.0 - smoothstep(-2.8, -2.35, at.y))), Callable(), func(p: Vector2) -> bool: return not paved(p))
 
 
 ## Turquoise over the sand, blue further out.
 func _sea() -> void:
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://shaders/water.gdshader")
-	_world.materials.append(m)
+	var m := _world.sea(-3.0)
 	var b := PaperKit.Builder.new(4)
 	var r := _track.terrain.area
 	var tint := func(p: Vector2) -> Color:
@@ -111,6 +111,65 @@ func _sea() -> void:
 	_add(b, m, false)
 
 
+## How high the water stands at p just now where the waves run up. The same sum as in surf.gdshader.
+static func level(p: Vector2) -> float:
+	var t := _swell * 0.95
+	return -2.86 + 0.13 * sin(t + p.x * 0.045 + 0.7 * sin(p.x * 0.11)) + 0.05 * sin(t * 1.9 + p.x * 0.17 + p.y * 0.2)
+
+
+## The road and its run-off stand a little above the sand where the waves reach them. There the sand slopes gently away from their
+## edge, now farther out and now less, or the water would stop in a line as straight as the road's.
+func _shelf(i: int, p: Vector2, out: float) -> float:
+	var k := _washed(i)
+	if k <= 0.0:
+		return -99.0
+	if p.y < _track.pts[i].y:      # towards the dunes it only has to reach them
+		return lerpf(_track.elev[i] - 0.004, -3.06, smoothstep(0.0, 12.0 * k + 0.5, out))
+	var wide := (8.5 + 2.6 * sin(p.x * 0.23) + 1.4 * sin(p.x * 0.57 + p.y * 0.4)) * k + 0.5
+	return lerpf(_track.elev[i] - 0.004, -3.45, smoothstep(0.0, wide, out))
+
+
+## 1 where the waves run over the road, less and less within thirty metres of there.
+func _washed(i: int) -> float:
+	var s := i * _track.length / _track.pts.size()
+	for d in 16:
+		if _track.paving_at(s + d * 2.0) == "wash" or _track.paving_at(s - d * 2.0) == "wash":
+			return 1.0 - d / 16.0
+	return 0.0
+
+
+func _shelves() -> void:
+	var b := PaperKit.Builder.new(5)
+	var n := _track.pts.size()
+	for side in 2:
+		var way := 1.0 if side == 0 else -1.0
+		var last: Array = []
+		for step in n + 2:
+			var i := step % n
+			if step % 2:
+				continue
+			var row: Array = []
+			for w in 9:
+				var out := w * 1.5
+				var p: Vector2 = _track.pts[i] + _track.nrm[i] * way * (Track.WIDTH * 0.5 + _track.extra[side][i] + out)
+				var y := _shelf(i, p, out)
+				if y < -50.0:
+					row.clear()
+					break
+				row.append(Vector3(p.x, y, p.y))
+			if not row.is_empty() and not last.is_empty():
+				for w in 8:
+					if row[w].y < -3.44 and last[w].y < -3.44:
+						break
+					var near := smoothstep(0.55, 1.0, _washed(i))
+					var tone := func(k: float) -> Color: return PaperKit.lin(Color("#cdb596").lerp(Color("#a0825a"), near).lerp(Color("#c09a62"), k))
+					var c0: Color = tone.call(w / 8.0)
+					var c1: Color = tone.call((w + 1) / 8.0)
+					b.quad4(last[w], row[w], row[w + 1], last[w + 1], Vector3.UP, c0, c0, c1, c1)
+			last = row
+	_add(b, _world._gravel, false)
+
+
 ## The strip where the waves come and go, over sand and road alike.
 func _surf() -> void:
 	var st := SurfaceTool.new()
@@ -122,9 +181,11 @@ func _surf() -> void:
 		var i := _track.nearest(p)
 		if i >= 0:
 			var lat := (p - _track.pts[i]).dot(_track.nrm[i])
-			var over := p.distance_to(_track.pts[i])
-			if over < Track.WIDTH * 0.5 + _track.extra[0 if lat >= 0.0 else 1][i] + 0.4:
+			var out: float = p.distance_to(_track.pts[i]) - Track.WIDTH * 0.5 - _track.extra[0 if lat >= 0.0 else 1][i] - 0.4
+			if out < 0.0:
 				h = maxf(h, _track.elev[i] + 0.02)
+			elif out < 14.0:
+				h = maxf(h, _shelf(i, p, out))
 		return h
 	var x := r.position.x
 	while x < r.end.x:
@@ -141,6 +202,8 @@ func _surf() -> void:
 		x += cell
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/surf.gdshader")
+	m.set_shader_parameter("relief", preload("res://assets/textures/relief_water.png"))
+	_edge = m
 	_world.materials.append(m)
 	var node := MeshInstance3D.new()
 	node.mesh = st.commit()
@@ -153,6 +216,7 @@ func _surf() -> void:
 ## The wide decks the funfair stands on, on legs in the sea.
 func _decks() -> void:
 	var b := PaperKit.Builder.new(6)
+	b.skin = PaperKit.PLANKS
 	var planks := [Color("#8a7059"), Color("#846a54"), Color("#90765e"), Color("#7d644e")]
 	for r: Rect2 in DECKS:
 		var n := int(r.size.y / 0.5)
@@ -236,6 +300,7 @@ func _breakwater() -> void:
 		node.material_override = _world.mat
 		add_child(node)
 	var b := PaperKit.Builder.new(9)
+	b.skin = PaperKit.BLOCKS
 	Harbour._drum(b, Vector3(LIGHTHOUSE.x, -5.0, LIGHTHOUSE.y), 5.2, 5.6, Color("#a49c90"), Color("#c4bcae"), 12)
 	_add(b, _world.mat)
 
@@ -244,6 +309,7 @@ static func boulder(seed_v: int, cols: Array) -> Mesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_v
 	var b := PaperKit.Builder.new(seed_v)
+	b.skin = PaperKit.ROCK
 	var top := Vector3(rng.randf_range(-0.2, 0.2), 0.95, rng.randf_range(-0.2, 0.2))
 	var low: Array = []
 	var high: Array = []
@@ -280,30 +346,8 @@ func _hut_rows() -> void:
 
 # --- what moves -------------------------------------------------------------------------------------------
 
-func _flock() -> void:
-	var b := PaperKit.Builder.new(12)
-	var white := PaperKit.lin(Color("#fdfdfa"))
-	var grey := PaperKit.lin(Color("#b9c2c8"))
-	b.quad(Vector3(0, 0, -0.28), Vector3(0, 0, 0.32), Vector3(0.75, 0.05, 0.16), Vector3(0.75, 0.05, -0.14), Vector3.UP, white)
-	b.tri3(Vector3(0.75, 0.05, 0.16), Vector3(0.75, 0.05, -0.14), Vector3(1.45, -0.06, -0.24), Vector3.UP, white, grey, grey)
-	_wings = MultiMesh.new()
-	_wings.transform_format = MultiMesh.TRANSFORM_3D
-	_wings.mesh = b.mesh()
-	_wings.instance_count = 16
-	for k in 8:
-		_gulls.append([[Vector2(0, 150), Vector2(128, 110), Vector2(60, 180), Vector2(-60, 70)][k % 4], 9.0 + 3.1 * k, 8.0 + (k * 37 % 7), k * 1.9, 0.35 + 0.05 * (k % 3)])       # round where, how wide, how high, phase, pace
-	var node := MultiMeshInstance3D.new()
-	node.multimesh = _wings
-	var m := Harbour._plain(Color.WHITE)
-	m.vertex_color_use_as_albedo = true
-	node.material_override = m
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.custom_aabb = AABB(Vector3(-200, 0, -100), Vector3(500, 30, 400))
-	add_child(node)
-
-
 func sounds(sfx: Sfx) -> void:
-	for spec: Array in [["waves", sfx.waves_loop()], ["organ", sfx.organ_loop()], ["wade", sfx.rain_loop()]]:
+	for spec: Array in [["waves", Sfx.loop("waves")], ["organ", Sfx.loop("fair")], ["wade", Sfx.loop("wade")]]:
 		var p := LoopPlayer.new(spec[1])
 		add_child(p)
 		p.play()
@@ -316,22 +360,20 @@ func show_halos(_on: bool) -> void:
 
 func update(delta: float, car: Car, quiet: bool) -> void:
 	_clock += delta
+	_swell = fposmod(_clock, 6600.0)
+	_edge.set_shader_parameter("clock", _swell)
 	fair.update(delta)
-	for k in _gulls.size():
-		var g: Array = _gulls[k]
-		var a: float = _clock * float(g[4]) * (1.0 if k % 2 == 0 else -1.0) + float(g[3])
-		var way := 1.0 if k % 2 == 0 else -1.0
-		var at: Vector3 = Vector3(g[0].x + cos(a) * float(g[1]), float(g[2]) + sin(_clock * 0.7 + k), g[0].y + sin(a) * float(g[1]))
-		var turn := Basis(Vector3.UP, atan2(-sin(a) * way, cos(a) * way)) * Basis(Vector3.BACK, 0.3 * way)
-		var beat := 0.45 * sin(_clock * 7.0 + k * 1.3) * smoothstep(-0.3, 0.5, sin(_clock * 0.6 + k * 2.0)) + 0.12
-		_wings.set_instance_transform(k * 2, Transform3D(turn * Basis(Vector3.BACK, beat), at))
-		_wings.set_instance_transform(k * 2 + 1, Transform3D(turn * Basis(Vector3.UP, PI) * Basis(Vector3.BACK, beat) * Basis.from_scale(Vector3(1, 1, -1)), at))
+	for q: Array in _sharks:
+		var a: float = _clock * 0.38 + q[3]
+		var fish: Node3D = q[0]
+		fish.position = Vector3(q[1].x + cos(a) * q[2], Terrain.SEA - 0.95 + 0.22 * sin(_clock * 0.9 + q[3]), q[1].y + sin(a) * q[2])
+		fish.rotation = Vector3(0.0, -a + 0.09 * sin(_clock * 3.2), 0.05 * sin(_clock * 1.3))
 	if _sounds.is_empty():
 		return
 	var sea := clampf(1.0 - (92.0 - car.pos.y) / 95.0, 0.0, 1.0)
 	(_sounds["waves"] as LoopPlayer).loud = -80.0 if quiet else lerpf(-34.0, -14.0, sea)
 	var near := clampf(1.0 - car.pos.distance_to(SOUND_AT) / 120.0, 0.0, 1.0)
 	(_sounds["organ"] as LoopPlayer).loud = -80.0 if quiet or near <= 0.0 else lerpf(-42.0, -13.0, sqrt(near))
-	var wading := not car.airborne and _track.paving_at(car.s) == "wash" and car.speed() > 4.0
+	var wading := not car.airborne and _track.awash(car.s) and car.speed() > 4.0
 	var player := _sounds["wade"] as LoopPlayer
 	player.loud = -80.0 if quiet else move_toward(player.loud, -12.0 + minf(car.speed() / 6.0, 5.0) if wading else -60.0, delta * 160.0)

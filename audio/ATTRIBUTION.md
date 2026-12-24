@@ -1,16 +1,15 @@
 # Audio
 
-Copied from Paper Rally; both are edits of CC0 recordings.
+Every sound and every piece of music was made for this game with ElevenLabs (Sound Effects v2 and v3, and Eleven Music),
+then trimmed, levelled and cut into loops.
 
-- compact_power_2.wav: TheLittleCrow, https://freesound.org/people/TheLittleCrow/sounds/669618/
-- gravel_scrub.wav: UnplugTheFridge, https://freesound.org/people/UnplugTheFridge/sounds/529225/
+- `hits/`: short sounds. A name ending in 2 or 3 is another take of the same sound; the game picks one at random.
+- `loops/`: sounds that go round for ever.
+- `engines/`: four rally engines (flat four, five-cylinder, twin cam, modern) and a gearbox. Each engine was cut by `tools/engines.py` from two recordings of a car, one accelerating in a single gear and one lifting off. `scripts/audio/engines.gd` says which car has which, and how the loops are mixed.
+- `music/`: one tune for the menus and two for each level, one for each station of the car radio. Singing was taken out with Demucs. Where each goes back to at its end is in `scripts/audio/jukebox.gd`.
 
-
-`impact.ogg`, `land.ogg` and `toggle.ogg` are by Kenney (CC0, see KENNEY_LICENSE.txt), by way of Paper Rally.
+# Other things made by others
 
 Fonts in `assets/fonts` (Caveat, Roboto, Roboto Condensed, Saira Stencil One) are under the SIL Open Font License, see the OFL files beside them.
 
 Road, gravel and ground textures in `assets/textures` come from Paper Rally (the fine tarmac and gravel relief maps were made with SubCraft).
-
-## Rally car sounds (audio/rally)
-Rendered from Trollvei 84 by @matthewabides, https://github.com/matthewthedude/rallybench. CC BY 4.0. See audio/rally/CREDITS.md.

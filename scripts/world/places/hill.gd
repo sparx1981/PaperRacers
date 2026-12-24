@@ -52,6 +52,8 @@ func make() -> void:
 
 ## The summit tower: rough stone, a parapet, slit windows and a beacon that burns in the murk.
 func _tower(b: PaperKit.Builder) -> void:
+	var was := b.skin
+	b.skin = PaperKit.STONE
 	var y := _track.ground(TOWER) - 0.6
 	var xf := Folds.at(TOWER.x, y, TOWER.y)
 	Folds.lathe(b, xf, [[4.6, -2.0], [4.4, 0.8], [3.5, 1.2], [3.1, 8.6], [3.7, 9.2], [3.7, 10.4]], [STONE[1], STONE[2], STONE[0], STONE[1], STONE[2]], 14, 0.1)
@@ -66,13 +68,17 @@ func _tower(b: PaperKit.Builder) -> void:
 		b.box(Vector3.ZERO, Vector3(0.75, 1.5, 0.2), w, STONE[2])
 		b.box(Vector3(0, 0, 0.1), Vector3(0.35, 1.1, 0.1), w, Color("#ffcf7a"), Color(-1, 0, 0), true)
 	Folds.door(b, xf * Folds.at(0, 0.4, -3.5, PI), 1.2, 2.1, Color("#8c3b2e"), STONE[2])
+	b.skin = PaperKit.CARD
 	Folds.lathe(b, xf, [[0.5, 9.8], [0.8, 11.0], [1.1, 11.4]], [Color("#34343a")], 8)
 	Folds.lathe(b, xf, [[0.9, 11.3], [0.5, 12.2], [0.0, 13.2]], [Color("#ff9a2e"), Color("#ffd25a")], 7)
 	Folds.bar(b, Vector3(TOWER.x + 2.4, y + 10.0, TOWER.y), Vector3(TOWER.x + 2.4, y + 16.0, TOWER.y), 0.1, 0.06, [Color("#d8d2c4")], 6)
+	b.skin = PaperKit.STONE
 	glow(Vector3(TOWER.x, y + 13.5, TOWER.y), 7.0, Color("#ff9a3c"), 2.6)
 	var f := PaperKit.Builder.new(3)
 	for k in 5:
+		f.skin = PaperKit.CANVAS
 		f.box(Vector3(0.28 + k * 0.5, 0, 0), Vector3(0.52, 1.5 - k * 0.12, 0.05), Folds.I, [Color("#c4302b"), Color("#efe6d4")][k % 2])
+		f.skin = PaperKit.CARD
 	_pennant = add(f)
 	_pennant.position = Vector3(TOWER.x + 2.4, y + 15.1, TOWER.y)
 	# A mast with a red lamp that blinks.
@@ -85,7 +91,9 @@ func _tower(b: PaperKit.Builder) -> void:
 			var r0 := 1.1 - k * 0.16
 			var r1 := 0.94 - k * 0.16
 			Folds.strut(b, Vector3(m.x + cos(a) * r0, g + k * 2.6, m.y + sin(a) * r0), Vector3(m.x + cos(a) * r1, g + (k + 1) * 2.6, m.y + sin(a) * r1), 0.14, Color("#c4302b") if k % 2 == 0 else Color("#e9e2d4"))
+			b.skin = PaperKit.CARD
 			Folds.strut(b, Vector3(m.x + cos(a) * r0, g + k * 2.6, m.y + sin(a) * r0), Vector3(m.x + cos(c) * r1, g + (k + 1) * 2.6, m.y + sin(c) * r1), 0.08, Color("#d8d2c4"))
+			b.skin = PaperKit.STONE
 	var lamp := PaperKit.Builder.new(4)
 	lamp.box(Vector3.ZERO, Vector3(0.6, 0.6, 0.6), Folds.I, Color("#ff5a3c"), Color(-1, 0, 0), true)
 	_blink = add(lamp, null, false)
@@ -93,9 +101,13 @@ func _tower(b: PaperKit.Builder) -> void:
 	for mill: Array in MILLS:
 		var p: Vector2 = mill[0]
 		var mg := _track.ground(p)
+		b.skin = PaperKit.CARD
 		Folds.lathe(b, Folds.at(p.x, mg, p.y), [[0.75, -0.6], [0.62, 1.0], [0.34, 15.0]], [Color("#c4302b"), Color("#e4dfd3")], 9)
+		b.skin = PaperKit.STONE
 		var head := Folds.at(p.x, mg + 15.2, p.y, mill[1] + PI)
+		b.skin = PaperKit.CARD
 		b.box(Vector3(0, 0, -0.5), Vector3(0.9, 0.95, 2.6), head, Color("#d9d3c6"))
+		b.skin = PaperKit.STONE
 		var r := PaperKit.Builder.new(5)
 		Folds.lathe(r, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO), [[0.5, 0.0], [0.4, 0.4], [0.0, 0.8]], [Color("#c4302b")], 8)
 		for k in 3:
@@ -106,6 +118,7 @@ func _tower(b: PaperKit.Builder) -> void:
 		var rotor := add(r)
 		rotor.transform = head * Transform3D(Basis(), Vector3(0, 0, 0.9))
 		_rotors.append(rotor)
+	b.skin = was
 
 
 ## A beck that runs down off the top and pours into the gap under the first jump.
@@ -128,14 +141,14 @@ func _beck() -> void:
 
 func biomes() -> Array:
 	return [
-		{"tall": ["gorse0", "spruce1"], "low": ["ling0", "sheep0", "tuft0", "crag3", "gorse1", "tuft1", "fern0", "sheep1", "ling0", "foxglove"], "open": 0.12},
+		{"tall": ["gorse0", "spruce1"], "low": ["ling0", "tuft0", "crag3", "gorse1", "tuft1", "fern0", "ling0", "foxglove"], "open": 0.12},
 		{"tall": ["spruce0", "spruce1", "spruce0"], "low": ["fern0", "rock0", "ling1", "gorse0", "foxglove"], "open": -0.12},
-		{"tall": ["gorse0", "gorse1"], "low": ["ling0", "ling2", "crag3", "tuft0", "rock2", "sheep0", "crag4"], "open": 0.1},
+		{"tall": ["gorse0", "gorse1"], "low": ["ling0", "ling2", "crag3", "tuft0", "rock2", "crag4"], "open": 0.1},
 	]
 
 
 func biome_at(p: Vector2) -> Variant:
-	return {"tall": [], "low": ["ling0", "crag3", "tuft0", "crag4", "ling1", "ling2", "tuft1", "sheep1"], "open": 9.0, "share": 0.9} if p.y > 128.0 else null
+	return {"tall": [], "low": ["ling0", "crag3", "tuft0", "crag4", "ling1", "ling2", "tuft1"], "open": 9.0, "share": 0.9} if p.y > 128.0 else null
 
 
 func library(lib: Dictionary) -> void:
@@ -148,45 +161,24 @@ func library(lib: Dictionary) -> void:
 		Folds.lathe(fg, Transform3D(Basis(Vector3.RIGHT, 0.08 * (k - 2)), p), [[0.05, 0.0], [0.17, tall * 0.4], [0.12, tall * 0.8], [0.0, tall * 1.15]], [Color("#6f9440"), [Color("#d06aa8"), Color("#e6b8d4"), Color("#b04f94")][k % 3], Color("#dc8abc")], 6, 0.14)
 		Folds.lathe(fg, Transform3D(Basis(Vector3.UP, k), p), [[0.3, 0.02], [0.0, 0.22]], [Color("#5f8638")], 5, 0.2)
 	lib["foxglove"] = fg.mesh()
-	lib["sheep0"] = sheep(false)
-	lib["sheep1"] = sheep(true)
 	var pal := scenery._palette(1)
 	for k in 2:
 		lib["gorse%d" % k] = Pieces.area_lod(Pieces.make("bush", {"f_dark": Color("#3f5f2a"), "f_mid": Color("#5c7a30"), "f_light": Color("#e3b824"), "trunk": pal.trunk, "accent": Color("#f4d85a"), "accent2": pal.accent2, "flower": Color("#f4d85a"), "stone": pal.stone, "wood": pal.wood, "wall": pal.wall, "roof": pal.roof, "ground": pal.ground}, 300 + k)["mesh"], 0.01)
 		lib["crag%d" % (3 + k)] = scenery._lump(320 + k, [1.0, 1.5][k], [0.9, 1.5][k], true, [Color("#8d9a5a"), Color("#a39a8c"), Color("#7d8a4a")], [Color("#8f887b"), Color("#a39a8c"), Color("#7a7368")])
 
 
-static func sheep(grazing: bool) -> Mesh:
-	var b := PaperKit.Builder.new(8)
-	var wool := Color("#e2dac8")
-	var face := Color("#3b3533")
-	Folds.lathe(b, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 0.72, -0.55)), [[0.0, 0.0], [0.34, 0.1], [0.45, 0.55], [0.38, 1.0], [0.0, 1.15]], [wool, wool.lightened(0.05), wool.darkened(0.06)], 8, 0.12)
-	for x: float in [-0.2, 0.2]:
-		for z: float in [-0.35, 0.35]:
-			b.box(Vector3(x, 0.18, z), Vector3(0.11, 0.5, 0.11), Folds.I, face)
-	var y := 0.35 if grazing else 0.95
-	b.box(Vector3(0, y, 0.78), Vector3(0.26, 0.28, 0.42), Folds.I, face)
-	b.box(Vector3(0, y + 0.16, 0.62), Vector3(0.3, 0.14, 0.24), Folds.I, wool)
-	for x: float in [-0.2, 0.2]:
-		b.box(Vector3(x, y + 0.06, 0.64), Vector3(0.18, 0.07, 0.1), Folds.I, face)
-	b.box(Vector3(0.0, 0.95, -0.2), Vector3(0.3, 0.12, 0.22), Folds.I, Color("#3f77b8") if grazing else Color("#c4302b"))      # the farmer's mark
-	return b.mesh()
-
-
-func dress() -> void:
+func grass() -> Variant:
 	var greens := [Color("#7d9a3e"), Color("#6b8b38"), Color("#93a548"), Color("#5f8036")]
-	meadow(1.15, 34.0, func(p: Vector2) -> Color:
+	return {"reach": 40.0, "tall": 1.05, "wild": 0.8, "tone": func(p: Vector2) -> Color:
 		if _track.terrain.in_gorge(p) or _track.terrain.normal(p).y < 0.66 or p.distance_to(TOWER) < 5.0:
-			return Color(0, 0, 0, 0)
-		var thick := _track.terrain.fine(p * 1.7) + _track.terrain.roll(p * 3.0) * 0.6      # it grows in drifts, with bare turf between
-		if thick < -0.16:
 			return Color(0, 0, 0, 0)
 		var high := clampf((_track.ground(p) - 14.0) / 20.0, 0.0, 1.0)
 		var c: Color = greens[int(absf(p.x * 7.1 + p.y * 3.7)) % 4]
 		c = c.lerp(Color("#b8a456"), high * 0.65)
-		c = c.lerp(Color("#a8709c"), smoothstep(0.08, 0.26, _track.terrain.roll(p * 2.3 + Vector2(90, 20))) * 0.55)
-		c.a = 0.85 + clampf(thick, 0.0, 0.5)
-		return c)
+		return PaperKit.lin(c.lerp(Color("#a8709c"), smoothstep(0.08, 0.26, _track.terrain.roll(p * 2.3 + Vector2(90, 20))) * 0.55))}
+
+
+func dress() -> void:
 	var slate := [Color("#5d6670"), Color("#6a737c"), Color("#525b65")]
 	var cream := Color("#ddd3bd")
 	for h: Array in [[10, -15, 0.0, 7.0, 4.6, 1, cream, Color("#2f6f8f")], [96, -14.5, 0.1, 8.0, 4.8, 2, Color("#b3aa9b"), Color("#a8332a")], [-34, -16, -0.2, 6.4, 4.4, 1, Color("#b3aa9b"), Color("#3f7a4a")], [14, 72, 1.4, 6.0, 4.2, 1, cream, Color("#a8332a")], [156, 100, -1.4, 6.6, 4.4, 1, Color("#b3aa9b"), Color("#2f6f8f")]]:
@@ -207,47 +199,63 @@ func dress() -> void:
 	var up := s_near(100, 154)
 	over_road(_arch(), 100, 154)
 	for k in 4:
-		beside(scenery._variant("spectators", scenery._palette(3), 60 + k)["mesh"], up - 12.0 + k * 7.0, k % 2 == 0, 2.6, 1.6, 0.4)
+		beside(Crowd.group(60 + k, scenery_mat), up - 12.0 + k * 7.0, k % 2 == 0, 2.6, 1.6, 0.4)
 	trackside([[60, -11, 0.0], [128, 15, PI * 0.5]], [[52, -10, 0.0, 5, 4.0, 0.0], [-12, 9.6, PI, 4, 4.0, 0.0], [66, 14, PI, 4, 5.0, 0.0], [62, 42, 0.0, 4, 6.0, 0.0], [70, 98, 0.0, 4, 6.0, 0.0]])
 
 
 func _marquee() -> Mesh:
 	var b := PaperKit.Builder.new(31)
+	b.skin = PaperKit.CANVAS
 	var white := Color("#e6dfd0")
 	for x: float in [-4.6, 0.0, 4.6]:
 		for z: float in [-2.4, 2.4]:
+			b.skin = PaperKit.PLANKS
 			b.box(Vector3(x, 1.2, z), Vector3(0.14, 2.4, 0.14), Folds.I, Color("#8a5a3b"))
+			b.skin = PaperKit.CANVAS
 	for k in 2:
 		var cx := -2.3 + k * 4.6
-		Folds.hip(b, Folds.at(cx, 2.4, 0), 4.9, 5.3, 2.0, [white, Color("#c4302b"), white, white], 0.0, 4)
+		Folds.hip(b, Folds.at(cx, 2.4, 0), 4.9, 5.3, 2.0, [white, Color("#c4302b"), white, white], 0.0, 4, 0.0, PaperKit.CANVAS)
+		b.skin = PaperKit.PLANKS
 		Folds.strut(b, Vector3(cx, 4.3, 0), Vector3(cx, 5.4, 0), 0.08, Color("#8a5a3b"))
+		b.skin = PaperKit.CANVAS
 		b.box(Vector3(cx + 0.4, 5.2, 0), Vector3(0.8, 0.4, 0.04), Folds.I, Color("#2f6f8f"))
 	for k in 24:      # the scalloped edge
 		var x := -4.5 + k * 0.39
 		b.box(Vector3(x, 2.25, 2.62), Vector3(0.36, 0.3 + 0.1 * (k % 2), 0.04), Folds.I, white if k % 2 else Color("#c4302b"))
 	b.box(Vector3(0, 0.9, -2.3), Vector3(9.2, 1.8, 0.08), Folds.I, white.darkened(0.08))
+	b.skin = PaperKit.PLANKS
 	b.box(Vector3(-1.6, 0.5, 0.6), Vector3(4.0, 0.9, 0.9), Folds.I, Color("#c29a6d"), Color("#e6dfd0"))
+	b.skin = PaperKit.CANVAS
 	for k in 4:
+		b.skin = PaperKit.CARD
 		Folds.lathe(b, Folds.at(-3.0 + k * 0.9, 0.95, 0.6), [[0.14, 0.0], [0.16, 0.28], [0.0, 0.32]], [[Color("#c4302b"), Color("#e8b04a"), Color("#3f7a4a"), Color("#2f6f8f")][k]], 7)
+		b.skin = PaperKit.CANVAS
 	for k in 3:
-		Folds.person(b, Folds.at(-2.6 + k * 1.5, 0, -0.5, 0.2 * k), [Color("#2f6f8f"), Color("#e8b04a"), Color("#a8332a")][k])
+		Folds.person(b, Folds.at(-2.6 + k * 1.5, 0, -0.5, 0.2 * k), [Color("#2f6f8f"), Color("#e8b04a"), Color("#a8332a")][k], Color("#4a4438"), Folk.SKINS[k], [Color("#c4302b"), Color("#2f8f8a"), Color("#e8b04a")][k], {"hat": "wool"})
 	return b.mesh()
 
 
 func _hut() -> Mesh:
 	var b := PaperKit.Builder.new(32)
+	b.skin = PaperKit.PLANKS
 	b.box(Vector3(0, 1.15, 0), Vector3(3.0, 2.3, 2.2), Folds.I, Color("#3f7a4a"))
 	for k in 6:
 		b.box(Vector3(-1.25 + k * 0.5, 1.15, 1.12), Vector3(0.05, 2.2, 0.04), Folds.I, Color("#336640"))
 	b.box(Vector3(0, 1.45, 1.13), Vector3(2.0, 0.8, 0.08), Folds.I, Color("#ffdf9e"), Color(-1, 0, 0), true)
 	b.box(Vector3(0, 1.0, 1.35), Vector3(2.3, 0.1, 0.5), Folds.I, Color("#c29a6d"))
 	Folds.gable(b, Folds.at(0, 2.3, 0), 3.0, 2.2, 0.9, [Color("#5d6670"), Color("#6a737c")], 0.35, 3, Color("#3f7a4a"))
+	b.skin = PaperKit.CARD
 	Folds.lathe(b, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 3.5, 0.6)), [[0.75, -0.1], [0.75, 0.12], [0.0, 0.13]], [Color("#33302f"), Color("#efe6d4")], 14, 0.0)      # the big clock
+	b.skin = PaperKit.PLANKS
 	for k in 12:
 		var a := TAU * k / 12.0
+		b.skin = PaperKit.CARD
 		b.box(Vector3(cos(a) * 0.6, 3.5 + sin(a) * 0.6, 0.75), Vector3(0.08, 0.08, 0.03), Folds.I, Color("#33302f"))
+		b.skin = PaperKit.PLANKS
+	b.skin = PaperKit.CARD
 	b.box(Vector3(0, 3.74, 0.76), Vector3(0.07, 0.5, 0.03), Folds.I, Color("#33302f"))
 	b.box(Vector3(0.17, 3.5, 0.76), Vector3(0.36, 0.07, 0.03), Folds.I, Color("#c4302b"))
+	b.skin = PaperKit.PLANKS
 	return b.mesh()
 
 
@@ -285,6 +293,7 @@ func _signpost() -> Mesh:
 ## A turf bank cut into steps, with people in bright anoraks on straw bales.
 func _bank() -> Mesh:
 	var b := PaperKit.Builder.new(35)
+	b.skin = PaperKit.STONE
 	var coats := [Color("#c4302b"), Color("#2f6f8f"), Color("#e8b04a"), Color("#3f7a4a"), Color("#8a5a86"), Color("#e07a35"), Color("#3a4a8a")]
 	for r in 3:
 		var y := 0.55 + r * 0.6
@@ -293,17 +302,22 @@ func _bank() -> Mesh:
 			var x := -4.4 + r * 0.6 + k * 1.45
 			var i := (k * 3 + r * 5) % 7
 			if (k + r) % 4 == 3:
+				b.skin = PaperKit.THATCH
 				b.box(Vector3(x, y + 0.24, -1.2 * r), Vector3(1.0, 0.48, 0.55), Folds.at(0, 0, 0), Color("#c9a043"), Color("#dcb95a"))
+				b.skin = PaperKit.STONE
 				continue
-			Folds.person(b, Folds.at(x, y, -1.2 * r, 0.3 * sin(k * 2.0 + r)), coats[i], Color("#3b4252"), Color("#e8bf98"), coats[(i + 3) % 7])
+			Folds.person(b, Folds.at(x, y, -1.2 * r, 0.3 * sin(k * 2.0 + r)), coats[i], Color("#3b4252"), Color("#e8bf98"), coats[(i + 3) % 7], {"light": true, "hat": ["wool", "cap", "wool"][k % 3]})
 			if (k + r) % 3 == 0:      # an umbrella
 				Folds.strut(b, Vector3(x + 0.35, y + 1.0, -1.2 * r), Vector3(x + 0.35, y + 2.2, -1.2 * r), 0.05, Color("#33302f"))
+				b.skin = PaperKit.CANVAS
 				Folds.lathe(b, Folds.at(x + 0.35, y + 1.9, -1.2 * r), [[0.85, 0.0], [0.5, 0.3], [0.0, 0.45]], [coats[(i + 2) % 7], Color("#efe6d4")], 8, 0.14)
+				b.skin = PaperKit.STONE
 	return b.mesh()
 
 
 func _cairn() -> Mesh:
 	var b := PaperKit.Builder.new(36)
+	b.skin = PaperKit.ROCK
 	for k in 7:
 		var r := 1.15 - k * 0.15
 		Folds.lathe(b, Folds.at(0.06 * sin(k * 2.0), k * 0.34, 0.06 * cos(k * 3.0), k * 0.7), [[r * 0.86, 0.0], [r, 0.14], [r * 0.85, 0.34], [0.0, 0.35]], [STONE[k % 3], STONE[(k + 1) % 3], STONE[(k + 2) % 3]], 7, 0.1)
@@ -315,24 +329,34 @@ func _arch() -> Mesh:
 	var b := PaperKit.Builder.new(37)
 	for x: float in [-1.0, 1.0]:
 		var xf := Folds.at(x * 8.0, 0, 0)
+		b.skin = PaperKit.BLOCKS
 		b.box(Vector3(0, 2.6, 0), Vector3(1.3, 5.6, 1.3), xf, STONE[0])
+		b.skin = PaperKit.CARD
 		for k in 5:
+			b.skin = PaperKit.BLOCKS
 			b.box(Vector3(0, 0.6 + k * 1.05, 0), Vector3(1.42, 0.5, 1.42), xf, STONE[1 + k % 2])
+			b.skin = PaperKit.CARD
+		b.skin = PaperKit.BLOCKS
 		b.box(Vector3(0, 5.6, 0), Vector3(1.7, 0.4, 1.7), xf, STONE[2])
 		Folds.lathe(b, xf * Folds.at(0, 5.8, 0), [[0.6, 0.0], [0.7, 0.5], [0.0, 1.2]], [STONE[1], STONE[2]], 8)
+		b.skin = PaperKit.CARD
+	b.skin = PaperKit.CANVAS
 	b.box(Vector3(0, 5.6, 0), Vector3(14.6, 1.7, 0.12), Folds.I, Color("#2f6f8f"))
+	b.skin = PaperKit.CARD
 	b.box(Vector3(0, 6.38, 0.03), Vector3(14.6, 0.16, 0.14), Folds.I, Color("#efe6d4"))
 	b.box(Vector3(0, 4.82, 0.03), Vector3(14.6, 0.16, 0.14), Folds.I, Color("#efe6d4"))
 	for k in 9:      # a row of peaks
 		var x := -5.6 + k * 1.4
 		var c := PaperKit.lin(Color("#efe6d4") if k % 2 == 0 else Color("#e8b04a"))
 		for z: float in [-0.08, 0.08]:
+			b.skin = PaperKit.CANVAS
 			b.tri3(Vector3(x - 0.75, 5.05, z), Vector3(x + 0.75, 5.05, z), Vector3(x, 6.1 - 0.25 * (k % 2), z), Vector3(0, 0, signf(z)), c, c, c)
+			b.skin = PaperKit.CARD
 	return b.mesh()
 
 
-func loops(kit: Sfx) -> Array:
-	return [["wind", kit.wind_loop()], ["fall", kit.fall_loop()]]
+func loops(_kit: Sfx) -> Array:
+	return [["wind", Sfx.loop("wind")], ["fall", Sfx.loop("fall")]]
 
 
 func move(delta: float, car: Car, _entries: Array, _dark: float, quiet: bool) -> void:
@@ -342,6 +366,6 @@ func move(delta: float, car: Car, _entries: Array, _dark: float, quiet: bool) ->
 	_pennant.rotation.y = 0.5 + 0.25 * sin(_clock * 2.6) + 0.12 * sin(_clock * 6.1)
 	if _sounds.has("wind"):
 		var high: float = clampf(_track.elev[car.ti] / 30.0, 0.0, 1.0)
-		_sounds.wind.loud = move_toward(_sounds.wind.loud, -80.0 if quiet else lerpf(-42.0, -17.0, sqrt(high)), delta * 30.0)
+		_sounds.wind.loud = move_toward(_sounds.wind.loud, -80.0 if quiet else lerpf(-34.0, -9.0, sqrt(high)), delta * 30.0)
 	var j: Dictionary = _track.jumps[0]
 	near_sound("fall", car, _track.pos_at(j.lip + j.gap * 0.5), 60.0, -14.0, quiet, delta)

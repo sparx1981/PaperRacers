@@ -5,11 +5,13 @@ extends Place
 
 const CONE := Vector2(84, 94)
 const TOP := 34.0
+const CAMPS := [Vector2(66, -15), Vector2(-30, 118), Vector2(232, 112)]      # the scientists' tents: no cracks near them
 const ROCK := [Color("#6b5c5e"), Color("#5e5054"), Color("#776668"), Color("#524649")]
 const BLACK := [Color("#3a3034"), Color("#4a3f43"), Color("#5b4f53")]
 const HOT := Color("#ff6a1e")
 const GLOW := Color("#ff5a16")
 
+var pools: Array = []        # places in the lava near enough to the road to be worth a bubble
 var _bombs: Array = []       # [node, start, velocity, age, wait]
 var _lava_mat: ShaderMaterial
 var _fires: Array = []       # [foot, width, height]
@@ -26,7 +28,7 @@ var _shut: Array = []        # [middle, radius]: no plants here
 static func look() -> Dictionary:
 	return {"dusk": [[Color("#ffc08a"), 1.12, Color("#cfc4d4"), 0.52, Color("#c9704a"), Color("#6a4048")], [Color("#ffa87c"), 0.66, Color("#b4a4ba"), 0.58, Color("#7a3f3c"), Color("#5e3440")], [Color("#f0a890"), 0.44, Color("#a094ac"), 0.56, Color("#33181c"), Color("#50303c")]],
 		"low": 0.2, "splash": [Color("#ffdf7a"), Color("#f07a24"), Color("#ffd05a"), Color("#e8541c"), Color("#ffc24a"), Color("#d8401a")], "bank": 2.0, "ledges": true, "strata": 0.7, "patchy": 0.15, "road": Color("#9a8781"), "loam": Color("#75635e"), "under": [Color("#4a4044"), Color("#554a4d")], "ends": Color("#4a4044"), "mud": Color("#3f3431"),
-		"wall": [Color("#6a5e60"), Color("#584c50"), Color("#7a6d6c")], "kerb": [Color("#e0641e"), Color("#d8ccc0")], "legs": "timber", "rut": Color("#1f1a1c"), "dust": Color("#6f6566"), "line": Color("#d8ccc0"),
+		"wall": [Color("#6a5e60"), Color("#584c50"), Color("#7a6d6c")], "kerb": [Color("#e0641e"), Color("#d8ccc0")], "legs": "timber", "rut": Color("#1f1a1c"), "dust": Color("#a4938c"), "heaven": [Color("#3c2a34"), Color("#d8703c"), Color("#2c2024"), Color("#7a5a56")], "line": Color("#d8ccc0"),
 		"fall": {"speed": 1.5, "size": Vector2(0.13, 0.13), "sway": 0.8, "ink": Color(0.30, 0.27, 0.29, 0.85), "share": 0.55}}
 
 
@@ -89,6 +91,7 @@ func make() -> void:
 func _lava() -> void:
 	_lava_mat = ShaderMaterial.new()
 	_lava_mat.shader = preload("res://shaders/lava.gdshader")
+	_lava_mat.set_shader_parameter("crust", preload("res://assets/textures/relief_crust.png"))
 	_world.materials.append(_lava_mat)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -119,6 +122,9 @@ func _lava() -> void:
 			var gap := y <= floor_y + 0.05
 			var wide := lerpf(4.4, 5.6, smoothstep(10.0, 50.0, run)) if not gap else 15.0
 			rows.append([p, side, wide, y, run])
+			if _track.clearance(p) < 46.0:
+				for go in 2:
+					pools.append(Vector3(p.x, y - 0.1, p.y) + Vector3(side.x, 0, side.y) * _rng.randf_range(-0.7, 0.7) * wide)
 			if int(run) % 14 < 2 and not gap:
 				glow(Vector3(p.x, y + 1.5, p.y), 6.0, HOT, 2.2)
 			elif gap and i % 6 == 0:
@@ -177,6 +183,8 @@ func _hot(st: SurfaceTool, at: Vector3, crust: float, uv: Vector2) -> void:
 
 ## Scorched slabs where the magma meets the land, still glowing at the foot, with a fire here and there.
 func _shore(b: PaperKit.Builder, p: Vector2, side: Vector2, wide: float, y: float, i: int) -> void:
+	var was := b.skin
+	b.skin = PaperKit.ROCK
 	for s: float in [-1.0, 1.0]:
 		var far := 1.5
 		while far < wide + 3.0 and _track.ground(p + side * s * far) < y - 0.05:
@@ -190,10 +198,13 @@ func _shore(b: PaperKit.Builder, p: Vector2, side: Vector2, wide: float, y: floa
 			_fires.append([Vector3(at.x, y + 0.45, at.y), _rng.randf_range(1.2, 1.9), _rng.randf_range(2.0, 3.4)])
 		elif (i + int(s)) % 7 == 3:
 			_steam.append([Vector3(at.x, y + 0.3, at.y), 0.5, 5])
+	b.skin = was
 
 
 ## Six-sided columns of basalt packed together, tall in the middle, with their tops worn paler.
 func _columns(b: PaperKit.Builder, foot: Vector3, n: int, r: float, h: float, seed_v: int, notch := false) -> void:
+	var was := b.skin
+	b.skin = PaperKit.ROCK
 	for k in n:
 		var a := k * 2.39996
 		var far := sqrt(float(k)) * r * 1.02
@@ -202,6 +213,7 @@ func _columns(b: PaperKit.Builder, foot: Vector3, n: int, r: float, h: float, se
 			tall *= 0.35
 		var at := foot + Vector3(cos(a) * far * 1.25, 0, sin(a) * far)
 		Folds.lathe(b, Transform3D(Basis(Vector3.BACK, 0.03 * sin(k + seed_v)), at), [[r * 0.62, 0.0], [r * 0.6, tall * 0.45], [r * 0.64, tall * 0.47], [r * 0.6, tall - 0.12], [r * 0.5, tall], [0.0, tall + 0.03]], [BLACK[k % 3], Color("#57494b"), BLACK[(k + 1) % 3], Color("#83767a"), Color("#74686b")], 6, 0.14)
+	b.skin = was
 
 
 ## Magma pouring off a cliff of columns into a pool.
@@ -209,7 +221,7 @@ func _falls() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var b := PaperKit.Builder.new(11)
-	for f: Array in [[Vector2(36, 26), 0.0], [Vector2(162, 50), 1.2], [Vector2(24, 158), PI], [Vector2(-34, 80), 0.4], [Vector2(120, 206), PI], [Vector2(-84, 40), 1.5]]:
+	for f: Array in [[Vector2(36, 26), 0.0], [Vector2(176, 50), 1.2], [Vector2(24, 176), PI], [Vector2(4, 104), 0.4], [Vector2(120, 230), PI], [Vector2(-90, 76), 1.5]]:
 		var p: Vector2 = f[0]
 		if _track.clearance(p) < 14.0:
 			continue
@@ -257,7 +269,7 @@ func _cracks() -> void:
 		if made >= 34:
 			break
 		var p := _track.pts[_rng.randi() % _track.pts.size()] + Vector2(_rng.randf_range(11.0, 26.0), 0).rotated(_rng.randf() * TAU)
-		if _track.clearance(p) < 10.0 or beside_river(p) < 12.0 or _track.terrain.in_gorge(p):
+		if _track.clearance(p) < 10.0 or CAMPS.any(func(c: Vector2) -> bool: return c.distance_to(p) < 13.0) or beside_river(p) < 12.0 or _track.terrain.in_gorge(p):
 			continue
 		made += 1
 		var a := _rng.randf() * TAU
@@ -275,7 +287,7 @@ func _cracks() -> void:
 		if made >= 110:
 			break
 		var p := _track.pts[_rng.randi() % _track.pts.size()] + Vector2(_rng.randf_range(9.0, 30.0), 0).rotated(_rng.randf() * TAU)
-		if _track.clearance(p) < 9.5 or beside_river(p) < 9.0 or _track.terrain.in_gorge(p):
+		if _track.clearance(p) < 9.5 or CAMPS.any(func(c: Vector2) -> bool: return c.distance_to(p) < 13.0) or beside_river(p) < 9.0 or _track.terrain.in_gorge(p):
 			continue
 		made += 1
 		var a := _rng.randf() * TAU
@@ -390,12 +402,12 @@ func library(lib: Dictionary) -> void:
 			var a := q * 1.7
 			Folds.lathe(s, Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, 0.12 + 0.12 * q), Vector3(cos(a) * 0.6 * minf(q, 1), -0.2, sin(a) * 0.6 * minf(q, 1))), [[0.8 - q * 0.12, 0.0], [0.62 - q * 0.1, 1.6 + k], [0.0, 3.6 + k * 1.4 - q * 0.6]], [ROCK[q % 4], Color("#6b5d66")], 5, 0.18)
 		lib["spike%d" % k] = s.mesh()
+		# A boulder split by the heat, still alight inside, with chips of it lying round.
 		var e := PaperKit.Builder.new(10 + k)
-		for q in 9:      # a boulder split apart, still alight inside
-			var a := TAU * q / 6.0 if q < 6 else TAU * q / 3.0 + 0.4
-			var far := 0.62 if q < 6 else 0.26
-			Folds.lathe(e, Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.BACK, -0.25), Vector3(cos(a) * far, 0.0 if q < 6 else 0.42, sin(a) * far)), [[0.32, -0.1], [0.34, 0.28], [0.2, 0.56 + 0.1 * (q % 2)], [0.0, 0.66 + 0.1 * (q % 2)]], [BLACK[q % 3], BLACK[(q + 1) % 3], ROCK[2]], 5, 0.18)
-		e.box(Vector3(0, 0.26, 0), Vector3(0.98, 0.5, 0.98), Folds.at(0, 0, 0, 0.5), Color("#ff7a22"), Color(-1, 0, 0), true)
+		Folds.hewn(e, 340 + k * 7, Vector3(0.95, 0.85 + 0.25 * k, 0.85), [-0.32, 0.12, 0.55, 0.95, 1.30, PI * 0.5], [ROCK[2]], [BLACK[0], BLACK[1], BLACK[2]], PaperKit.ROCK, 9, 0.05)
+		for q in 5:
+			var a := q * 1.35 + k
+			e.box(Vector3.ZERO, Vector3(0.24, 0.16, 0.30) * (0.7 + 0.2 * (q % 3)), Transform3D(Basis.from_euler(Vector3(0.3 * q, a, 0.2)), Vector3(cos(a), 0.05, sin(a)) * Vector3(1.25, 1.0, 1.15)), BLACK[q % 3])
 		lib["ember%d" % k] = e.mesh()
 		var pi := PaperKit.Builder.new(20 + k)
 		_columns(pi, Vector3(0, -0.3, 0), 13 + k * 5, 0.62, 3.2 + k * 1.4, k * 5)
@@ -448,6 +460,7 @@ func library(lib: Dictionary) -> void:
 
 func _burnt(k: int) -> Mesh:
 	var b := PaperKit.Builder.new(40 + k)
+	b.skin = PaperKit.BARK
 	var bark := [Color("#2f2829"), Color("#453a38")]
 	Folds.bar(b, Vector3.ZERO, Vector3(0.3, 2.4, 0.1), 0.34, 0.22, bark, 6, false)
 	Folds.bar(b, Vector3(0.3, 2.4, 0.1), Vector3(0.1, 4.6 + k, -0.2), 0.22, 0.07, bark, 5, false)
@@ -470,26 +483,26 @@ func dress() -> void:
 		keep(q[0], q[1])
 	put(_lab(), Vector2(20, -14), 0.0, 5.0, 0.7)
 	put(_lab(), Vector2(150, 156), 2.4, 5.0, 0.7)
-	put(_camp(), Vector2(66, -15), 0.3, 4.5, 0.6)
-	put(_camp(), Vector2(-30, 118), 2.0, 4.5, 0.6)
-	put(_camp(), Vector2(204, 92), -1.5, 4.5, 0.6)
+	put(_camp(), CAMPS[0], 0.3, 4.5, 0.6)
+	put(_camp(), CAMPS[1], 2.0, 4.5, 0.6)
+	put(_camp(), CAMPS[2], -1.5, 4.5, 0.6)
 	for k in 9:
-		var at: Vector2 = [Vector2(4, 12), Vector2(134, -12), Vector2(172, 100), Vector2(120, 170), Vector2(-4, 198), Vector2(-78, 128), Vector2(-26, 92), Vector2(2, 74), Vector2(-66, 20)][k]
+		var at: Vector2 = [Vector2(4, 12), Vector2(134, -12), Vector2(190, 122), Vector2(120, 192), Vector2(-4, 220), Vector2(-92, 134), Vector2(-46, 84), Vector2(2, 74), Vector2(-76, 22)][k]
 		put(_probe(), at, k * 1.3, 1.6, 0.5)
-	for s: Array in [[Vector2(50, -11), 0.0], [Vector2(72, 11), 2.6], [Vector2(170, 50), -1.4], [Vector2(118, 172), 0.2], [Vector2(-24, 76), 1.4], [Vector2(-76, 130), PI * 0.5]]:
+	for s: Array in [[Vector2(50, -11), 0.0], [Vector2(72, 11), 2.6], [Vector2(198, 56), -1.4], [Vector2(118, 194), 0.2], [Vector2(2, 86), 1.4], [Vector2(-90, 146), PI * 0.5]]:
 		put(_warning(), s[0], s[1], 1.4, 0.5)
 	_jets.clear()
-	for p: Vector2 in [Vector2(-26, 30), Vector2(20, 60), Vector2(150, 40), Vector2(172, 118), Vector2(30, 170), Vector2(-40, 128), Vector2(128, 152), Vector2(4, 118), Vector2(-20, 13), Vector2(8, -13), Vector2(122, 13), Vector2(203, 60), Vector2(174, 88), Vector2(150, 199), Vector2(20, 198), Vector2(-40, 196), Vector2(-79, 110), Vector2(0, 90), Vector2(-26, 68), Vector2(-68, 36)]:
+	for p: Vector2 in [Vector2(-26, 30), Vector2(20, 60), Vector2(150, 40), Vector2(194, 134), Vector2(30, 170), Vector2(-40, 128), Vector2(128, 152), Vector2(4, 118), Vector2(-20, 13), Vector2(8, -13), Vector2(122, 13), Vector2(226, 62), Vector2(192, 100), Vector2(178, 212), Vector2(20, 220), Vector2(-62, 204), Vector2(-92, 108), Vector2(0, 90), Vector2(-46, 82), Vector2(-76, 42)]:
 		_vent(p)
 	if _jet_node:
 		_jet_node.queue_free()
 	_jet_node = plume(_steam + _jets, [Color("#d8cec4"), Color("#c4b8b0"), Color("#e6ddd2")], {"life": 3.4, "way": Vector3(1.8, 8.5, 0.6), "scatter": 0.7, "grow": 3.0})
-	over_road(_ribs(), -12, 80)
-	over_road(_ribs(), -36, 184)
+	over_road(_ribs(), -37, 64)
+	over_road(_ribs(), -60, 181)
 	put(_truck(), Vector2(34, -13), 1.2, 3.0, 0.6)
-	put(_truck(), Vector2(-66, 60), 0.4, 3.0, 0.6)
+	put(_truck(), Vector2(-78, 64), 0.4, 3.0, 0.6)
 	_shimmer()
-	trackside([[128, -10, 0.0], [204, 120, -PI * 0.5]], [[56, 10, PI, 3, -4.4, 0.0], [130, 12, PI, 3, 4.0, 0.0], [130, 172, 0.0, 3, 4.0, 0.0]])
+	trackside([[128, -10, 0.0], [226, 132, -PI * 0.5]], [[56, 10, PI, 3, -4.4, 0.0], [130, 12, PI, 3, 4.0, 0.0], [130, 194, 0.0, 3, 4.0, 0.0]])
 
 
 ## Hot air over the rivers where the road leaps them. It redraws what is behind it, so only on High.
@@ -543,6 +556,7 @@ func _vent(p: Vector2) -> void:
 ## The watchers' station: a hut on legs with a dish, an aerial and a needle drawing the mountain's mood.
 func _lab() -> Mesh:
 	var b := PaperKit.Builder.new(53)
+	b.skin = PaperKit.TIN
 	var pale := Color("#d8ccc0")
 	for x: float in [-2.6, 2.6]:
 		for z: float in [-1.5, 1.5]:
@@ -571,7 +585,9 @@ func _camp() -> Mesh:
 	var pale := Color("#e6dccf")
 	for t: Array in [[-2.4, 0.4, 0.3, orange], [1.5, -1.5, -0.5, Color("#d8a02c")]]:
 		var at := Folds.at(t[0], 0.0, t[1], t[2])
+		b.skin = PaperKit.CANVAS
 		Folds.lathe(b, at, [[1.75, -0.1], [1.7, 0.35], [1.4, 1.0], [0.8, 1.5], [0.0, 1.7]], [(t[3] as Color).darkened(0.2), t[3], t[3], (t[3] as Color).lightened(0.15)], 12, 0.12)
+		b.skin = PaperKit.CARD
 		for k in 6:
 			var a := PI * k / 6.0
 			Folds.strut(b, at * Vector3(cos(a) * 1.42, 1.02, sin(a) * 1.42), at * Vector3(0, 1.74, 0), 0.07, pale)
@@ -579,7 +595,9 @@ func _camp() -> Mesh:
 		b.box(Vector3(0, 0.55, 1.62), Vector3(0.9, 1.1, 0.14), at, Color("#2e2830"))
 		b.box(Vector3(0.52, 0.55, 1.68), Vector3(0.14, 1.15, 0.14), at, pale)
 		b.box(Vector3(-0.52, 0.55, 1.68), Vector3(0.14, 1.15, 0.14), at, pale)
+	b.skin = PaperKit.PLANKS
 	b.box(Vector3(1.6, 0.82, 1.6), Vector3(1.9, 0.08, 0.9), Folds.I, Color("#a98a63"))
+	b.skin = PaperKit.CARD
 	for x: float in [0.75, 2.45]:
 		for z: float in [1.25, 1.95]:
 			b.box(Vector3(x, 0.4, z), Vector3(0.08, 0.84, 0.08), Folds.I, Color("#5d6873"))
@@ -593,7 +611,9 @@ func _camp() -> Mesh:
 	for k in 3:
 		Folds.lathe(b, Folds.at(-3.6 + k * 0.42, 0, 2.2), [[0.18, 0.0], [0.18, 0.95], [0.1, 1.1], [0.05, 1.25], [0.0, 1.25]], [[Color("#c8372a"), Color("#d8ccc0"), Color("#3f7fae")][k], Color("#c9ced2")], 8, 0.08)
 	b.box(Vector3(-4.2, 1.6, 0.4), Vector3(0.09, 3.4, 0.09), Folds.I, pale)
+	b.skin = PaperKit.CANVAS
 	b.box(Vector3(-3.65, 3.0, 0.4), Vector3(1.0, 0.6, 0.04), Folds.I, orange)
+	b.skin = PaperKit.CARD
 	return b.mesh()
 
 
@@ -654,6 +674,7 @@ func _ribs() -> Mesh:
 ## The watchers' six-wheeled truck.
 func _truck() -> Mesh:
 	var b := PaperKit.Builder.new(56)
+	b.wear = 0.6
 	var paint := Color("#d8ccc0")
 	b.box(Vector3(0, 1.0, 0), Vector3(1.9, 0.3, 5.0), Folds.I, Color("#33302f"))
 	b.box(Vector3(0, 1.9, -0.8), Vector3(2.1, 1.6, 3.3), Folds.I, Color("#e0641e"), paint)
@@ -670,8 +691,8 @@ func _truck() -> Mesh:
 	return b.mesh()
 
 
-func loops(kit_sfx: Sfx) -> Array:
-	return [["rumble", kit_sfx.rumble_loop()]]
+func loops(_kit_sfx: Sfx) -> Array:
+	return [["rumble", Sfx.loop("volcano")]]
 
 
 func move(delta: float, car: Car, _entries: Array, _dark: float, quiet: bool) -> void:
@@ -686,7 +707,7 @@ func move(delta: float, car: Car, _entries: Array, _dark: float, quiet: bool) ->
 				var a := _rng.randf() * TAU
 				q[2] = Vector3(cos(a) * _rng.randf_range(3.0, 7.5), _rng.randf_range(15.0, 23.0), sin(a) * _rng.randf_range(3.0, 7.5))
 				if _sfx and not quiet and car.pos.distance_to(CONE) < 110.0 and _rng.randf() < 0.5:
-					_sfx.play("boom", -20.0, _rng.randf_range(0.55, 0.8))
+					_sfx.play("eruption", -16.0, _rng.randf_range(0.8, 1.05))
 			continue
 		q[3] += delta
 		var t: float = q[3]

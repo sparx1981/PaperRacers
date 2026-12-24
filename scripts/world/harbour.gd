@@ -42,7 +42,7 @@ func build(world: World, track: Track) -> void:
 func _add(b: PaperKit.Builder, mat: Material, shadows := true, under: Node3D = self) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	m.mesh = b.mesh()
-	m.material_override = mat
+	m.material_override = Boards.skin(m.mesh, mat)
 	if not shadows:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	under.add_child(m)
@@ -65,6 +65,9 @@ static func _plain(col: Color, clear := false, glow := false) -> StandardMateria
 func _quays() -> void:
 	var land := PaperKit.Builder.new(1)
 	var wall := PaperKit.Builder.new(2)
+	var stones := PaperKit.Builder.new(3)
+	stones.skin = PaperKit.BLOCKS
+	wall.skin = PaperKit.GRANITE
 	var rects := _track.terrain.quays
 	var tones := [Color("#8b8983"), Color("#807f7b"), Color("#949088"), Color("#87857d")]
 	for k in rects.size():
@@ -97,7 +100,7 @@ func _quays() -> void:
 					var y0 := lerpf(Terrain.SEA - 0.6, Terrain.QUAY, row / 3.0)
 					var y1 := lerpf(Terrain.SEA - 0.6, Terrain.QUAY, (row + 1) / 3.0)
 					var stone: Color = [Color("#4b5a4c"), Color("#77736b"), Color("#8a857a")][row]
-					wall.quad(Vector3(u.x, y0, u.y), Vector3(v.x, y0, v.y), Vector3(v.x, y1, v.y), Vector3(u.x, y1, u.y), face, PaperKit.lin(stone.darkened(0.1 * ((i + row) % 2))))
+					stones.quad(Vector3(u.x, y0, u.y), Vector3(v.x, y0, v.y), Vector3(v.x, y1, v.y), Vector3(u.x, y1, u.y), face, PaperKit.lin(stone.darkened(0.04 * ((i + row) % 2))))
 				var lip := Terrain.QUAY + 0.03
 				var back := -out * 0.55
 				wall.quad(Vector3(u.x, lip, u.y), Vector3(v.x, lip, v.y), Vector3(v.x + back.x, lip, v.y + back.y), Vector3(u.x + back.x, lip, u.y + back.y), Vector3.UP, PaperKit.lin(YELLOW if i % 2 == 0 else Color("#e9e1cf")))
@@ -105,12 +108,15 @@ func _quays() -> void:
 					continue
 				if i % 3 == 1:
 					var at := mid - out * 1.1
+					wall.skin = PaperKit.CARD
 					_drum(wall, Vector3(at.x, Terrain.QUAY, at.y), 0.28, 0.5, DARK)
 					_drum(wall, Vector3(at.x, Terrain.QUAY + 0.5, at.y), 0.42, 0.18, DARK.lightened(0.15))
+					wall.skin = PaperKit.GRANITE
 				elif i % 3 == 2:
 					wall.box(Vector3(mid.x + out.x * 0.2, -1.2, mid.y + out.y * 0.2), Vector3(0.4 + absf(along.x) * 0.9, 1.2, 0.4 + absf(along.y) * 0.9), Transform3D(), Color("#25262a"))
 	_add(land, _world.concrete(), false)
 	_add(wall, _world.mat, false)
+	_add(stones, _world.mat, false)
 
 
 static func _drum(b: PaperKit.Builder, at: Vector3, r: float, h: float, col: Color, top := Color(-1, 0, 0), sides := 8) -> void:
@@ -124,9 +130,7 @@ static func _drum(b: PaperKit.Builder, at: Vector3, r: float, h: float, col: Col
 
 
 func _sea() -> void:
-	var wm := ShaderMaterial.new()
-	wm.shader = preload("res://shaders/water.gdshader")
-	_world.materials.append(wm)
+	var wm := _world.sea(Terrain.SEA, Vector2.ZERO, func(p: Vector2) -> float: return -0.2 if _track.terrain.at(p) > -1.0 else -6.0)
 	var b := PaperKit.Builder.new(4)
 	var r := _track.terrain.area
 	var y := Terrain.SEA
@@ -161,6 +165,7 @@ func _ship() -> void:
 	var mid := s.get_center().y
 	var deck := _track.terrain.ship_y
 	var b := PaperKit.Builder.new(7)
+	b.wear = 0.8
 	var plates := PaperKit.Builder.new(8)
 	var n := 26
 	for k in n:
@@ -202,6 +207,7 @@ func _ship() -> void:
 func _gantry() -> void:
 	var at := Vector2(_track.def.gantry[0], _track.def.gantry[1])
 	var b := PaperKit.Builder.new(9)
+	b.wear = 0.7
 	var top := 13.5
 	for x: float in [-5.0, 5.0]:
 		for z: float in [-12.5, 12.5]:
@@ -226,12 +232,14 @@ func _gantry() -> void:
 	_trolley = Node3D.new()
 	frame.add_child(_trolley)
 	var t := PaperKit.Builder.new(10)
+	t.wear = 0.7
 	t.box(Vector3(0, top + 0.9, 0), Vector3(11.0, 0.7, 3.0), Transform3D(), DARK)
 	_add(t, _world.mat, true, _trolley)
 	_load = Node3D.new()
 	_load.position.y = top
 	_trolley.add_child(_load)
 	var c := PaperKit.Builder.new(11)
+	c.wear = 0.6
 	for x: float in [-0.9, 0.9]:
 		for z: float in [-2.2, 2.2]:
 			c.box(Vector3(x, -2.6, z), Vector3(0.1, 5.2, 0.1), Transform3D(), DARK)
@@ -334,6 +342,7 @@ static func sign_board(n: int, w: float, h: float, neon := true) -> MeshInstance
 ## A container of folded card along x, standing on the ground: pleated sides, a ribbed roof, doors at one end.
 static func container(tint: int) -> Mesh:
 	var b := PaperKit.Builder.new(200 + tint)
+	b.wear = 0.7
 	_container(b, tint, Vector3.ZERO)
 	return b.mesh()
 
@@ -366,6 +375,7 @@ static func stack(seed_v: int, high: int) -> Mesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_v
 	var b := PaperKit.Builder.new(seed_v)
+	b.wear = 0.7
 	for k in high:
 		_container(b, rng.randi() % PAINT.size(), Vector3(rng.randf_range(-0.25, 0.25), k * BOX.y, rng.randf_range(-0.08, 0.08)))
 	return b.mesh()
@@ -383,6 +393,7 @@ static func shed(seed_v: int, long: float) -> Mesh:
 	var x := long * 0.5
 	var z := wide * 0.5
 	for side: float in [-1.0, 1.0]:
+		b.skin = PaperKit.BRICK
 		for row in 4:
 			var y0 := lerpf(0.0, eave, row / 4.0)
 			var y1 := lerpf(0.0, eave, (row + 1) / 4.0)
@@ -395,15 +406,18 @@ static func shed(seed_v: int, long: float) -> Mesh:
 		var dark := PaperKit.lin(brick.darkened(0.12))
 		b.quad(Vector3(side * x, 0, -z), Vector3(side * x, 0, z), Vector3(side * x, eave, z), Vector3(side * x, eave, -z), Vector3(side, 0, 0), dark)
 		b.tri3(Vector3(side * x, eave, -z), Vector3(side * x, eave, z), Vector3(side * x, ridge, 0), Vector3(side, 0, 0), dark, dark, dark)
+		b.skin = PaperKit.CARD
 		b.box(Vector3(side * (x + 0.03), 3.6, 0), Vector3(0.08, 1.2, 1.8), Transform3D(), Color("#ffce7a"), Color(-1, 0, 0), true)
 		# The roof, in pleats.
 		var tin: Color = [Color("#56707c"), Color("#6b7a72"), Color("#8a5442")][seed_v % 3]
 		var pleats := int(long / 1.1)
+		b.skin = PaperKit.TIN
 		var n := Vector3(0, z, side * (ridge - eave)).normalized()
 		for k in pleats:
 			var a := lerpf(-x - 0.5, x + 0.5, float(k) / pleats)
 			var c := lerpf(-x - 0.5, x + 0.5, float(k + 1) / pleats)
 			b.quad(Vector3(a, eave - 0.25, side * (z + 0.6)), Vector3(c, eave - 0.25, side * (z + 0.6)), Vector3(c, ridge, 0), Vector3(a, ridge, 0), n, PaperKit.lin(tin.lightened(0.10) if k % 2 == 0 else tin.darkened(0.06)))
+		b.skin = PaperKit.CARD
 		for k in int(long / 6.0):     # skylights, lit from inside
 			var a := -x + 3.0 + k * 6.0
 			var p0 := Vector3(0, lerpf(eave, ridge, 0.35) + 0.07, side * z * 0.65)
@@ -411,6 +425,7 @@ static func shed(seed_v: int, long: float) -> Mesh:
 			b.quad(Vector3(a, p0.y, p0.z), Vector3(a + 1.7, p0.y, p0.z), Vector3(a + 1.7, p1.y, p1.z), Vector3(a, p1.y, p1.z), n, PaperKit.lin(Color("#ffd488"), 0.0 if (k + seed_v) % 3 != 0 else 1.0))
 	b.box(Vector3(0, ridge, 0), Vector3(long + 1.0, 0.16, 0.5), Transform3D(), Color("#39444b"))
 	var doors := int(long / 7.0)
+	b.skin = PaperKit.PLANKS
 	for k in doors:
 		var a := lerpf(-x, x, (k + 0.5) / doors)
 		b.box(Vector3(a, 1.6, z + 0.05), Vector3(3.4, 3.2, 0.12), Transform3D(), [Color("#3d6f86"), Color("#c0803a"), Color("#4c7a58")][(k + seed_v) % 3])
@@ -419,38 +434,8 @@ static func shed(seed_v: int, long: float) -> Mesh:
 		b.box(Vector3(a, 3.65, z + 0.3), Vector3(0.7, 0.2, 0.5), Transform3D(), Color("#ffe0a0"), Color(-1, 0, 0), true)
 		if k < doors - 1:
 			b.box(Vector3(a + long / doors * 0.5, 2.7, z + 0.05), Vector3(1.4, 1.1, 0.1), Transform3D(), Color("#ffcf7d"), Color(-1, 0, 0), true)
+	b.skin = PaperKit.BRICK
 	b.box(Vector3(-x + 2.0, ridge + 0.3, -1.6), Vector3(0.9, 2.2, 0.9), Transform3D(), brick.darkened(0.2))
-	return b.mesh()
-
-
-## A tall crane with its arm out over the water (+z).
-static func jib(seed_v: int) -> Mesh:
-	var b := PaperKit.Builder.new(seed_v)
-	var paint: Color = [Color("#3f7f93"), Color("#c25a34"), Color("#d5a02c")][seed_v % 3]
-	for x: float in [-1.9, 1.9]:
-		for z: float in [-1.9, 1.9]:
-			_strut(b, Vector3(x, 0, z), Vector3(x * 0.45, 9.0, z * 0.45), 0.34, paint)
-	for y: float in [2.6, 5.4]:
-		var r := 1.9 - y * 0.115
-		for k in 4:
-			var p := Vector3(1, 0, 1).rotated(Vector3.UP, k * PI * 0.5) * r
-			var q := Vector3(1, 0, 1).rotated(Vector3.UP, (k + 1) * PI * 0.5) * r
-			_strut(b, p + Vector3(0, y, 0), q + Vector3(0, y + 1.9, 0), 0.18, paint.darkened(0.2))
-	b.box(Vector3(0, 9.9, -0.6), Vector3(2.8, 2.0, 3.6), Transform3D(), paint.lightened(0.1))
-	b.box(Vector3(0, 10.1, 1.24), Vector3(2.2, 1.0, 0.1), Transform3D(), Color("#ffd98a"), Color(-1, 0, 0), true)
-	b.box(Vector3(0, 9.8, -3.2), Vector3(2.4, 1.6, 1.8), Transform3D(), DARK)
-	var tip := Vector3(0, 17.0, 13.0)
-	for x: float in [-0.8, 0.8]:
-		_strut(b, Vector3(x, 10.4, 0.6), tip + Vector3(x * 0.3, 0, 0), 0.26, paint)
-	for k in 6:
-		var from := Vector3(-0.8, 10.4, 0.6).lerp(tip - Vector3(0.24, 0, 0), k / 6.0)
-		var to := Vector3(0.8, 10.4, 0.6).lerp(tip + Vector3(0.24, 0, 0), (k + 0.8) / 6.0)
-		_strut(b, from, to, 0.14, paint.darkened(0.2))
-	_strut(b, Vector3(0, 13.6, -1.6), tip, 0.1, DARK)
-	_strut(b, Vector3(0, 10.8, -2.4), Vector3(0, 13.6, -1.6), 0.24, paint)
-	_strut(b, tip, tip - Vector3(0, 8.5, 0), 0.09, DARK)
-	b.box(tip - Vector3(0, 8.9, 0), Vector3(0.6, 0.9, 0.3), Transform3D(), YELLOW)
-	b.box(tip + Vector3(0, 0.4, 0), Vector3(0.45, 0.45, 0.45), Transform3D(), Color("#ff5a40"), Color(-1, 0, 0), true)
 	return b.mesh()
 
 
@@ -467,6 +452,7 @@ static func _strut(b: PaperKit.Builder, a: Vector3, c: Vector3, thick: float, co
 ## The ship's bridge: white decks with lit windows, the funnel behind and a mast on top. It faces -x.
 static func bridge() -> Mesh:
 	var b := PaperKit.Builder.new(77)
+	b.wear = 0.45
 	var white := Color("#efe8d8")
 	var z := 6.6
 	for deck: Array in [[0.0, 2.5, 8.5, z], [2.5, 2.3, 7.0, z - 0.7], [4.8, 2.2, 5.4, z + 0.4]]:
@@ -481,6 +467,7 @@ static func bridge() -> Mesh:
 				b.box(Vector3(lerpf(-float(deck[2]) * 0.5, float(deck[2]) * 0.5, (k + 0.5) / panes), y + float(deck[1]) * 0.55, side * (float(deck[3]) * 0.5 + 0.03)), Vector3(0.9, 0.9, 0.08), Transform3D(), Color("#ffce7a"), Color(-1, 0, 0), k != 2)
 	_drum(b, Vector3(1.6, 7.0, 0), 1.0, 1.5, Color("#c4432f"), Color("#26272c"), 10)
 	_drum(b, Vector3(1.6, 7.5, 0), 1.03, 0.45, white, white, 10)
+	b.hearths.append([Vector3(1.6, 8.6, 0), 1.5])
 	b.box(Vector3(-1.4, 7.9, 0), Vector3(0.16, 1.8, 0.16), Transform3D(), DARK)
 	b.box(Vector3(-1.4, 8.2, 0), Vector3(0.12, 0.12, 2.0), Transform3D(), DARK)
 	for side: float in [-1.0, 1.0]:       # lifeboats
@@ -495,6 +482,7 @@ static func clutter(kind: String, seed_v: int) -> Mesh:
 	var b := PaperKit.Builder.new(seed_v)
 	match kind:
 		"barrel":
+			b.wear = 0.75
 			for k in 1 + seed_v % 3:
 				var at := Vector3(0.62 * cos(k * 2.1), 0, 0.62 * sin(k * 2.1)) * (0.0 if seed_v % 3 == 0 else 1.0)
 				var col: Color = [Color("#2f6f8f"), Color("#b5432f"), Color("#d08a2c")][rng.randi() % 3]

@@ -7,6 +7,7 @@ const ART := preload("res://assets/title/title.jpg")
 const TAP := Rect2(916, 876, 744, 118)
 const VERSION := Rect2(2336, 1076, 194, 76)
 
+var _dust: TitleDust
 var _tap: PanelContainer
 var _tap_label: Label
 var _version: PanelContainer
@@ -17,6 +18,8 @@ var _time := 0.0
 func _init(with_tap: bool) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dust = TitleDust.new()
+	add_child(_dust)
 	_version = _card(Color("#f4e8cd"), Color("#70563e"), 4)
 	_version_label = _version.get_child(0)
 	_version_label.text = "V" + str(ProjectSettings.get_setting("application/config/version", ""))
@@ -62,10 +65,17 @@ func _process(delta: float) -> void:
 	_time += delta
 	if _tap:
 		_tap.modulate.a = 0.82 + 0.18 * cos(_time * 3.0)
-	queue_redraw()
+	var all := to_screen(Rect2(Vector2.ZERO, ART.get_size()))
+	_dust.position = all.position
+	_dust.scale = Vector2.ONE * all.size.x / ART.get_size().x
 	_place(_version, _version_label, to_screen(VERSION))
 	if _tap:
 		_place(_tap, _tap_label, to_screen(TAP))
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED:
+		queue_redraw()
 
 
 func _place(card: PanelContainer, label: Label, r: Rect2) -> void:
