@@ -27,9 +27,11 @@ signal volume_tried(group: String)
 signal engine_changed(to: String)
 signal engine_tried(pack: String)
 signal photo
+signal replay
 signal car_changed(id: String)
 
 var mode := "race"
+var can_replay := false
 const MODES := {"race": "Race", "knockout": "Knock-out race", "trial": "Time trial"}
 var level := "medium"
 var laps := 3
@@ -1150,14 +1152,21 @@ func cup_results(heading: String, lines: Array, mine: int, counts: bool) -> void
 	if not counts:
 		v.add_child(_note("Your earlier result was better, so that one still counts."))
 	_corner(_button("Main menu", func(): quit_to_title.emit(), 240), false)
-	var again := _button("Race again", func(): restart.emit(), 230)
-	add_child(again)
-	again.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	again.offset_left = EDGE + 262.0
-	again.offset_right = EDGE + 262.0 + 230.0
-	again.offset_top = -98
-	again.offset_bottom = -30
+	_beside("Race again", func(): restart.emit(), 262.0, 210.0)
+	if can_replay:
+		_beside("Watch replay", func(): replay.emit(), 494.0, 230.0)
 	_go("Finish" if last and cup.complete(cup.cup) else "Standings", cup_end if last and cup.complete(cup.cup) else cup_page)
+
+
+## Another button in the row at the foot, that far from the left.
+func _beside(text: String, what: Callable, at: float, wide: float) -> void:
+	var b := _button(text, what, wide)
+	add_child(b)
+	b.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	b.offset_left = EDGE + at
+	b.offset_right = EDGE + at + wide
+	b.offset_top = -98
+	b.offset_bottom = -30
 
 
 ## The end of a cup: the trophy, the final table and what it has opened.
@@ -1227,7 +1236,7 @@ func _confetti(many: int) -> void:
 
 
 ## Photo mode has the screen to itself.
-func hand_over(to: PhotoMode) -> void:
+func hand_over(to: Control) -> void:
 	_clear()
 	_page_now = ""
 	_back = to.back
@@ -1276,6 +1285,8 @@ func results(heading: String, lines: Array, mine := -1) -> void:
 	for i in lines.size():
 		_line(v, lines[i], i == mine, 25)
 	_corner(_button("Main menu", func(): quit_to_title.emit(), 240), false)
+	if can_replay:
+		_beside("Watch replay", func(): replay.emit(), 262.0, 260.0)
 	_go("Race again", func(): restart.emit())
 
 

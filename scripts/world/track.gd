@@ -505,6 +505,22 @@ func slick(s: float) -> float:
 	return 1.0 if paving.is_empty() else {"": 1.0, "roof": 1.0, "deck": 1.0, "cobbles": 0.92, "boards": 0.88, "tar": 1.16, "wash": 0.84}.get(paving_at(s), 0.9)
 
 
+## Does any stretch of the road lie across the line from one point to another?
+func road_between(from: Vector3, to: Vector3) -> bool:
+	var steps := maxi(int(from.distance_to(to) / 2.0), 2)
+	for n in steps:
+		var a := from.lerp(to, float(n) / steps)
+		var b := from.lerp(to, float(n + 1) / steps)
+		var p := Vector2(a.x + b.x, a.z + b.z) * 0.5
+		var key := Vector2i((p / CELL).floor())
+		for dx in range(-1, 2):
+			for dz in range(-1, 2):
+				for i: int in _grid.get(key + Vector2i(dx, dz), PackedInt32Array()):
+					if elev[i] <= maxf(a.y, b.y) + 0.1 and elev[i] >= minf(a.y, b.y) - 0.1 and p.distance_squared_to(pts[i]) < 42.0:
+						return true
+	return false
+
+
 ## Is there sea below this point?
 func over_water(p: Vector2) -> bool:
 	if look.has("sea"):
