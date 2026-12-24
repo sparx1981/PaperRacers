@@ -525,3 +525,93 @@ static func letters(b: PaperKit.Builder, xf: Transform3D, text: String, high: fl
 			if v[p[0]].z < -0.0001:
 				continue
 			b.tri3(xf * (v[p[0]] + off), xf * (v[p[1]] + off), xf * (v[p[2]] + off), n, ink, ink, ink)
+
+
+## A thick roof of thatch, eaves w by d and h high, laid in courses with ragged lower edges. ridge is how much of the length the
+## ridge keeps: 1 for a gable, less for a hipped roof, 0 for a point.
+static func thatch(b: PaperKit.Builder, xf: Transform3D, w: float, d: float, h: float, cols: Array, ridge := 0.7, courses := 4, thick := 0.3) -> void:
+	var was: float = b.skin
+	b.skin = PaperKit.THATCH
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(w * 71.0 + d * 13.0) + 5
+	for side in 4:
+		var ends := side % 2 == 1
+		if ends and ridge > 0.98:
+			continue
+		var turn := xf * Transform3D(Basis(Vector3.UP, side * PI * 0.5), Vector3.ZERO)
+		var half := (d if ends else w) * 0.5
+		var out := (w if ends else d) * 0.5
+		var up_half := 0.0 if ends else half * ridge
+		var up_out := out * ridge if ends else 0.0
+		var nn := Vector3(0, out - up_out, h).normalized()
+		var many := maxi(3, int(half * 2.0 / 1.15))
+		for r in courses:
+			var tone: Color = cols[r % cols.size()]
+			var low := r / float(courses)
+			var top := minf((r + 1.0) / courses + 0.05, 1.0)
+			var spot := func(u: float, t: float, lift: float) -> Vector3:
+				return Vector3(u * lerpf(half, up_half, t), h * t, lerpf(out, up_out, t)) + nn * lift
+			var rag: Array = []
+			for k in many + 1:
+				rag.append(low - (rng.randf_range(0.0, 0.32) / courses if k > 0 and k < many else 0.1 / courses))
+			for k in many:
+				var u0 := -1.0 + 2.0 * k / many
+				var u1 := -1.0 + 2.0 * (k + 1) / many
+				var c := PaperKit.lin(tone.darkened(0.05 * ((k * 3 + r) % 4)))
+				var under := PaperKit.lin(tone.darkened(0.42))
+				var a: Vector3 = spot.call(u0, rag[k], thick)
+				var e: Vector3 = spot.call(u1, rag[k + 1], thick)
+				b.quad(turn * a, turn * e, turn * (spot.call(u1, top, 0.05) as Vector3), turn * (spot.call(u0, top, 0.05) as Vector3), turn.basis * nn, c)
+				b.quad(turn * (spot.call(u0, rag[k] + 0.02, -0.04) as Vector3), turn * (spot.call(u1, rag[k + 1] + 0.02, -0.04) as Vector3), turn * e, turn * a, turn.basis * Vector3(0, -0.5, 0.86), under)
+	if ridge > 0.02:      # a cap along the ridge, pegged down with crossed sticks
+		var long := w * ridge * 0.5 + 0.25
+		for s: float in [-1.0, 1.0]:
+			b.quad(xf * Vector3(-long, h - 0.55, s * 0.85), xf * Vector3(long, h - 0.55, s * 0.85), xf * Vector3(long, h + 0.42, 0), xf * Vector3(-long, h + 0.42, 0), xf.basis * Vector3(0, 0.6, s * 0.8), PaperKit.lin((cols[1] as Color).darkened(0.22)))
+		b.skin = PaperKit.CARD
+		for k in int(long * 2.0 / 1.3):
+			for s: float in [-1.0, 1.0]:
+				strut(b, xf * Vector3(-long + 0.7 + k * 1.3, h - 0.1, s * 0.62), xf * Vector3(-long + 1.2 + k * 1.3, h + 0.85, -s * 0.28), 0.09, Color("#6b5240"))
+	else:
+		b.skin = PaperKit.CARD
+		lathe(b, xf * at(0, h + 0.05, 0), [[0.34, 0.0], [0.4, 0.34], [0.0, 0.66]], [Color("#6b5240")], 7)
+	b.skin = was
+
+
+## A piece of wall w wide, h high and deep thick with a round-headed way through it: span wide, straight up to spring. Its foot is
+## at the origin and it faces along z. sharp makes the head pointed; back leaves out the far side where nobody sees it.
+static func arch(b: PaperKit.Builder, xf: Transform3D, w: float, h: float, deep: float, span: float, spring: float, col: Color, reveal := Color(-1, 0, 0), sharp := 0.0, cuts := 8, back := true) -> void:
+	var c := PaperKit.lin(col)
+	var inner := PaperKit.lin(reveal if reveal.r >= 0.0 else col.darkened(0.22))
+	var half := span * 0.5
+	var line: Array = [Vector2(-half, 0.0)]
+	for k in cuts + 1:
+		var t := PI * k / cuts
+		line.append(Vector2(-cos(t) * half, spring + sin(t) * half * (1.0 + sharp * sin(t))))
+	line.append(Vector2(half, 0.0))
+	for s: float in ([-1.0, 1.0] if back else [1.0]):
+		var z := s * deep * 0.5
+		var nn := xf.basis * Vector3(0, 0, s)
+		for e: float in [-1.0, 1.0]:
+			b.quad(xf * Vector3(e * w * 0.5, 0, z), xf * Vector3(e * half, 0, z), xf * Vector3(e * half, h, z), xf * Vector3(e * w * 0.5, h, z), nn, c)
+		for k in range(1, line.size() - 2):
+			var p: Vector2 = line[k]
+			var q: Vector2 = line[k + 1]
+			b.quad(xf * Vector3(p.x, p.y, z), xf * Vector3(q.x, q.y, z), xf * Vector3(q.x, h, z), xf * Vector3(p.x, h, z), nn, c)
+	for k in line.size() - 1:
+		var p: Vector2 = line[k]
+		var q: Vector2 = line[k + 1]
+		var n2 := Vector2(-(q.y - p.y), q.x - p.x).normalized() * -1.0
+		b.quad(xf * Vector3(p.x, p.y, -deep * 0.5), xf * Vector3(q.x, q.y, -deep * 0.5), xf * Vector3(q.x, q.y, deep * 0.5), xf * Vector3(p.x, p.y, deep * 0.5), xf.basis * Vector3(n2.x, n2.y, 0), inner)
+	b.quad(xf * Vector3(-w * 0.5, h, -deep * 0.5), xf * Vector3(w * 0.5, h, -deep * 0.5), xf * Vector3(w * 0.5, h, deep * 0.5), xf * Vector3(-w * 0.5, h, deep * 0.5), xf.basis * Vector3.UP, c)
+	for e: float in [-1.0, 1.0]:
+		b.quad(xf * Vector3(e * w * 0.5, 0, -deep * 0.5), xf * Vector3(e * w * 0.5, 0, deep * 0.5), xf * Vector3(e * w * 0.5, h, deep * 0.5), xf * Vector3(e * w * 0.5, h, -deep * 0.5), xf.basis * Vector3(e, 0, 0), c)
+
+
+## The stones round the head of such an arch, standing a little proud of the wall. at_z is the face of the wall.
+static func voussoirs(b: PaperKit.Builder, xf: Transform3D, span: float, spring: float, at_z: float, col: Color, broad := 0.36, n := 9, sharp := 0.0) -> void:
+	var half := span * 0.5 + broad * 0.5
+	for k in n:
+		var t := PI * (k + 0.5) / n
+		var tone := col.darkened(0.07 * (k % 2)) if k != n / 2 else col.lightened(0.08)
+		var more := 1.25 if k == n / 2 else 1.0
+		b.box(Vector3.ZERO, Vector3(broad * more, PI * half / n * 0.94, 0.16 + 0.06 * more), xf * Transform3D(Basis(Vector3.BACK, PI - t), Vector3(-cos(t) * half, spring + sin(t) * half * (1.0 + sharp * sin(t)), at_z)), tone)

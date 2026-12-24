@@ -270,30 +270,40 @@ func _mine_wall(b: PaperKit.Builder, xf: Transform3D, long: float, k: int, _side
 
 
 func _mine_lid(b: PaperKit.Builder, wide: float, long: float, k: int) -> void:
-	b.skin = PaperKit.ROCK
-	var across := 5
-	var down := 3
-	var top := func(q: int, r: int) -> Vector3:      # the hill goes on over the road, in lumps; the edges of every panel agree
-		var x := -0.7 + (wide + 0.72) * q / across
-		var bump := 0.0 if r == 0 or r == down else 0.45 * sin(q * 2.3 + r * 1.7 + k * 2.1)
-		return Vector3(x, 0.55 + 2.4 * sin(minf((x + 0.7) / (wide + 0.7), 1.0) * PI * 0.5) + bump, -long * 0.5 + long * r / down)
-	for q in across:
+	# The red hill goes on over the road, in ledges like the buttes: flat on top, broken off steeply toward the outside.
+	var steps := 5
+	var down := 4
+	var ledge := func(q: int, r: int) -> float:      # where ledge q breaks off; the ends of every panel agree
+		if q >= steps:
+			return wide + 0.02
+		var far := -0.7 + (wide + 0.2) * pow(q / float(steps), 1.25)
+		return far + (0.0 if r == 0 or r == down else 0.42 * sin(q * 2.3 + r * 2.9 + k * 2.1))
+	var high := func(q: int) -> float: return 0.0 if q < 0 else 0.55 + 2.5 * sin(minf((q + 0.6) / steps, 1.0) * PI * 0.5)
+	b.skin = PaperKit.SANDSTONE
+	for q in steps:
+		var y0: float = high.call(q - 1)
+		var y1: float = high.call(q)
+		var lie := PaperKit.lin((ROCKS[5] as Color).lerp(ROCKS[3], 0.35 * (q % 2)))
+		var tone := PaperKit.lin(ROCKS[[2, 0, 4, 1, 0][q]])
 		for r in down:
-			var a: Vector3 = top.call(q, r)
-			var c: Vector3 = top.call(q + 1, r)
-			var d: Vector3 = top.call(q + 1, r + 1)
-			var e: Vector3 = top.call(q, r + 1)
-			var n := (e - a).cross(c - a).normalized()
-			n = n if n.y > 0.0 else -n
-			var tone := PaperKit.lin((ROCKS[4] as Color).lerp(ROCKS[3], q / float(across)).darkened(0.05 * ((q + r * 2 + k) % 3)))
-			b.quad(a, c, d, e, n, tone)
-			b.quad(a + Vector3(0, -0.5, 0), c + Vector3(0, -0.5, 0), d + Vector3(0, -0.5, 0), e + Vector3(0, -0.5, 0), -n, PaperKit.lin(Color("#4f3c32")))
-		for r: int in [0, down]:
-			var a: Vector3 = top.call(q, r)
-			var c: Vector3 = top.call(q + 1, r)
-			b.quad(a, c, c + Vector3(0, -0.5, 0), a + Vector3(0, -0.5, 0), Vector3(0, 0, -1.0 if r == 0 else 1.0), PaperKit.lin(Color("#c8ab8a")))
+			var z0 := -long * 0.5 + long * r / down
+			var z1 := -long * 0.5 + long * (r + 1) / down
+			var a := Vector3(ledge.call(q, r), 0, z0)
+			var c := Vector3(ledge.call(q, r + 1), 0, z1)
+			var foot := Vector3(-0.16, y0, 0)
+			var lip := Vector3(0, y1 - 0.16, 0)
+			var out := Vector3(-(c.z - a.z), 0.25, c.x - a.x).normalized()
+			b.quad(a + foot, c + foot, c + lip, a + lip, out, tone)
+			var over := Vector3(-0.1, y1 - 0.16, 0)      # a harder layer sticks out at the top of every ledge
+			b.quad(a + over, c + over, c + over + Vector3(0, 0.16, 0), a + over + Vector3(0, 0.16, 0), out, lie)
+			var e := Vector3(ledge.call(q + 1, r) + 0.05, y1, z0)
+			var g := Vector3(ledge.call(q + 1, r + 1) + 0.05, y1, z1)
+			b.quad(a + over + Vector3(0, 0.16, 0), c + over + Vector3(0, 0.16, 0), g, e, Vector3.UP, lie)
 	b.skin = PaperKit.PLANKS
+	b.box(Vector3(wide * 0.5 - 0.2, 0.3, 0), Vector3(wide + 0.6, 0.12, long), Folds.I, Color("#4f3c32"))
 	b.box(Vector3(wide * 0.5, 0.05, long * 0.5 - 0.3), Vector3(wide, 0.42, 0.42), Folds.I, WOODS[3])
+	if k == 1:
+		Folds.hewn(b, 77, Vector3(1.0, 1.0, 0.8), [-0.4, 0.1, 0.6, 1.1, PI * 0.5], [ROCKS[5], ROCKS[3]], ROCKS, PaperKit.SANDSTONE)
 	b.skin = PaperKit.CARD
 
 
@@ -478,27 +488,90 @@ func shop(k: int) -> Mesh:
 	return b.mesh()
 
 
+## The old mission: thick plastered walls gone pink with dust, a wall of bells for a front and a tiled dome over the altar.
 func church() -> Mesh:
 	var b := PaperKit.Builder.new(230)
-	b.skin = PaperKit.PLANKS
-	b.box(Vector3(0, 2.9, -5.0), Vector3(8.0, 6.2, 13.0), Folds.I, Color("#f1ebdc"))
-	b.box(Vector3(0, 5.0, 2.4), Vector3(3.8, 10.4, 3.6), Folds.I, Color("#f7f2e6"))
-	b.skin = PaperKit.CARD
-	Folds.gable(b, Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0, 5.9, -5.0)), 13.4, 8.2, 3.2, [Color("#6f5a50"), Color("#7d675b"), Color("#64514a")], 0.5, 6, Color("#f1ebdc"))
-	b.box(Vector3(0, 10.2, 2.4), Vector3(4.3, 0.3, 4.1), Folds.I, Color("#d8cdb8"))
-	b.box(Vector3(0, 11.2, 2.4), Vector3(3.0, 1.9, 2.8), Folds.I, Color("#4a3a34"))
-	for x: float in [-1.4, 1.4]:
-		for z: float in [1.0, 3.8]:
-			b.box(Vector3(x, 11.2, z), Vector3(0.4, 2.0, 0.4), Folds.I, Color("#f7f2e6"))
-	Folds.lathe(b, Folds.at(0, 10.7, 2.4), [[0.8, 0.0], [0.5, 0.6], [0.3, 1.0], [0.0, 1.1]], [GOLD], 9)
-	Folds.hip(b, Folds.at(0, 12.2, 2.4), 3.9, 3.7, 4.6, [Color("#6f5a50"), Color("#7d675b")], 0.0, 5)
-	b.box(Vector3(0, 17.4, 2.4), Vector3(0.14, 1.6, 0.14), Folds.I, GOLD)
-	b.box(Vector3(0, 17.6, 2.4), Vector3(0.9, 0.14, 0.14), Folds.I, GOLD)
-	Folds.door(b, Folds.at(0, 0, 4.2), 1.7, 3.0, Color("#8a4a38"), Color("#d8cdb8"))
-	Folds.window(b, Folds.at(0, 6.6, 4.2), 1.2, 1.8, Color("#d8cdb8"), true)
+	b.wear = 0.5
+	var wall := Color("#efe2c8")
+	var trim := Color("#cf9a6c")
+	var tiles := [Color("#b8603e"), Color("#a5523a"), Color("#c4704a"), Color("#ad5a40")]
+	b.skin = PaperKit.SANDSTONE
+	b.box(Vector3(0, 0.1, -3.6), Vector3(10.6, 0.9, 17.6), Folds.I, trim.darkened(0.12), trim)
+	for q in 3:
+		b.box(Vector3(0, 0.28 - q * 0.17, 5.4 + q * 0.45), Vector3(4.4 + q * 0.7, 0.3, 0.6), Folds.I, trim.darkened(0.05 * q), trim.lightened(0.06))
+	b.skin = PaperKit.PLASTER
+	b.box(Vector3(0, 3.4, -4.6), Vector3(8.0, 6.0, 13.0), Folds.I, wall)
+	b.box(Vector3(0, 1.0, -4.6), Vector3(8.16, 1.1, 13.1), Folds.I, Color("#c98a68"))      # a painted dado
 	for s: float in [-1.0, 1.0]:
-		for k in 4:
-			Folds.window(b, Folds.at(s * 4.0, 3.0, -9.6 + k * 3.0, s * PI * 0.5), 0.9, 2.2, Color("#d8cdb8"), true)
+		for k in 4:      # buttresses
+			var z := -9.9 + k * 3.55
+			b.box(Vector3(s * 4.4, 2.2, z), Vector3(1.1, 4.0, 1.0), Folds.I, wall.darkened(0.05), wall)
+			b.quad(Vector3(s * 4.95, 4.2, z - 0.5), Vector3(s * 4.95, 4.2, z + 0.5), Vector3(s * 4.0, 5.6, z + 0.5), Vector3(s * 4.0, 5.6, z - 0.5), Vector3(s * 0.8, 0.55, 0), PaperKit.lin(wall, 1.0))
+			if k < 3:
+				var side := Folds.at(s * 4.0, 0.0, z + 1.78, s * PI * 0.5)
+				b.skin = PaperKit.SANDSTONE
+				Folds.voussoirs(b, side, 1.1, 3.9, 0.06, trim, 0.26, 7)
+				b.box(Vector3(0, 2.62, 0.08), Vector3(1.7, 0.2, 0.34), side, trim)
+				b.skin = PaperKit.PLANKS
+				b.box(Vector3(0, 3.55, 0.03), Vector3(1.1, 1.7, 0.1), side, Color("#ffd98a"), Color(-1, 0, 0), true)
+				for q in 3:
+					b.box(Vector3(-0.36 + q * 0.36, 3.55, 0.1), Vector3(0.08, 1.8, 0.08), side, Color("#5a3f2c"))
+				b.skin = PaperKit.PLASTER
+	Folds.gable(b, Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0, 6.3, -4.9)), 12.6, 8.2, 2.3, tiles, 0.42, 6, wall)
+	# The dome, on a drum with little windows.
+	b.skin = PaperKit.PLASTER
+	Folds.lathe(b, Folds.at(0, 6.2, -8.0), [[3.0, 0.0], [3.0, 2.7]], [wall], 12, 0.0)
+	b.skin = PaperKit.SANDSTONE
+	Folds.lathe(b, Folds.at(0, 8.8, -8.0), [[3.0, 0.0], [3.3, 0.1], [3.3, 0.4], [2.9, 0.4]], [trim, trim, trim.lightened(0.05)], 12, 0.0)
+	b.skin = PaperKit.TILES
+	Folds.lathe(b, Folds.at(0, 9.2, -8.0), [[2.9, 0.0], [2.7, 0.95], [2.15, 1.85], [1.3, 2.5], [0.5, 2.8]], [Color("#4f8a94"), Color("#5f9aa0"), Color("#47808c"), Color("#5f9aa0")], 12, 0.03)
+	b.skin = PaperKit.PLASTER
+	Folds.lathe(b, Folds.at(0, 11.9, -8.0), [[0.55, 0.0], [0.55, 0.9], [0.75, 0.95], [0.0, 1.7]], [wall, trim, Color("#4f8a94")], 8, 0.0)
+	for k in 6:
+		var a := TAU * k / 6.0
+		b.box(Vector3(sin(a) * 2.95, 7.7, -8.0 + cos(a) * 2.95), Vector3(0.7, 1.3, 0.2), Transform3D(Basis(Vector3.UP, a), Vector3.ZERO).affine_inverse() * Transform3D(Basis(Vector3.UP, a), Vector3.ZERO), Color("#ffd98a"), Color(-1, 0, 0), true)
+	# The front: a wall with three bells in it, stepped and scrolled up to a cross.
+	b.skin = PaperKit.PLASTER
+	var front := Folds.at(0, 0.5, 3.0)
+	Folds.arch(b, front, 10.0, 6.6, 1.5, 2.3, 2.7, wall, wall.darkened(0.15))
+	for s: float in [-1.0, 1.0]:
+		b.box(Vector3(s * 2.7, 8.2, 0), Vector3(3.6, 3.2, 1.3), front, wall)
+		Folds.arch(b, front * Folds.at(s * 1.7, 9.8, 0), 3.4, 3.2, 1.1, 1.5, 1.6, wall, wall.darkened(0.2))
+		for q in 5:      # scrolls on the shoulders
+			var t := (q + 0.5) / 5.0
+			b.box(Vector3(s * (4.95 - 1.45 * t), 6.6 + 3.2 * t * t * 0.5, 0), Vector3(0.32, 3.2 * t * t + 0.1, 1.2), front, wall.darkened(0.03 * (q % 2)))
+	b.box(Vector3(0, 8.2, 0), Vector3(1.9, 3.2, 1.0), front, wall.darkened(0.06))
+	Folds.arch(b, front * Folds.at(0, 13.0, 0), 3.4, 2.9, 1.0, 1.4, 1.35, wall, wall.darkened(0.2))
+	b.skin = PaperKit.SANDSTONE
+	for q: Array in [[6.6, 10.4, 1.9], [9.8, 7.2, 1.6], [13.0, 6.9, 1.5], [15.9, 3.9, 1.4]]:
+		b.box(Vector3(0, q[0], 0), Vector3(q[1], 0.32, q[2]), front, trim, trim.lightened(0.08))
+	b.box(Vector3(0, 16.3, 0), Vector3(2.4, 0.5, 1.1), front, trim)
+	b.box(Vector3(0, 16.75, 0), Vector3(1.3, 0.5, 1.0), front, trim)
+	Folds.voussoirs(b, front, 2.3, 2.7, 0.8, trim, 0.42, 9)
+	for s: float in [-1.0, 1.0]:
+		b.box(Vector3(s * 1.36, 1.35, 0.8), Vector3(0.42, 2.7, 0.2), front, trim)
+		b.box(Vector3(s * 4.75, 3.3, 0.1), Vector3(0.7, 6.6, 1.6), front, trim.lightened(0.1))
+		Folds.voussoirs(b, front * Folds.at(s * 1.7, 9.8, 0), 1.5, 1.6, 0.56, trim, 0.26, 7)
+		Folds.lathe(b, front * Folds.at(s * 4.75, 6.8, 0), [[0.42, 0.0], [0.5, 0.5], [0.24, 0.8], [0.0, 1.5]], [trim, trim.lightened(0.1), trim], 8, 0.0)
+	Folds.voussoirs(b, front * Folds.at(0, 13.0, 0), 1.4, 1.35, 0.52, trim, 0.26, 7)
+	Folds.lathe(b, front * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 8.2, 0.5)), [[0.8, 0.0], [0.8, 0.3], [1.15, 0.3], [1.15, 0.0]], [trim.darkened(0.2), trim, trim], 12, 0.0)
+	b.skin = PaperKit.CARD
+	Folds.lathe(b, front * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 8.2, 0.5)), [[0.8, 0.08], [0.0, 0.08]], [Color("#ffd98a")], 12, 0.0)
+	var bell := func(p: Vector3) -> void:
+		b.skin = PaperKit.PLANKS
+		b.box(p + Vector3(0, 0.62, 0), Vector3(1.7, 0.2, 0.24), front, WOODS[3])
+		b.skin = PaperKit.CARD
+		Folds.lathe(b, front * Transform3D(Basis(), p), [[0.52, -0.62], [0.42, -0.4], [0.32, 0.1], [0.22, 0.4], [0.0, 0.5]], [Color("#c98f3a"), Color("#d8a24a"), Color("#b8812f"), Color("#d8a24a")], 11, 0.0)
+	bell.call(Vector3(-1.7, 11.3, 0))
+	bell.call(Vector3(1.7, 11.3, 0))
+	bell.call(Vector3(0, 14.3, 0))
+	b.box(Vector3(0, 18.0, 0), Vector3(0.2, 2.2, 0.2), front, Color("#5a4a40"))
+	b.box(Vector3(0, 18.3, 0), Vector3(1.2, 0.2, 0.2), front, Color("#5a4a40"))
+	b.skin = PaperKit.PLANKS
+	for s: float in [-1.0, 1.0]:
+		b.box(Vector3(s * 0.57, 1.75, 0.1), Vector3(1.12, 3.5, 0.18), front, Color("#7a4a33"))
+		for q in 3:
+			b.box(Vector3(s * 0.57, 0.7 + q * 1.0, 0.24), Vector3(1.0, 0.12, 0.1), front, Color("#4a3428"))
 	return b.mesh()
 
 
@@ -508,7 +581,7 @@ func wagon(k: int) -> Node3D:
 	b.wear = 0.5
 	b.skin = PaperKit.PLANKS
 	b.prism(PackedVector2Array([Vector2(2.4, 2.0), Vector2(1.9, 0.95), Vector2(-1.9, 0.95), Vector2(-2.4, 2.0)]), -0.95, 0.95, Folds.I, [Color("#5f8a8c"), Color("#a5533f"), Color("#7f9a68")][k % 3])
-	b.skin = PaperKit.CARD
+	b.skin = PaperKit.CANVAS
 	for q in 4:      # hoops of canvas
 		var z := -2.4 + q * 1.2
 		for r in 8:
@@ -518,6 +591,7 @@ func wagon(k: int) -> Node3D:
 			var p := func(t: float, zz: float, more: float) -> Vector3: return Vector3(cos(t) * (1.15 + more * 0.5), 2.0 + sin(t) * (1.7 + more), zz)
 			var far := 0.2 * absf(q - 0.5)
 			b.quad(p.call(a, z, out), p.call(c, z, out), p.call(c, z + 1.2, far), p.call(a, z + 1.2, far), Vector3(cos((a + c) * 0.5), sin((a + c) * 0.5), 0), PaperKit.lin(Color("#f4ecd8") if (q + r) % 2 else Color("#e6dcc4")))
+	b.skin = PaperKit.CARD
 	for z: float in [-1.6, 1.6]:
 		var r := 0.95 if z < 0.0 else 0.78
 		for s: float in [-1.0, 1.0]:
@@ -676,17 +750,7 @@ func library(lib: Dictionary) -> void:
 	for q: Array in [[1.4, 1.5, 0.4, 2.6], [2.2, -1.4, -0.5, 3.4], [2.8, 0.9, -0.9, 4.0]]:
 		d.limb(Vector3(0, q[0], 0), Vector3(q[1], q[3], q[2]), 0.13, 0.03, [Color("#a8988a"), Color("#94847a")])
 	lib["deadwood"] = d.mesh()
-	var b := PaperKit.Builder.new(351)      # a cow's skull and ribs, bleached
-	var bone := Color("#f4ecdc")
-	b.box(Vector3(0, 0.34, 0.2), Vector3(0.44, 0.4, 0.6), Folds.I, bone)
-	b.box(Vector3(0, 0.24, 0.62), Vector3(0.28, 0.26, 0.5), Folds.I, bone.darkened(0.05))
-	for s: float in [-1.0, 1.0]:
-		b.box(Vector3(s * 0.12, 0.42, 0.5), Vector3(0.12, 0.12, 0.05), Folds.I, Color("#4a3428"))
-		Folds.bar(b, Vector3(s * 0.2, 0.5, 0.1), Vector3(s * 0.7, 0.62, 0.1), 0.09, 0.07, [bone])
-		Folds.bar(b, Vector3(s * 0.7, 0.62, 0.1), Vector3(s * 0.86, 0.98, 0.16), 0.07, 0.01, [bone.lightened(0.1)])
-		for k in 4:
-			Folds.bar(b, Vector3(s * 0.05, 0.1, -0.7 - k * 0.42), Vector3(s * 0.5, 0.75 - k * 0.07, -0.8 - k * 0.42), 0.06, 0.03, [bone])
-	lib["bones"] = b.mesh()
+	lib["bones"] = preload("res://assets/models/statues/bones_far.res")
 	var w := PaperKit.Builder.new(352)
 	var hub := Transform3D(Basis(Vector3.BACK, PI * 0.5 - 0.3), Vector3(0, 0.75, 0))
 	Folds.lathe(w, hub, [[0.75, 0.07], [0.9, 0.07], [0.9, -0.07], [0.75, -0.07]], [WOODS[2], Color("#5a5450"), WOODS[2]], 14, 0.03)
