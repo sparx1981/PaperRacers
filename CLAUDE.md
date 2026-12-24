@@ -19,4 +19,5 @@ A papercraft racing game for Android, in Godot 4.4.1 (GL Compatibility). Sister 
 - Never set `volume_db` on a sound that is playing. Use `LoopPlayer.loud` or the volume of the bus.
 - Drawing circles and lines every frame on a canvas makes a new buffer each time. Use a texture.
 - A new or changed track, or a change to how cars drive or jump: run whole races on it both ways, on easy and hard.
+- Animals have no collision: never put one, or let one walk, where a car can drive (road, run-off and the rough beside it).
 - No secrets in the project: no keys for Meshy, ElevenLabs or anything else.

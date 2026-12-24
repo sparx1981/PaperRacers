@@ -143,7 +143,7 @@ func update(c: Car, wet: bool, level: float, dark: float, delta: float) -> bool:
 	var on := wet and pace > 3.5
 	var went_in: bool = on and not of.was and pace > 7.0
 	of.was = wet
-	var shade := Color(1, 1, 1).lerp(Color(0.42, 0.48, 0.66), dark)
+	var shade := Color(1, 1, 1).lerp(Color(0.52, 0.60, 0.80), dark)
 	of.k = move_toward(of.k, clampf((pace - 2.0) / 16.0, 0.0, 1.0) if on else 0.0, delta * (6.0 if on else 1.6))
 	var trail: MeshInstance3D = of.trail
 	trail.visible = of.k > 0.02

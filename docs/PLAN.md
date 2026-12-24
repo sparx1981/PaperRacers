@@ -379,3 +379,20 @@ look stops the sun before night falls. The four moments the owner chose:
 **The Grand Final** is the last page of the track book and of the championship: one race on Turbine Hall. It opens once all five cups
 have been won outright, against rivals of any strength (`Championship.won`). As a single race or a time trial the track is always open.
 `Championship.CUPS` is the number of real cups; the final is the page after them.
+
+## Water on the road, and animals (since 0.25.0)
+
+**Water's edge.** `scripts/world/flood.gd` lays water over the road (the drowned street in Venice, the ford on the safari). A level gives its
+height as `"tide"` in its look; `Track.awash` says where the road lies below it. The sheet is laid close over the ground for a little way
+up the shore and `flood.gdshader` moves the edge about in bays and nicks, so it never crosses the road in a straight line. What it has just
+left is damp and dark. On the beach the waves come and go: `Beach.level` is the same sum as in `surf.gdshader`, so the game knows
+who is in the water at any moment, and the sand slopes gently away from the road there (`_shelf`).
+
+**Spray.** `scripts/world/wake.gd`: two torn sheets of water from the front wheels (`fan.gdshader`), folded drops and fine spray, a trail of foam
+(`wake.gdshader`) and a crown of drops where a car goes in. For every car, less of it on Medium and Low.
+
+**Animals** have no collision, so none may stand or walk where a car can drive: neither the road nor the run-off and rough beside it.
+`Herd` places only as many as there is room for and looks at the whole way before one sets off, not just at where it is going.
+`Herd.still` keeps animals out of sight until they are given a place. Horses beside a wagon or a trough go through `_with_horses` in `west.gd`.
+After adding animals to a level, drive a lap both ways and check that none comes within what a car can reach
+(`Track.WIDTH / 2 + extra + soft` from the middle of the road).
