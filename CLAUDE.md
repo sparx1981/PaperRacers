@@ -21,3 +21,8 @@ A papercraft racing game for Android, in Godot 4.4.1 (GL Compatibility). Sister 
 - A new or changed track, or a change to how cars drive or jump: run whole races on it both ways, on easy and hard.
 - Animals have no collision: never put one, or let one walk, where a car can drive (road, run-off and the rough beside it).
 - No secrets in the project: no keys for Meshy, ElevenLabs or anything else.
+- Build the app only with `tools/build_apk.sh <godot>`. It checks that the controller motors and the photo album are inside: from 0.23.0 to
+  0.25.3 they were missing, because the wrong export preset was used.
+- A quiet controller is a healthy one: it says nothing while a button is held still. Never let go of it, restart it or release its buttons
+  because it is silent (`scripts/race/pad_feel.gd`).
+- A controller can come back under another number in the middle of a press. Whatever was held under the old number must be released.

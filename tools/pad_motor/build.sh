@@ -1,7 +1,7 @@
 #!/bin/bash
 # Makes build/template/android_debug.apk and android_release.apk: Godot's own export templates with two small classes added,
 # PadMotor, which shakes a controller and hears it, and Album, which puts photos in the gallery, and a very small library with which it can start one afresh. The preset
-# "Android with controller motors" in export_presets.cfg uses them. Needs javac, clang and lld.
+# "Android" in export_presets.cfg uses them. Needs javac, clang and lld.
 #   tools/pad_motor/build.sh <android.jar> <r8.jar> [folder of Godot's export templates]
 set -e
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd)

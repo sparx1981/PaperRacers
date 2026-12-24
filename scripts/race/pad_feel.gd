@@ -7,10 +7,9 @@ extends Node
 ##  - by motor: straight to the controller, see tools/pad_motor.
 
 signal changed      # it was found, let in, or lost
-signal troubled(what: String)      # the controller has gone silent, or is back: something to tell the player
 
 const BUS := &"Feel"
-const TRYING := "user://pad_motor_try"      # there while the motors are first asked for: found at the start, that went wrong
+const TRYING := "user://pad_motor_try"      # there while the motors are asked for: how many times running the app ended in the middle of that
 
 var on := true
 var strength := 0.7
@@ -31,16 +30,16 @@ var _lost := 0.0             # seconds since the controller went, while it may o
 var _trial := 0.0
 const BLINK := 1.2
 
-# Buttons that stop working (seen on a Kishi Ultra, with both ways of shaking it). What is pressed is heard twice: by the
-# engine, and at the app's window by PadMotor. If only the window hears it, the presses are passed on from there. If nobody
-# does, the shaking is eased off, then let go of, and at last the controller is started afresh.
+# What is pressed is heard twice: by the engine, and at the app's window by PadMotor. If only the window hears it, the presses
+# are passed on from there.
+#
+# A QUIET CONTROLLER IS A HEALTHY ONE. It speaks only when something changes: whoever holds the brake at a standstill, or the
+# throttle down a straight, sends nothing at all. Up to 0.25.3 the game took that for a fault, let go of the controller,
+# restarted it over USB and in the end switched the shaking off for good. Never act on silence.
 const OURS := 9              # the controller number under which presses are passed on
-const REST := 3.0
-const RELEASE := 5.5
-const WAKE := 8.0
-const GIVE_UP := 15.0
+const QUIET := 6.0           # seconds with something held down and no word: only noted down for the report
+const AGAIN := [2.0, 6.0, 20.0]      # when its motors stop answering: how long until they are asked again
 const LAST_REPORT := "user://pad_report.txt"
-var strikes := 0             # how often shaking has cost the player the buttons: 1 leaves only knocks, 2 none at all
 var _got := 0                # presses and moves from the engine
 var _got_then := 0
 var _ears := 0               # and at the window: anything, and those the game goes by
@@ -50,11 +49,16 @@ var _deaf := false
 var _faking := false
 var _bits := 0
 var _sticks := 127
-var _by_hand := false        # the screen was touched last
 var _silence := 0.0
-var _held := false           # something was held down when it fell silent
-var _rung := 0               # how far up the ladder: 0 nothing done, 1 rest, 2 let go, 3 started afresh, 4 given up
+var _again := 0              # how often the motors have been asked again
+var _wait := 0.0
+var _ask_later := false      # it came in the middle of a race: Android's question can wait until the next pause
 var _racing := false
+var _gone: Array[int] = []   # numbers of controllers that went a moment ago
+var _old_bits := 0           # what was held when the game last lost sight of the controller, and does not count any more
+var _old_sticks := -1
+var _trying := false
+var _before := tries()
 
 
 func _ready() -> void:
@@ -79,19 +83,23 @@ func _ready() -> void:
 	Input.joy_connection_changed.connect(func(id: int, there: bool):
 		mark("controller %d %s" % [id + 1, "there" if there else "gone"])
 		if there:
+			for was: int in _gone:
+				if was != id:
+					_release(was)
+			_gone.clear()
 			_lost = 0.0
-			look()
-		elif not connected():
-			_lost = 0.001)      # Android says so too when it merely counts the parts of the controller anew
+			_again = 0
+			_ask_later = _racing
+			look(not _racing)
+		else:      # Android says so too when it merely counts the parts of the controller anew
+			_gone.append(id)
+			_lost = 0.001)
 
 
 func _input(e: InputEvent) -> void:
 	if e is InputEventJoypadButton or e is InputEventJoypadMotion:
 		if not _faking and e.device != OURS:
 			_got += 1
-			_by_hand = false
-	elif e is InputEventScreenTouch and e.pressed:
-		_by_hand = true
 
 
 func _hear(delta: float) -> void:
@@ -99,7 +107,12 @@ func _hear(delta: float) -> void:
 		_lost += delta
 		if _lost > BLINK:
 			_lost = 0.0
-			let_go()
+			for was: int in _gone:
+				_release(was)
+			_gone.clear()
+			if not connected():
+				_forget()
+				let_go()
 	var ears := _got
 	if _java:
 		ears += _java.heard()
@@ -108,7 +121,6 @@ func _hear(delta: float) -> void:
 		_got_then = _got
 		if moves != _moves:
 			_moves = moves
-			_by_hand = false
 			_unheard = 0 if engine_too else _unheard + 1
 			if _unheard > 12 and not _deaf:
 				_deaf = true
@@ -123,14 +135,15 @@ func _hear(delta: float) -> void:
 			_pass_on(_java.buttons(), _java.sticks())
 	if ears != _ears:
 		_ears = ears
-		if _rung > 0:
-			_answered()
+		if _silence > QUIET:
+			mark("spoke again after %.1f s" % _silence)
 		_silence = 0.0
-	elif _racing and not _by_hand and ears > 0:
-		if _silence == 0.0:
-			_held = _busy()
+	elif _racing and ears > 0:
+		var before := _silence
 		_silence += delta
-		_climb()
+		if before <= QUIET and _silence > QUIET:
+			mark("no word for %.0f s, %s held down" % [QUIET, "something" if _busy() else "nothing"])
+			_keep_report()
 
 
 ## Is anything held down, as far as anybody knows?
@@ -140,55 +153,69 @@ func _busy() -> bool:
 	return Input.is_action_pressed("accelerate") or Input.is_action_pressed("brake") or absf(Input.get_axis("steer_left", "steer_right")) > 0.2
 
 
-func _climb() -> void:
-	if _rung == 0 and _silence > REST:
-		_rung = 1
-		if _java:
-			_java.rest(true)
-	elif _rung == 1 and _silence > RELEASE:
-		_rung = 2
-		mark("silent for %.0f s, %s: let go" % [_silence, "with something held down" if _held else "nothing held down"])
-		let_go()
-	elif _rung == 2 and _silence > WAKE and _held:
-		_rung = 3
-		mark("still silent: starting it afresh")
-		_let_up()
-		if _java:
-			_java.wake()
-		troubled.emit("Controller went quiet. Waking it up")
-	elif _rung == 3 and _silence > GIVE_UP:
-		_rung = 4
-		mark("nothing helped")
-		_keep_report()
-
-
-## It speaks again. Was it the shaking?
-func _answered() -> void:
-	var how := ["", "easing off", "letting go", "starting afresh", "giving up"]
-	if _rung > 1:
-		mark("it speaks again after %.1f s, since %s" % [_silence, how[_rung]])
-	if _java:
-		_java.rest(false)
-	if _rung > 1 and _held:
-		strikes += 1
-		mark("strike %d for way %d" % [strikes, way])
-		_keep_report()
-		troubled.emit("Controller is back. " + ("Gentler vibration from now on" if strikes == 1 else "Vibration is off to keep the buttons working"))
-	if _rung > 1 and strikes < 2:
+## Its motors have stopped answering (state 6). The buttons do not mind, so ask again, a few times, further and further apart.
+func _ask_again(delta: float) -> void:
+	if not _java or _said != 6 or _again >= AGAIN.size() or not connected():
+		_wait = 0.0
+		return
+	_wait += delta
+	if _wait > AGAIN[_again]:
+		_again += 1
+		_wait = 0.0
+		mark("asking its motors again, %d" % _again)
+		_said = -1
 		look(false)
-	_rung = 0
+
+
+## The controller as Android's window sees it this moment: steering, gas, brake, handbrake. Empty if there is nothing to go by.
+## The car goes by this where it can. The engine adds up what it was told of each controller number, and a controller that comes
+## back with another number while the brake is held leaves the brake on for good; and it tells the triggers apart by their order.
+func hands() -> Array:
+	if not _java or _moves == 0:
+		return []
+	var bits: int = _java.buttons()
+	_old_bits &= bits
+	bits &= ~_old_bits
+	var sticks: int = _java.sticks()
+	if sticks == _old_sticks:
+		sticks = 127
+	else:
+		_old_sticks = -1
+	var x := (sticks & 255) / 127.0 - 1.0
+	var side := signf(x) * _past(absf(x))
+	if bits & (1 << JOY_BUTTON_DPAD_LEFT | 1 << JOY_BUTTON_DPAD_RIGHT):
+		side = float(bits >> JOY_BUTTON_DPAD_RIGHT & 1) - float(bits >> JOY_BUTTON_DPAD_LEFT & 1)
+	return [side, maxf(_past((sticks >> 8 & 255) / 255.0), bits >> JOY_BUTTON_A & 1), maxf(_past((sticks >> 16 & 255) / 255.0), bits >> JOY_BUTTON_X & 1),
+		float(bits >> JOY_BUTTON_B & 1)]
+
+
+## The same idle play as the engine's actions have.
+func _past(v: float) -> float:
+	return clampf(inverse_lerp(0.15, 1.0, v), 0.0, 1.0)
+
+
+func _forget() -> void:
+	if _java:
+		_old_bits = _java.buttons()
+		_old_sticks = _java.sticks()
 
 
 ## Release everything the engine still believes to be held down.
 func _let_up() -> void:
-	_faking = true
 	for id: int in Input.get_connected_joypads() + [OURS]:
-		for k in 15:
-			_press(id, k, false)
-		for axis: int in [JOY_AXIS_LEFT_X, JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
-			_move(id, axis, 0.0)
+		_release(id)
+
+
+func _release(id: int) -> void:
+	_faking = true
+	for k in 15:
+		_press(id, k, false)
+	for axis: int in [JOY_AXIS_LEFT_X, JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+		_move(id, axis, 0.0)
 	Input.flush_buffered_events()
 	_faking = false
+	if id != OURS:
+		return
 	_bits = 0
 	_sticks = 127
 
@@ -305,6 +332,9 @@ func update(car: Car, track: Track, snowy: bool) -> void:
 func hush() -> void:
 	update(null, null, false)
 	_silence = 0.0
+	if _ask_later:
+		_ask_later = false
+		look()
 
 
 func _db(k: float) -> float:
@@ -316,7 +346,10 @@ func _db(k: float) -> float:
 ## This version of Godot cannot shake a controller on Android. A small class added to the app does (tools/pad_motor):
 ## through Android for controllers that have told it of their motors, over USB for a Razer Kishi.
 func _find_motor() -> void:
-	if OS.get_name() == "Android" and OS.has_feature("pad_motor") and not FileAccess.file_exists(TRYING):
+	if OS.get_name() == "Android" and OS.has_feature("pad_motor"):
+		if tries() > 2:      # it went wrong three times running: without them this once, and then try afresh
+			_tried()
+			return
 		_java = Engine.get_singleton("JavaClassWrapper").wrap("com.paperracers.pad.PadMotor")
 		if _java:
 			_java.listenAt(Engine.get_singleton("AndroidRuntime").getActivity())
@@ -324,11 +357,30 @@ func _find_motor() -> void:
 
 ## `ask` is whether Android may ask about the USB device now: not in the middle of a race.
 func look(ask := true) -> void:
-	if not _java or not connected() or strikes > 1:
+	if not _java or not connected():
 		return
-	FileAccess.open(TRYING, FileAccess.WRITE).store_string("1")
+	if ask:
+		_again = 0
+	if not _trying:
+		_trying = true
+		var f := FileAccess.open(TRYING, FileAccess.WRITE)
+		if f:
+			f.store_string(str(_before + 1))
 	_java.start(Engine.get_singleton("AndroidRuntime").getApplicationContext(), ask, way)
-	get_tree().create_timer(4.0).timeout.connect(func(): DirAccess.remove_absolute(ProjectSettings.globalize_path(TRYING)))
+	get_tree().create_timer(4.0).timeout.connect(_tried)
+
+
+## How many times running the app has ended while the motors were being asked for.
+static func tries() -> int:
+	return int(FileAccess.get_file_as_string(TRYING)) if FileAccess.file_exists(TRYING) else 0
+
+
+## That went well.
+func _tried() -> void:
+	_trying = false
+	_before = 0
+	if FileAccess.file_exists(TRYING):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(TRYING))
 
 
 func let_go() -> void:
@@ -339,6 +391,8 @@ func let_go() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED:
 		let_go()
+		_forget()
+		_tried()      # closing the app from here on is no fault of the motors
 	elif what == NOTIFICATION_APPLICATION_RESUMED:
 		look(false)
 
@@ -346,15 +400,16 @@ func _notification(what: int) -> void:
 ## Knocks die away; the road and the slides go on as long as they last.
 func _process(delta: float) -> void:
 	_hear(delta)
+	_ask_again(delta)
 	if _java and Engine.get_process_frames() % 30 == 0 and _java.state() != _said:
 		_said = _java.state()
+		mark("state %d" % _said)
 		AudioServer.set_bus_mute(AudioServer.get_bus_index(BUS), _said in [1, 4, 5])      # once is enough
 		changed.emit()
 	_knock = move_toward(_knock, 0.0, delta * 3.6)
 	_tap = move_toward(_tap, 0.0, delta * 9.0)
-	var steady := 1.0 if strikes == 0 else 0.0
-	var low := clampf(maxf(_knock, _rough * 0.55 * steady), 0.0, 1.0)
-	var high := clampf(maxf(maxf(_tap * 0.6, _knock * 0.5), _drift * steady), 0.0, 1.0)
+	var low := clampf(maxf(_knock, _rough * 0.55), 0.0, 1.0)
+	var high := clampf(maxf(maxf(_tap * 0.6, _knock * 0.5), _drift), 0.0, 1.0)
 	if _trial > 0.0:
 		_trial -= delta
 		var push := int((1.8 - _trial) / 0.3)
@@ -379,8 +434,6 @@ func how() -> String:
 	var name := Input.get_joy_name(Input.get_connected_joypads()[0])
 	if not _java:
 		return "%s. Feedback by sound" % name
-	if strikes > 1:
-		return "%s. Vibration is off because it stopped the buttons. Choose a way below to try again" % name
 	return "%s. %s" % [name, ["No motor found: feedback by sound", "Feedback by its own motors", "Android is asking whether we may use it",
 		"Android has not let us use it: press Try", "Feedback straight to the Kishi", "Feedback straight to the Kishi", "It stopped answering: feedback by sound. Press Try to start again"][_java.state()]]
 
@@ -391,5 +444,8 @@ func report() -> String:
 
 
 func _now() -> String:
-	return "Paper Racers %s, way %d, strikes %d, engine heard %d%s\n%s\n%s" % [ProjectSettings.get_setting("application/config/version", ""), way, strikes, _got,
-		", deaf" if _deaf else "", how(), _java.report() if _java else "no motor class in this build"]
+	var told := []
+	for what: String in ["steer_left", "steer_right", "accelerate", "brake", "handbrake"]:
+		told.append(snappedf(Input.get_action_strength(what), 0.01))
+	return "Paper Racers %s, way %d, engine heard %d%s\n%s\nnumbers %s, engine says %s, window says %s\n%s" % [ProjectSettings.get_setting("application/config/version", ""), way, _got,
+		", deaf" if _deaf else "", how(), Input.get_connected_joypads(), told, hands(), _java.report() if _java else "no motor class in this build"]

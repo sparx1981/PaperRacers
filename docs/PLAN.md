@@ -281,8 +281,12 @@ ones, reflections on every car and on any wet road, heat over the volcano's magm
 **Movement.** Cars are drawn between two steps of the physics, or a chase view shakes although the game runs fast. The chase camera
 looks ahead along the lap for bridges and comes down in one long sweep.
 
-**Controllers.** `pad_feel.gd` and `tools/pad_motor` feel for the motors over USB without taking the buttons away, and wake the
-controller in steps if its buttons fall silent. What it saw is in `user://pad_report.txt` and behind "Copy report".
+**Controllers.** `pad_feel.gd` and `tools/pad_motor` feel for the motors over USB without taking the buttons away. A controller
+says something only when something changes, so holding the brake at a standstill is silence too: **never** let go of it, restart it or
+switch the shaking off because it is quiet (the game did until 0.25.3, and that is what killed the buttons). If only the motors stop
+answering they are asked again after 2, 6 and 20 seconds. The car is driven by what Android's
+window sees (`PadFeel.hands`), not by the engine's count: Android may take the controller away for a moment and give it back under
+another number, and a brake held just then stayed on for good. What it saw is in `user://pad_report.txt` and behind "Copy report".
 
 **Engines.** `engines.gd` has four, made by `tools/engines.py` out of ElevenLabs takes: flat four, five-cylinder, twin cam, modern
 rally. The car decides, or the player does in the sound settings. Nine loops of each run together in step and only their loudness

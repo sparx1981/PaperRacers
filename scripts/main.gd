@@ -35,7 +35,6 @@ var _buzz_until := 0
 var _feel: PadFeel
 var _view := 0
 var _pad_way := 0
-var _pad_strikes := 0
 var _by_pad := false         # a controller was used last, not the screen
 var _buzz_k := 0.0
 var car_id := "comet"
@@ -127,7 +126,6 @@ func _ready() -> void:
 	add_child(_sfx)
 	_feel = PadFeel.new()
 	_feel.way = _pad_way
-	_feel.strikes = _pad_strikes
 	add_child(_feel)
 	_feel.set_strength(haptics, haptic_strength)
 	for group: String in volumes:
@@ -501,7 +499,6 @@ func _load_settings() -> void:
 		popups = cfg.get_value("graphics", "popups", popups)
 		haptic_strength = clampf(cfg.get_value("feel", "strength", haptic_strength), 0.05, 1.0)
 		_pad_way = cfg.get_value("sound", "pad_way", 0)
-		_pad_strikes = cfg.get_value("sound", "pad_strikes", 0)
 		_station = clampi(cfg.get_value("sound", "station", 0), 0, 2)
 		for group: String in volumes:
 			volumes[group] = clampf(cfg.get_value("sound", group, volumes[group]), 0.0, 1.0)
@@ -668,7 +665,6 @@ func _save_settings() -> void:
 	cfg.set_value("graphics", "popups", popups)
 	cfg.set_value("feel", "strength", haptic_strength)
 	cfg.set_value("sound", "pad_way", _feel.way)
-	cfg.set_value("sound", "pad_strikes", _feel.strikes)
 	cfg.set_value("sound", "station", _station)
 	cfg.set_value("sound", "engine", engine_choice)
 	for group: String in volumes:
@@ -811,6 +807,12 @@ func _drive(dt: float) -> void:
 	var thr := Input.get_action_strength("accelerate")
 	var brk := Input.get_action_strength("brake")
 	var hb := Input.get_action_strength("handbrake")
+	var hands := _feel.hands() if _by_pad else []
+	if not hands.is_empty():
+		s = hands[0]
+		thr = hands[1]
+		brk = hands[2]
+		hb = hands[3]
 	if touch.visible:
 		thr = maxf(thr, touch.throttle)
 		brk = maxf(brk, touch.brake)
@@ -986,17 +988,8 @@ func _ui() -> void:
 	_feel.changed.connect(func():
 		if menu.visible and menu.on_page("pad"):
 			menu.settings())
-	_feel.troubled.connect(func(what: String):
-		_note(what)
-		_hud.note(what)
-		if what.contains("quiet"):      # until it is back the game can be driven by hand
-			_by_pad = false
-			if race and not menu.visible:
-				touch.visible = _touch_wanted()
-		_save_settings())
 	menu.pad_way_changed.connect(func(to: int):
 		_feel.way = to
-		_feel.strikes = 0
 		_feel.look()
 		_save_settings()
 		menu.settings())
