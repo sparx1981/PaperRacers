@@ -431,3 +431,11 @@ After adding animals to a level, drive a lap both ways and check that none comes
   aeroplanes' `SmokeTrail`, smaller. Keep it to a couple per level: it is background.
 - Smoke from a damaged car is pale and thin (`main.gd`, `c.smoking`), so the road can always be seen through it.
 - `World.bends` says which barriers dent: Armco, and painted steel rails (Funfair, the Desk, Turbine Hall). Posts keep their foot in the ground.
+
+### A body of its own for each concept car
+
+- `scripts/car/concept_bodies.gd` gives the Apex, Halo, Aurelia, Relay and Wedge their own bodywork; `concept_coachwork.gd` keeps what they share
+  (floor, arms, canopy, seats). Both files are the same as in Paper Rally: change them there and here together.
+- `LAYOUT` in that file says where each one carries its lamps, exhaust and number. `Car.head_lamp`, `tail_lamp` and `pipe` take it from there, so
+  the glow sits on the lamps. All other cars keep the places they had.
+- In a race they are 8,800 to 12,500 triangles each; the Scorpion, the heaviest car before, is 12,100.

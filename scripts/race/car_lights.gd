@@ -112,12 +112,12 @@ func _car(c: Car, track: Track, lamps: bool, night: bool, kind: String, cam: Rac
 		if not c.lost.has("tail%d" % int(side)):
 			var tail := (0.45 if lamps else 0.0) + brake * (0.95 if lamps else 0.8)
 			if tail > 0.02:
-				var at := body * Vector3(x, 0.62, -c.half_len - 0.04)
+				var at := body * (c.tail_lamp * Vector3(side, 1, 1))
 				_put(at + toward, _facing, Vector2.ONE * (0.8 + brake * 1.0), RED, tail)
 				if wet:
 					_put(ground - f * c.half_len + c_side(c) * x + away * 1.7, mirror, Vector2(0.5, 4.2), RED, tail * 0.55)
 		if lamps and not c.lost.has("head%d" % int(side)):
-			var at := body * Vector3(x, 0.62, c.half_len + 0.04)
+			var at := body * (c.head_lamp * Vector3(side, 1, 1))
 			_put(at + toward, _facing, Vector2.ONE * (1.7 if night or kind == "fog" else 1.3), WARM, 0.75 if night else 0.55)
 			if wet:
 				_put(ground + f * (c.half_len + 0.3) + c_side(c) * x + away * 1.2 + Vector3.UP * rise * 0.5, mirror, Vector2(0.45, 3.0), WARM, 0.3)
@@ -129,7 +129,7 @@ func _car(c: Car, track: Track, lamps: bool, night: bool, kind: String, cam: Rac
 	var burn: float = _flame[c]
 	if burn > 0.0:
 		var k := 0.6 + 0.4 * sin(burn * 130.0)
-		var pipe := body * Vector3(-c.half_wid * 0.55, 0.36, -c.half_len - 0.35)
+		var pipe := body * c.pipe
 		_put(pipe + toward, _facing, Vector2.ONE * (1.5 + k * 0.9), Color(1.0, 0.45, 0.10), 1.0)
 		_put(pipe + toward * 1.1, _facing, Vector2.ONE * 0.75, Color(0.75, 0.85, 1.0), k)
 		if grounded:
