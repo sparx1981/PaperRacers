@@ -121,6 +121,7 @@ static func window(b: PaperKit.Builder, xf: Transform3D, w: float, h: float, fra
 	b.box(Vector3(0, 0, 0.11), Vector3(w, 0.07, 0.03), xf, frame)
 	b.box(Vector3(0, -h * 0.5 - 0.12, 0.12), Vector3(w + 0.35, 0.09, 0.22), xf, frame.darkened(0.12))
 	if shutters.r >= 0.0:
+		b.skin = PaperKit.PLANKS
 		for side: float in [-1.0, 1.0]:
 			b.box(Vector3(side * (w * 0.5 + 0.1 + w * 0.24), 0, 0.07), Vector3(w * 0.46, h + 0.12, 0.08), xf, shutters)
 			for k in 3:
@@ -152,7 +153,10 @@ static func on_wall(xf: Transform3D, face: Array, along: float, y: float) -> Tra
 ## A house: walls, corner stones, windows on every side and floor, a door, a tiled roof and a chimney.
 static func house(b: PaperKit.Builder, xf: Transform3D, w: float, d: float, floors: int, wall: Color, tiles: Array, trim: Color, shut := Color(-1, 0, 0), roof_h := 1.8, stone := Color(-1, 0, 0)) -> float:
 	var h := floors * 2.3 + 0.4
+	var was := b.skin
+	b.skin = PaperKit.PLASTER if was == PaperKit.CARD else was
 	b.box(Vector3(0, h * 0.5 - 0.6, 0), Vector3(w, h + 1.2, d), xf, wall)
+	b.skin = PaperKit.STONE
 	var plinth := stone if stone.r >= 0.0 else wall.darkened(0.25)
 	b.box(Vector3(0, 0.0, 0), Vector3(w + 0.14, 0.7, d + 0.14), xf, plinth)
 	if stone.r >= 0.0:
@@ -161,6 +165,7 @@ static func house(b: PaperKit.Builder, xf: Transform3D, w: float, d: float, floo
 				for k in int(h / 0.7):
 					var big := 0.5 if k % 2 == 0 else 0.34
 					b.box(Vector3(x * (w * 0.5 - big * 0.5 + 0.05), 0.6 + k * 0.7, z * (d * 0.5 - big * 0.5 + 0.05)), Vector3(big, 0.42, big), xf, stone)
+	b.skin = PaperKit.PLASTER if was == PaperKit.CARD else was
 	for f: Array in faces(w, d):
 		var n := maxi(int(float(f[2]) / 2.3), 1)
 		for fl in floors:
@@ -171,9 +176,11 @@ static func house(b: PaperKit.Builder, xf: Transform3D, w: float, d: float, floo
 				else:
 					window(b, on_wall(xf, f, x, 1.65 + fl * 2.3), 0.8, 1.1, trim, true, shut)
 	gable(b, xf * at(0, h, 0), w, d, roof_h, tiles, 0.45, 5, wall)
+	b.skin = PaperKit.STONE if stone.r >= 0.0 else PaperKit.BRICK
 	b.box(Vector3(w * 0.28, h + roof_h * 0.75, -d * 0.14), Vector3(0.62, 1.7, 0.62), xf, plinth)
 	b.box(Vector3(w * 0.28, h + roof_h * 0.75 + 0.9, -d * 0.14), Vector3(0.78, 0.16, 0.78), xf, plinth.lightened(0.15))
 	b.hearths.append([xf * Vector3(w * 0.28, h + roof_h * 0.75 + 1.05, -d * 0.14), 0.8])
+	b.skin = was
 	return h + roof_h
 
 
@@ -615,3 +622,33 @@ static func voussoirs(b: PaperKit.Builder, xf: Transform3D, span: float, spring:
 		var tone := col.darkened(0.07 * (k % 2)) if k != n / 2 else col.lightened(0.08)
 		var more := 1.25 if k == n / 2 else 1.0
 		b.box(Vector3.ZERO, Vector3(broad * more, PI * half / n * 0.94, 0.16 + 0.06 * more), xf * Transform3D(Basis(Vector3.BACK, PI - t), Vector3(-cos(t) * half, spring + sin(t) * half * (1.0 + sharp * sin(t)), at_z)), tone)
+
+
+## Where plaster has come off a wall: an uneven patch of the brick behind it, with a pale broken rim. at faces out of the wall.
+static func bare_patch(b: PaperKit.Builder, at_: Transform3D, r: float, seed_v: int, brick := Color("#b0705a"), rim := Color("#e4d9c4")) -> void:
+	var was: float = b.skin
+	var n := (at_.basis * Vector3.BACK).normalized()
+	for coat in 2:
+		b.skin = PaperKit.PLASTER if coat == 0 else PaperKit.BRICK
+		var c := PaperKit.lin(rim if coat == 0 else brick)
+		var spot := func(k: int) -> Vector3:
+			var a := TAU * (k % 9) / 9.0
+			var far := r * (0.78 + 0.26 * sin((k % 9) * 2.4 + seed_v * 1.7) + 0.14 * sin((k % 9) * 4.1 + seed_v)) + (0.09 if coat == 0 else 0.0)
+			return at_ * Vector3(cos(a) * far * 1.25, sin(a) * far * 0.8, 0.025 + 0.02 * coat)
+		for k in 9:
+			b.tri3(at_ * Vector3(0, 0, 0.025 + 0.02 * coat), spot.call(k), spot.call(k + 1), n, c, c, c)
+	b.skin = was
+
+
+## One of the beasts cast in bronze or cut in stone: its shape, in one colour and one material.
+static func cast(b: PaperKit.Builder, xf: Transform3D, beast: String, col: Color, made := PaperKit.GRANITE) -> void:
+	var arr := (load("res://assets/models/beasts/%s.res" % beast) as Mesh).surface_get_arrays(0)
+	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] else PackedInt32Array(range(vs.size()))
+	var was: float = b.skin
+	b.skin = made
+	for k in range(0, idx.size(), 3):
+		var c := PaperKit.lin(col.darkened(0.04 * ((k / 3) % 3)))
+		b.tri3(xf * vs[idx[k]], xf * vs[idx[k + 1]], xf * vs[idx[k + 2]], (xf.basis * (ns[idx[k]] + ns[idx[k + 1]] + ns[idx[k + 2]])).normalized(), c, c, c)
+	b.skin = was

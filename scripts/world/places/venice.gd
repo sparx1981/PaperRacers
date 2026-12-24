@@ -50,8 +50,11 @@ static func shore(p: Vector2, t: Terrain) -> float:
 
 static func land(p: Vector2, t: Terrain) -> float:
 	var dry := -0.2
-	if FLOOD.has_point(p):
-		dry = -0.5
+	var q := (p - FLOOD.get_center()).abs() - FLOOD.size * 0.5
+	var out := maxf(q.x, q.y) if q.x < 0.0 or q.y < 0.0 else Vector2(q.x, q.y).length()
+	if out < 11.0:      # a hollow with an uneven rim, just higher than the tide: the water runs out on it as it does on a beach
+		out += t.fine(p * 1.7) * 2.6 + t.roll(p * 2.3) * 1.6
+		dry = lerpf(-0.5, -0.1, smoothstep(-5.0, 0.6, out)) if out < 5.6 else lerpf(-0.1, -0.2, smoothstep(5.6, 9.0, out))
 	return lerpf(-3.6, dry, clampf(shore(p, t) / 1.4 + 0.5, 0.0, 1.0))
 
 
@@ -79,7 +82,7 @@ func make() -> void:
 ## Stone edges to everything the water touches.
 func _quays(b: PaperKit.Builder) -> void:
 	var was := b.skin
-	b.skin = PaperKit.STONE
+	b.skin = PaperKit.BLOCKS
 	var r := _track.terrain.area
 	var x := r.position.x
 	while x < r.end.x:      # both banks of the Grand Canal
@@ -137,9 +140,12 @@ func _rialto(b: PaperKit.Builder) -> void:
 			var xf := along(s, side * 8.4, -0.3) * Transform3D(Basis(Vector3.UP, -side * PI * 0.5), Vector3.ZERO)      # facing the road
 			var w := 6.0
 			for x: float in [-1.0, 1.0]:
+				b.skin = PaperKit.BLOCKS
 				b.box(Vector3(x * (w * 0.5 - 0.4), h * 0.36 - 0.5, 0), Vector3(0.8, h * 0.72 + 1.0, 1.7), xf, WHITE, PALE)
+			b.skin = PaperKit.GRANITE
 			_arch(b, xf * Folds.at(0, h * 0.62, 0), w - 1.6, 1.3, 1.7, WHITE)
 			b.box(Vector3(0, h * 0.62 + 1.75, 0), Vector3(w, 0.9, 1.9), xf, Color("#f6efe0"), PALE)
+			b.skin = PaperKit.CARD
 			b.box(Vector3(0, 0.7, -0.5), Vector3(w - 1.8, 1.4, 0.4), xf, [Color("#7a3a34"), Color("#3f6b52"), Color("#4b6f86")][k % 3])      # a shop inside
 			b.box(Vector3(0, 1.75, -0.2), Vector3(w - 1.8, 0.7, 0.1), xf, Color("#ffe2a0"), Color(-1, 0, 0), true)
 			Seaside.cloth(b, xf * Vector3(-w * 0.5 + 0.7, h * 0.6, 0.7), xf * Vector3(w * 0.5 - 0.7, h * 0.6, 0.7), xf * Vector3(w * 0.5 - 0.7, h * 0.6 - 0.7, 1.9), xf * Vector3(-w * 0.5 + 0.7, h * 0.6 - 0.7, 1.9), 9, [Color("#c4302b"), Color("#2f7f6a"), Color("#e2a83a")][(k + int(side)) % 3])
@@ -201,7 +207,7 @@ func _tide() -> void:
 	m.set_shader_parameter("level", TIDE)
 	_world.materials.append(m)
 	var b := PaperKit.Builder.new(3)
-	var r := FLOOD.grow(3.0)
+	var r := FLOOD.grow(4.5)
 	var x := r.position.x
 	while x < r.end.x:
 		var z := r.position.y
@@ -281,10 +287,19 @@ func house(seed_v: int, floors: int) -> Mesh:
 	var w := 6.6 + 1.2 * (seed_v % 2)
 	var d := 6.4
 	var h := floors * 2.7 + 0.5
+	b.skin = PaperKit.PLASTER
 	b.box(Vector3(0, h * 0.5 - 0.5, 0), Vector3(w, h + 1.0, d), Folds.I, wall)
 	b.skin = PaperKit.BRICK
 	b.box(Vector3(0, 0.0, 0), Vector3(w + 0.12, 1.5, d + 0.12), Folds.I, Color("#b0705a"))
-	b.skin = PaperKit.CARD
+	for f: Array in Folds.faces(w, d):      # where the damp has climbed and the plaster has let go
+		for k in 2:
+			Folds.bare_patch(b, Folds.on_wall(Folds.I, f, (rng.randf() - 0.5) * (float(f[2]) - 1.6), [1.0, h - 1.3][k] + rng.randf_range(-0.2, 0.5)), rng.randf_range(0.5, 1.0), rng.randi() % 50)
+	b.skin = PaperKit.GRANITE
+	if seed_v % 2 == 0:      # dressed stones up the corners
+		for x: float in [-1.0, 1.0]:
+			for k in int((h - 1.2) / 0.62):
+				var big := 0.62 if k % 2 else 0.4
+				b.box(Vector3(x * (w * 0.5 - big * 0.5 + 0.05), 1.2 + k * 0.62, d * 0.5 - 0.16), Vector3(big, 0.5, 0.44), Folds.I, PALE)
 	b.box(Vector3(0, 0.82, 0), Vector3(w + 0.2, 0.16, d + 0.2), Folds.I, WHITE)
 	b.box(Vector3(0, h - 0.1, 0), Vector3(w + 0.5, 0.28, d + 0.5), Folds.I, WHITE)
 	var faces := Folds.faces(w, d)
@@ -333,17 +348,80 @@ func house(seed_v: int, floors: int) -> Mesh:
 	return b.mesh()
 
 
-## What is seen only over the others' roofs.
+## A flat window for walls seen from a distance: frame, pane, sill and shutters, in as few faces as will do.
+func _pane(b: PaperKit.Builder, at: Transform3D, w: float, h: float, lit: bool, shut: Color, open := true) -> void:
+	var n := (at.basis * Vector3.BACK).normalized()
+	var flat := func(x: float, y: float, z: float, wide: float, tall: float, ink: Color) -> void:
+		b.quad(at * Vector3(x - wide, y - tall, z), at * Vector3(x + wide, y - tall, z), at * Vector3(x + wide, y + tall, z), at * Vector3(x - wide, y + tall, z), n, ink)
+	b.skin = PaperKit.PLASTER
+	flat.call(0.0, 0.0, 0.03, w * 0.5 + 0.13, h * 0.5 + 0.13, PaperKit.lin(WHITE))
+	b.skin = PaperKit.PLANKS
+	if open:
+		flat.call(0.0, 0.0, 0.05, w * 0.5, h * 0.5, PaperKit.lin(Color("#ffdf9e") if lit else Color("#46606e"), 0.0 if lit else 1.0))
+		flat.call(0.0, 0.0, 0.07, 0.04, h * 0.5, PaperKit.lin(WHITE))
+		for s: float in [-1.0, 1.0]:
+			b.box(Vector3(s * (w * 0.5 + 0.12 + w * 0.25), 0, 0.07), Vector3(w * 0.48, h + 0.1, 0.09), at, shut)
+	else:
+		for s: float in [-1.0, 1.0]:
+			flat.call(s * w * 0.25, 0.0, 0.06 + 0.02 * s, w * 0.24, h * 0.5, PaperKit.lin(shut))
+	b.box(Vector3(0, -h * 0.5 - 0.12, 0.12), Vector3(w + 0.4, 0.1, 0.24), at, PALE)
+
+
+## The houses behind: plainer, but no two alike in shape. Some have a lower wing, a gable, an upper room or a deck on the roof.
 func block(seed_v: int) -> Mesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v * 7
 	var b := PaperKit.Builder.new(seed_v)
-	var h := 6.0 + 1.6 * (seed_v % 3)
-	b.box(Vector3(0, h * 0.5 - 0.5, 0), Vector3(9.4, h + 1.0, 9.0), Folds.I, WALLS[(seed_v * 3) % 8])
-	for f: Array in Folds.faces(9.4, 9.0):
-		for k in 3:
-			for fl in 2:
-				b.box(Vector3(0, 0, 0.03), Vector3(0.9, 1.3, 0.06), Folds.on_wall(Folds.I, f, (k - 1) * 2.8, h - 1.6 - fl * 2.6), Color("#ffdf9e") if (k + fl + seed_v) % 2 else Color("#46606e"), Color(-1, 0, 0), (k + fl + seed_v) % 2 == 1)
-	Folds.hip(b, Folds.at(0, h, 0), 10.2, 9.8, 2.0, TILES, 0.3, 2)
-	_pot(b, Folds.at(2.4, h + 0.5, -1.6))
+	b.wear = 0.4
+	var kind := seed_v % 6
+	var parts := [[Vector2(0, 0), Vector2(9.4, 9.0), 6.0 + 1.6 * (seed_v % 3)]]
+	if kind in [1, 4]:
+		parts = [[Vector2(-1.9, 0), Vector2(5.6, 9.0), 8.4 - 0.4 * kind], [Vector2(2.8, 0.8), Vector2(3.8, 7.4), 5.2]]
+	elif kind == 5:
+		parts = [[Vector2(0, -1.4), Vector2(9.4, 6.2), 7.6], [Vector2(-1.6, 3.0), Vector2(6.0, 3.0), 3.4]]
+	for n in parts.size():
+		var mid: Vector2 = parts[n][0]
+		var size: Vector2 = parts[n][1]
+		var h: float = parts[n][2]
+		var at := Folds.at(mid.x, 0, mid.y)
+		var wall: Color = WALLS[(seed_v * 3 + n * 2) % 8]
+		var shut: Color = SHUT[(seed_v + n) % 4]
+		b.skin = PaperKit.PLASTER
+		b.box(Vector3(0, h * 0.5 - 0.5, 0), Vector3(size.x, h + 1.0, size.y), at, wall)
+		b.skin = PaperKit.BRICK
+		b.box(Vector3(0, 0.0, 0), Vector3(size.x + 0.12, 1.3, size.y + 0.12), at, Color("#b0705a"))
+		for f: Array in Folds.faces(size.x, size.y):
+			var many := maxi(1, int(float(f[2]) / 2.5))
+			Folds.bare_patch(b, Folds.on_wall(at, f, (rng.randf() - 0.5) * (float(f[2]) - 2.0), rng.randf_range(1.0, h - 1.0)), rng.randf_range(0.6, 1.2), rng.randi() % 50)
+			for fl in int(h / 2.6):
+				for k in many:
+					var spot := Folds.on_wall(at, f, (k - (many - 1) * 0.5) * float(f[2]) / many, h - 1.4 - fl * 2.5)
+					if rng.randf() < 0.88:
+						_pane(b, spot, 0.8, 1.2, rng.randf() < 0.55, shut, rng.randf() < 0.75)
+		b.skin = PaperKit.PLASTER
+		b.box(Vector3(0, h - 0.08, 0), Vector3(size.x + 0.4, 0.24, size.y + 0.4), at, WHITE)
+		if kind == 2 or n == 1 and kind != 5:
+			Folds.gable(b, at * Folds.at(0, h, 0) * (Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO) if size.y > size.x else Folds.I), maxf(size.x, size.y), minf(size.x, size.y), 1.7, TILES, 0.3, 4, wall)
+		elif kind == 3:      # flat, with a room on top and washing out to dry
+			b.skin = PaperKit.TILES
+			b.box(Vector3(0, h + 0.04, 0), Vector3(size.x, 0.1, size.y), at, Color("#c98f72"))
+			b.skin = PaperKit.PLASTER
+			for f: Array in Folds.faces(size.x - 0.2, size.y - 0.2):
+				b.box(Vector3(0, 0.35, 0), Vector3(float(f[2]), 0.7, 0.2), Folds.on_wall(at, f, 0, h), wall.lightened(0.08))
+			b.box(Vector3(-2.0, h + 1.2, -1.6), Vector3(4.2, 2.4, 4.4), at, wall.lightened(0.05))
+			_pane(b, at * Folds.at(-2.0, h + 1.2, 0.6), 0.9, 1.2, true, shut)
+			Folds.hip(b, at * Folds.at(-2.0, h + 2.4, -1.6), 5.0, 5.2, 1.1, TILES, 0.3, 3)
+			b.skin = PaperKit.CANVAS
+			for k in 4:
+				b.box(Vector3(0.9 + k * 0.85, h + 1.25, 1.6), Vector3(0.7, 0.9, 0.04), at, [Color("#f4efe4"), Color("#d8604a"), Color("#f4efe4"), Color("#6f9ab8")][k])
+			b.skin = PaperKit.PLANKS
+			Folds.strut(b, at * Vector3(0.3, h + 1.75, 1.6), at * Vector3(4.3, h + 1.75, 1.6), 0.05, WHITE)
+			for x: float in [0.3, 4.3]:
+				Folds.strut(b, at * Vector3(x, h, 1.6), at * Vector3(x, h + 1.8, 1.6), 0.09, Color("#8a5a3b"))
+		else:
+			Folds.hip(b, at * Folds.at(0, h, 0), size.x + 0.8, size.y + 0.8, 1.9, TILES, 0.3, 4)
+		b.skin = PaperKit.CARD
+		_pot(b, at * Folds.at(size.x * 0.26, h + 0.5, -size.y * 0.2))
 	return b.mesh()
 
 
@@ -355,8 +433,14 @@ func palace(seed_v: int) -> Mesh:
 	var w := 12.6
 	var d := 8.0
 	var h := 9.4
+	b.skin = PaperKit.PLASTER
 	b.box(Vector3(0, h * 0.5 - 1.7, 0), Vector3(w, h + 3.4, d), Folds.I, wall)
-	b.box(Vector3(0, -0.9, 0), Vector3(w + 0.2, 3.6, d + 0.2), Folds.I, WHITE)
+	b.skin = PaperKit.BLOCKS
+	b.box(Vector3(0, 0.0, 0), Vector3(w + 0.2, 5.4, d + 0.2), Folds.I, WHITE.darkened(0.04) if seed_v % 2 else wall.lerp(WHITE, 0.55))
+	for f: Array in Folds.faces(w, d):
+		for k in 2:
+			Folds.bare_patch(b, Folds.on_wall(Folds.I, f, (0.5 - k) * (float(f[2]) - 2.2), 3.7 + 3.9 * ((k + seed_v) % 2)), 0.7 + 0.1 * (seed_v % 3), seed_v + k * 7)
+	b.skin = PaperKit.GRANITE
 	for y: float in [3.2, 6.3, h - 0.1]:
 		b.box(Vector3(0, y, 0), Vector3(w + 0.4, 0.26, d + 0.4), Folds.I, WHITE)
 	for turn in 2:
@@ -374,9 +458,9 @@ func palace(seed_v: int) -> Mesh:
 				_lancet(b, xf * Folds.at(x, y, d * 0.5), 0.85, 1.5, true)
 				_balcony(b, xf * Folds.at(x, y - 1.1, d * 0.5), 1.7)
 		for x: float in [-4.6, -2.6, 2.6, 4.6]:
-			_lancet(b, xf * Folds.at(x, 1.7, d * 0.5), 0.8, 1.2, x > 0.0)
-		b.box(Vector3(0, 1.0, d * 0.5 + 0.06), Vector3(2.4, 3.4, 0.14), xf, Color("#3a2f30"))      # the water gate
-		_arch(b, xf * Folds.at(0, 1.9, d * 0.5 + 0.12), 2.2, 1.0, 0.24, WHITE, 0.3, 0.2)
+			_lancet(b, xf * Folds.at(x, 1.6, d * 0.5 + 0.1), 0.8, 1.2, x > 0.0)
+		b.box(Vector3(0, 1.0, d * 0.5 + 0.12), Vector3(2.4, 3.4, 0.14), xf, Color("#3a2f30"))      # the water gate
+		_arch(b, xf * Folds.at(0, 1.9, d * 0.5 + 0.2), 2.2, 1.0, 0.24, WHITE, 0.3, 0.2)
 		for k in 4:
 			b.box(Vector3(0, -0.1 - k * 0.35, d * 0.5 + 0.4 + k * 0.35), Vector3(3.4 + k * 0.2, 0.36, 0.5), xf, PALE)
 		if seed_v % 2 == 0:
@@ -385,7 +469,7 @@ func palace(seed_v: int) -> Mesh:
 	for f: float in [-1.0, 1.0]:
 		for fl in 3:
 			for z: float in [-1.8, 1.8]:
-				Folds.window(b, Folds.at(f * w * 0.5, 1.7 + fl * 3.0, z, f * PI * 0.5), 0.8, 1.3, WHITE, fl != 1, SHUT[seed_v % 4])
+				Folds.window(b, Folds.at(f * (w * 0.5 + (0.1 if fl == 0 else 0.0)), 1.5 + fl * 3.1, z, f * PI * 0.5), 0.8, 1.3, WHITE, fl != 1, SHUT[seed_v % 4])
 	Folds.hip(b, Folds.at(0, h, 0), w - 0.8, d - 0.8, 1.5, TILES, 0.5, 3)
 	_pot(b, Folds.at(3.6, h + 0.3, 0.6))
 	_pot(b, Folds.at(-3.9, h + 0.3, -0.8))
@@ -397,11 +481,14 @@ func arcade(seed_v: int) -> Mesh:
 	var b := PaperKit.Builder.new(seed_v)
 	var w := 16.0
 	var h := 9.0
+	b.skin = PaperKit.BLOCKS
 	b.box(Vector3(0, h * 0.5, -3.2), Vector3(w, h, 6.0), Folds.I, PALE)
 	b.box(Vector3(0, 1.7, -0.15), Vector3(w, 3.4, 0.2), Folds.I, Color("#5a4a44"))
 	for k in 5:
 		var x := -6.4 + k * 3.2
+		b.skin = PaperKit.BLOCKS
 		b.box(Vector3(x + 1.6, 1.4, 0.3), Vector3(0.6, 2.8, 0.7), Folds.I, WHITE)
+		b.skin = PaperKit.GRANITE
 		_arch(b, Folds.at(x, 2.0, 0.3), 2.5, 1.0, 0.7, WHITE, 0.36)
 		b.box(Vector3(x, 0.95, -0.02), Vector3(2.0, 1.7, 0.1), Folds.I, Color("#ffe2a0"), Color(-1, 0, 0), true)
 		Seaside.cloth(b, Vector3(x - 1.2, 2.5, 0.7), Vector3(x + 1.2, 2.5, 0.7), Vector3(x + 1.2, 1.9, 2.1), Vector3(x - 1.2, 1.9, 2.1), 6, Color("#e9e0cc") if seed_v % 2 else Color("#c9694a"))
@@ -423,20 +510,27 @@ func basilica() -> Mesh:
 	var b := PaperKit.Builder.new(90)
 	var gold := Color("#f0b93a")
 	var lead := [Color("#7f97a5"), Color("#8ca5b2"), Color("#99b1bc"), Color("#a6bcc6")]
+	b.skin = PaperKit.BLOCKS
 	b.box(Vector3(0, 3.4, -8.0), Vector3(25.0, 8.0, 15.6), Folds.I, Color("#e2d3b8"), PALE)
+	b.skin = PaperKit.GRANITE
 	for k in 5:
 		var x := -10.0 + k * 5.0
 		var big := k == 2
 		var w := 4.6 if big else 3.6
 		var y := 3.1 if big else 2.5
+		b.skin = PaperKit.PLANKS
 		b.box(Vector3(x, y * 0.5, 0.05), Vector3(w - 0.4, y, 0.12), Folds.I, Color("#6b3a2c"))
 		b.box(Vector3(x, 1.0, 0.13), Vector3(w * 0.42, 2.0, 0.1), Folds.I, Color("#8a5a34"))
+		b.skin = PaperKit.GRANITE
 		for q in 3:
+			b.skin = PaperKit.RELIEF if q == 2 else PaperKit.GRANITE
 			_arch(b, Folds.at(x, y, 0.35 - q * 0.16), w - 0.5 - q * 0.5, 1.6 if big else 1.3, 0.5, [WHITE, Color("#c98f86"), gold][q], 0.34)
+		b.skin = PaperKit.RELIEF
 		for q in 5:      # the mosaic in the half round
 			var t := PI * (q + 0.5) / 5.0
 			var c := PaperKit.lin([gold, Color("#3f78b0"), Color("#ffd86a"), Color("#b5402f"), gold][q])
 			b.tri3(Vector3(x, y, 0.16), Vector3(x + cos(t - 0.31) * w * 0.34, y + sin(t - 0.31) * 1.1, 0.16), Vector3(x + cos(t + 0.31) * w * 0.34, y + sin(t + 0.31) * 1.1, 0.16), Vector3.BACK, c, c, c)
+		b.skin = PaperKit.GRANITE
 		for s: float in [-1.0, 1.0]:      # clusters of coloured columns
 			for q in 2:
 				Folds.lathe(b, Folds.at(x + s * (w * 0.5 - 0.1), q * 1.5, 0.55), [[0.17, 0.0], [0.14, 1.3], [0.24, 1.5]], [[Color("#b57a72"), Color("#7f9a86"), Color("#d8cbb0")][(k + q) % 3], WHITE], 7, 0.08)
@@ -447,25 +541,26 @@ func basilica() -> Mesh:
 	for k in 5:      # the upper row, with its flame-shaped gables and pinnacles
 		var x := -10.0 + k * 5.0
 		var w := 4.4
+		b.skin = PaperKit.BLOCKS
 		b.box(Vector3(x, 6.6, -0.2), Vector3(w, 2.4, 0.5), Folds.I, Color("#e2d3b8"))
+		b.skin = PaperKit.GRANITE
 		_arch(b, Folds.at(x, 7.4, 0.12), w - 0.9, 1.5, 0.3, WHITE, 0.4, 0.9)
+		b.skin = PaperKit.RELIEF
 		for q in 5:
 			var t := PI * (q + 0.5) / 5.0
 			var c := PaperKit.lin([Color("#3f78b0"), gold, Color("#ffd86a"), gold, Color("#3f78b0")][q] if k != 2 else Color("#ffdf9e"), 0.0 if k == 2 else 1.0)
 			b.tri3(Vector3(x, 7.4, 0.1), Vector3(x + cos(t - 0.31) * 1.7, 7.4 + sin(t - 0.31) * 1.5, 0.1), Vector3(x + cos(t + 0.31) * 1.7, 7.4 + sin(t + 0.31) * 1.5, 0.1), Vector3.BACK, c, c, c)
+		b.skin = PaperKit.GRANITE
 		Folds.lathe(b, Folds.at(x, 10.1, 0.0), [[0.12, 0.0], [0.24, 0.3], [0.0, 1.0]], [gold], 6)
 	for k in 6:
 		var x := -12.5 + k * 5.0
 		b.box(Vector3(x, 7.6, 0.0), Vector3(0.8, 3.4, 0.8), Folds.I, WHITE)
 		Folds.lathe(b, Folds.at(x, 9.3, 0.0), [[0.62, 0.0], [0.4, 0.8], [0.0, 2.4]], [WHITE, Color("#dccfb6")], 6)
-	for k in 4:      # the horses over the middle door
-		var x := -1.8 + k * 1.2
-		var c := Color("#b98a3a") if k % 2 else Color("#a87a30")
-		b.box(Vector3(x, 7.0, 0.8), Vector3(0.46, 0.55, 1.2), Folds.I, c)
-		b.box(Vector3(x, 7.55, 1.4), Vector3(0.3, 0.8, 0.36), Folds.at(0, 0, 0), c)
-		b.box(Vector3(x, 7.85, 1.66), Vector3(0.24, 0.28, 0.6), Folds.I, c.lightened(0.1))
-		for q: Array in [[-0.16, 0.4], [0.16, 0.4], [-0.16, 1.2], [0.16, 1.2]]:
-			b.box(Vector3(x + q[0], 6.4, q[1]), Vector3(0.12, 0.8, 0.12), Folds.I, c)
+	for k in 4:      # the horses over the middle door, each with a foot raised
+		var way := Transform3D(Basis(Vector3.UP, [0.12, -0.1, 0.1, -0.14][k]).scaled(Vector3.ONE * 0.92), Vector3(-2.1 + k * 1.4, 5.3, 0.6))
+		Folds.cast(b, way, "horse", Color("#b98a3a") if k % 2 else Color("#a87a30"), PaperKit.CARD)
+		b.box(Vector3(-2.1 + k * 1.4, 5.25, 0.6), Vector3(0.9, 0.14, 2.4), Folds.I, WHITE)
+	b.skin = PaperKit.CARD
 	for q: Array in [[0, -8.2, 3.7], [0, -2.9, 2.9], [0, -13.2, 2.9], [-7.6, -8.2, 3.0], [7.6, -8.2, 3.0]]:
 		var r: float = q[2]
 		Folds.lathe(b, Folds.at(q[0], 7.3, q[1]), [[r, 0.0], [r, 1.7]], [WHITE], 16, 0.06)
@@ -525,8 +620,10 @@ func doge() -> Mesh:
 	var b := PaperKit.Builder.new(92)
 	var w := 27.0
 	var d := 13.0
+	b.skin = PaperKit.PLASTER
 	b.box(Vector3(0, 2.0, 0), Vector3(w - 2.4, 5.0, d - 2.4), Folds.I, Color("#7a665c"))
 	b.box(Vector3(0, 8.0, 0), Vector3(w, 5.2, d), Folds.I, Color("#e8b8a4"), PALE)
+	b.skin = PaperKit.GRANITE
 	for f: Array in Folds.faces(w, d):
 		var n := int(float(f[2]) / 2.7)
 		var each := float(f[2]) / n
@@ -541,11 +638,13 @@ func doge() -> Mesh:
 				_arch(b, a * Folds.at(0, 1.1, 0), each * 0.5 - 0.2, 0.4, 0.3, WHITE, 0.16, 0.25)
 			Folds.lathe(b, at * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 5.15, -0.2)), [[0.34, 0.16], [0.0, 0.17]], [WHITE], 8, 0.0)
 			# lozenges of rose and white, laid as a net
+			b.skin = PaperKit.PLASTER
 			for r in 4:
 				for c in 2:
 					var p := at * Folds.at((c - 0.25 - 0.5 * (r % 2)) * each * 0.5, 6.2 + r * 1.1, 0.03)
 					var ink := PaperKit.lin([Color("#d9917c"), Color("#f4e6d6")][(c + r) % 2])
 					b.quad(p * Vector3(-each * 0.22, 0, 0), p * Vector3(0, -0.5, 0), p * Vector3(each * 0.22, 0, 0), p * Vector3(0, 0.5, 0), (p.basis * Vector3.BACK).normalized(), ink)
+			b.skin = PaperKit.GRANITE
 			if k % 2 == 1:
 				_lancet(b, at * Folds.at(0, 8.0, 0.05), 1.3, 2.0, true)
 			Folds.lathe(b, at * Folds.at(0, 10.6, -0.3), [[0.34, 0.0], [0.42, 0.4], [0.14, 0.8], [0.0, 1.7]], [WHITE], 5, 0.1)
@@ -558,6 +657,7 @@ func doge() -> Mesh:
 ## The covered bridge of white stone where the prisoners sighed.
 func sighs() -> Mesh:
 	var b := PaperKit.Builder.new(93)
+	b.skin = PaperKit.BLOCKS
 	b.box(Vector3(0, 5.7, 0), Vector3(12.0, 2.6, 3.0), Folds.I, WHITE)
 	_arch(b, Folds.at(0, 2.4, 0), 9.2, 2.0, 3.0, PALE, 0.5)
 	for x: float in [-5.4, 5.4]:
@@ -583,15 +683,10 @@ func pillar(which: int) -> Mesh:
 	Folds.lathe(b, Folds.at(0, 1.0, 0), [[0.72, 0.0], [0.62, 7.6], [1.0, 8.3], [1.0, 8.5], [0.0, 8.5]], [Color("#a8877a") if which else Color("#8f9690"), WHITE], 12, 0.05)
 	var gold := Color("#b98f3e")
 	if which == 0:
-		b.box(Vector3(0, 10.2, -0.1), Vector3(0.7, 0.75, 2.1), Folds.I, gold)
-		b.box(Vector3(0, 10.7, 1.1), Vector3(0.75, 0.9, 0.75), Folds.I, gold.lightened(0.1))
-		b.box(Vector3(0, 10.6, 1.55), Vector3(0.4, 0.4, 0.4), Folds.I, gold.lightened(0.2))
-		for q: Array in [[-0.24, -0.9], [0.24, -0.9], [-0.24, 0.8], [0.24, 0.8]]:
-			b.box(Vector3(q[0], 9.7, q[1]), Vector3(0.22, 0.6, 0.24), Folds.I, gold)
+		Folds.cast(b, Transform3D(Basis().scaled(Vector3.ONE * 1.15), Vector3(0, 9.5, 0)), "lion", gold, PaperKit.CARD)
 		for s: float in [-1.0, 1.0]:
 			for k in 4:
-				Folds.strut(b, Vector3(s * 0.35, 10.5, 0.3), Vector3(s * (0.8 + k * 0.12), 11.7 - k * 0.3, -0.5 - k * 0.35), 0.2, gold.lightened(0.05 * k))
-		Folds.strut(b, Vector3(0, 10.4, -1.1), Vector3(0, 11.0, -1.9), 0.16, gold)
+				Folds.strut(b, Vector3(s * 0.4, 11.1, 0.3), Vector3(s * (1.0 + k * 0.12), 12.7 - k * 0.32, -0.5 - k * 0.35), 0.2, gold.lightened(0.05 * k))
 	else:
 		b.box(Vector3(0, 9.7, 0), Vector3(0.6, 0.4, 2.3), Folds.I, Color("#6f8a6a"))
 		Folds.person(b, Transform3D(Basis().scaled(Vector3.ONE * 1.25), Vector3(0, 9.8, 0)), Color("#d8ccb4"), Color("#c9bda5"), Color("#d8ccb4"), Color(-1, 0, 0), {"pose": "point"})
@@ -602,12 +697,17 @@ func pillar(which: int) -> Mesh:
 ## The clock tower: a gold and blue face, a lion on stars and two bronze men who strike the bell.
 func clock() -> Mesh:
 	var b := PaperKit.Builder.new(95)
+	b.skin = PaperKit.BLOCKS
 	b.box(Vector3(0, 7.0, 0), Vector3(6.4, 14.0, 5.4), Folds.I, Color("#e6d8bc"), PALE)
+	b.skin = PaperKit.PLANKS
 	b.box(Vector3(0, 1.8, 2.72), Vector3(3.2, 3.6, 0.1), Folds.I, Color("#4a3a38"))
+	b.skin = PaperKit.GRANITE
 	_arch(b, Folds.at(0, 3.0, 2.8), 3.0, 1.4, 0.4, WHITE, 0.4)
 	var face := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 7.0, 2.72))
 	Folds.lathe(b, face, [[2.5, 0.0], [2.4, 0.2], [2.05, 0.2]], [WHITE], 20, 0.0)
+	b.skin = PaperKit.RELIEF
 	Folds.lathe(b, face, [[2.05, 0.14], [1.5, 0.15], [0.7, 0.16], [0.0, 0.17]], [Color("#2f5fa8"), Color("#e8b23a"), Color("#2f5fa8")], 20, 0.05)
+	b.skin = PaperKit.CARD
 	for k in 12:
 		var a := TAU * k / 12.0
 		b.box(Vector3(sin(a) * 1.78, 7.0 + cos(a) * 1.78, 2.92), Vector3(0.18, 0.3, 0.06), Folds.I, Color("#ffd86a"))
@@ -781,7 +881,7 @@ func dress() -> void:
 	for k in 8:
 		kinds.append(house(500 + k, 2 + (k * 5) % 3 % 2 + (1 if k % 4 == 3 else 0)))
 	var behind: Array = []
-	for k in 4:
+	for k in 6:
 		behind.append(block(540 + k))
 	n = 0
 	for back_row in 2:
@@ -798,7 +898,7 @@ func dress() -> void:
 					continue
 				var i := _track.nearest(p)
 				var way := _track.pts[i] - p if i >= 0 else Vector2.DOWN
-				put(kinds[n * 3 % 8] if near else behind[n % 4], p, snappedf(atan2(way.x, way.y), PI * 0.5), 4.0 if near else 5.4, 0.8)
+				put(kinds[n * 3 % 8] if near else behind[n * 5 % 6], p, snappedf(atan2(way.x, way.y), PI * 0.5), 4.0 if near else 5.4, 0.8)
 				n += 1
 	# San Giorgio and its tower, out in the lagoon.
 	put(_island_church(), Vector2(112, -76), 0.2, 9.0, 0.9)
@@ -815,7 +915,9 @@ func dress() -> void:
 
 func _island_church() -> Mesh:
 	var b := PaperKit.Builder.new(96)
+	b.skin = PaperKit.BRICK
 	b.box(Vector3(0, 3.6, -5.0), Vector3(9.0, 8.0, 15.0), Folds.I, Color("#c98468"))
+	b.skin = PaperKit.BLOCKS
 	b.box(Vector3(0, 4.0, 2.8), Vector3(10.0, 8.0, 1.2), Folds.I, WHITE)
 	for x: float in [-4.0, -1.5, 1.5, 4.0]:
 		Folds.column(b, Folds.at(x, 0.2, 3.8), 6.4, 0.42, Color("#fbf5e8"))
@@ -824,6 +926,7 @@ func _island_church() -> Mesh:
 	b.box(Vector3(0, 7.8, 3.4), Vector3(11.0, 0.5, 1.6), Folds.I, PALE)
 	Folds.door(b, Folds.at(0, 0, 3.45), 1.8, 3.4, Color("#6b4a33"), PALE)
 	Folds.gable(b, Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0, 7.6, -5.0)), 15.0, 9.0, 2.6, TILES, 0.3, 5, WHITE)
+	b.skin = PaperKit.PLASTER
 	Folds.lathe(b, Folds.at(0, 9.0, -8.0), [[3.0, 0.0], [3.0, 2.2], [3.2, 2.3], [2.8, 3.9], [1.7, 5.2], [0.0, 5.8]], [WHITE, WHITE, Color("#8ca5b2"), Color("#99b1bc"), Color("#a6bcc6")], 16, 0.06)
 	b.skin = PaperKit.BRICK
 	b.box(Vector3(7.6, 7.0, -9.0), Vector3(3.4, 15.0, 3.4), Folds.I, Color("#bd6545"))
