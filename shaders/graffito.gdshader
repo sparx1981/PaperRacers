@@ -3,6 +3,7 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled, cull_disabled, blend_mix, depth_draw_never;
 #include "res://shaders/weather.gdshaderinc"
+#include "res://shaders/skins.gdshaderinc"
 
 uniform sampler2D sheet : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D skins : hint_default_white, filter_linear_mipmap;
@@ -15,9 +16,9 @@ varying vec3 wp;
 varying flat vec3 how;
 
 void vertex() {
-	float skin = clamp(floor((1.0 - COLOR.a) * 10.0 + 0.5), 0.0, 10.0);
+	float skin = skin_cell(skin_step(COLOR.a));
 	how = skin < 0.5 ? vec3(0.0, 0.42, 0.55) : skin < 1.5 ? vec3(1.0, 0.62, 0.9) : skin < 2.5 ? vec3(2.0, 0.62, 1.0) : skin < 3.5 ? vec3(3.0, 0.50, 1.0)
-		: skin < 4.5 ? vec3(4.0, 0.42, 1.0) : skin < 5.5 ? vec3(5.0, 0.80, 1.0) : skin < 6.5 ? vec3(6.0, 0.34, 1.0) : vec3(7.0, 0.80, 1.0);
+		: skin < 4.5 ? vec3(4.0, 0.42, 1.0) : skin < 5.5 ? vec3(5.0, 0.60, 1.0) : skin < 6.5 ? vec3(6.0, 0.34, 1.0) : skin < 7.5 ? vec3(7.0, 0.80, 1.0) : vec3(skin, 0.42, 1.0);
 	op = VERTEX;
 	on = NORMAL;
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -36,9 +37,7 @@ void fragment() {
 	vec2 dx = dFdx(uv);
 	vec2 dy = dFdy(uv);
 	float k = (1.0 - smoothstep(0.012, 0.055, max(length(dx), length(dy)))) * how.z;
-	const vec2 room = vec2(0.203125, 0.40625);
-	vec2 at = (vec2(mod(how.x, 4.0), floor(how.x * 0.25)) + 0.09375) * vec2(0.25, 0.5) + fract(uv) * room;
-	vec4 r = textureGrad(skins, at, dx * room, dy * room);
+	vec4 r = textureGrad(skins, skin_at(how.x) + fract(uv) * ROOM, dx * ROOM, dy * ROOM);
 	vec3 lean = along * (r.r - 0.5) + down * (r.g - 0.5);
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	wn = normalize(wn + mat3(MODEL_MATRIX) * lean / max(length(MODEL_MATRIX[1].xyz), 0.01) * 1.9 * k);

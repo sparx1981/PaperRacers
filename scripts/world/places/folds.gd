@@ -490,9 +490,9 @@ static func fronds(b: PaperKit.Builder, xf: Transform3D, seed_v: int, n: int, lo
 
 
 ## A rough block of cut stone, a little out of true, with a paler top.
-static func block(b: PaperKit.Builder, xf: Transform3D, size: Vector3, col: Color, seed_v := 0) -> void:
+static func block(b: PaperKit.Builder, xf: Transform3D, size: Vector3, col: Color, seed_v := 0, made := PaperKit.ROCK) -> void:
 	var was := b.skin
-	b.skin = PaperKit.ROCK
+	b.skin = made
 	var tilt := Transform3D(Basis(Vector3.UP, 0.05 * sin(seed_v * 2.3)) * Basis(Vector3.BACK, 0.02 * cos(seed_v * 1.7)), Vector3.ZERO)
 	b.box(Vector3.ZERO, size, xf * tilt, col.darkened(0.06 * (seed_v % 3)), col.lightened(0.08))
 	b.skin = was

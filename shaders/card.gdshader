@@ -1,10 +1,12 @@
 // The scenery's card: what paper.gdshader does for plants and props, and pressed into it a relief that says what it is made to be.
 // Kept apart from paper.gdshader (cars and barriers), which must stay small; keep this one small too.
 // COLOR.a: 0 a lit pane, 1 plain board, or one of PaperKit's skins: 0.9 planks, 0.8 brick, 0.7 tiles, 0.6 stone blocks, 0.5 bark,
-// 0.4 rock, 0.3 corrugated sheet. Timber colours take planks by themselves.
+// 0.4 rock, 0.3 corrugated sheet, and those in between: 0.95 dressed blocks, 0.85 sandstone, 0.75 granite, 0.65 ice, 0.55 plaster,
+// 0.45 canvas, 0.35 thatch, 0.25 gold relief, 0.15 bone. Timber colours take planks by themselves.
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled, cull_back;
 #include "res://shaders/weather.gdshaderinc"
+#include "res://shaders/skins.gdshaderinc"
 
 uniform sampler2D skins : hint_default_white, filter_linear_mipmap;      // tools/reliefs.py: rg slope, b shade, a height
 uniform vec3 leak : source_color = vec3(0.627, 0.376, 0.172);
@@ -26,12 +28,12 @@ varying vec3 wp;
 varying flat vec3 how;      // which skin, how many of its tiles to a metre, how deep
 
 void vertex() {
-	float skin = clamp(floor((1.0 - COLOR.a) * 10.0 + 0.5), 0.0, 10.0);
+	float skin = skin_cell(skin_step(COLOR.a));
 	if (skin < 0.5 && min(min(distance(COLOR.rgb, WOOD_A), distance(COLOR.rgb, WOOD_B)), distance(COLOR.rgb, WOOD_C)) < 0.06) {
 		skin = 1.0;
 	}
 	how = skin < 0.5 ? vec3(0.0, 0.42, 0.55) : skin < 1.5 ? vec3(1.0, 0.62, 0.9) : skin < 2.5 ? vec3(2.0, 0.62, 1.0) : skin < 3.5 ? vec3(3.0, 0.50, 1.0)
-		: skin < 4.5 ? vec3(4.0, 0.42, 1.0) : skin < 5.5 ? vec3(5.0, 0.80, 1.0) : skin < 6.5 ? vec3(6.0, 0.34, 1.0) : skin < 7.5 ? vec3(7.0, 0.80, 1.0) : vec3(0.0);
+		: skin < 4.5 ? vec3(4.0, 0.42, 1.0) : skin < 5.5 ? vec3(5.0, 0.60, 1.0) : skin < 6.5 ? vec3(6.0, 0.34, 1.0) : skin < 7.5 ? vec3(7.0, 0.80, 1.0) : vec3(skin, 0.42, 1.0);
 	op = VERTEX;
 	on = NORMAL;
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -55,7 +57,7 @@ void vertex() {
 
 void fragment() {
 	vec3 c = COLOR.rgb;
-	float lit = 1.0 - smoothstep(0.05, 0.2, COLOR.a);
+	float lit = 1.0 - smoothstep(0.03, 0.1, COLOR.a);
 	float pane = 1.0 - smoothstep(0.012, 0.035, distance(c, GLASS_KEY));
 	c *= 1.09;
 	vec3 n = normalize(on);
@@ -70,15 +72,13 @@ void fragment() {
 	float far = max(length(dx), length(dy));
 	float k = (1.0 - smoothstep(0.012, 0.055, far)) * (1.0 - lit) * (1.0 - pane) * how.z;
 	if (k > 0.01) {
-		const vec2 room = vec2(0.203125, 0.40625);      // the part of a cell inside its margin
-		vec2 at = (vec2(mod(how.x, 4.0), floor(how.x * 0.25)) + 0.09375) * vec2(0.25, 0.5) + fract(uv) * room;
-		vec4 r = textureGrad(skins, at, dx * room, dy * room);
+		vec4 r = textureGrad(skins, skin_at(how.x) + fract(uv) * ROOM, dx * ROOM, dy * ROOM);
 		vec3 lean = along * (r.r - 0.5) + down * (r.g - 0.5);
 		vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 		wn = normalize(wn + mat3(MODEL_MATRIX) * lean / max(length(MODEL_MATRIX[1].xyz), 0.01) * 1.9 * k);
 		NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 		c *= 1.0 + (r.b - 0.5) * 1.25 * k;
-		if (how.x > 0.5) {      // no two planks or bricks quite the same colour
+		if (how.x > 0.5 && how.x < 7.5) {      // no two planks or bricks quite the same colour
 			vec2 row = floor(uv * (how.x < 1.5 ? vec2(5.0, 1.0) : vec2(2.0, 7.0)));
 			c *= 1.0 + (fract(sin(dot(row, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.16 * k;
 		}

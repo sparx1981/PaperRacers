@@ -49,7 +49,7 @@ var _room: Array = []         # [where, how far round it to leave clear]
 static func look() -> Dictionary:
 	return {"low": 0.2, "bank": 2.0, "sea": LEVEL, "strata": 0.12, "patchy": 0.06, "road": Color("#a89d8a"), "loam": Color("#b0a590"), "under": [Color("#a3947a"), Color("#96876e")], "ends": Color("#a3947a"),
 		"wall": [STONE[0], STONE[3], STONE[2]], "kerb": [LAPIS, PALE], "rail": "stone", "rail_cols": [STONE[0], STONE[3], STONE[2]], "legs": "stone", "leg_col": STONE[3],
-		"rut": Color("#8f7a5c"), "dust": Color("#dccba6"), "line": PALE, "props": "pot", "cliff": ["strata", 0.7], "lamp_col": INK, "lamp_glow": Color("#ffc878"), "masonry": true,
+		"rut": Color("#8f7a5c"), "dust": Color("#dccba6"), "line": PALE, "props": "pot", "cliff": ["strata", 0.7], "lamp_col": INK, "lamp_glow": Color("#ffc878"), "masonry": PaperKit.BLOCKS,
 		"sky": {"clear": [Color("#ffe8c8"), 0.90, Color("#dde4f0"), 0.46, Color("#94c4dc"), Color("#84707c")]}, "heaven": [Color("#5b9fcb"), Color("#ecdcbc"), Color("#d6c6a6"), Color("#fff2dc")],
 		"paving": {
 			"slabs": {"cols": [Color("#aea596"), Color("#a59b8b"), Color("#b7afa0")], "long": 1.5, "side": STONE[3], "joint": Color("#8f826c"), "grip": 1.0},
@@ -228,24 +228,34 @@ func _painted(b: PaperKit.Builder, xf: Transform3D, who: int, h: float, flip := 
 # --- pyramids ----------------------------------------------------------------------------------------------------
 
 ## One course of stone. `sides`: [turn, from, to], how much of each side is there as a share of its half width, -1 to 1. The step
-## stands back under the slope; where the smooth casing is left it lies over it. `kept`: how much of it is.
+## stands back under the slope, no block quite in line with the next; where the smooth casing is left it lies over it. `kept`: how much of it is.
 func _course(b: PaperKit.Builder, xf: Transform3D, sides: Array, w0: float, w1: float, w2: float, y0: float, y1: float, row: int, kept: float) -> void:
 	for f: Array in sides:
 		var turn := xf * Transform3D(Basis(Vector3.UP, f[0]), Vector3.ZERO)
-		var n := maxi(int(round((float(f[2]) - float(f[1])) * w0 / 3.1)), 1)
+		var n := maxi(int(round((float(f[2]) - float(f[1])) * w0 / 2.7)), 1)
+		var before := 0.0
 		for k in n:
 			var u0 := lerpf(f[1], f[2], maxf(k - (0.5 if row % 2 and k > 0 else 0.0), 0.0) / n)
 			var u1 := lerpf(f[1], f[2], (k + 1 - (0.5 if row % 2 and k + 1 < n else 0.0)) / n)
 			var dice := fposmod(sin(row * 12.9 + k * 78.2 + float(f[0]) * 37.7) * 437.5, 1.0)
 			if dice < kept:
 				var tone := PaperKit.lin((CASING[int(dice * 97.0) % 3] as Color))
-				b.skin = PaperKit.CARD
+				b.skin = PaperKit.PLASTER
 				b.quad(turn * Vector3(u0 * w0, y0, w0), turn * Vector3(u1 * w0, y0, w0), turn * Vector3(u1 * w1, y1, w1), turn * Vector3(u0 * w1, y1, w1), (turn.basis * Vector3(0, w0 - w1, y1 - y0)).normalized(), tone)
+				before = 0.0
 				continue
-			b.skin = PaperKit.STONE
-			var tone := (STONE[int(dice * 89.0) % 4] as Color).lerp(STONE[row % 4], 0.45)
-			b.quad(turn * Vector3(u0 * w1, y0, w1), turn * Vector3(u1 * w1, y0, w1), turn * Vector3(u1 * w1, y1, w1), turn * Vector3(u0 * w1, y1, w1), turn.basis * Vector3(0, 0, 1), PaperKit.lin(tone))
-			b.quad(turn * Vector3(u0 * w1, y1, w1), turn * Vector3(u1 * w1, y1, w1), turn * Vector3(u1 * w2, y1, w2), turn * Vector3(u0 * w2, y1, w2), turn.basis * Vector3(0, 1, 0), PaperKit.lin(tone.lightened(0.14)))
+			b.skin = PaperKit.SANDSTONE
+			var tone := (STONE[int(dice * 89.0) % 4] as Color).lerp(STONE[row % 4], 0.3).darkened(0.07 * fposmod(dice * 31.0, 1.0))
+			var push: float = [0.0, 0.42, 0.16, 0.0, 0.28][int(dice * 53.0) % 5] * minf((w0 - w1) * 1.1, 1.0) if k > 0 and k + 1 < n else 0.0
+			var z := w1 + push
+			b.quad(turn * Vector3(u0 * w1, y0, z), turn * Vector3(u1 * w1, y0, z), turn * Vector3(u1 * w1, y1, z), turn * Vector3(u0 * w1, y1, z), turn.basis * Vector3(0, 0, 1), PaperKit.lin(tone))
+			b.quad(turn * Vector3(u0 * w1, y1, z), turn * Vector3(u1 * w1, y1, z), turn * Vector3(u1 * w2, y1, w2), turn * Vector3(u0 * w2, y1, w2), turn.basis * Vector3(0, 1, 0), PaperKit.lin(tone.lightened(0.14)))
+			if absf(push - before) > 0.05:      # the end of whichever of the two stands out further
+				var x := u0 * w1
+				var lo := w1 + minf(push, before)
+				var hi := w1 + maxf(push, before)
+				b.quad(turn * Vector3(x, y0, lo), turn * Vector3(x, y0, hi), turn * Vector3(x, y1, hi), turn * Vector3(x, y1, lo), turn.basis * Vector3(-1.0 if push > before else 1.0, 0, 0), PaperKit.lin(tone.darkened(0.22)))
+			before = push
 	b.skin = PaperKit.CARD
 
 
@@ -264,10 +274,12 @@ func _whole(b: PaperKit.Builder, at: Vector2, half: float, high: float, rows: in
 
 
 func _tip(b: PaperKit.Builder, xf: Transform3D, w: float, y0: float, y1: float, col: Color, sides: Array) -> void:
+	b.skin = PaperKit.RELIEF if col == GOLD else PaperKit.PLASTER
 	for f: Array in sides:
 		var turn := xf * Transform3D(Basis(Vector3.UP, f[0]), Vector3.ZERO)
 		var tone := PaperKit.lin(col.darkened(0.08 * absf(sin(float(f[0]) + 0.6))))
 		b.tri3(turn * Vector3(float(f[1]) * w, y0, w), turn * Vector3(float(f[2]) * w, y0, w), turn * Vector3(0, y1, 0), (turn.basis * Vector3(0, w, y1 - y0)).normalized(), tone, tone, tone)
+	b.skin = PaperKit.CARD
 
 
 ## The oldest kind: a few great steps with leaning sides.
@@ -287,7 +299,7 @@ func _steps(b: PaperKit.Builder, at: Vector2, half: float, tiers: int, each: flo
 					var u0 := -1.0 + 2.0 * k / n
 					var u1 := -1.0 + 2.0 * (k + 1) / n
 					var dice := fposmod(sin((t * 3 + r) * 12.9 + k * 78.2 + float(f[0]) * 37.7) * 437.5, 1.0)
-					b.skin = PaperKit.STONE
+					b.skin = PaperKit.BLOCKS
 					b.quad(turn * Vector3(u0 * w0, y0, w0), turn * Vector3(u1 * w0, y0, w0), turn * Vector3(u1 * w1, y0 + each / 3.0, w1), turn * Vector3(u0 * w1, y0 + each / 3.0, w1), (turn.basis * Vector3(0, 0.42, each / 3.0)).normalized(), PaperKit.lin((STONE[int(dice * 89.0) % 4] as Color).lerp(STONE[r], 0.5)))
 					if r == 2:
 						b.quad(turn * Vector3(u0 * w1, y0 + each / 3.0, w1), turn * Vector3(u1 * w1, y0 + each / 3.0, w1), turn * Vector3(u1 * next, y0 + each / 3.0, next), turn * Vector3(u0 * next, y0 + each / 3.0, next), Vector3.UP, PaperKit.lin((SAND[k % 3] as Color).lightened(0.05)))
@@ -318,7 +330,7 @@ func _great() -> void:
 	for which in 2:      # a jackal on a plinth and an obelisk to either side of each mouth
 		var at := _hall.mouth(which, 0.0)
 		for s: float in [-1.0, 1.0]:
-			b.skin = PaperKit.STONE
+			b.skin = PaperKit.BLOCKS
 			b.box(Vector3(s * 10.6, 2.9, 0.2), Vector3(2.4, 6.6, 1.6), at, STONE[2])
 			b.skin = PaperKit.CARD
 			b.box(Vector3(s * 10.6, 6.3, 0.2), Vector3(3.0, 0.5, 2.2), at, GOLD)
@@ -408,7 +420,7 @@ func _inside(b: PaperKit.Builder, s: float, w: Callable) -> void:
 				var hi := clampf(z + 2.0, -a, a)
 				if hi - lo > 0.05:
 					var dice := fposmod(sin(r * 12.9 + z * 41.3) * 437.5, 1.0)
-					b.skin = PaperKit.STONE
+					b.skin = PaperKit.SANDSTONE
 					b.quad(Vector3(0, y0, lo), Vector3(0, y0, hi), Vector3(0, y1, hi), Vector3(0, y1, lo), Vector3(-s, 0, 0), PaperKit.lin((STONE[int(dice * 89.0) % 4] as Color).lerp(STONE[r % 4], 0.5).darkened(0.05)))
 			z += 2.0
 	b.skin = PaperKit.CARD
@@ -486,7 +498,9 @@ func _coffin(b: PaperKit.Builder, xf: Transform3D, k: float, golden: bool) -> vo
 	var c := GOLD if golden else Color("#b98a4c")
 	var at := xf * Transform3D(Basis().scaled(Vector3.ONE * k), Vector3.ZERO)
 	var shape := PackedVector2Array([Vector2(-0.3, 0.0), Vector2(0.3, 0.0), Vector2(0.58, 1.75), Vector2(0.36, 1.98), Vector2(0.34, 2.45), Vector2(0.16, 2.66), Vector2(-0.16, 2.66), Vector2(-0.34, 2.45), Vector2(-0.36, 1.98), Vector2(-0.58, 1.75)])
+	b.skin = PaperKit.RELIEF if golden else PaperKit.PLANKS
 	b.prism(shape, -0.3, 0.3, at, c)
+	b.skin = PaperKit.CARD
 	var on := at * Folds.at(0, 0, 0.32)
 	for q in 6:
 		var y := 0.2 + q * 0.2
@@ -537,32 +551,23 @@ func _cat(b: PaperKit.Builder, xf: Transform3D, k: float) -> void:
 
 ## Lying on a plinth with its ears up, black and gold.
 func _jackal(b: PaperKit.Builder, xf: Transform3D) -> void:
-	var c := Color("#3a3840")
-	b.skin = PaperKit.STONE
+	b.skin = PaperKit.BLOCKS
 	b.box(Vector3(0, 0.9, 0), Vector3(3.0, 2.2, 6.2), xf, STONE[1], STONE[2])
-	b.skin = PaperKit.CARD
+	b.skin = PaperKit.RELIEF
 	b.box(Vector3(0, 2.05, 0), Vector3(3.3, 0.3, 6.5), xf, GOLD)
+	b.skin = PaperKit.CARD
 	for e: float in [-1.0, 1.0]:
 		_writing(b, xf * Transform3D(Basis(Vector3.UP, e * PI * 0.5), Vector3(e * 1.52, 1.1, 0)), 6, 1, 0.72, 3 + int(e))
-		b.box(Vector3(e * 0.55, 2.45, 2.0), Vector3(0.42, 0.42, 2.2), xf, c)
-		Folds.lathe(b, xf * Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(e * 0.62, 2.85, -1.9)), [[0.0, -0.3], [0.8, -0.22], [0.8, 0.22], [0.0, 0.3]], [c, c.lightened(0.06)], 10, 0.05)
-		b.box(Vector3(e * 0.55, 2.4, -0.9), Vector3(0.4, 0.36, 1.8), xf, c)
-	b.prism(PackedVector2Array([Vector2(-2.6, 2.3), Vector2(1.3, 2.3), Vector2(1.5, 3.5), Vector2(0.9, 3.9), Vector2(-1.6, 3.2), Vector2(-2.6, 3.0)]), -0.62, 0.62, xf * Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3.ZERO), c)
-	b.prism(PackedVector2Array([Vector2(0.9, 3.4), Vector2(1.55, 3.2), Vector2(1.5, 4.7), Vector2(0.95, 4.7)]), -0.4, 0.4, xf * Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3.ZERO), c.lightened(0.04))
-	b.prism(PackedVector2Array([Vector2(0.8, 4.4), Vector2(2.9, 4.45), Vector2(2.9, 4.75), Vector2(1.8, 5.15), Vector2(0.8, 5.2)]), -0.34, 0.34, xf * Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3.ZERO), c)
-	for e: float in [-1.0, 1.0]:
-		b.prism(PackedVector2Array([Vector2(0.8, 5.1), Vector2(1.3, 5.1), Vector2(0.95, 6.4)]), e * 0.3 - 0.08, e * 0.3 + 0.08, xf * Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3.ZERO), c)
-		b.box(Vector3(e * 0.35, 4.86, 1.6), Vector3(0.05, 0.12, 0.3), xf, Color("#ffd05a"), Color(-1, 0, 0), true)
-	b.box(Vector3(0, 3.7, 1.2), Vector3(0.96, 0.4, 1.0), xf * Transform3D(Basis(Vector3.RIGHT, 0.2), Vector3(0, 0.2, -0.75)), GOLD)
-	Folds.strut(b, xf * Vector3(0, 2.6, -2.7), xf * Vector3(0.5, 0.4, -3.4), 0.24, c)
+	b.add_mesh(preload("res://assets/models/statues/jackal.res"), xf * Folds.at(0, 2.2, 0))
 
 
 # --- the passage -------------------------------------------------------------------------------------------------
 
 func _tomb_wall(b: PaperKit.Builder, xf: Transform3D, long: float, k: int, side: float) -> void:
 	var on := xf * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0.0, 0, 0))      # the face of the wall, seen from the road
-	b.skin = PaperKit.CARD
+	b.skin = PaperKit.PLASTER
 	b.quad(on * Vector3(-long * 0.5, -0.4, 0), on * Vector3(long * 0.5, -0.4, 0), on * Vector3(long * 0.5, FOOT, 0), on * Vector3(-long * 0.5, FOOT, 0), xf.basis.x, PaperKit.lin(Color("#dcc494")))
+	b.skin = PaperKit.CARD
 	var ink := on * Folds.at(0, 0, 0.03)
 	_bar(b, ink, 0.0, 0.35, long, 1.3, Color("#8f5640"))
 	_bar(b, ink, 0.0, 1.06, long, 0.14, GOLD)
@@ -604,7 +609,7 @@ var _fires: Array = []
 
 func _tomb_floor(b: PaperKit.Builder, xf: Transform3D, long: float, k: int) -> void:
 	for s: float in [-1.0, 1.0]:
-		b.skin = PaperKit.STONE
+		b.skin = PaperKit.BLOCKS
 		b.quad(xf * Vector3(s * 6.0, -0.04, -long * 0.5), xf * Vector3(s * (HALL + 0.1), -0.04, -long * 0.5), xf * Vector3(s * (HALL + 0.1), -0.04, long * 0.5), xf * Vector3(s * 6.0, -0.04, long * 0.5), Vector3.UP, PaperKit.lin((STONE[1 + k % 2] as Color).darkened(0.1)))
 	b.skin = PaperKit.CARD
 	if k == 0:
@@ -693,7 +698,7 @@ func _rib(z: float, w: float, h: float, x := 0.0, y := 0.0, n := 12) -> Array:
 
 func _sphinx() -> void:
 	var b := PaperKit.Builder.new(80)
-	b.skin = PaperKit.ROCK
+	b.skin = PaperKit.SANDSTONE
 	var body: Array = []
 	for q: Array in [[-31.0, 2.6, 5.0], [-29.6, 5.0, 8.4], [-26.5, 6.0, 10.2], [-21.0, 6.3, 10.8], [-14.0, 5.5, 10.0], [-7.0, 5.6, 10.4], [-2.0, 5.8, 11.4], [1.0, 5.2, 11.0], [3.2, 4.0, 9.2]]:
 		body.append(_rib(q[0], q[1], q[2]))
@@ -711,7 +716,7 @@ func _sphinx() -> void:
 		_loft(b, Folds.I, ham, _bed)
 		_loft(b, Folds.I, [_rib(-24.0, 1.2, 2.4, e * 7.6, 0.0, 7), _rib(-15.0, 1.15, 2.0, e * 7.6, 0.0, 7), _rib(-13.2, 0.8, 1.3, e * 7.6, 0.0, 7)], _bed)
 	Folds.bar(b, Vector3(5.0, 1.0, -31.0), Vector3(8.8, 0.9, -25.0), 0.6, 0.5, [_bed(Vector3(0, 1, 0)), _bed(Vector3(0, 2, 0))])
-	b.skin = PaperKit.STONE
+	b.skin = PaperKit.BLOCKS
 	b.box(Vector3(0, 2.0, 4.6), Vector3(3.0, 4.4, 0.6), Folds.I, STONE[2])      # the king's tablet between the paws
 	b.skin = PaperKit.CARD
 	_writing(b, Folds.at(0, 2.2, 4.93), 4, 5, 0.52, 31)
@@ -723,7 +728,7 @@ func _sphinx() -> void:
 	for k in 7:
 		_room.append([SPHINX + Vector2(14.0 - k * 8.0, 0), 9.0])
 	var n := PaperKit.Builder.new(82)
-	n.skin = PaperKit.ROCK
+	n.skin = PaperKit.SANDSTONE
 	var c := Color("#cfb08a")
 	var tip := Vector3(0, -0.55, 1.0)
 	for e: float in [-1.0, 1.0]:
@@ -753,7 +758,7 @@ func _face(b: PaperKit.Builder, xf: Transform3D, k: float, nose := true, golden 
 	var skin := Color("#cfb08a") if not golden else GOLD.lightened(0.12)
 	var cloth := [Color("#d6bd86"), Color("#6d8a9c")] if not golden else [GOLD, LAPIS]
 	var was := b.skin
-	b.skin = PaperKit.CARD
+	b.skin = PaperKit.PLASTER if not golden else PaperKit.CARD
 	var rows := 15
 	var wide := func(t: float) -> Vector2:      # the cloth seen from above, at t from the shoulders to the crown
 		var w := lerpf(3.5, 4.9, smoothstep(0.0, 0.42, t)) if t < 0.42 else 4.9 * sqrt(maxf(1.0 - pow((t - 0.42) / 0.60, 2.2), 0.0))
@@ -776,7 +781,7 @@ func _face(b: PaperKit.Builder, xf: Transform3D, k: float, nose := true, golden 
 			b.box(Vector3(e * (3.35 - r * 0.05), 1.9 - r * 0.62, 2.7 + 0.05 * r), Vector3(1.9, 0.62, 0.9), at, cloth[r % 2])
 		b.box(Vector3(e * 2.85, 4.4, 2.6), Vector3(0.5, 1.5, 0.8), at, skin.darkened(0.06))      # ears
 		b.box(Vector3(e * 2.95, 4.4, 2.95), Vector3(0.22, 0.9, 0.3), at, skin.darkened(0.25))
-	b.skin = PaperKit.ROCK if not golden else PaperKit.CARD
+	b.skin = PaperKit.SANDSTONE if not golden else PaperKit.CARD
 	var rings: Array = []
 	for q: Array in [[0.5, 1.0, 1.1], [0.95, 1.75, 1.7], [1.9, 2.3, 2.1], [3.4, 2.55, 2.25], [4.8, 2.6, 2.3], [6.2, 2.5, 2.2]]:
 		var ring: Array = []
@@ -824,7 +829,7 @@ func _trough() -> void:
 		var s1 := _run.x + long * (k + 1) / n
 		var spot := func(s: float, lat: float, y: float) -> Vector3: return edge(s, lat * hand, y)
 		var tone: Color = (STONE[k % 4] as Color).lerp(STONE[2], 0.5)
-		b.skin = PaperKit.STONE
+		b.skin = PaperKit.BLOCKS
 		b.quad(spot.call(s0, 6.6, 0.1), spot.call(s1, 6.6, 0.1), spot.call(s1, 14.4, 0.1), spot.call(s0, 14.4, 0.1), Vector3.UP, PaperKit.lin(tone.darkened(0.06)))
 		var out := Vector3(_track.nrm[_track.index_at(s0)].x, 0, _track.nrm[_track.index_at(s0)].y) * hand
 		b.quad(spot.call(s0, 14.4, 0.1), spot.call(s1, 14.4, 0.1), spot.call(s1, 14.4, 1.7), spot.call(s0, 14.4, 1.7), -out, PaperKit.lin(tone))
@@ -845,7 +850,7 @@ func _trough() -> void:
 	var first := _track.back      # the top of the hill is where the drawn lap begins
 	var top := _run.y if first else _run.x
 	var xf := along(top, 10.5 * hand) * (Transform3D() if not first else Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO))
-	b.skin = PaperKit.STONE
+	b.skin = PaperKit.BLOCKS
 	for e: float in [-1.0, 1.0]:
 		b.prism(PackedVector2Array([Vector2(-1.2, -3.0), Vector2(1.2, -3.0), Vector2(0.8, 8.4), Vector2(-0.8, 8.4)]), -2.4, 2.4, xf * Folds.at(e * 5.1, 0, -3.4), STONE[2])
 	b.box(Vector3(0, 9.0, -3.4), Vector3(13.0, 1.6, 5.4), xf, STONE[1])
@@ -885,7 +890,7 @@ const BALL := 3.1
 func _boulder() -> Mesh:
 	var b := PaperKit.Builder.new(97)
 	var axle := Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3.ZERO)
-	b.skin = PaperKit.STONE
+	b.skin = PaperKit.GRANITE
 	var rings: Array = []
 	for k in 11:
 		var a := PI * k / 10.0
@@ -1040,7 +1045,7 @@ func _wall_of_sand() -> void:
 ## A column like a bundle of reeds, painted in bands, with an opening flower at the top.
 func _pillar(b: PaperKit.Builder, xf: Transform3D, h: float, r: float, k: int, broken := false) -> void:
 	var was := b.skin
-	b.skin = PaperKit.STONE
+	b.skin = PaperKit.SANDSTONE
 	Folds.lathe(b, xf, [[r * 1.45, -0.6], [r * 1.45, 0.35], [r * 1.05, 0.45]], [STONE[3], STONE[2]], 12, 0.03)
 	var rings: Array = [[r * 0.9, 0.4]]
 	var cols: Array = []
@@ -1080,16 +1085,17 @@ func _pylon() -> Node3D:
 				var o0 := a.y if wide_first else a.x
 				var o1 := c.y if wide_first else c.x
 				var n := 5 if wide_first else 2
-				b.skin = PaperKit.STONE
+				b.skin = PaperKit.BLOCKS
 				for q in n:
 					var s0 := -1.0 + 2.0 * q / n
 					var s1 := -1.0 + 2.0 * (q + 1) / n
 					var dice := fposmod(sin(r * 12.9 + q * 78.2 + float(f[0]) * 37.7 + e) * 437.5, 1.0)
 					b.quad(turn * Vector3(s0 * u0, y0, o0), turn * Vector3(s1 * u0, y0, o0), turn * Vector3(s1 * u1, y1, o1), turn * Vector3(s0 * u1, y1, o1), turn.basis.z, PaperKit.lin((STONE[int(dice * 89.0) % 4] as Color).lerp(STONE[r % 4], 0.5)))
-		b.skin = PaperKit.CARD
+		b.skin = PaperKit.PLASTER
 		b.box(Vector3(0, 15.9, 0), Vector3(13.4, 0.5, 4.9), at, PALE)
 		b.prism(PackedVector2Array([Vector2(-2.1, 16.1), Vector2(2.1, 16.1), Vector2(2.9, 17.4), Vector2(-2.9, 17.4)]), -6.4, 6.4, at * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO), LAPIS)
 		b.box(Vector3(0, 17.55, 0), Vector3(14.2, 0.35, 6.2), at, GOLD)
+		b.skin = PaperKit.CARD
 		for f: float in [1.0, -1.0]:
 			var face := at * Transform3D(Basis(Vector3.UP, 0.0 if f > 0.0 else PI) * Basis(Vector3.RIGHT, -0.06), Vector3(0, 0, f * 2.98))
 			_painted(b, face * Folds.at(-1.6 * e * f, 5.6, 0.05), 3 if e > 0.0 else 1, 8.6, -e * f)
@@ -1103,27 +1109,19 @@ func _pylon() -> Node3D:
 	return node_of(b.mesh())
 
 
-## A king on his throne, 12 m of him.
+## A king on his throne, 12 m of him and more with his crown, on a plinth with his names down the sides.
 func _colossus(seed_v: int) -> Node3D:
 	var b := PaperKit.Builder.new(120 + seed_v)
-	b.wear = 0.35
-	b.skin = PaperKit.ROCK
-	var c := Color("#bfa27c")
-	b.box(Vector3(0, 0.5, 0.4), Vector3(6.0, 1.8, 8.0), Folds.I, STONE[3], STONE[2])
-	b.box(Vector3(0, 3.0, -1.4), Vector3(5.0, 3.6, 4.2), Folds.I, c.darkened(0.12))
-	b.box(Vector3(0, 6.2, -3.1), Vector3(4.2, 4.6, 0.9), Folds.I, c.darkened(0.12))
-	for e: float in [-1.0, 1.0]:
-		b.box(Vector3(e * 1.05, 3.1, 2.1), Vector3(1.5, 3.7, 1.5), Folds.I, c)
-		b.box(Vector3(e * 1.05, 1.7, 3.1), Vector3(1.5, 0.7, 2.2), Folds.I, c.lightened(0.05))
-		b.box(Vector3(e * 1.05, 5.1, 0.9), Vector3(1.6, 1.2, 4.0), Folds.I, c.lightened(0.05))
-		b.box(Vector3(e * 2.35, 7.2, -1.4), Vector3(1.1, 2.9, 1.3), Folds.I, c)
-		b.box(Vector3(e * 2.0, 6.0, 0.5), Vector3(1.0, 0.8, 3.2), Folds.I, c.darkened(0.04))
-		_writing(b, Transform3D(Basis(Vector3.UP, e * PI * 0.5), Vector3(e * 2.53, 3.0, -1.4)), 3, 3, 0.8, 70 + seed_v)
-	b.prism(PackedVector2Array([Vector2(-1.5, 5.4), Vector2(1.5, 5.4), Vector2(2.3, 8.6), Vector2(-2.3, 8.6)]), -2.4, -0.7, Folds.I, c)
-	b.box(Vector3(0, 5.8, 0.4), Vector3(3.3, 0.3, 3.2), Folds.I, PALE.darkened(0.08))
+	b.wear = 0.3
+	b.skin = PaperKit.BLOCKS
+	b.box(Vector3(0, 0.4, 0.0), Vector3(5.6, 2.0, 6.4), Folds.I, STONE[3], STONE[2])
+	b.box(Vector3(0, 1.55, 0.0), Vector3(4.9, 0.4, 5.6), Folds.I, STONE[0], STONE[2])
 	b.skin = PaperKit.CARD
-	_face(b, Folds.at(0, 8.5, -2.0), 0.42)
-	Folds.lathe(b, Folds.at(0, 12.0, -1.5), [[0.9, 0.0], [1.15, 0.9], [0.8, 1.0], [0.62, 1.9], [0.28, 2.5], [0.0, 2.6]], [RED.lightened(0.1), RED.lightened(0.1), PALE, PALE], 10, 0.05)
+	for e: float in [-1.0, 1.0]:
+		_writing(b, Transform3D(Basis(Vector3.UP, e * PI * 0.5), Vector3(e * 2.83, 0.62, 0)), 5, 1, 0.8, 70 + seed_v)
+		_writing(b, Transform3D(Basis(Vector3.UP, e * PI * 0.5), Vector3(e * 2.03, 4.0, -1.0)), 2, 3, 0.8, 74 + seed_v)
+	_writing(b, Folds.at(0, 0.62, 3.23), 4, 1, 0.8, 78 + seed_v)
+	b.add_mesh(preload("res://assets/models/statues/king.res"), Folds.at(0, 1.7, 0.0))
 	return node_of(b.mesh())
 
 
@@ -1132,9 +1130,9 @@ func _ram() -> Mesh:
 	var b := PaperKit.Builder.new(130)
 	b.wear = 0.25
 	var c := Color("#c2ad8c")
-	b.skin = PaperKit.STONE
+	b.skin = PaperKit.BLOCKS
 	b.box(Vector3(0, 0.45, 0), Vector3(1.7, 1.5, 4.0), Folds.I, STONE[3], STONE[2])
-	b.skin = PaperKit.ROCK
+	b.skin = PaperKit.GRANITE
 	_loft(b, Folds.at(0, 1.2, 0), [_rib(-1.8, 0.4, 0.7, 0, 0, 7), _rib(-1.3, 0.66, 1.1, 0, 0, 7), _rib(-0.2, 0.55, 0.95, 0, 0, 7), _rib(0.7, 0.58, 1.25, 0, 0, 7), _rib(1.0, 0.4, 1.0, 0, 0, 7)], func(_p: Vector3) -> Color: return c)
 	for e: float in [-1.0, 1.0]:
 		b.box(Vector3(e * 0.45, 1.36, 1.2), Vector3(0.36, 0.34, 1.4), Folds.I, c.lightened(0.05))
@@ -1152,7 +1150,7 @@ func _ram() -> Mesh:
 func _obelisk(k: int, h: float) -> Mesh:
 	var b := PaperKit.Builder.new(140 + k)
 	b.wear = 0.2
-	b.skin = PaperKit.STONE
+	b.skin = PaperKit.GRANITE
 	b.box(Vector3(0, 0.3, 0), Vector3(3.0, 1.5, 3.0), Folds.I, STONE[3], STONE[2])
 	var c := Color("#c49a80")
 	for f: Array in ALL:
@@ -1160,7 +1158,7 @@ func _obelisk(k: int, h: float) -> Mesh:
 		b.quad(turn * Vector3(-0.95, 1.0, 0.95), turn * Vector3(0.95, 1.0, 0.95), turn * Vector3(0.62, h, 0.62), turn * Vector3(-0.62, h, 0.62), turn.basis.z, PaperKit.lin(c.darkened(0.06 * absf(sin(float(f[0]))))))
 		b.skin = PaperKit.CARD
 		_writing(b, turn * Transform3D(Basis(Vector3.RIGHT, -0.33 / h), Vector3(0, h * 0.52, 0.83)), 1, int((h - 3.0) / 1.25), 0.95, k * 4 + int(float(f[0]) * 3.0), [Color("#7a5444")])
-		b.skin = PaperKit.STONE
+		b.skin = PaperKit.GRANITE
 	b.skin = PaperKit.CARD
 	_tip(b, Folds.I, 0.66, h, h + 1.3, GOLD, ALL)
 	return b.mesh()
@@ -1170,21 +1168,21 @@ func _obelisk(k: int, h: float) -> Mesh:
 func _temple() -> Node3D:
 	var b := PaperKit.Builder.new(150)
 	b.wear = 0.3
-	b.skin = PaperKit.STONE
+	b.skin = PaperKit.SANDSTONE
 	b.box(Vector3(0, -0.3, 0), Vector3(24.0, 1.4, 20.0), Folds.I, STONE[3], STONE[2])
 	for x in 5:
 		for z in 4:
 			var at := Folds.at(-9.6 + x * 4.8, 0.4, -7.2 + z * 4.8)
 			var gone := (x * 3 + z * 5) % 7 == 0
 			_pillar(b, at, 7.4 if not gone else 3.0 + (x % 3), 0.86, x + z, gone)
-	b.skin = PaperKit.STONE
+	b.skin = PaperKit.SANDSTONE
 	for q: Array in [[1, 3, 0], [2, 4, 1], [0, 2, 2], [2, 4, 3]]:
 		b.box(Vector3(-9.6 + (q[0] + q[1]) * 2.4, 9.9, -7.2 + q[2] * 4.8), Vector3((q[1] - q[0]) * 4.8 + 1.8, 1.0, 1.9), Folds.I, STONE[q[2]], STONE[2])
 	for q in 5:
 		b.box(Vector3(-0.6 + q * 1.95, 10.6, -4.8), Vector3(1.85, 0.5, 6.6), Folds.I, (STONE[q % 4] as Color), (SAND[q % 3] as Color))
 	b.skin = PaperKit.CARD
 	for q: Array in [[-7.0, 7.6, 0.4], [6.8, 6.0, 1.9], [11.0, 11.0, 0.8]]:
-		Folds.block(b, Folds.at(q[0], 0.9, q[1], q[2]), Vector3(1.9, 1.3, 2.6), STONE[1], int(q[0]))
+		Folds.block(b, Folds.at(q[0], 0.9, q[1], q[2]), Vector3(1.9, 1.3, 2.6), STONE[1], int(q[0]), PaperKit.SANDSTONE)
 	return node_of(b.mesh())
 
 
@@ -1193,16 +1191,16 @@ func _ruin_of_a_king() -> Node3D:
 	var b := PaperKit.Builder.new(160)
 	b.wear = 0.4
 	var c := Color("#bfa27c")
-	b.skin = PaperKit.STONE
+	b.skin = PaperKit.BLOCKS
 	b.box(Vector3(0, 0.6, 0), Vector3(8.6, 2.4, 6.0), Folds.I, STONE[3], STONE[2])
-	b.skin = PaperKit.ROCK
+	b.skin = PaperKit.GRANITE
 	for e: float in [-1.0, 1.0]:
 		Folds.lathe(b, Folds.at(e * 1.9, 1.6, -0.4), [[1.2, 0.0], [1.05, 1.0], [1.3, 3.0], [1.15, 4.8 + e * 0.8], [1.4, 6.0 + e * 1.4], [0.7, 6.5 + e * 1.4], [0.0, 6.1 + e * 1.4]], [c, c.darkened(0.06), c.lightened(0.04), c, c.lightened(0.12)], 9, 0.06)
 		b.box(Vector3(e * 1.9, 2.1, 1.3), Vector3(1.9, 0.9, 3.0), Folds.I, c)
 	b.skin = PaperKit.CARD
 	Folds.letters(b, Folds.at(0, 0.95, 3.04), "LOOK ON MY WORKS", 0.5, INK, 0.05)
 	_face(b, Transform3D(Basis(Vector3.UP, 0.5) * Basis(Vector3.BACK, 0.5) * Basis(Vector3.RIGHT, -0.35), Vector3(9.5, -0.8, 3.4)), 0.72)
-	b.skin = PaperKit.ROCK
+	b.skin = PaperKit.GRANITE
 	for q: Array in [[4.6, 5.4, 1.4], [13.0, -1.6, 1.8], [-6.4, 4.0, 1.2], [6.6, -3.4, 1.0]]:
 		Folds.hewn(b, int(q[0] * 7.0) + 90, Vector3.ONE * float(q[2]), [-0.4, 0.1, 0.55, 1.0, PI * 0.5], [SAND[2]], [c, c.darkened(0.08)])
 	return node_of(b.mesh())
@@ -1215,11 +1213,13 @@ func _stall(k: int) -> Mesh:
 	for x: float in [-2.4, 2.4]:
 		for z: float in [-1.6, 1.8]:
 			Folds.strut(b, Vector3(x, 0, z), Vector3(x, 2.9 if z < 0.0 else 2.4, z), 0.13, Color("#7f5f42"))
+	b.skin = PaperKit.CANVAS
 	for q in 9:
 		var x0 := -2.9 + q * 0.644
 		var sag := func(x: float) -> float: return 0.22 * cos(x * 1.1)
 		b.quad(Vector3(x0, 3.0 - sag.call(x0), -1.9), Vector3(x0 + 0.644, 3.0 - sag.call(x0 + 0.644), -1.9), Vector3(x0 + 0.644, 2.45 - sag.call(x0 + 0.644), 2.3), Vector3(x0, 2.45 - sag.call(x0), 2.3), Vector3(0, 0.99, 0.12), PaperKit.lin(stripe[q % 2]))
 		b.quad(Vector3(x0, 2.45 - sag.call(x0), 2.3), Vector3(x0 + 0.644, 2.45 - sag.call(x0 + 0.644), 2.3), Vector3(x0 + 0.6, 2.0 - sag.call(x0), 2.34), Vector3(x0 + 0.04, 2.0 - sag.call(x0), 2.34), Vector3(0, 0, 1), PaperKit.lin((stripe[(q + 1) % 2] as Color)))
+	b.skin = PaperKit.CARD
 	b.box(Vector3(0, 0.55, 1.1), Vector3(4.6, 1.1, 1.1), Folds.I, Color("#8a6a4a"), Color("#a5825c"))
 	b.box(Vector3(0, 0.56, 1.67), Vector3(4.4, 0.86, 0.05), Folds.I, stripe[0].darkened(0.1))
 	match k % 3:
@@ -1254,13 +1254,13 @@ func _relief(k: int) -> Mesh:
 	var b := PaperKit.Builder.new(250 + k)
 	b.wear = 0.3
 	var tops := [[2, 4, 5, 5, 4, 5, 3, 1], [1, 3, 5, 4, 5, 5, 5, 3], [4, 5, 5, 3, 4, 5, 4, 2]][k % 3] as Array
-	b.skin = PaperKit.STONE
+	b.skin = PaperKit.SANDSTONE
 	for c in 8:
 		for r in int(tops[c]):
 			var tone: Color = (STONE[(c * 3 + r * 5 + k) % 4] as Color).lerp(STONE[r % 4], 0.5)
 			b.box(Vector3(-5.25 + c * 1.5 + (0.0 if r % 2 else 0.03), 0.55 + r * 1.1, 0), Vector3(1.49, 1.1, 1.3), Folds.at(0, 0, 0), tone, tone.lightened(0.1))
 	for q in 3:
-		Folds.block(b, Folds.at(-4.0 + q * 4.2, 0.3, 1.9 + 0.6 * (q % 2), q * 0.8 + k), Vector3(1.3, 0.9, 1.0), STONE[(q + k) % 4], q)
+		Folds.block(b, Folds.at(-4.0 + q * 4.2, 0.3, 1.9 + 0.6 * (q % 2), q * 0.8 + k), Vector3(1.3, 0.9, 1.0), STONE[(q + k) % 4], q, PaperKit.SANDSTONE)
 	b.skin = PaperKit.CARD
 	for f: float in [1.0, -1.0]:
 		var face := Transform3D(Basis(Vector3.UP, 0.0 if f > 0.0 else PI), Vector3(0, 0, f * 0.69))
@@ -1276,6 +1276,7 @@ func _tent(k: int) -> Mesh:
 	var b := PaperKit.Builder.new(260 + k)
 	var cloth: Array = [[Color("#5a463c"), Color("#7f6350")], [Color("#8a4636"), Color("#c9a878")], [Color("#3f5f78"), Color("#d0c0a0")]][k % 3]
 	var high := func(x: float, z: float) -> float: return 0.7 + 2.1 * maxf(1.0 - absf(z) / 3.0, 0.0) * (0.78 + 0.22 * absf(cos(x * 0.9)))
+	b.skin = PaperKit.CANVAS
 	for q in 10:
 		var x0 := -4.0 + q * 0.8
 		var x1 := x0 + 0.8
@@ -1284,6 +1285,7 @@ func _tent(k: int) -> Mesh:
 			var p := [Vector3(x0, high.call(x0, z), z), Vector3(x1, high.call(x1, z), z), Vector3(x1, high.call(x1, z + 1.5), z + 1.5), Vector3(x0, high.call(x0, z + 1.5), z + 1.5)]
 			b.quad(p[0], p[1], p[2], p[3], Vector3(0, 1.0, 0.7 if z >= 0.0 else -0.7).normalized(), ink)
 		b.quad(Vector3(x0, 0, -3.05), Vector3(x1, 0, -3.05), Vector3(x1, 0.72, -3.0), Vector3(x0, 0.72, -3.0), Vector3.FORWARD, PaperKit.lin((cloth[0] as Color).darkened(0.1)))
+	b.skin = PaperKit.CARD
 	for x: float in [-4.0, -1.3, 1.3, 4.0]:
 		Folds.strut(b, Vector3(x, 0, 3.0), Vector3(x, 1.0, 3.0), 0.12, Color("#7f5f42"))
 		Folds.strut(b, Vector3(x, 0, 0), Vector3(x, 3.0, 0), 0.14, Color("#7f5f42"))
@@ -1319,8 +1321,7 @@ func _dig(side: float) -> Node3D:
 				for s in 4:
 					Folds.lathe(b, at * Folds.at(-1.2 + s * 0.8, 0.04, 0.3 * (s % 2)), [[0.14, 0.0], [0.3, 0.35], [0.28, 0.6], [0.12, 0.8], [0.2, 0.94]], [Color("#c08a5a"), RED, Color("#c08a5a"), Color("#d2a070")], 9, 0.06)
 			else:
-				for s in 5:
-					Folds.bar(b, at * Vector3(-1.0 + s * 0.45, 0.1, -0.8), at * Vector3(-0.8 + s * 0.42, 0.1, 0.7), 0.08, 0.08, [PALE, PALE.darkened(0.08)], 6)
+				b.add_mesh(preload("res://assets/models/statues/bones.res"), at * Transform3D(Basis(Vector3.UP, 1.2).scaled(Vector3.ONE * 0.8), Vector3(0.1, 0.05, 0)))
 		for q in 4:
 			Folds.person(b, Folds.at(-3.0 + q * 2.4, 0.0, 0.6 - 0.8 * (q % 2), q * 1.4), [Color("#d8cba8"), Color("#c9b88a")][q % 2], Color("#8f7c5a"), Folk.SKINS[(q * 2 + 1) % 5], Color("#d8c89a"), {"pose": ["point", "hold", "wave", "hips"][q], "hat": "pith"})
 	b.skin = PaperKit.PLANKS
@@ -1345,12 +1346,14 @@ func _felucca(k: int) -> Node3D:
 	b.skin = PaperKit.CARD
 	Folds.strut(b, Vector3(0, 0.4, 1.2), Vector3(0, 6.0, 1.2), 0.2, Color("#7a5438"))
 	Folds.strut(b, Vector3(0.1, 1.6, 5.2), Vector3(0.1, 12.6, -2.2), 0.16, Color("#8a6040"))
+	b.skin = PaperKit.CANVAS
 	for q in 5:
 		var t0 := q / 5.0
 		var t1 := (q + 1) / 5.0
 		var up := func(t: float) -> Vector3: return Vector3(0.12, lerpf(1.8, 12.3, t), lerpf(5.0, -2.0, t))
 		var sheet := func(t: float) -> Vector3: return Vector3(0.12 + 1.5 * sin(t * PI), lerpf(1.7, 12.3, t), lerpf(-4.6, -2.0, t))
 		b.quad(up.call(t0), sheet.call(t0), sheet.call(t1), up.call(t1), Vector3(1, 0, 0), PaperKit.lin((CASING[q % 3] as Color)))
+	b.skin = PaperKit.CARD
 	_seller(b, Folds.at(0, 0.75, -3.4), k, "hold")
 	return node_of(b.mesh())
 
@@ -1400,24 +1403,16 @@ func library(lib: Dictionary) -> void:
 			_pillar(s, Transform3D(Basis(Vector3.UP, 0.7) * Basis(Vector3.RIGHT, PI * 0.5), Vector3(1.8, 0.45, 0.4)), 2.4, 0.66, 2, true)
 		lib["stub%d" % k] = s.mesh()
 		var q := PaperKit.Builder.new(220 + k)
-		Folds.block(q, Folds.at(0, 0.4, 0, 0.3), Vector3(1.5, 1.1, 1.2), STONE[k], k)
+		Folds.block(q, Folds.at(0, 0.4, 0, 0.3), Vector3(1.5, 1.1, 1.2), STONE[k], k, PaperKit.SANDSTONE)
 		if k == 1:
-			Folds.block(q, Folds.at(0.3, 1.3, 0.1, 0.8), Vector3(1.1, 0.8, 1.0), STONE[2], 5)
+			Folds.block(q, Folds.at(0.3, 1.3, 0.1, 0.8), Vector3(1.1, 0.8, 1.0), STONE[2], 5, PaperKit.SANDSTONE)
 		_mark(q, Folds.at(0, 0.45, 0.62, 0.3), 2 + k * 4, 0.7, Color("#7a6450"))
 		lib["block%d" % k] = q.mesh()
 	lib["tuft"] = _reeds(224, [Color("#b5a26c"), Color("#a5925c"), Color("#c4b480")], 0.8)
 	var j := PaperKit.Builder.new(226)
 	Folds.lathe(j, Transform3D(Basis(Vector3.RIGHT, 0.7), Vector3(0, 0.3, 0)), [[0.2, 0.0], [0.5, 0.5], [0.46, 0.9], [0.18, 1.3], [0.28, 1.45]], [Color("#a88c72"), Color("#8f5f4a"), Color("#a88c72"), Color("#b59c84")], 10, 0.06)
 	lib["jar"] = j.mesh()
-	var o := PaperKit.Builder.new(228)      # what is left of a camel
-	for k in 6:
-		for e: float in [-1.0, 1.0]:
-			Folds.strut(o, Vector3(0, 0.75, -0.9 + k * 0.32), Vector3(e * 0.6, 0.5, -0.9 + k * 0.32), 0.08, PALE)
-			Folds.strut(o, Vector3(e * 0.6, 0.5, -0.9 + k * 0.32), Vector3(e * 0.42, -0.1, -0.9 + k * 0.32), 0.07, PALE)
-	Folds.strut(o, Vector3(0, 0.75, -1.2), Vector3(0, 0.75, 1.0), 0.14, PALE)
-	Folds.strut(o, Vector3(0, 0.75, 1.0), Vector3(0.1, 0.35, 1.7), 0.13, PALE)
-	o.box(Vector3(0.12, 0.34, 2.0), Vector3(0.34, 0.34, 0.7), Folds.at(0, 0, 0, 0.1), PALE)
-	lib["bones"] = o.mesh()
+	lib["bones"] = preload("res://assets/models/statues/bones_far.res")
 
 
 func _reeds(seed_v: int, cols: Array = [Color("#8fa050"), Color("#a3b060"), Color("#7f9048")], size := 1.0) -> Mesh:

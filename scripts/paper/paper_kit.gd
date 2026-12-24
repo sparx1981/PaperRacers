@@ -23,6 +23,15 @@ const STONE := 0.6
 const BARK := 0.5
 const ROCK := 0.4
 const TIN := 0.3      # corrugated iron
+const BLOCKS := 0.95      # big dressed stones
+const SANDSTONE := 0.85   # worn and pitted
+const GRANITE := 0.75
+const ICE := 0.65
+const PLASTER := 0.55
+const CANVAS := 0.45
+const THATCH := 0.35
+const RELIEF := 0.25      # scrollwork, for gold
+const BONE := 0.15
 
 
 class Builder:
@@ -78,10 +87,10 @@ class Builder:
 			ca.a = skin
 			cb.a = skin
 			cd.a = skin
-		if aged and ca.a > 0.25:      # how new it still is rides along in the space between two skins
-			ca.a -= 0.04 * (1.0 - wear)
-			cb.a -= 0.04 * (1.0 - wear)
-			cd.a -= 0.04 * (1.0 - wear)
+		if aged and ca.a > 0.1:      # how new it still is rides along in the space between two skins
+			ca.a -= 0.02 * (1.0 - wear)
+			cb.a -= 0.02 * (1.0 - wear)
+			cd.a -= 0.02 * (1.0 - wear)
 		# Godot front faces are clockwise: make the winding agree with the wanted normal.
 		if (b - a).cross(d - a).dot(nn) > 0.0:
 			v.append(a); v.append(d); v.append(b)

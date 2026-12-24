@@ -4,6 +4,7 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled, cull_back;
 #include "res://shaders/weather.gdshaderinc"
+#include "res://shaders/skins.gdshaderinc"
 
 uniform sampler2D skins : hint_default_white, filter_linear_mipmap;
 uniform sampler2D worn : hint_default_white, filter_linear_mipmap, repeat_enable;      // tools/reliefs.py
@@ -22,9 +23,10 @@ varying flat float old;     // 0 straight from the works, 1 ready for scrap
 varying flat vec2 how;      // which of the pressed skins (planks, corrugated sheet and so on) and how many to a metre
 
 void vertex() {
-	float skin = clamp(floor((1.0 - COLOR.a) * 10.0 + 0.5), 0.0, 10.0);
-	how = skin < 0.5 || skin > 7.5 ? vec2(0.0) : skin < 2.5 ? vec2(skin, 0.62) : skin < 6.5 ? vec2(skin, 0.45) : vec2(skin, 0.80);
-	old = COLOR.a < 0.25 ? 0.0 : 1.0 - clamp(((1.0 - COLOR.a) * 10.0 - skin) * 2.5, 0.0, 1.0);
+	float s = skin_step(COLOR.a);
+	float skin = skin_cell(s);
+	how = skin < 0.5 ? vec2(0.0) : skin < 2.5 ? vec2(skin, 0.62) : skin < 6.5 ? vec2(skin, 0.45) : skin < 7.5 ? vec2(skin, 0.80) : vec2(skin, 0.42);
+	old = COLOR.a < 0.1 ? 0.0 : 1.0 - clamp(((1.0 - COLOR.a) * 20.0 - s) * 2.5, 0.0, 1.0);
 	op = VERTEX;
 	on = NORMAL;
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -32,7 +34,7 @@ void vertex() {
 
 void fragment() {
 	vec3 c = COLOR.rgb;
-	float lit = 1.0 - smoothstep(0.05, 0.2, COLOR.a);
+	float lit = 1.0 - smoothstep(0.03, 0.1, COLOR.a);
 	float pane = 1.0 - smoothstep(0.012, 0.035, distance(c, GLASS_KEY));
 	c *= 1.09;
 	vec3 n = normalize(on);
@@ -46,9 +48,7 @@ void fragment() {
 	float solid = (1.0 - lit) * (1.0 - pane);
 	if (how.x > 0.5) {
 		float k = (1.0 - smoothstep(0.02, 0.09, max(length(dx), length(dy)))) * solid;
-		const vec2 room = vec2(0.203125, 0.40625);
-		vec2 at = (vec2(mod(how.x, 4.0), floor(how.x * 0.25)) + 0.09375) * vec2(0.25, 0.5) + fract(uv * how.y) * room;
-		vec4 r = textureGrad(skins, at, dx * how.y * room, dy * how.y * room);
+		vec4 r = textureGrad(skins, skin_at(how.x) + fract(uv * how.y) * ROOM, dx * how.y * ROOM, dy * how.y * ROOM);
 		c *= 1.0 + ((r.b - 0.5) * 1.2 + (0.5 - r.g) * 0.7 + (0.5 - r.r) * 0.5) * k;
 	}
 	vec4 t = texture(worn, uv * 0.46 + vec2(n.x * 0.31, n.z * 0.17));

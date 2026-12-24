@@ -64,9 +64,10 @@ def sheets(n=1024):
     return Image.fromarray((g * 255).round().astype("uint8"), "RGB")
 
 
-# What the scenery's card is pressed into: one sheet of eight reliefs (shaders/card.gdshader, PaperKit's skins), each 256 px with
-# its own edges repeated round it so that neighbours do not bleed in.
-SKINS = [None, ("WoodPlanks", 1.3), ("Brick", 1.6), ("FishScalesLarge", 1.5), ("StylizedCartoonStone", 1.1), ("TreeBark", 1.4), ("SlateLayers", 1.9), ("CorrugatedMetal", 0.8)]
+# What the scenery's card is pressed into: one sheet of reliefs, four across (shaders/skins.gdshaderinc, PaperKit's skins), each 256 px
+# with its own edges repeated round it so that neighbours do not bleed in. The first eight lie as SubCraft made them; the rest are put
+# together below out of several of its reliefs, all for a tile of 2.4 m.
+SKINS = [None, ("WoodPlanks", 1.3), ("Brick", 1.6), ("FishScalesLarge", 1.5), ("StoneBrickMedieval", 1.3), ("DeepPineBark", 1.3), ("SlateLayers", 1.9), ("CorrugatedMetal", 0.8)]
 CELL, PAD = 256, 24
 
 
@@ -117,11 +118,104 @@ def card(n):
     return np.stack([np.clip(0.5 - gx * 0.30, 0, 1), np.clip(0.5 - gy * 0.30, 0, 1), cav, norm(h)], -1)
 
 
+def tall(root, name, n, times=1):
+    """How high one of SubCraft's reliefs stands, `times` of it to the tile, with a spread of 1."""
+    h = np.asarray(relief(root / f"{name}_Normal.png", n if times == 1 else n * 2, 1.0), float)[..., 3] / 255
+    if times > 1:
+        h = np.asarray(Image.fromarray(np.tile(h, (times, times)).astype("f4")).resize((n, n), Image.BOX), float)
+    return (h - h.mean()) / (h.std() + 1e-9)
+
+
+def press(h, k=1.0, shade=0.0):
+    """Slopes, shelter and height of any surface; `shade` is laid over the shelter (soot in a joint, a paler stone)."""
+    n = h.shape[0]
+    gx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)); gy = (np.roll(h, -1, 0) - np.roll(h, 1, 0))
+    steep = np.percentile(np.hypot(gx, gy), 97) + 1e-9
+    cavity = 0.5 + (h - blur(h, n / 36)) / (np.std(h) * 5 + 1e-9) + shade
+    return np.stack([np.clip(0.5 - gx / steep * 0.42 * k, 0, 1), np.clip(0.5 - gy / steep * 0.42 * k, 0, 1), np.clip(cavity, 0, 1), norm(h)], -1)
+
+
+def smooth(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def blocks(root, n):
+    """Big dressed stones, three courses to the tile, with hairline joints, chipped corners and a sandy grain."""
+    grain, bed, pits = tall(root, "Concrete", n), tall(root, "SandstoneErosion", n), tall(root, "EggshellPitting", n)
+    y, x = (np.mgrid[0:n, 0:n] + 0.5) / n
+    rng = np.random.default_rng(6)
+    h = np.zeros((n, n)); tone = np.zeros((n, n))
+    rag = 0.0035 * blur(grain, 2.0) / blur(grain, 2.0).std()
+    for r, cuts in enumerate(([0.06, 0.55], [0.30, 0.80], [0.0, 0.42, 0.72])):
+        row = (y >= r / 3) & (y < (r + 1) / 3)
+        up = np.minimum(y - r / 3, (r + 1) / 3 - y)
+        for i, c in enumerate(cuts):
+            wide = (cuts[(i + 1) % len(cuts)] - c) % 1.0
+            u = (x - c) % 1.0
+            on = row & (u < wide)
+            edge = np.minimum(np.minimum(u, wide - u), up)
+            corner = np.hypot(np.maximum(0.03 - np.minimum(u, wide - u), 0), np.maximum(0.03 - up, 0))
+            h[on] = (smooth(0.003, 0.016, edge + rag - corner * 0.5) * 1.0 + rng.uniform(-0.12, 0.12))[on]
+            tone[on] = rng.uniform(-0.07, 0.07)
+    joint = 1 - smooth(0.0, 0.5, h)
+    return press(h * 1.1 + 0.045 * grain + 0.055 * blur(bed, 1.0) + 0.03 * pits, 1.25, tone - 0.22 * joint)
+
+
+def thatch(root, n):
+    """Reed, three layers to the tile, each lying over the one below with a ragged, shaded edge."""
+    straw = tall(root, "AnimalFurClumps", n) + 0.7 * np.roll(tall(root, "AnimalFurClumps", n, 2), 31, 1)
+    comb = np.real(np.fft.ifft2(np.fft.fft2(np.random.default_rng(2).normal(size=(n, n))) * np.exp(-(np.fft.fftfreq(n)[:, None] * n / 5) ** 2) * (np.abs(np.fft.fftfreq(n)[None] * n) < 70)))
+    comb /= comb.std()
+    y = (np.mgrid[0:n, 0:n][0] + 0.5) / n
+    drop = np.roll(comb, 40, 0)[n // 2][None] * 0.012 + 0.010 * np.sin(np.arange(n) / n * 2 * np.pi * 3)[None]
+    t = (y * 3 + drop * 3) % 1.0      # 0 at the top of a layer, 1 at its cut end
+    h = 1.1 * t ** 1.5 + 0.10 * straw + 0.14 * comb
+    under = np.exp(-t / 0.10)
+    return press(h, 1.15, 0.10 * t - 0.42 * under + 0.05 * comb)
+
+
+def ice(root, n, k=0.9):
+    """Clear ice: hair cracks through it and the faces of the crystals underneath."""
+    crack = tall(root, "FrozenIceCracks", n); deep = blur(tall(root, "CrystalCluster", n), n / 90)
+    line = np.clip(-crack, 0, 4)
+    return press(0.55 * deep / deep.std() - 0.35 * line, k, 0.20 * smooth(0.8, 2.5, line))
+
+
+def plaster(root, n):
+    """Lime plaster: long strokes of the trowel, a little sand, hair cracks, and a skin of paint lifting here and there."""
+    rng = np.random.default_rng(12)
+    f = np.fft.fftfreq(n)
+    wave = np.fft.fft2(rng.normal(size=(n, n)))
+    stroke = np.real(np.fft.ifft2(wave * np.exp(-(f[:, None] * n / 9) ** 2 - (f[None] * n / 3.5) ** 2)))
+    peel = tall(root, "PeelingPaint", n)
+    where = np.real(np.fft.ifft2(np.fft.fft2(rng.normal(size=(n, n))) * np.exp(-(np.hypot(f[:, None], f[None]) * n / 3) ** 2)))
+    loose = smooth(1.0, 1.9, where / where.std())
+    crack = np.clip(-tall(root, "FrozenIceCracks", n), 0, 4)
+    h = 0.9 * stroke / stroke.std() + 0.12 * tall(root, "EggshellPitting", n) + 0.9 * loose * peel - 0.10 * np.roll(crack, n // 3, 1)
+    return press(h, 0.42, 0.0) * [1, 1, 0.55, 1] + [0, 0, 0.225, 0]
+
+
 def skins(root):
     n = CELL - 2 * PAD
-    sheet = np.zeros((CELL * 2, CELL * 4, 4))
-    for k, pick in enumerate(SKINS):
-        cell = card(n) if pick is None else np.asarray(relief(root / f"{pick[0]}_Normal.png", n, pick[1]), float) / 255
+    trowel = blur(tall(root, "Concrete", n), 5)
+    y, x = np.mgrid[0:n, 0:n] / n
+    sag = np.sin(2 * np.pi * (x * 2 + 0.10 * np.sin(2 * np.pi * y))) + 0.5 * np.sin(2 * np.pi * (x * 5 + 0.3 + 0.08 * np.cos(2 * np.pi * y)))
+    made = [      # in the order of PaperKit.BLOCKS and what follows it
+        blocks(root, n),
+        press(blur(tall(root, "SandstoneErosion", n), 1.2) * 0.8 + 0.5 * tall(root, "EggshellPitting", n) + 0.5 * trowel / trowel.std(), 0.55),
+        press(tall(root, "GraniteGrain", n) + 0.3 * tall(root, "Concrete", n, 2), 0.5) * [1, 1, 0.7, 1] + [0, 0, 0.15, 0],
+        ice(root, n),
+        plaster(root, n),
+        press(0.5 * tall(root, "FabricWeave", n) + 1.1 * sag, 0.8),
+        thatch(root, n),
+        press(blur(tall(root, "OrnateFiligree", n), 0.7), 1.2),
+        press(tall(root, "BoneSurface", n), 0.8),
+    ]
+    rows = (len(SKINS) + len(made) + 3) // 4
+    sheet = np.zeros((CELL * rows, CELL * 4, 4)); sheet[..., :3] = 0.5
+    for k, pick in enumerate(SKINS + made):
+        cell = card(n) if pick is None else pick if isinstance(pick, np.ndarray) else np.asarray(relief(root / f"{pick[0]}_Normal.png", n, pick[1]), float) / 255
         r, c = divmod(k, 4)
         sheet[r * CELL:(r + 1) * CELL, c * CELL:(c + 1) * CELL] = np.pad(cell, ((PAD, PAD), (PAD, PAD), (0, 0)), mode="wrap")
     return Image.fromarray((sheet * 255).round().astype("uint8"), "RGBA")
@@ -152,5 +246,6 @@ if __name__ == "__main__":
         relief(root / f"{src}_Normal.png", size, k).save(OUT / f"relief_{name}.png")
     sheets().save(OUT / "sheets.png")
     skins(root).save(OUT / "skins.png")
+    Image.fromarray((ice(root, 512, 1.0) * 255).round().astype("uint8"), "RGBA").save(OUT / "relief_ice.png")
     worn(root).save(OUT / "worn.png")
     water().save(OUT / "relief_water.png")
