@@ -20,7 +20,7 @@ var _rng := RandomNumberGenerator.new()
 func _init(number: int, tint: Color, away: Vector2) -> void:
 	_rng.seed = 90 + number
 	_tint = tint
-	_wait = 3.0 + number * 6.0
+	_wait = 1.0 + number * 4.0
 	var who: Array = []
 	Crowd.add(who, Transform3D(), _rng, tint, false, 1.0, 0.0)
 	who[0][2] = Color(who[0][2].r, 0.0, Crowd.SMOKE, 0.0)
@@ -36,7 +36,7 @@ func update(delta: float) -> void:
 		_wait -= delta
 		if _wait <= 0.0:
 			_burn = BURN
-			_wait = _rng.randf_range(13.0, 22.0)
+			_wait = _rng.randf_range(4.0, 9.0)
 		return
 	_burn -= delta
 	_owed += delta * RATE

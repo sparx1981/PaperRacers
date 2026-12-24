@@ -408,8 +408,9 @@ After adding animals to a level, drive a lap both ways and check that none comes
 
 ### Coloured smoke, softer damage smoke, bending rails (since 0.25.2)
 
-- `SmokeFan` (`scripts/world/smoke_fan.gd`): somebody in the crowd with a smoke canister. Two on the Night Funfair (pink, turquoise)
-  and two at Thunder Stadium (orange, purple). Burns 9 seconds, rests 13 to 22, always blows away from the road. It uses the
+- `SmokeFan` (`scripts/world/smoke_fan.gd`): somebody in the crowd with a smoke canister. Two each on the Night Funfair (pink,
+  turquoise), Thunder Stadium (orange, purple), Mud Bowl (green, violet) and Turbine Hall (blue, red). `Place.smoke_fans` puts them
+  beside the road, never within reach of a car (clearance over 7 m). Burns 9 seconds, rests 4 to 9, always blows away from the road. It uses the
   aeroplanes' `SmokeTrail`, smaller. Keep it to a couple per level: it is background.
 - Smoke from a damaged car is pale and thin (`main.gd`, `c.smoking`), so the road can always be seen through it.
 - `World.bends` says which barriers dent: Armco, and painted steel rails (Funfair, the Desk, Turbine Hall). Posts keep their foot in the ground.

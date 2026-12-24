@@ -146,6 +146,8 @@ func new_race() -> void:
 
 func update(delta: float, car: Car, entries: Array, dark: float, quiet: bool) -> void:
 	_clock += delta
+	for fan: SmokeFan in _smokes:
+		fan.update(delta)
 	move(delta, car, entries, dark, quiet)
 
 
@@ -514,6 +516,16 @@ func trackside(boards: Array = [], crowds: Array = []) -> void:
 			_small(scenery._variant("spectators", pal, 30 + k * 3), Vector2(c[0] + k * float(c[4]), c[1] + k * float(c[5])), c[2])
 	for c: Array in boards:       # [x, z, turn]
 		_small(scenery._variant("board", pal, int(absf(c[0] + c[1]))), Vector2(c[0], c[1]), c[2], 2.4)
+
+
+var _smokes: Array = []      # SmokeFan
+
+## People with coloured smoke beside the road: [where, which way they face, colour]. It blows away behind them.
+func smoke_fans(list: Array) -> void:
+	for q: Array in list:
+		var fan := SmokeFan.new(_smokes.size(), q[2], -Vector2(0, 1).rotated(-float(q[1])))
+		stand(fan, q[0], q[1], 0.8, 0.5)
+		_smokes.append(fan)
 
 
 ## Bunches of balloons along the lap. See balloons.gd.

@@ -19,7 +19,6 @@ var _ship: Node3D
 var _drop: Node3D
 var _cups: Array = []
 var _plate: Node3D
-var _smokes: Array = []      # SmokeFan
 
 
 static func look() -> Dictionary:
@@ -147,10 +146,7 @@ func dress() -> void:
 	for q: Array in [[60, 0], [140, 0], [-20, 96], [62, 96], [90, 96], [150, 66], [-46, 24]]:
 		_bulbs(q[0], q[1])
 	trackside([], [[42, 9.5, PI, 3, 4.0, 0.0], [130, 90, 0.0, 2, 4.0, 0.0]])
-	for q: Array in [[Vector2(38.2, 16.2), PI, Color("#ff4fa0")], [Vector2(-32.8, 40.0), -PI * 0.5, Color("#25cfc4")]]:
-		var fan := SmokeFan.new(_smokes.size(), q[2], -Vector2(0, 1).rotated(-float(q[1])))      # it blows away from the road
-		stand(fan, q[0], q[1], 0.8, 0.5)
-		_smokes.append(fan)
+	smoke_fans([[Vector2(38.2, 16.2), PI, Color("#ff4fa0")], [Vector2(-32.8, 40.0), -PI * 0.5, Color("#25cfc4")]])
 
 
 ## A lit word on a dark board with bulbs round the edge.
@@ -493,8 +489,6 @@ func loops(_kit_sfx: Sfx) -> Array:
 
 func move(delta: float, car: Car, _entries: Array, _dark: float, quiet: bool) -> void:
 	_fair.update(delta)
-	for fan: SmokeFan in _smokes:
-		fan.update(delta)
 	for k in _cars.size():
 		var t := _clock * (0.42 + 0.05 * (k % 3)) + k * 1.9
 		var at := func(u: float) -> Vector3: return Vector3(sin(u * 1.3 + k) * (RINK.size.x * 0.5 - 1.8), 0.3, sin(u * 1.9 + k * 2.0) * (RINK.size.y * 0.5 - 1.6))

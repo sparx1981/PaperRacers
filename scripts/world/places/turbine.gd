@@ -1253,6 +1253,7 @@ func dress() -> void:
 		put(_mast(), q, q.x * 0.7, 1.4, 0.7)
 		glow(Vector3(q.x, _track.ground(q) + 7.8, q.y), 4.4, Color("#ffd79a"), 2.4)
 	trackside([[-64, 12, PI], [96, -13, 0.0], [172, 16, -PI * 0.5], [-108, 164, PI * 0.5], [-146, 30, PI * 0.5]], [[-100, 9.6, PI, 3, 4.0, 0.0], [52, -9.8, 0.0, 3, 4.0, 0.0], [172, 60, -PI * 0.5, 0, 0.0, 4.0], [-107, 132, PI * 0.5, 3, 0.0, 4.0]])
+	smoke_fans([[Vector2(-37, 12.4), PI, Color("#1f8cff")], [Vector2(-103.0, 146), -PI * 0.5, Color("#f03428")]])
 
 
 ## Paper Rally's smoke stood over a power station too: a tower drawn in at the waist, open at the top, on crossed legs.

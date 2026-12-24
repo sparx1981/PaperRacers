@@ -242,6 +242,7 @@ func dress() -> void:
 	for k in 10:
 		_small(scenery._variant("flag", pal, k), Vector2(62 + k * 6.4, 8.6), PI)
 	trackside([[112, 10, PI], [60, 82, -0.6], [-12, 60, 0.4]], [])
+	smoke_fans([[Vector2(16, -9.4), 0.0, Color("#8fdc2a")], [Vector2(-63.0, 62), PI * 0.5, Color("#c23af0")]])
 
 
 ## A team's pit: a peaked awning in its colour, a car's worth of tyres, tool chests and two mechanics.
