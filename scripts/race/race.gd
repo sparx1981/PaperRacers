@@ -41,6 +41,8 @@ func setup(trk: Track, mat: Material, level_id: String, laps: int, field: int, a
 	rng.seed = 7
 	var form := RandomNumberGenerator.new()
 	form.seed = 101 + day * 37
+	var mine := PaintJob.design(player_car)
+	var worn: Array = []
 	for i in field:
 		# The player starts at the back of the grid.
 		var is_player := i == field - 1
@@ -50,10 +52,14 @@ func setup(trk: Track, mat: Material, level_id: String, laps: int, field: int, a
 			var look: Dictionary = looks[i % looks.size()]
 			for k in ["style", "body", "accent", "stripe", "id"]:
 				stats[k] = look[k]
+			PaintJob.keep_apart(stats, mine, worn)
+			worn.append(stats.body)
 			display = look.name
 			var level: Dictionary = AIDriver.LEVELS[level_id]
 			stats["top"] *= level.top
 			stats["accel"] *= level.accel
+		else:
+			stats.merge(mine, true)
 		var car := Car.new()
 		add_child(car)
 		car.setup(stats, track, mat)

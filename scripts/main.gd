@@ -867,8 +867,14 @@ func _show_results() -> void:
 	if _tape:
 		_tape.until = race.time + 5.0
 	menu.can_replay = _tape != null
+	var had := PaintJob.open_ones()
+	if place == 1 and mode != "trial":
+		PaintJob.wins += 1
+		PaintJob.save_book()
+	var counts := mode == "cup" and _cup.record(list.map(func(e): return e.name))
+	menu.prizes = PaintJob.open_ones().filter(func(id): return not id in had)
 	if mode == "cup":
-		_results = menu.cup_results.bind(heading, rows, place - 1, _cup.record(list.map(func(e): return e.name)))
+		_results = menu.cup_results.bind(heading, rows, place - 1, counts)
 	else:
 		_results = menu.results.bind(heading, rows, place - 1)
 	_results.call()
@@ -1182,6 +1188,7 @@ func _ui() -> void:
 		menu.settings())
 	menu.car_id = car_id
 	_cup.load_book()
+	PaintJob.load_book(_cup)
 	menu.cup = _cup
 	menu.track_id = track.id
 	menu.reverse = track.back

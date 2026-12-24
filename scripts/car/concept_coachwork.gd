@@ -336,6 +336,8 @@ static func prints(car: Dictionary, number: int) -> ArrayMesh:
 			b.box(Vector3(side * .80,.704,-.588), Vector3(.17,.075,.025), I, DARK)
 			b.box(Vector3(side * 1.064,.361,2.16), Vector3(.034,.24,.39), I, paint)
 		var face := Transform3D(Basis(Vector3.UP, side * PI * .5), Vector3(x, y, z))
+		if car.get("on_door", "") != "":
+			continue
 		b.card(PaperKit.rrect(.29, .23, .018, 0, 0), face, Color("#e9e8db"),
 			{"thick": .006, "edge": 0., "lip": 0.})
 		CarModel._print_number(b, number, face.translated_local(Vector3(0, 0, .009)), .19, DARK)
