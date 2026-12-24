@@ -4,6 +4,8 @@ title_clean.jpg is the art with no lettering, and title_base.jpg the same with w
 which the "Paper Racers" title and the loading label are cut.
     assets/title/title.jpg   art and title (the game adds "Tap to start" and the version)
     assets/title/boot.png    the loading screen: the same with "Folding the track..." and the version
+With a folder it makes only what the marketing video needs, there: bare.png, the title before the small card is stuck on it, and tag.png,
+that card by itself.
 """
 import random
 import re
@@ -20,6 +22,7 @@ LOGO = (60, 40, 940, 610)          # boxes holding each piece of lettering, in p
 FOLD = (40, 1068, 452, 1166)
 TAG = [(555, 495), (873, 463), (881, 540), (562, 572)]      # inside the frame of the small card on the logo
 WORDS = ["PAPER RALLY'S", "CRAZIER SIBLING"]
+CARD = [(536, 477), (881, 441), (892, 448), (901, 546), (893, 556), (556, 589), (544, 580), (537, 508)]      # the outside of that small card
 VERSION = (2336, 1076, 2530, 1152)
 STUDIO = (1030, 1058)              # where the maker's card hangs, by its top left corner
 
@@ -86,6 +89,40 @@ def reword(piece):
     return out
 
 
+def apart(piece):
+    """The big card and the small one that lies over its corner, each by itself. What the small one hid of the big one is put together from
+    the rest of its lower edge, which rises six in a hundred, up to a cut corner like its others."""
+    small = piece.copy()
+    small.putalpha(ImageChops.multiply(piece.getchannel("A"), _shape(piece.size, CARD).filter(ImageFilter.GaussianBlur(0.8))))
+    hole = _shape(piece.size, CARD, 9)
+    big = piece.copy()
+    big.putalpha(ImageChops.multiply(piece.getchannel("A"), ImageChops.invert(hole)))
+    strip = piece.copy()      # from under the letters down
+    strip.putalpha(ImageChops.multiply(piece.getchannel("A"), _shape(piece.size, [(125, 484), (497, 462), (497, 490), (125, 513)])))
+    moved = Image.new("RGBA", piece.size, (0, 0, 0, 0))
+    corner = [(906, 416), (866, 466)]
+    shade = tuple(int(v) for v in np.percentile(np.asarray(piece.convert("RGB"))[400:425, 480:790].reshape(-1, 3), 70, axis=0))      # its paper
+    ImageDraw.Draw(moved).polygon([(x - LOGO[0], y - LOGO[1]) for x, y in [(530, 440), (860, 420), (906, 400)] + corner + [(530, 482)]], fill=shade + (255,))
+    laid = Image.new("RGBA", piece.size, (0, 0, 0, 0))
+    laid.paste(strip, (375, -23))
+    moved.alpha_composite(laid)
+    moved.putalpha(ImageChops.multiply(moved.getchannel("A"), _shape(piece.size, [(500, 380), (912, 380)] + corner + [(864, 500), (500, 530)])))
+    draw = ImageDraw.Draw(moved)
+    spot = lambda t, out: (corner[0][0] + (corner[1][0] - corner[0][0]) * t - LOGO[0] + 4 * out, corner[0][1] + (corner[1][1] - corner[0][1]) * t - LOGO[1] + 4 * out)
+    draw.polygon([spot(0, 0), spot(1, 0), spot(1, 1), spot(0, 1)], fill=(126, 88, 56, 255))
+    for k in range(12):
+        draw.line([spot(k / 12, 0), spot((k + 0.5) / 12, 1)], fill=(84, 56, 36, 255), width=2)
+    moved.putalpha(ImageChops.multiply(moved.getchannel("A"), hole))
+    big.alpha_composite(moved)
+    return big, small
+
+
+def _shape(size, corners, grow=0):
+    shape = Image.new("L", size, 0)
+    ImageDraw.Draw(shape).polygon([(x - LOGO[0], y - LOGO[1]) for x, y in corners], fill=255)
+    return shape.filter(ImageFilter.MaxFilter(grow * 2 + 1)) if grow else shape
+
+
 def makers():
     """The studio's name on a torn card, with its badge."""
     k = 3
@@ -115,6 +152,13 @@ def main():
     clean = Image.open(ROOT / "tools" / "title_clean.jpg").convert("RGB")
     title = Image.open(ROOT / "tools" / "title_base.jpg").convert("RGBA")
     lay(title, makers(), STUDIO)
+    if len(sys.argv) > 1:
+        big, small = apart(reword(cut(source, clean, LOGO)))
+        lay(title, big, LOGO[:2])
+        title.convert("RGB").save(Path(sys.argv[1]) / "bare.png")
+        small.crop(small.getbbox()).save(Path(sys.argv[1]) / "tag.png")
+        print("the small card goes at", [a + b for a, b in zip(LOGO[:2], small.getbbox()[:2])])
+        return
     lay(title, reword(cut(source, clean, LOGO)), LOGO[:2])
     OUT.mkdir(parents=True, exist_ok=True)
     title.convert("RGB").save(OUT / "title.jpg", quality=92)

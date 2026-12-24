@@ -344,3 +344,20 @@ The fifth cup, chosen by the owner; it opens after a top three in the fourth cup
 A herd that runs beside the road is a `Drove`: it waits until a car is within about 34 m, matches its speed for a stretch, then stops.
 Ten Meshy animals cost 300 credits. Ten tunes and the hoofbeats cost about 6,760 ElevenLabs credits; each tune was checked for singing
 by splitting off the voice, and a hummed passage was taken out of the second Venice tune.
+
+## Materials and models (since 0.24.0)
+
+**Materials.** The sheet of pressed materials (`assets/textures/skins.png`, made by `tools/reliefs.py` from Subcraft's recipes) has twenty
+cells in two sets of rows. `PaperKit` names them: card, planks, brick, tiles, stone, bark, rock, tin, and since 0.24.0 dressed blocks,
+sandstone, granite, ice, plaster, canvas, thatch, gold relief and bone. A face says what it is made of in the alpha of its colour
+(`shaders/skins.gdshaderinc`), so a new material costs no texture, no draw call and no time. Set `b.skin` before drawing, or give
+`PaperKit.lin(colour, PaperKit.CANVAS)` for a single face. All 25 levels use them: plaster on the Greek houses, blocks on the jungle
+temples and the chateau, canvas on tents and awnings.
+
+- On anything that wears (a builder with `wear`), plain card shows plates and rivets: use plaster, granite or planks there.
+- `Folds.gable` and `Folds.hip` make tiles unless told otherwise (their last argument), and give the walls back their own material.
+- A place's `library()` comes last, so that its own stones take the place of the shared ones of the same name.
+
+**Models from elsewhere.** `tools/statues.py` (Meshy) and `tools/marblix.py` (the owner's game Marblix) cut a model down to a few hundred to
+2,500 flat facets; `tools/statues.gd` saves them in `assets/models/statues/`. Of 245 Marblix models 14 were better than what was there and are used;
+the rest are marble-run parts, too fine to read from our cameras, or no better than our own.
