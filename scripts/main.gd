@@ -78,6 +78,10 @@ var _count := 9
 var _unsaved := 0
 var volumes := Mixer.NORMAL.duplicate()
 var _photo: PhotoMode
+var _tape: ReplayTape         # the race as it is written down, for a replay
+var _show: ReplayShow          # and while it is shown
+var _rest := false             # a replay has been watched: its cars stand still behind the results
+var _results: Callable         # the results page once more
 var _looked := 0
 var _held := false       # dust stands still, see _hold_dust()
 var engine_choice := EngineSound.BY_CAR     # or one engine for every car, to compare them
@@ -333,6 +337,7 @@ func _clear_race() -> void:
 
 func _new_race(kind: String, level: String, laps: int) -> void:
 	_clear_race()
+	_rest = false
 	mode = kind
 	race = Race.new()
 	race.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -365,9 +370,14 @@ func _new_race(kind: String, level: String, laps: int) -> void:
 	for e: Dictionary in race.entries:
 		e.car.surface_grip = _weather.grip
 	_wire_cars()
-	race.player_finished.connect(_show_results)
 	race.put_out.connect(_on_put_out)
-	race.decided.connect(_on_decided)
+	if _show == null:
+		race.player_finished.connect(_show_results)
+		race.decided.connect(_on_decided)
+		_tape = null
+		if kind in ["race", "knockout", "cup"]:
+			_tape = ReplayTape.new()
+			_tape.start(race, kind, level, laps)
 	race.lap_done.connect(_on_lap)
 	race.respawned.connect(_on_respawn)
 	race.splashed.connect(_on_splashed)
@@ -375,6 +385,8 @@ func _new_race(kind: String, level: String, laps: int) -> void:
 	cam.snap(car)
 	_note("%s %s %d laps, %s%s, %s, scenery %s" % [track.key, kind, laps, weather, " night" if night else "", car_id, quality])
 	_steer = 0.0
+	if _show:
+		return
 	menu.visible = false
 	touch.release_all()
 	touch.visible = _touch_wanted()
@@ -476,7 +488,7 @@ func _on_thumped(entry: Dictionary, at: Vector3, strength: float) -> void:
 
 
 func _buzz(k: float, always := false) -> void:
-	if _is_out() and not always:
+	if (_is_out() or _show) and not always:
 		return
 	_feel.hit(k)
 	var now := Time.get_ticks_msec()      # scraping a wall asks for this over and over; the motor takes one at a time
@@ -697,6 +709,8 @@ func _note(what: String) -> void:
 
 func _show_title(first := false) -> void:
 	_note("title page")
+	_tape = null
+	_rest = false
 	get_tree().paused = false
 	_clear_race()
 	mode = "title"
@@ -773,14 +787,18 @@ func _is_out() -> bool:
 
 
 func _on_put_out(entry: Dictionary) -> void:
+	if entry.car == car and _show:
+		_sfx.play("unfold", -2.0)
 	_mark_prev.erase(entry.car)
 	_weather.leave(entry.car)
 	_life.leave(entry.car)
 	var mine: bool = entry == race.player
 	_note("%s is out at %.0f s" % [entry.name, race.time])
-	if menu.visible:
+	if menu.visible and _show == null:
 		return
 	_fx.burst(entry.car.position + Vector3.UP * 0.5, 9.0)
+	if _show:
+		return
 	_sfx.play("unfold", -2.0 if mine else -8.0)
 	_record = "YOU ARE OUT: %s" % _ordinal(race.position_of(entry)).to_upper() if mine else "%s IS OUT" % String(entry.name).to_upper()
 	_record_until = _t + (2.4 if mine else 1.5)
@@ -846,11 +864,62 @@ func _show_results() -> void:
 		rows.append(["%d." % (i + 1), e.name, how])
 	var place := race.position_of(race.player)
 	var heading := "You won!" if place == 1 else "You finished %s" % _ordinal(place)
+	if _tape:
+		_tape.until = race.time + 5.0
+	menu.can_replay = _tape != null
 	if mode == "cup":
-		menu.cup_results(heading, rows, place - 1, _cup.record(list.map(func(e): return e.name)))
+		_results = menu.cup_results.bind(heading, rows, place - 1, _cup.record(list.map(func(e): return e.name)))
 	else:
-		menu.results(heading, rows, place - 1)
+		_results = menu.results.bind(heading, rows, place - 1)
+	_results.call()
 	_note("results page is up")
+
+
+# --- replays ---------------------------------------------------------------------------------------------------
+
+func _open_replay() -> void:
+	if _tape == null or _tape.length() < 2.0:
+		return
+	_tape.until = minf(_tape.until, race.time)
+	_note("replay, %.0f s" % _tape.length())
+	_show = ReplayShow.new(menu, cam, _tape)
+	_show.closed.connect(_close_replay)
+	_show.sought.connect(_seek)
+	_show.who = _tape.cars.size() - 1
+	_show.stadium = _world.stadium
+	_seek(-Race.COUNTDOWN)
+	menu.hand_over(_show)
+
+
+## Forward is quick. Back means setting it all up afresh, as nothing that was bent or knocked over can be undone.
+func _seek(to: float) -> void:
+	for event: Array in _tape.events:      # not into the middle of a fall: that is shown from where it starts
+		if event[1] == "fell" and event[2] == _show.who and to > event[0] - 0.6 and to < event[0] + 4.0:
+			to = event[0] - 0.6
+			break
+	if _show.race == null or to < race.time:
+		var was_paused := get_tree().paused
+		_new_race(_tape.kind, _tape.level, _tape.laps)
+		get_tree().paused = was_paused
+		_show.show_race(race)
+	race.skip(_tape, to)
+	_show.fresh = true
+	_mark_prev.clear()
+	car = _show.car()
+
+
+func _close_replay() -> void:
+	_show.leave()
+	_show = null
+	_rest = true
+	for e: Dictionary in race.entries:
+		e.car.vel = Vector2.ZERO
+		e.car.v_long = 0.0
+		e.car.throttle = 0.0
+		e.car.slip = 0.0
+	car = race.order()[0].car
+	cam.snap(car)
+	_results.call()
 
 
 func _on_lap(entry: Dictionary, time: float) -> void:
@@ -916,6 +985,8 @@ func _drive(dt: float) -> void:
 func _physics_process(dt: float) -> void:
 	if race == null or mode == "title" or get_tree().paused:
 		return
+	if _show or _rest:
+		return
 	if _is_out():
 		pass      # nobody at the wheel
 	elif race.player.finish != INF and race.player.driver == null:
@@ -927,6 +998,8 @@ func _physics_process(dt: float) -> void:
 	for e: Dictionary in race.entries:
 		e.car.remember()
 	race.step(dt)
+	if _tape:
+		_tape.write(race)
 
 
 func _process(delta: float) -> void:
@@ -936,21 +1009,32 @@ func _process(delta: float) -> void:
 	_world.grade.offset.x = 0.0 if _art_frames <= 20 else 9999.0      # nothing there to colour
 	if race == null:
 		return
-	if Input.is_action_just_pressed("pause") or touch.take_menu():
+	if _show and Input.is_action_just_pressed("pause"):
+		_show.toggle()
+	elif Input.is_action_just_pressed("pause") or touch.take_menu():
 		_show_pause()
 	var paused := get_tree().paused
 	if paused != _held:
 		_hold_dust(paused)
 	if _photo:
 		_survey()
+	if _show and paused and _show.fresh:      # another camera or another moment, standing still
+		for e: Dictionary in race.entries:
+			e.car.sync_visual(0.0)
+		_show.aim(0.0)
+		car = _show.car()
+		_survey(true)
+		_show.fresh = false
 	if not paused:
 		_t += delta
-		if mode == "knockout":
+		if mode == "knockout" and not _show and not _rest:
 			_knockout(delta)
-		if mode != "title" and race.started() and not _is_out():
+		if mode != "title" and race.started() and not _is_out() and not _show and not _rest:
 			if Input.is_action_just_pressed("reset") or touch.take_reset():
 				race.respawn(race.player, track.safe_s(car.s))
-		if Input.is_action_just_pressed("zoom") or touch.take_zoom():
+		if _show and Input.is_action_just_pressed("zoom"):
+			_show.next_view()
+		elif Input.is_action_just_pressed("zoom") or touch.take_zoom():
 			_hud.note(cam.turn())
 			menu.view = cam.zoom
 			_save_settings()
@@ -960,10 +1044,21 @@ func _process(delta: float) -> void:
 			touch.show_station((_station + 1) % 3)
 			_save_settings()
 		var part := Engine.get_physics_interpolation_fraction()
+		if _show:
+			race.play(_tape, delta)
+			car = _show.car()
 		for e: Dictionary in race.entries:
-			e.car.lend(part)
+			if not _show:
+				e.car.lend(part)
 			e.car.sync_visual(delta)
-		cam.follow(car, delta)
+		if _show:
+			_show.aim(delta)
+			car = _show.car()
+			if _show.fresh:      # after a cut everything stands already
+				scenery.survey(cam)
+				_show.fresh = false
+		else:
+			cam.follow(car, delta)
 		scenery.update(cam, delta)
 		if scenery.shows:
 			scenery.shows.update(delta, car, _sfx, mode == "title")
@@ -998,6 +1093,10 @@ func _process(delta: float) -> void:
 		_update_effects(delta)
 		_update_ghost()
 	_weather.update(delta, race.entries, cam, car, mode == "title", paused)
+	if _show:
+		_weather.haze_from(maxf(cam.position.distance_to(car.position), 30.0))
+		if not paused and race.time >= _tape.length():
+			_show.over()
 	_world.heavens.follow(cam, _world.env, track.look, _weather.dark, weather != "clear")
 	_update_audio(delta)
 	_update_hud()
@@ -1112,6 +1211,7 @@ func _ui() -> void:
 	menu.start_cup.connect(_start_cup)
 	menu.resume.connect(_resume)
 	menu.photo.connect(_open_photo)
+	menu.replay.connect(_open_replay)
 	menu.restart.connect(func():
 		if mode == "cup":
 			_start_cup(_cup.round)
@@ -1266,13 +1366,13 @@ func _update_audio(delta: float) -> void:
 	var paused := get_tree().paused
 	var quiet := paused or mode == "title"
 	_music.play("title" if mode == "title" else track.def.theme)
-	_music.duck(mode != "title" and menu.visible or _engine.showing())
+	_music.duck(mode != "title" and menu.visible and not _show or _engine.showing())
 	if quiet:
 		_engine.hush(delta)
 		_feel.hush()
 	else:
 		_engine.update(delta, car, track, race.entries, weather, _weather.snowy)
-		if _is_out():
+		if _is_out() or _show or _rest:
 			_feel.hush()
 		else:
 			_feel.update(car, track, _weather.snowy)

@@ -342,6 +342,15 @@ func _say(small: String, large: String, back: Color, stay := 0.0) -> void:
 	_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
+## Is this too near a jet of fire for a camera?
+func hot(at: Vector3) -> bool:
+	for jet: Dictionary in _jets:
+		for place: Vector3 in jet.places:
+			if place.distance_to(at) < 22.0:
+				return true
+	return false
+
+
 ## Jets of fire in groups that go off together as a car comes by: at the ramps and landings, in pairs down the main
 ## straight, along the top of the banking and round the last bend. And fire-barrels that burn all race.
 func _flames() -> void:
@@ -414,7 +423,7 @@ func _burner(places: Array, s: float, before: float, after: float, tall: float) 
 		node.visible = false
 		add_child(node)
 		nodes.append(node)
-	_jets.append({"at": s, "before": before, "after": after, "mat": mat, "light": light, "nodes": nodes, "burn": 0.0})
+	_jets.append({"at": s, "before": before, "after": after, "mat": mat, "light": light, "nodes": nodes, "places": places, "burn": 0.0})
 
 
 ## Oil drums alight on the infield and between the stands.

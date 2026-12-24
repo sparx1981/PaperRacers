@@ -286,6 +286,14 @@ a half minutes on any track. A car that is out leaves `entries` for `out`, so no
 `paper_fold.gd` turns it into a sheet of paper that folds up and flutters off. If it is the player's, the leader is shown
 (`main._knockout`; `car` is then a rival's, and `_is_out()` keeps the controls, the touch buttons and the vibration off it).
 
+**Replays.** While a race, a knock-out or a cup race is run, `replay_tape.gd` writes down thirty times a second where every car is, and in
+between what happened: knocks, landings, falls, cars put out (about 1 MB a minute, at most 15 minutes, until 5 seconds after the results).
+"Watch replay" on the results page builds the same grid again and `Race.play` moves the cars along the tape instead of racing them. Dents,
+loose parts, scattered bales, splashes and the crane come from the same code as in the race. Forward is quick; back starts afresh and skips
+ahead, because nothing that was bent can be unbent. A jump into the middle of a fall goes to its start. `replay_show.gd` is the bar and the
+cameras: trackside, helicopter, low chase, on the car, and a director who cuts between them. A trackside camera looks for a spot clear of road,
+hills, bridges and the stadium's flames; where there is none, and under roofs, the chase takes over. No slow motion, as asked.
+
 **Controllers.** `pad_feel.gd` and `tools/pad_motor` feel for the motors over USB without taking the buttons away. A controller
 says something only when something changes, so holding the brake at a standstill is silence too: **never** let go of it, restart it or
 switch the shaking off because it is quiet (the game did until 0.25.3, and that is what killed the buttons). If only the motors stop

@@ -5,6 +5,7 @@ extends Node3D
 signal lap_done(entry: Dictionary, time: float)
 signal player_finished
 signal put_out(entry: Dictionary)      # a knock-out race: this one is out
+signal fallen(entry: Dictionary)
 signal decided                         # and only one is left
 signal respawned(entry: Dictionary)
 signal splashed(entry: Dictionary, at: Vector3, strength: float)
@@ -22,6 +23,8 @@ var laps_total := 3           # 0 = time trial: laps for ever
 var time := -COUNTDOWN
 var props: Props
 var knockout := false
+var shown: Array = []         # all entries as they stood on the grid, for a replay
+var _next_event := 0
 var out: Array = []           # entries that were knocked out, the first to go first. `out` in an entry says when
 var player_car := "comet"
 var day := -1                 # in a cup: which race it is. Every rival has better and worse days
@@ -74,11 +77,91 @@ func setup(trk: Track, mat: Material, level_id: String, laps: int, field: int, a
 		car.fell.connect(_on_fell.bind(entry))
 
 
+## Shows what is on the tape instead of racing.
+func play(tape: ReplayTape, dt: float) -> void:
+	if shown.is_empty():
+		shown = entries.duplicate()
+	var steps := maxi(ceili(dt * 60.0), 1)
+	for n in steps:
+		time = minf(time + dt / steps, tape.length())
+		while _next_event < tape.events.size() and tape.events[_next_event][0] <= time:
+			_again(tape.events[_next_event], tape)
+			_next_event += 1
+		for e: Dictionary in entries.duplicate():
+			if e.has("rescue"):
+				e.rescue.step(dt / steps)
+			else:
+				_pose(e, tape)
+				if props:
+					props.collide(e.car)
+		if props:
+			props.step(dt / steps)
+	for e: Dictionary in entries:
+		if not e.has("rescue"):
+			_pose(e, tape)
+
+
+func _pose(e: Dictionary, tape: ReplayTape) -> void:
+	tape.pose(e.car, shown.find(e), time)
+	e.laps = maxi(int(e.car.progress / track.length), 0)
+	if laps_total > 0 and e.laps >= laps_total and e.finish == INF:
+		e.finish = time
+
+
+func _again(event: Array, tape: ReplayTape) -> void:
+	var e: Dictionary = shown[event[2]]
+	var car: Car = e.car
+	if e.has("out"):
+		return
+	match event[1]:
+		"hit":
+			if not e.has("rescue"):
+				tape.pose(car, event[2], event[0])
+			car.struck.emit(event[3], event[4])
+		"land":
+			car.landed.emit(event[3])
+		"fell":
+			for k in 8:
+				car.set(["pos", "y", "h", "s", "lat", "vel", "vy", "over_edge"][k], event[3 + k])
+			car.ti = track.index_at(car.s)
+			_on_fell(e)
+		"out":
+			if not e.has("rescue"):
+				tape.pose(car, event[2], event[0])
+			_knock_out(e)
+
+
+## Straight on to a later moment. Dents are there and cars that are out are gone, but nothing is seen or heard of it.
+func skip(tape: ReplayTape, to: float) -> void:
+	if shown.is_empty():
+		shown = entries.duplicate()
+	for e: Dictionary in entries:
+		if e.has("rescue"):
+			e.rescue.queue_free()
+			e.erase("rescue")
+	while _next_event < tape.events.size() and tape.events[_next_event][0] <= to:
+		var event: Array = tape.events[_next_event]
+		_next_event += 1
+		var e: Dictionary = shown[event[2]]
+		if event[1] == "hit" and event[4] > 4.0 and not e.has("out"):
+			tape.pose(e.car, event[2], event[0])
+			e.car.add_damage(event[3], event[4])
+		elif event[1] == "out" and not e.has("out"):
+			e["out"] = event[0]
+			entries.erase(e)
+			out.append(e)
+			e.car.visible = false
+	time = to
+	for e: Dictionary in entries:
+		_pose(e, tape)
+
+
 func started() -> bool:
 	return time >= 0.0
 
 
 func _on_fell(entry: Dictionary) -> void:
+	fallen.emit(entry)
 	entry.falls += 1
 	var car: Car = entry.car
 	var water := false
