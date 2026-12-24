@@ -93,7 +93,13 @@ static func choose(id: String, k: int) -> void:
 
 ## The design in use; empty for the works' own.
 static func design(id: String) -> Dictionary:
-	return _cars[id][_cars[id].now] if slot(id) > 0 else {}
+	var mine: Dictionary = _cars[id][_cars[id].now] if slot(id) > 0 else {}
+	var car := Roster.by_id(id)
+	if Paintwork.OWN.get(mine.get("pattern", ""), 0) > 0 and Paintwork.Liveries.has(car.style):
+		# A concept car's second and third designs come in their own colours, unless the player has chosen others.
+		var own := Paintwork.Liveries.dressed(car, Paintwork.OWN[mine.pattern])
+		return {"body": own.body, "accent": own.accent, "stripe": own.stripe}.merged(mine, true)
+	return mine
 
 
 ## The car as the player has painted it.
