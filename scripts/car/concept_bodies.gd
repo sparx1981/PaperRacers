@@ -195,7 +195,8 @@ static func folds(b: PaperKit.Builder, rings: Array, colour: Color, sides: Array
 
 ## A flat piece standing along the car, cut to `outline` (z, y), `thick` wide.
 static func fin(b: PaperKit.Builder, x: float, outline: PackedVector2Array, thick: float, colour: Color) -> void:
-	b.card(outline, Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT), Vector3(x, 0, 0)), colour, {"thick": thick, "edge": 0.010, "lip": 0.006})
+	b.card(outline, Transform3D(Basis(Vector3.BACK, Vector3.UP, Vector3.LEFT), Vector3(x, 0, 0)), colour,
+		{"thick": thick, "edge": 0.010, "lip": 0.006, "back": colour})   # painted on both sides
 
 
 ## One aerofoil across the car: a curved plane with a pale upper face, an accent stripe and a small upright flap behind.
