@@ -294,6 +294,17 @@ ahead, because nothing that was bent can be unbent. A jump into the middle of a 
 cameras: trackside, helicopter, low chase, on the car, and a director who cuts between them. A trackside camera looks for a spot clear of road,
 hills, bridges and the stadium's flames; where there is none, and under roofs, the chase takes over. No slow motion, as asked.
 
+**Paint shop** (0.28.0, "Paint" on the car page; `paint_shop.gd`, `paint_job.gd`, `paintwork.gd`, `stickers.gd`). Every car keeps three
+designs beside its original: 24 colours for body, roof, two stripes and wheels, a number from 1 to 99, sixteen patterns and sixteen stickers in set
+places (roof, bonnet, doors, back). Kept in `user://paint.cfg`; a design holds only what differs from the works' car and is merged into the player's own
+car in `Race.setup`, so replays, ghosts and photographs show it. Nothing in it touches how a car drives.
+- Patterns and stickers are flat shapes clipped to the triangles of the bodywork, seen from above and from each side, and added to the car's mesh. So they
+  fit every body, bend with dents, and cost no extra draw call, texture or shader. The far-away copy of the car gets them whole.
+- Which triangles are bodywork is found by building the shell once in a colour nothing else has.
+- Eight patterns and eight stickers are free; the rest are won by races (any mode but time trial) or cups: `PaintJob.PRIZES`. The results page says so.
+- A rival whose body is close to the colour the player has chosen gets another colour (`PaintJob.keep_apart`). Pace and names stay the same.
+- After adding a car style: check its stickers have room (`Paintwork.NO_ROOM`).
+
 **Controllers.** `pad_feel.gd` and `tools/pad_motor` feel for the motors over USB without taking the buttons away. A controller
 says something only when something changes, so holding the brake at a standstill is silence too: **never** let go of it, restart it or
 switch the shaking off because it is quiet (the game did until 0.25.3, and that is what killed the buttons). If only the motors stop
