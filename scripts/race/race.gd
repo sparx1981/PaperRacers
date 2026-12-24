@@ -1,9 +1,11 @@
 class_name Race
 extends Node3D
-## One race or time trial: the grid, countdown, laps, positions, finishing and car-to-car contact.
+## One race, knock-out race or time trial: the grid, countdown, laps, positions, finishing and car-to-car contact.
 
 signal lap_done(entry: Dictionary, time: float)
 signal player_finished
+signal put_out(entry: Dictionary)      # a knock-out race: this one is out
+signal decided                         # and only one is left
 signal respawned(entry: Dictionary)
 signal splashed(entry: Dictionary, at: Vector3, strength: float)
 signal thumped(entry: Dictionary, at: Vector3, strength: float)
@@ -11,6 +13,7 @@ signal thumped(entry: Dictionary, at: Vector3, strength: float)
 const LINE_S := 21.5          # the chequered line
 const FIELD := 8
 const COUNTDOWN := 3.0
+const EVERY := 30.0           # knock-out race: how often the last car goes
 var track: Track
 var _mat: Material
 var entries: Array = []       # {car, driver (AIDriver or null), name, laps, lap_start, best, finish, falls, resets}
@@ -18,6 +21,8 @@ var player: Dictionary
 var laps_total := 3           # 0 = time trial: laps for ever
 var time := -COUNTDOWN
 var props: Props
+var knockout := false
+var out: Array = []           # entries that were knocked out, the first to go first. `out` in an entry says when
 var player_car := "comet"
 var day := -1                 # in a cup: which race it is. Every rival has better and worse days
 
@@ -136,7 +141,7 @@ func step(dt: float) -> void:
 			e.rescue.step(dt)
 			continue
 		if e.driver != null:
-			var lead: float = 0.0 if e == player else player.car.progress - car.progress
+			var lead: float = 0.0 if e == player or player.has("out") else player.car.progress - car.progress
 			if e.driver.update(dt, cars, time, lead):
 				e.resets += 1
 				respawn(e, track.safe_s(car.s))
@@ -163,6 +168,41 @@ func step(dt: float) -> void:
 				e.finish = time
 				if e == player:
 					player_finished.emit()
+	if knockout and entries.size() > 1 and time >= EVERY * (out.size() + 1):
+		_knock_out(order()[entries.size() - 1])
+
+
+## How long until the last car goes.
+func knock_in() -> float:
+	return maxf(EVERY * (out.size() + 1) - time, 0.0)
+
+
+## Taken off the list, so nothing that goes through the cars finds it any more. The car itself stays until the race is cleared.
+func _knock_out(entry: Dictionary) -> void:
+	entry["out"] = time
+	entries.erase(entry)
+	out.append(entry)
+	var car: Car = entry.car
+	if entry.has("rescue"):      # it had fallen: the sheet of paper comes up from there
+		entry.rescue.queue_free()
+		entry.erase("rescue")
+		car.place(car.s, clampf(car.lat, -4.0, 4.0))
+	car.frozen = true
+	car.throttle = 0.0
+	car.brake = 0.0
+	car.vel = Vector2.ZERO
+	car.v_long = 0.0
+	car.slip = 0.0
+	car.rpm = 900.0
+	car.sync_visual(0.0)
+	var fold := PaperFold.new()
+	add_child(fold)
+	fold.setup(car, _mat, track.nrm[car.ti] * (1.0 if car.lat >= 0.0 else -1.0))
+	if entries.size() == 1:
+		entries[0].finish = time
+	put_out.emit(entry)
+	if entries.size() == 1:
+		decided.emit()
 
 
 ## Cars are solid rectangles the size of their bodies. Overlapping pairs are pushed apart along the
@@ -237,13 +277,15 @@ func _overlap(a: Car, b: Car) -> Vector2:
 	return out * least
 
 
-## Entries in race order: finishers by time, then everyone else by distance covered.
+## Entries in race order: finishers by time, then everyone else by distance covered, then those knocked out.
 func order() -> Array:
 	var list := entries.duplicate()
 	list.sort_custom(func(a, b):
 		if a.finish != b.finish:
 			return a.finish < b.finish
 		return a.car.progress > b.car.progress)
+	for k in range(out.size() - 1, -1, -1):
+		list.append(out[k])
 	return list
 
 
