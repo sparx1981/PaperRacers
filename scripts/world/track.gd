@@ -485,10 +485,17 @@ func paving_at(s: float) -> String:
 	return ""
 
 
-## Does shallow water lie over the road here? A paving says so with "water": true.
+## Does shallow water lie over the road here? A level says how high it stands with "tide", and the road is wet where it dips below.
+## On a beach the waves come and go.
 func awash(s: float) -> bool:
-	var what := paving_at(s)
-	return what == "wash" or what != "" and look.has("paving") and look.paving.has(what) and look.paving[what].get("water", false)
+	if look.has("tide"):
+		return not in_gap(s) and deck(s) < look.tide
+	return paving_at(s) == "wash" and Beach.level(pts[index_at(s)]) > deck(s) + 0.01
+
+
+## How high that water stands.
+func water_at(s: float) -> float:
+	return look.tide if look.has("tide") else maxf(Beach.level(pts[index_at(s)]), deck(s)) + 0.03
 
 
 ## Grip on that surface, next to the usual one.

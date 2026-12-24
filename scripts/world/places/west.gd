@@ -625,6 +625,23 @@ func hitched(k: int) -> Node3D:
 	return node
 
 
+## Something with horses standing `nose` metres in front of it, `q` = [x, z, which way, ...]. Nobody may ever drive through a horse, so
+## it moves along or back until they stand clear of all a car can reach, and is left out if there is no such place.
+func _with_horses(node: Node3D, q: Array, nose: float, clear: float) -> void:
+	var along := Vector2(cos(q[2]), -sin(q[2]))
+	var ahead := Vector2(sin(q[2]), cos(q[2]))
+	for go in 90:
+		var step := (go / 6 + 1) / 2 * 2.5 * (1.0 if (go / 6) % 2 else -1.0)
+		var p := Vector2(q[0], q[1]) + along * step - ahead * (go % 6) * 1.0
+		var ok := scenery._keep_clear.all(func(c: Array) -> bool: return p.distance_to(c[0]) > (float(c[1]) + clear) * 0.8)
+		for w: Array in [[-2.2, nose], [2.2, nose], [-2.2, 0.0], [2.2, 0.0]]:
+			ok = ok and _track.clearance(p + along * float(w[0]) + ahead * float(w[1])) > Track.WIDTH * 0.5 + 1.0
+		if ok:
+			stand(node, p, q[2], clear, 0.7)
+			return
+	node.free()
+
+
 ## A pump turned by the wind: the wheel and its tail are a node of their own.
 func windpump() -> Node3D:
 	var b := PaperKit.Builder.new(260)
@@ -778,9 +795,9 @@ func dress() -> void:
 	put(church(), Vector2(-62, -21), 0.0, 8.0, 1.0)
 	put(gravestones(), Vector2(-76, -17), 0.0, 4.0)
 	for q: Array in [[-6, -13.6, 0.0, 0], [31, 13.4, PI, 1], [68, -13.6, 0.0, 2], [92, 13.4, PI, 0]]:
-		stand(hitched(q[3]), Vector2(q[0], q[1]), q[2], 2.6, 0.6)
+		_with_horses(hitched(q[3]), q, 4.2, 2.6)
 	for q: Array in [[-86, 12.6, 1.5708, 0], [168, 66, -1.5708, 1], [4, 66, 1.2, 2], [-162, 30, 0.2, 0]]:
-		stand(wagon(q[3]), Vector2(q[0], q[1]), q[2], 5.0, 0.8)
+		_with_horses(wagon(q[3]), q, 6.6, 5.0)
 	stand(windpump(), Vector2(98, 52), 0.7, 3.0, 1.0)
 	stand(windpump(), Vector2(-120, 74), 2.2, 3.0, 1.0)
 	put(headframe(), Vector2(-34, 186), 2.6, 6.0, 1.0)

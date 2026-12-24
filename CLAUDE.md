@@ -7,7 +7,8 @@ A papercraft racing game for Android, in Godot 4.4.1 (GL Compatibility). Sister 
 
 - **New tracks and the championship.** Whenever a track is added, ask the owner before release: should it go into a new
   cup, into one of the cups there already are, or into neither? "No" is a fine answer, but the question must be asked.
-  The cups are in `scripts/race/championship.gd`, five races each; every track so far is in exactly one of them.
+  The cups are in `scripts/race/championship.gd`, five races each; every track so far is in exactly one of them, except
+  Turbine Hall, which is the Grand Final (opens once all five cups are won).
 - Before a larger piece of work, ask what is unclear, as multiple choice questions in plain language.
 
 ## Rules learned the hard way

@@ -17,6 +17,8 @@ var _track: Track
 var _world: World
 var _rng := RandomNumberGenerator.new()
 var _clock := 0.0
+var _edge: ShaderMaterial       # the strip where the waves come and go
+static var _swell := 0.0        # the time it goes by
 var _sounds := {}
 var _sharks: Array = []         # [node, middle, how wide a circle, where on it]
 
@@ -28,6 +30,7 @@ func build(world: World, track: Track) -> void:
 	_land()
 	_sea()
 	_surf()
+	_shelves()
 	_decks()
 	_breakwater()
 	fair = Funfair.new()
@@ -108,6 +111,65 @@ func _sea() -> void:
 	_add(b, m, false)
 
 
+## How high the water stands at p just now where the waves run up. The same sum as in surf.gdshader.
+static func level(p: Vector2) -> float:
+	var t := _swell * 0.95
+	return -2.86 + 0.13 * sin(t + p.x * 0.045 + 0.7 * sin(p.x * 0.11)) + 0.05 * sin(t * 1.9 + p.x * 0.17 + p.y * 0.2)
+
+
+## The road and its run-off stand a little above the sand where the waves reach them. There the sand slopes gently away from their
+## edge, now farther out and now less, or the water would stop in a line as straight as the road's.
+func _shelf(i: int, p: Vector2, out: float) -> float:
+	var k := _washed(i)
+	if k <= 0.0:
+		return -99.0
+	if p.y < _track.pts[i].y:      # towards the dunes it only has to reach them
+		return lerpf(_track.elev[i] - 0.004, -3.06, smoothstep(0.0, 12.0 * k + 0.5, out))
+	var wide := (8.5 + 2.6 * sin(p.x * 0.23) + 1.4 * sin(p.x * 0.57 + p.y * 0.4)) * k + 0.5
+	return lerpf(_track.elev[i] - 0.004, -3.45, smoothstep(0.0, wide, out))
+
+
+## 1 where the waves run over the road, less and less within thirty metres of there.
+func _washed(i: int) -> float:
+	var s := i * _track.length / _track.pts.size()
+	for d in 16:
+		if _track.paving_at(s + d * 2.0) == "wash" or _track.paving_at(s - d * 2.0) == "wash":
+			return 1.0 - d / 16.0
+	return 0.0
+
+
+func _shelves() -> void:
+	var b := PaperKit.Builder.new(5)
+	var n := _track.pts.size()
+	for side in 2:
+		var way := 1.0 if side == 0 else -1.0
+		var last: Array = []
+		for step in n + 2:
+			var i := step % n
+			if step % 2:
+				continue
+			var row: Array = []
+			for w in 9:
+				var out := w * 1.5
+				var p: Vector2 = _track.pts[i] + _track.nrm[i] * way * (Track.WIDTH * 0.5 + _track.extra[side][i] + out)
+				var y := _shelf(i, p, out)
+				if y < -50.0:
+					row.clear()
+					break
+				row.append(Vector3(p.x, y, p.y))
+			if not row.is_empty() and not last.is_empty():
+				for w in 8:
+					if row[w].y < -3.44 and last[w].y < -3.44:
+						break
+					var near := smoothstep(0.55, 1.0, _washed(i))
+					var tone := func(k: float) -> Color: return PaperKit.lin(Color("#cdb596").lerp(Color("#a0825a"), near).lerp(Color("#c09a62"), k))
+					var c0: Color = tone.call(w / 8.0)
+					var c1: Color = tone.call((w + 1) / 8.0)
+					b.quad4(last[w], row[w], row[w + 1], last[w + 1], Vector3.UP, c0, c0, c1, c1)
+			last = row
+	_add(b, _world._gravel, false)
+
+
 ## The strip where the waves come and go, over sand and road alike.
 func _surf() -> void:
 	var st := SurfaceTool.new()
@@ -119,9 +181,11 @@ func _surf() -> void:
 		var i := _track.nearest(p)
 		if i >= 0:
 			var lat := (p - _track.pts[i]).dot(_track.nrm[i])
-			var over := p.distance_to(_track.pts[i])
-			if over < Track.WIDTH * 0.5 + _track.extra[0 if lat >= 0.0 else 1][i] + 0.4:
+			var out: float = p.distance_to(_track.pts[i]) - Track.WIDTH * 0.5 - _track.extra[0 if lat >= 0.0 else 1][i] - 0.4
+			if out < 0.0:
 				h = maxf(h, _track.elev[i] + 0.02)
+			elif out < 14.0:
+				h = maxf(h, _shelf(i, p, out))
 		return h
 	var x := r.position.x
 	while x < r.end.x:
@@ -138,6 +202,8 @@ func _surf() -> void:
 		x += cell
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/surf.gdshader")
+	m.set_shader_parameter("relief", preload("res://assets/textures/relief_water.png"))
+	_edge = m
 	_world.materials.append(m)
 	var node := MeshInstance3D.new()
 	node.mesh = st.commit()
@@ -294,6 +360,8 @@ func show_halos(_on: bool) -> void:
 
 func update(delta: float, car: Car, quiet: bool) -> void:
 	_clock += delta
+	_swell = fposmod(_clock, 6600.0)
+	_edge.set_shader_parameter("clock", _swell)
 	fair.update(delta)
 	for q: Array in _sharks:
 		var a: float = _clock * 0.38 + q[3]
@@ -306,6 +374,6 @@ func update(delta: float, car: Car, quiet: bool) -> void:
 	(_sounds["waves"] as LoopPlayer).loud = -80.0 if quiet else lerpf(-34.0, -14.0, sea)
 	var near := clampf(1.0 - car.pos.distance_to(SOUND_AT) / 120.0, 0.0, 1.0)
 	(_sounds["organ"] as LoopPlayer).loud = -80.0 if quiet or near <= 0.0 else lerpf(-42.0, -13.0, sqrt(near))
-	var wading := not car.airborne and _track.paving_at(car.s) == "wash" and car.speed() > 4.0
+	var wading := not car.airborne and _track.awash(car.s) and car.speed() > 4.0
 	var player := _sounds["wade"] as LoopPlayer
 	player.loud = -80.0 if quiet else move_toward(player.loud, -12.0 + minf(car.speed() / 6.0, 5.0) if wading else -60.0, delta * 160.0)

@@ -8,6 +8,11 @@ uniform sampler2D relief : filter_linear_mipmap, repeat_enable;
 uniform sampler2D bed : filter_linear, repeat_disable;
 uniform vec4 bed_rect = vec4(0.0);
 uniform float level;
+uniform sampler2D near_bed : filter_linear, repeat_disable;      // finer, and with the road in it
+uniform vec4 near_rect = vec4(0.0);
+uniform vec2 near_from;
+uniform vec2 near_to;
+uniform float fade = 6.0;
 uniform float murk = 0.0;      // how much a river hides what lies deep in it
 uniform vec3 sky : source_color = vec3(0.62, 0.82, 0.90);
 varying vec3 wp;
@@ -22,6 +27,19 @@ void fragment() {
 	vec4 b = texture(relief, vec2(p.y, -p.x) * 0.034 + a.a * 0.03 - vec2(0.011, 0.016) * TIME);
 	vec2 slope = (a.rg - 0.5) * 0.5 + (b.rg - 0.5) * 0.5;
 	float deep = bed_rect.z > 0.0 ? level - texture(bed, (p - bed_rect.xy) * bed_rect.zw).r : 0.3;
+	vec2 in2 = min(p - near_from, near_to - p);
+	float near = near_rect.z > 0.0 ? smoothstep(0.0, fade, min(in2.x, in2.y)) : 0.0;
+	float damp = 0.0;
+	if (near > 0.0) {
+		// The edge wanders: broad bays, small ones within them, and a slow lapping to and fro.
+		vec2 bay = vec2(texture(relief, p * 0.021).a, texture(relief, p.yx * 0.021 + 0.37).a) - 0.6;
+		vec2 nick = vec2(texture(relief, p * 0.09 + 0.2).a, texture(relief, p.yx * 0.09).a) - 0.6;
+		vec2 q = p + (bay * 8.0 + nick * 2.2) * near;
+		float bed_here = texture(near_bed, (q - near_rect.xy) * near_rect.zw).r;
+		float lap = 0.014 * sin(TIME * 0.8 + bay.x * 9.0 + p.x * 0.15);
+		deep = mix(deep, level + lap - bed_here + nick.x * 0.05, near);
+		damp = smoothstep(-0.13, -0.02, deep) * near;
+	}
 	vec3 view = normalize(CAMERA_POSITION_WORLD - wp);
 	float low = 1.0 - clamp(view.y, 0.0, 1.0);
 	float h = a.a * 0.5 + b.a * 0.5;
@@ -37,6 +55,10 @@ void fragment() {
 	if (w_night > 0.001) {
 		c = mix(c, c * vec3(0.30, 0.38, 0.60) + texture(w_lamps, w_uv(wp + vec3(slope.x, 0.0, slope.y) * 1.8)).rgb * (0.35 + 0.8 * band), w_night);
 	}
-	ALBEDO = c;
-	ALPHA = smoothstep(-0.01, 0.03, deep) * clamp(0.34 + 0.22 * low + 0.10 * band + hem * 0.4 + murk * smoothstep(0.3, 1.7, deep), 0.0, 0.93);
+	float wet = smoothstep(-0.01, 0.03, deep);
+	float cover = wet * clamp(0.34 + 0.22 * low + 0.10 * band + hem * 0.4 + murk * smoothstep(0.3, 1.7, deep), 0.0, 0.93);
+	// What it has just left is dark and damp.
+	float dark = damp * 0.34 * (1.0 - wet);
+	ALBEDO = mix(vec3(0.10, 0.09, 0.08), c, cover / max(cover + dark, 0.001));
+	ALPHA = cover + dark;
 }

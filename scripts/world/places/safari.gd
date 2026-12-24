@@ -26,7 +26,7 @@ static func look() -> Dictionary:
 	return {"low": 0.2, "bank": 1.1, "sea": LEVEL, "strata": 0.15, "patchy": 0.35, "road": Color("#ab9a84"), "loam": Color("#a3987a"), "under": [Color("#94775a"), Color("#876b50")], "ends": Color("#94775a"),
 		"wall": [Color("#8f7c6a"), Color("#a08c78"), Color("#7f6d5c")], "kerb": [Color("#b5502f"), Color("#efe3c8")], "rail": "timber", "rail_cols": [Color("#a08c78"), Color("#8f7c6a"), Color("#b09c86")], "legs": "timber", "leg_col": Color("#7f6d5c"),
 		"rut": Color("#7a5236"), "dust": Color("#d8b48a"), "line": Color("#efe3c8"), "props": "keg", "lamp_col": Color("#5a4a3a"), "lamp_glow": Color("#ffd28a"),
-		"paving": {"ford": {"cols": [Color("#96805f"), Color("#8b7556"), Color("#a08a69")], "long": 1.4, "side": Color("#7f6d5c"), "joint": Color("#6f5c44"), "grip": 0.86, "water": true}}}
+		"tide": LEVEL, "paving": {"ford": {"cols": [Color("#96805f"), Color("#927c5b"), Color("#99845f")], "long": 1.4, "side": Color("#7f6d5c"), "grip": 0.86}}}
 
 
 ## How far from the water's edge; less than nothing in it. A river comes down from the hills, is forded by the road, and winds
@@ -79,29 +79,32 @@ func make() -> void:
 
 
 func _river() -> void:
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://shaders/flood.gdshader")
-	var from := _world.sea(LEVEL)
-	for k: String in ["relief", "bed", "bed_rect"]:
-		m.set_shader_parameter(k, from.get_shader_parameter(k))
-	m.set_shader_parameter("level", LEVEL)
-	m.set_shader_parameter("murk", 0.42)
-	m.set_shader_parameter("sky", Color("#a8cfd0"))
-	_world.materials.append(m)
-	var b := PaperKit.Builder.new(4)
 	var r := _track.terrain.area
+	var ford := Rect2()      # fine water where the road goes through, on the same six-metre grid
+	for i in _track.pts.size():
+		if _track.awash(i * _track.length / _track.pts.size()):
+			ford = ford.expand(_track.pts[i]) if ford.has_area() else Rect2(_track.pts[i], Vector2.ONE)
+	ford = ford.grow(18.0)
+	var from := ((ford.position - r.position) / 6.0).floor() * 6.0 + r.position
+	ford = Rect2(from, ((ford.end - from) / 6.0).ceil() * 6.0)
+	var flood := Flood.new(_world, LEVEL, ford)
+	flood.mat.set_shader_parameter("murk", 0.42)
+	flood.mat.set_shader_parameter("sky", Color("#a8cfd0"))
+	var hue := func(q: Vector2) -> Color: return PaperKit.lin(Color("#7fa488").lerp(Color("#4f8a84"), smoothstep(0.0, -9.0, shore(q, _track.terrain))))
+	var b := PaperKit.Builder.new(4)
+	flood.sheet(b, hue)
 	var x := r.position.x
 	while x < r.end.x:
 		var z := r.position.y
 		while z < r.end.y:
 			var c := [Vector2(x, z), Vector2(x + 6, z), Vector2(x + 6, z + 6), Vector2(x, z + 6)]
-			if c.any(func(q): return _track.terrain.at(q) < LEVEL + 0.25 and shore(q, _track.terrain) < 3.0):
+			if not ford.has_point(Vector2(x + 3.0, z + 3.0)) and c.any(func(q): return _track.terrain.at(q) < LEVEL + 0.25 and shore(q, _track.terrain) < 3.0):
 				var v := c.map(func(q): return Vector3(q.x, LEVEL, q.y))
-				var tone := c.map(func(q): return PaperKit.lin(Color("#7fa488").lerp(Color("#4f8a84"), smoothstep(0.0, -9.0, shore(q, _track.terrain)))))
+				var tone := c.map(hue)
 				b.quad4(v[0], v[1], v[2], v[3], Vector3.UP, tone[0], tone[1], tone[2], tone[3])
 			z += 6.0
 		x += 6.0
-	add(b, m, false)
+	add(b, flood.mat, false)
 
 
 # --- the baobab --------------------------------------------------------------------------------------------------
@@ -608,12 +611,12 @@ func _swimmers() -> void:
 		while k < many and tries < 400:
 			tries += 1
 			var p := Vector2(rng.randf_range(108, 158), 140.0 + (1.0 if rng.randf() < 0.5 else -1.0) * rng.randf_range(9.5, 26.0)) if k < many - 3 else Vector2(rng.randf_range(60, 106), rng.randf_range(62, 86))
-			if _track.terrain.at(p) > LEVEL - 1.1 or _wet.any(func(w: Array) -> bool: return p.distance_to(w[2]) < 4.0) or _track.clearance(p) < Track.WIDTH * 0.5 + 3.0:
+			if _track.terrain.at(p) > LEVEL - 1.1 or _wet.any(func(w: Array) -> bool: return p.distance_to(w[2]) < 4.0) or _track.clearance(p) < Track.WIDTH * 0.5 + 5.4:
 				continue
 			_wet.append([node, k, p, rng.randf() * TAU, (1.25 if kind == "hippo" else 1.3) * rng.randf_range(0.85, 1.1), rng.randf() * TAU, 1.12 if kind == "hippo" else 0.42])
 			k += 1
 		while k < many:
-			Herd.pose(node, k, Transform3D(Basis().scaled(Vector3.ONE * 0.001), Vector3(0, -50, 0)), 0.0, 0.0, 0.0)
+			Herd.pose(node, k, Herd.AWAY, 0.0, 0.0, 0.0)
 			k += 1
 
 
@@ -656,7 +659,7 @@ func move(delta: float, car: Car, _entries: Array, _dark: float, quiet: bool) ->
 	if _balloon:
 		_balloon.position = Vector3(40.0 + sin(_clock * 0.021) * 150.0, 24.0 + sin(_clock * 0.3) * 1.2, 66.0 + cos(_clock * 0.027) * 18.0)
 		_balloon.rotation.y = _clock * 0.05
-	if car.pos.distance_to(Vector2(130, 130)) < 130.0:
+	if car.pos.distance_to(Vector2(130, 130)) < 170.0:
 		for w: Array in _wet:      # drifting, sinking to the nostrils and coming up to blow
 			var t: float = _clock * 0.35 + w[5]
 			var p: Vector2 = (w[2] as Vector2) + Vector2(sin(t * 0.6), cos(t * 0.47)) * 1.2

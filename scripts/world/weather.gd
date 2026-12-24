@@ -70,7 +70,7 @@ var _thick := 0.0             # how deep in one of them the view is, 0 to 1
 var _field: SnowField
 var _sprays := {}             # car -> CPUParticles3D
 var _splashes: Array[CPUParticles3D] = []
-var _wades := {}
+var _wake: Wake              # what cars throw up where water lies over the road
 var _splash_i := 0
 var _wet_cars := {}           # car -> the puddle it is in
 var _wheels := {}             # car -> where its wheels last cut
@@ -112,6 +112,8 @@ func setup(track: Track, lake: Lake, world: World, sfx: Sfx) -> void:
 		p.gravity = Vector3(0, -22, 0)
 		p.color = Color(0.86, 0.94, 1.0, 0.8)
 		_splashes.append(p)
+	_wake = Wake.new()
+	add_child(_wake)
 	var over := CanvasLayer.new()
 	over.layer = 0
 	add_child(over)
@@ -137,6 +139,7 @@ func apply(weather_kind: String, at_night: bool, quality: String, at_dusk := fal
 	dark = 1.0 if night else 0.0
 	_shown = -1.0
 	_quality = quality
+	_wake.setup(quality)
 	snowy = kind == "snow" or _track.def.theme == "mountain" or _track.look.get("snow", false)
 	grip = minf(KINDS[kind].grip, KINDS["snow"].grip) if snowy else KINDS[kind].grip * (DIRT if _track.dirt else 1.0)
 	var sky: Array = (SKIES["night"] if night else SKIES[kind]).duplicate()
@@ -302,6 +305,8 @@ func _resize_field(pixels: int) -> void:
 func new_race() -> void:
 	if _shine:
 		_shine.new_race()
+	if _wake:
+		_wake.new_race()
 	if _field == null:
 		return
 	if _field.get_child_count() > 0:
@@ -374,11 +379,11 @@ func update(delta: float, entries: Array, cam: RaceCamera, player: Car, quiet: b
 	for e: Dictionary in entries:
 		var c: Car = e.car
 		var moving := not c.airborne and not e.has("rescue") and c.speed() > 6.0
-		var wading := _track.awash(c.s) and not (snowy and _track.paving_at(c.s) == "wash")
-		if (kind == "rain" and not snowy) or (snowy and _quality == "high") or wading or _sprays.has(c):
-			_spray(c, moving and (kind != "clear" and kind != "fog" or wading))
-		if wading and moving:
-			_wade(c, delta, c == player)
+		var wading := _track.awash(c.s) and not (snowy and _track.paving_at(c.s) == "wash") and not c.airborne and not e.has("rescue")
+		if (kind == "rain" and not snowy) or (snowy and _quality == "high") or _sprays.has(c):
+			_spray(c, moving and kind != "clear" and kind != "fog" and not wading)
+		if _wake.update(c, wading, _track.water_at(c.s) if wading else 0.0, 1.0 if night else dark, delta) and c == player and not quiet:
+			_sfx.play("splash", -5.0, _rng.randf_range(1.0, 1.15))
 		if kind == "rain" and not snowy and not _track.dirt:
 			_puddle_splash(c, moving, c == player)
 		if _quality != "low":
@@ -440,20 +445,6 @@ func _spray(c: Car, moving: bool) -> void:
 	spray.position = c.position - Vector3(sin(c.h), -0.3, cos(c.h)) * Vector3(c.half_len, 1.0, c.half_len)
 	spray.rotation.y = c.h
 	spray.emitting = moving
-
-
-## Sheets of water thrown up again and again as a car runs through the edge of the sea.
-func _wade(c: Car, delta: float, is_player: bool) -> void:
-	_wades[c] = float(_wades.get(c, 0.0)) - delta * c.speed()
-	if _wades[c] > 0.0:
-		return
-	_wades[c] = _rng.randf_range(5.0, 9.0) * (1.0 if is_player else 2.4)
-	var p := _splashes[_splash_i]
-	_splash_i = (_splash_i + 1) % _splashes.size()
-	p.position = c.position + Vector3(0, 0.15, 0)
-	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	p.emission_sphere_radius = 1.2
-	p.restart()
 
 
 func _puddle_splash(c: Car, moving: bool, is_player: bool) -> void:

@@ -361,3 +361,21 @@ temples and the chateau, canvas on tents and awnings.
 **Models from elsewhere.** `tools/statues.py` (Meshy) and `tools/marblix.py` (the owner's game Marblix) cut a model down to a few hundred to
 2,500 flat facets; `tools/statues.gd` saves them in `assets/models/statues/`. Of 245 Marblix models 14 were better than what was there and are used;
 the rest are marble-run parts, too fine to read from our cameras, or no better than our own.
+
+## Turbine Hall and the Grand Final (since 0.25.0)
+
+**The place** (`scripts/world/places/turbine.gd`), track 26, after Paper Rally's level of the same name: the brick hall, the tall
+chimney and the corkscrew are kept, on a longer and wider lap of 1,662 m made for our jumps. An orange evening; `dusk_ends` in its
+look stops the sun before night falls. The four moments the owner chose:
+
+- **Between the turbines**: the road goes in at one end of the hall and out at the other, past six machines with turning blades,
+  steam, sparks and lit gauges
+- **Corkscrew**: up and round the chimney on trestles, and over its own road
+- **Belt and roofs**: up a coal belt with arrows running along it (`shaders/belt.gdshader`), then a jump from roof to roof
+- **Falling chimney**: on the last lap the old chimney beside the start straight tips over and lands as the player gets there, in a cloud
+  of paper dust. It starts 112 m before the line, so it works with any number of laps and both ways round. `Place.laps` tells a place
+  how long the race is.
+
+**The Grand Final** is the last page of the track book and of the championship: one race on Turbine Hall. It opens once all five cups
+have been won outright, against rivals of any strength (`Championship.won`). As a single race or a time trial the track is always open.
+`Championship.CUPS` is the number of real cups; the final is the page after them.

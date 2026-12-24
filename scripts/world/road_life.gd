@@ -92,7 +92,7 @@ func update(delta: float, entries: Array, player: Car, cam: RaceCamera, lake: La
 	var reach: float = cam.spread() * 0.7
 	for e: Dictionary in entries:
 		var c: Car = e.car
-		var go := leafy and not c.airborne and not e.has("rescue") and c.speed() > 9.0 and c.pos.distance_to(cam.focus) < reach
+		var go := leafy and not c.airborne and not e.has("rescue") and c.speed() > 9.0 and not c.track.awash(c.s) and c.pos.distance_to(cam.focus) < reach
 		if not _swirls.has(c):
 			if not go:
 				continue

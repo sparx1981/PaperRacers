@@ -37,6 +37,7 @@ const WAYS := {"cow": [1.5, 9.0, 0.8, 5.0, 1.9, 1.35], "horse": [1.5, 13.0, 1.4,
 const BIG := {"rabbit": 2.1, "flamingo": 1.75, "chimp": 1.6, "fox": 1.6, "goat": 1.5, "sheep": 1.5, "pig": 1.5, "penguin": 1.7, "seal": 1.5, "lion": 1.5, "giraffe": 1.3, "elephant": 1.2, "whale": 1.6}
 const HOPS := ["rabbit", "chimp", "seal"]      # no legs of their own to move: they go by leaps
 const REACH := 105.0
+const AWAY := Transform3D(Vector3(0.001, 0, 0), Vector3(0, 0.001, 0), Vector3(0, 0, 0.001), Vector3(0, -50, 0))
 
 static var _skins := {}
 
@@ -97,7 +98,7 @@ static func still(what: String, count: int, coat: String, skin_of: Material, roo
 	many.mesh = mesh_of(what)
 	many.instance_count = count
 	for k in count:
-		many.set_instance_transform(k, Transform3D())
+		many.set_instance_transform(k, AWAY)      # out of sight until it is given a place, or it would stand at the start line
 		many.set_instance_color(k, tint(coat))
 		many.set_instance_custom_data(k, Color(0, 0, 0, k * 0.37))
 	var node := MultiMeshInstance3D.new()
@@ -125,15 +126,19 @@ func _init(what: String, count: int, how: String, coat: String, home: Vector2, r
 	_many.use_colors = true
 	_many.use_custom_data = true
 	_many.mesh = mesh_of(what)
-	_many.instance_count = count
 	var need: float = WAYS[what][0] * big(what)
+	var spots := PackedVector2Array()      # as many as there is room for: none where a car can drive
 	for k in count:
-		var p := home
-		for go in 14:
+		for go in 30:
 			var a := _rng.randf() * TAU
-			p = home + Vector2(cos(a), sin(a)) * room * sqrt(_rng.randf())
-			if free.call(p) and _all.all(func(o: Dictionary) -> bool: return p.distance_to(o.p) > need * 1.7):
+			var p := home + Vector2(cos(a), sin(a)) * room * sqrt(_rng.randf())
+			if free.call(p) and not Array(spots).any(func(o: Vector2) -> bool: return p.distance_to(o) < need * (1.7 if go < 15 else 1.2)):
+				spots.append(p)
 				break
+	count = spots.size()
+	_many.instance_count = count
+	for k in count:
+		var p := spots[k]
 		_all.append({"p": p, "yaw": _rng.randf() * TAU, "aim": p, "wait": _rng.randf_range(1.0, 9.0), "pace": 0.0, "beat": _rng.randf() * TAU, "graze": 0.0, "own": _rng.randf(), "size": big(what) * (_rng.randf_range(0.88, 1.08) if k < count * 0.75 else _rng.randf_range(0.6, 0.75))})
 		var c := tint(coat)
 		var tone := _rng.randf_range(0.88, 1.08)
@@ -192,18 +197,29 @@ func _gallop(delta: float) -> void:
 		b.beat = fposmod(b.beat + delta * WAYS[kind][3] * stride(kind, b.size, true), TAU)
 
 
+## Nothing in the way from p to q: neither fence nor stone, and above all no road.
+func _open(p: Vector2, q: Vector2) -> bool:
+	var n := ceili(p.distance_to(q) / 1.5)
+	for k in range(n, 0, -1):
+		if not _free.call(p.lerp(q, float(k) / n)):
+			return false
+	return true
+
+
 func _live(b: Dictionary, star: Vector2, delta: float) -> void:
 	var way: Array = WAYS[kind]
 	var p: Vector2 = b.p
 	var off := p.distance_to(star)
 	var scared: bool = off < way[1]
 	b.wait -= delta
-	if scared and b.pace < 1.5:
+	b.stuck = float(b.get("stuck", 0.0)) - delta
+	if scared and b.pace < 1.5 and b.stuck < 0.0:
+		b.stuck = 0.5
 		# Off, and away from the road, to the first free place there is.
 		var out := (p - star).normalized()
 		for turn: float in [0.0, 0.6, -0.6, 1.2, -1.2]:
 			var q: Vector2 = p + out.rotated(turn + (b.own - 0.5) * 0.5) * (7.0 + 4.0 * b.own)
-			if _free.call(q) and q.distance_to(_home) < _range + 12.0:
+			if q.distance_to(_home) < _range + 12.0 and _open(p, q):
 				b.aim = q
 				b.pace = 2.0
 				break
@@ -213,7 +229,7 @@ func _live(b: Dictionary, star: Vector2, delta: float) -> void:
 		if b.pace == 0.0 and _rng.randf() < (0.7 if _how == "graze" else 0.95):
 			var a := _rng.randf() * TAU
 			var q: Vector2 = _home + Vector2(cos(a), sin(a)) * _range * sqrt(_rng.randf())
-			if _free.call(q) and _all.all(func(o: Dictionary) -> bool: return o == b or q.distance_to(o.aim) > way[0] * big(kind) * 1.7):
+			if _all.all(func(o: Dictionary) -> bool: return o == b or q.distance_to(o.aim) > way[0] * big(kind) * 1.7) and _open(p, q):
 				b.aim = q
 				b.pace = 1.0
 	var to: Vector2 = b.aim - p
@@ -225,7 +241,7 @@ func _live(b: Dictionary, star: Vector2, delta: float) -> void:
 			var want := atan2(to.x, to.y)
 			b.yaw = rotate_toward(b.yaw, want, delta * (6.0 if b.pace > 1.5 else 2.2))
 			var speed: float = way[3] if b.pace > 1.5 else way[2]
-			speed *= clampf(cos(angle_difference(b.yaw, want)), 0.15, 1.0) * clampf(left / 1.2, 0.35, 1.0)
+			speed *= clampf(cos(angle_difference(b.yaw, want)) - 0.2, 0.0, 0.8) * 1.25 * clampf(left / 1.2, 0.35, 1.0)
 			b.p = p + Vector2(sin(b.yaw), cos(b.yaw)) * minf(speed * delta, left)
 			b.beat = fposmod(b.beat + delta * speed * stride(kind, b.size, b.pace > 1.5), TAU)
 	# Heads go down to eat, and come up when an engine is near.

@@ -23,11 +23,11 @@ static func look() -> Dictionary:
 	return {"low": 0.2, "bank": 7.0, "sea": SEA, "open_sea": true, "patchy": 0.0, "road": Color("#7a7470"), "loam": Color("#a8a096"), "under": [Color("#b9ae9c"), Color("#aca08e")], "ends": Color("#c7b79b"),
 		"wall": [WHITE, PALE, Color("#f6efe0")], "rail": "stone", "rail_cols": [WHITE, PALE, Color("#f6efe0")], "legs": "stone", "leg_col": Color("#d8ccb4"), "edge": Color("#f6efe0"), "line": Color("#f6efe0"),
 		"kerb": [Color("#b5302a"), Color("#f4ead6")], "lamps": true, "lamp_col": Color("#6a4a5a"), "lamp_glow": Color("#ffc9d8"), "props": "table", "dust": Color("#d8ccb4"), "plain_ends": true,
-		"paving": {
+		"tide": TIDE, "paving": {
 			"riva": {"cols": [Color("#8d8680"), Color("#857e78"), Color("#938c85")], "long": 3.0, "joint": Color("#d9cfbb"), "side": Color("#cfc2a8"), "grip": 1.0},
 			"square": {"cols": [Color("#8f8984"), Color("#96908a"), Color("#88827d"), Color("#918b85")], "long": 5.0, "joint": Color("#f0e8d8"), "side": Color("#cfc2a8"), "grip": 0.97},
 			"ponte": {"cols": [Color("#a59a8b"), Color("#9b9081")], "long": 1.0, "side": Color("#e2d7c0"), "grip": 0.96, "card": true},
-			"flood": {"cols": [Color("#6f7b7a"), Color("#687473"), Color("#75807e")], "long": 3.0, "joint": Color("#96a3a0"), "side": Color("#cfc2a8"), "grip": 0.84, "water": true}}}
+			"flood": {"cols": [Color("#7a7470")], "long": 3.0, "side": Color("#cfc2a8"), "grip": 0.84}}}
 
 
 ## The middle of the Grand Canal, which winds through the town from side to side.
@@ -199,23 +199,11 @@ func _poles(b: PaperKit.Builder) -> void:
 
 ## High water in the street: one clear sheet, and duckboards for those on foot.
 func _tide() -> void:
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://shaders/flood.gdshader")
-	var from := _world.sea(TIDE)
-	for k: String in ["relief", "bed", "bed_rect"]:
-		m.set_shader_parameter(k, from.get_shader_parameter(k))
-	m.set_shader_parameter("level", TIDE)
-	_world.materials.append(m)
+	var tide := Flood.new(_world, TIDE, FLOOD.grow(12.0))
 	var b := PaperKit.Builder.new(3)
-	var r := FLOOD.grow(4.5)
-	var x := r.position.x
-	while x < r.end.x:
-		var z := r.position.y
-		while z < r.end.y:
-			b.quad(Vector3(x, TIDE, z), Vector3(x + 6.0, TIDE, z), Vector3(x + 6.0, TIDE, z + 6.0), Vector3(x, TIDE, z + 6.0), Vector3.UP, PaperKit.lin(Color("#5fa79c")))
-			z += 6.0
-		x += 6.0
-	add(b, m, false)
+	var tone := PaperKit.lin(Color("#5fa79c"))
+	tide.sheet(b, func(_p: Vector2) -> Color: return tone)
+	add(b, tide.mat, false)
 	var w := PaperKit.Builder.new(5)
 	w.skin = PaperKit.PLANKS
 	for z: float in [127.6, 157.0]:

@@ -472,7 +472,7 @@ func _road() -> void:
 		elif arena:
 			loam = Color("#a98660")
 		elif shore:
-			loam = Color("#8f7858") if track.paving_at(at) == "wash" else Color("#dfc28d") if track.on_mud(at) else Color("#cdb596")
+			loam = Color("#a0825a") if track.paving_at(at) == "wash" else Color("#dfc28d") if track.on_mud(at) else Color("#cdb596")
 		loams.append(loam)
 		earths.append(loam.to_html())
 	_ease(loams, earths, int(10.0 * n / track.length))
@@ -518,7 +518,7 @@ func _road() -> void:
 				tar = (Color("#8a8480") if int(mid / 5.5) % 2 == 0 else Color("#817b78")).darkened(clampf(-grade, 0.0, 0.4) * 0.6)
 			"wash":      # sand the sea has just left
 				deck = muck
-				tar = Color("#a98a60")
+				tar = Color("#a4865c")
 			"deck":
 				tar = tar.lightened(0.05) if fposmod(mid, 12.0) > 0.5 else Color("#2f2f35")
 		if bridge and look.has("boards"):
