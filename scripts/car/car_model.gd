@@ -149,10 +149,12 @@ static func _match_bounds(full: MeshInstance3D, lite: MeshInstance3D) -> void:
 
 static func _lod_node(source: ArrayMesh, mat: Material) -> MeshInstance3D:
 	var lm := _lod_mesh(source)
-	if lm == null:
-		return null
+	return null if lm == null else _far_node(lm, mat)
+
+
+static func _far_node(mesh: ArrayMesh, mat: Material) -> MeshInstance3D:
 	var n := MeshInstance3D.new()
-	n.mesh = lm
+	n.mesh = mesh
 	n.material_override = mat
 	n.visibility_range_begin = LOD_DISTANCE
 	return n
@@ -378,12 +380,15 @@ class Suspension extends Node3D:
 
 
 ## Only the pieces of the main shell, before anything is printed on it.
-static func shell_of(car: Dictionary) -> PaperKit.Builder:
-	return _assemble(car, 1, null, true, true).shell
+static func shell_of(car: Dictionary, part := "") -> PaperKit.Builder:
+	var raw := _assemble(car, 1, null, true, true)
+	return raw.shell if part == "" else raw.parts[part]
 
 
 static func _assemble(car: Dictionary, number: int, mat: Material, keep_detail: bool, shell_only := false) -> Dictionary:
 	var style: String = car.get("style", "evo")
+	if Paintwork.Liveries.has(style):
+		car = car.merged({"look": Paintwork.look(car)}, true)
 	var P := shape(style)
 	var body_c: Color = car["body"]
 	var acc: Color = car["accent"]
@@ -710,7 +715,7 @@ static func _assemble(car: Dictionary, number: int, mat: Material, keep_detail: 
 	_fold_overhang(b, L, taper)
 	_fold_overhang(det["sp"], L, taper)
 	if shell_only:
-		return {"shell": b}
+		return {"shell": b, "parts": det}
 	var on := Paintwork.pattern_on(car, b)
 	var print_mesh := livery_mesh(car, number)
 	if print_mesh.get_surface_count() > 0:
@@ -728,7 +733,8 @@ static func _assemble(car: Dictionary, number: int, mat: Material, keep_detail: 
 	var body := Node3D.new()
 	root.add_child(body)
 	var mi := MeshInstance3D.new()
-	mi.mesh = b.mesh(true)
+	var is_designed := Paintwork.Liveries.has(style) and int(car.look) >= 0
+	mi.mesh = Paintwork.designed(car, b) if is_designed else b.mesh(true)
 	mi.material_override = mat
 	body.add_child(mi)
 	var panes: MeshInstance3D
@@ -740,7 +746,8 @@ static func _assemble(car: Dictionary, number: int, mat: Material, keep_detail: 
 		mi.add_child(panes)
 	var detach := {}
 	for key in det.keys():
-		var dmesh: ArrayMesh = (det[key] as PaperKit.Builder).mesh(true)
+		var piece: PaperKit.Builder = det[key]
+		var dmesh := Paintwork.designed(car, piece, key) if is_designed and not piece.v.is_empty() else piece.mesh(true)
 		if dmesh.get_surface_count() == 0:
 			continue
 		var dn := MeshInstance3D.new()
@@ -750,7 +757,7 @@ static func _assemble(car: Dictionary, number: int, mat: Material, keep_detail: 
 		detach[key] = dn
 	var seen := mi   # the shell drawn at racing distance
 	if lod_enabled and not keep_detail:
-		var body_lod := _lod_node(mi.mesh as ArrayMesh, mat)
+		var body_lod := _far_node(Paintwork.designed(car, b, "", LOD_MIN_AREA), mat) if is_designed else _lod_node(mi.mesh as ArrayMesh, mat)
 		if body_lod != null:
 			mi.visibility_range_end = LOD_DISTANCE
 			_match_bounds(mi, body_lod)

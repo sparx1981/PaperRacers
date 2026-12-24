@@ -450,3 +450,10 @@ After adding animals to a level, drive a lap both ways and check that none comes
 - `LAYOUT` in that file says where each one carries its lamps, exhaust and number. `Car.head_lamp`, `tail_lamp` and `pipe` take it from there, so
   the glow sits on the lamps. All other cars keep the places they had.
 - In a race they are 8,800 to 12,500 triangles each; the Scorpion, the heaviest car before, is 12,100.
+
+### Three designs of their own for the concept cars
+
+- `scripts/car/concept_liveries.gd` (the same file as in Paper Rally) holds three designs for each concept car. The painted panels are cut along the
+  lines of a design, so the colour bends, dents and shades with the car. `Paintwork.designed` does it for the shell, the bumpers and the distant copy.
+- In the paint shop they stand where the other cars have the works' stripes (`Paintwork.choices`). The second and third come in their own colours
+  until the player picks others (`PaintJob.design`). Any other pattern goes on a plain body, without the design.
