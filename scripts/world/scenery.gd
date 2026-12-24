@@ -379,8 +379,6 @@ func _library() -> Dictionary:
 			lib[spec[0]] = Tower.clutter(spec[1], spec[2])
 		for k in Parked.STREET.size():
 			lib["taxi%d" % k] = Parked.street(k)
-	if place:
-		place.library(lib)
 	lib["shroom0"] = Forest.toadstool(850)
 	lib["shroom1"] = Forest.toadstool(851)
 	for k in 3:
@@ -390,6 +388,8 @@ func _library() -> Dictionary:
 		lib["stone%d" % k] = _lump(730 + k, [1.1, 1.9, 0.6][k], [1.0, 1.7, 0.5][k], true, [Color("#bd9a78"), Color("#ab8562"), Color("#c9a988")], [Color("#a07654"), Color("#ab8160"), Color("#8f6546")])
 		lib["drift%d" % k] = _lump(500 + k, [1.5, 2.1, 1.1][k], [0.7, 0.8, 0.95][k], false)
 		lib["crag%d" % k] = _lump(510 + k, [1.0, 1.5, 0.75][k], [1.5, 1.9, 1.0][k], true)
+	if place:      # last, so that its own stones and crags take the place of these
+		place.library(lib)
 	return lib
 
 

@@ -379,6 +379,8 @@ func _page(s: float) -> Node3D:
 
 ## The winged sun over both mouths of the passage: one wing and half the disc on each page.
 func _wings(b: PaperKit.Builder, s: float) -> void:
+	var was := b.skin
+	b.skin = PaperKit.PLASTER
 	for f: float in [1.0, -1.0]:
 		var y := 14.6
 		var z := BASE * (1.0 - (y - 1.6) / HIGH)
@@ -396,6 +398,7 @@ func _wings(b: PaperKit.Builder, s: float) -> void:
 				var top := 0.9 - row * 0.62 + 0.012 * x0 * x0
 				var long := 0.7 + (0.55 if row == 2 else 0.0)
 				_flat(b, xf * Folds.at(0, 0, 0.06 - row * 0.02), [Vector2(e * x0, top), Vector2(e * x1, top + 0.05), Vector2(e * (x1 + 0.25), top - long), Vector2(e * (x0 + 0.3), top - long - 0.1)], [GOLD, TEAL, LAPIS][row].darkened(0.10 * (k % 2)))
+	b.skin = was
 
 
 ## What is buried in it. Rooms are cut into the open face: [from z, to z, from y, to y, what is there].

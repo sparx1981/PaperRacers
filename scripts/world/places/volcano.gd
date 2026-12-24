@@ -5,6 +5,7 @@ extends Place
 
 const CONE := Vector2(84, 94)
 const TOP := 34.0
+const CAMPS := [Vector2(66, -15), Vector2(-30, 118), Vector2(232, 112)]      # the scientists' tents: no cracks near them
 const ROCK := [Color("#6b5c5e"), Color("#5e5054"), Color("#776668"), Color("#524649")]
 const BLACK := [Color("#3a3034"), Color("#4a3f43"), Color("#5b4f53")]
 const HOT := Color("#ff6a1e")
@@ -268,7 +269,7 @@ func _cracks() -> void:
 		if made >= 34:
 			break
 		var p := _track.pts[_rng.randi() % _track.pts.size()] + Vector2(_rng.randf_range(11.0, 26.0), 0).rotated(_rng.randf() * TAU)
-		if _track.clearance(p) < 10.0 or beside_river(p) < 12.0 or _track.terrain.in_gorge(p):
+		if _track.clearance(p) < 10.0 or CAMPS.any(func(c: Vector2) -> bool: return c.distance_to(p) < 13.0) or beside_river(p) < 12.0 or _track.terrain.in_gorge(p):
 			continue
 		made += 1
 		var a := _rng.randf() * TAU
@@ -286,7 +287,7 @@ func _cracks() -> void:
 		if made >= 110:
 			break
 		var p := _track.pts[_rng.randi() % _track.pts.size()] + Vector2(_rng.randf_range(9.0, 30.0), 0).rotated(_rng.randf() * TAU)
-		if _track.clearance(p) < 9.5 or beside_river(p) < 9.0 or _track.terrain.in_gorge(p):
+		if _track.clearance(p) < 9.5 or CAMPS.any(func(c: Vector2) -> bool: return c.distance_to(p) < 13.0) or beside_river(p) < 9.0 or _track.terrain.in_gorge(p):
 			continue
 		made += 1
 		var a := _rng.randf() * TAU
@@ -482,9 +483,9 @@ func dress() -> void:
 		keep(q[0], q[1])
 	put(_lab(), Vector2(20, -14), 0.0, 5.0, 0.7)
 	put(_lab(), Vector2(150, 156), 2.4, 5.0, 0.7)
-	put(_camp(), Vector2(66, -15), 0.3, 4.5, 0.6)
-	put(_camp(), Vector2(-30, 118), 2.0, 4.5, 0.6)
-	put(_camp(), Vector2(232, 112), -1.5, 4.5, 0.6)
+	put(_camp(), CAMPS[0], 0.3, 4.5, 0.6)
+	put(_camp(), CAMPS[1], 2.0, 4.5, 0.6)
+	put(_camp(), CAMPS[2], -1.5, 4.5, 0.6)
 	for k in 9:
 		var at: Vector2 = [Vector2(4, 12), Vector2(134, -12), Vector2(190, 122), Vector2(120, 192), Vector2(-4, 220), Vector2(-92, 134), Vector2(-46, 84), Vector2(2, 74), Vector2(-76, 22)][k]
 		put(_probe(), at, k * 1.3, 1.6, 0.5)
