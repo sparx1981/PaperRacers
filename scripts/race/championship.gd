@@ -2,12 +2,15 @@ class_name Championship
 extends RefCounted
 ## Five cups of five races, one for each page of the track book. Points add up over a cup, against the same seven
 ## rivals, and a top three place opens the next cup. Any race can be run again: the better result counts.
+## The last page is the Grand Final, a single race that opens once all five cups have been won.
 ## Kept on the phone after every race.
 
 const POINTS := [10, 8, 6, 5, 4, 3, 2, 1]
 const LAPS := 3
 const GOOD := 3              # this place or better opens the next cup
 const ME := "You"
+const CUPS := 5
+const FINAL := CUPS          # the page after the last cup
 
 var path := "user://championship.cfg"
 var runs := {}               # cup -> {"level", "car", "orders": a list of names in finishing order for each race run}
@@ -21,7 +24,7 @@ static func size(k: int) -> int:
 
 
 static func title(k: int) -> String:
-	return Tracks.GROUPS[k][0] + " Cup"
+	return Tracks.GROUPS[k][0] + (" Cup" if k != FINAL else "")
 
 
 static func track(k: int, n: int) -> String:
@@ -57,7 +60,14 @@ func save_book() -> void:
 
 
 func is_open(k: int) -> bool:
-	return k == 0 or runs.has(k) or best.has(k) or (best.has(k - 1) and best[k - 1].place <= GOOD)
+	if k == 0 or runs.has(k) or best.has(k):
+		return true
+	return won() == CUPS if k == FINAL else best.has(k - 1) and best[k - 1].place <= GOOD
+
+
+## How many of the five cups have been won outright, with any rivals.
+func won() -> int:
+	return range(CUPS).filter(func(k): return best.has(k) and best[k].place == 1).size()
 
 
 func begin(k: int, level: String, car: String) -> void:
@@ -90,7 +100,7 @@ static func points_for(place: int) -> int:
 ## The race just run, as names in finishing order. Returns true if it counts (a second go only does when it went better).
 func record(order: Array) -> bool:
 	var run: Dictionary = runs[cup]
-	var opened := is_open(cup + 1)
+	var opened := range(Tracks.GROUPS.size()).filter(is_open)
 	if round < run.orders.size():
 		if order.find(ME) > run.orders[round].find(ME):
 			return false
@@ -102,12 +112,14 @@ func record(order: Array) -> bool:
 		var hard := ["easy", "medium", "hard"]
 		if not best.has(cup) or place < best[cup].place or (place == best[cup].place and hard.find(run.level) > hard.find(best[cup].level)):
 			best[cup] = {"place": place, "level": run.level}
-	just_opened = not opened and cup + 1 < Tracks.GROUPS.size() and is_open(cup + 1)
+	var now := range(Tracks.GROUPS.size()).filter(func(k): return k not in opened and is_open(k))
+	if not now.is_empty():
+		just_opened = now[-1]
 	save_book()
 	return true
 
 
-var just_opened := false     # the last race opened the next cup
+var just_opened := -1        # the cup, or the final, that the last race opened; the menu says so once
 
 
 ## [[name, points]...], the leader first. Level on points: whoever did better in the latest race is ahead.

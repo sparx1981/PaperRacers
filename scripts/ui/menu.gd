@@ -656,7 +656,8 @@ func track_select(group := -1) -> void:
 		group = Tracks.group_of(track_id)
 	_page("Choose your track", car_select, "Race" if mode == "race" else "Time trial")
 	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 16)
+	var tight := size.x < 1450.0
+	tabs.add_theme_constant_override("separation", 8 if tight else 14)
 	add_child(tabs)
 	tabs.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	tabs.offset_left = EDGE + 190.0
@@ -666,6 +667,8 @@ func track_select(group := -1) -> void:
 	for k in Tracks.GROUPS.size():
 		var tab := _button(Tracks.GROUPS[k][0], track_select.bind(k), 0.0, k == group)
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if tight:
+			tab.add_theme_font_size_override("font_size", 19)
 		tabs.add_child(tab)
 		if k == group and group != Tracks.group_of(track_id):
 			tab.grab_focus.call_deferred()
@@ -692,7 +695,7 @@ func track_select(group := -1) -> void:
 	pad.add_child(row)
 	# The row slides sideways; part of the next card always shows, so it is plain there are more.
 	var room := get_viewport_rect().size.x - 34.0
-	var wide := room / (roundf(room / 350.0) - 0.45) - 20.0
+	var wide := room / (roundf(room / 350.0) - 0.45) - 20.0 if Tracks.GROUPS[group][1].size() > 1 else 620.0
 	var n := 0
 	for id: String in Tracks.GROUPS[group][1]:
 		var def: Dictionary = Tracks.LIST[id]
@@ -785,7 +788,7 @@ static func ordinal(n: int) -> String:
 	return str(n) + ({1: "st", 2: "nd", 3: "rd"}.get(n, "th"))
 
 
-## The five cups: a card for each, with its circuits, how it stands and what it has been won with.
+## The five cups: a card for each, with its circuits, how it stands and what it has been won with. Under them the final.
 func cups() -> void:
 	mode = "cup"
 	_page("Championship", title, "Five cups of five races")
@@ -795,29 +798,17 @@ func cups() -> void:
 	row.offset_left = EDGE
 	row.offset_right = -EDGE
 	row.offset_top = 146
-	row.offset_bottom = -122
+	row.offset_bottom = -142
 	add_child(row)
-	var hint := PanelContainer.new()
-	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hint.add_theme_stylebox_override("panel", TornBox.make("paper", {"cut": 7.0, "margins": Vector4(22, 7, 22, 9)}))
-	hint.add_child(_text("First to eighth place score 10, 8, 6, 5, 4, 3, 2 and 1. The weather is each track's own.", 20, 700))
-	add_child(hint)
-	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE)
-	hint.position = Vector2(EDGE + 186.0, size.y - 86.0)
-	var many := Tracks.GROUPS.size()
+	var many := Championship.CUPS
 	var room := (size.x - EDGE * 2.0 - 14.0 * (many - 1)) / many - 40.0
 	var fits := 33
-	while fits > 18 and Tracks.GROUPS.any(func(g): return PaperCraft.font("big").get_string_size(String(g[0]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fits).x > room):
+	while fits > 18 and Tracks.GROUPS.slice(0, many).any(func(g): return PaperCraft.font("big").get_string_size(String(g[0]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fits).x > room):
 		fits -= 1
 	var next := range(Tracks.GROUPS.size()).filter(func(k): return cup.is_open(k) and not cup.best.has(k))
-	for k in Tracks.GROUPS.size():
+	for k in many:
 		var open := cup.is_open(k)
-		var card := _button("", func():
-			cup.cup = k
-			if cup.runs.has(k):
-				cup_page()
-			else:
-				car_select())
+		var card := _button("", _to_cup.bind(k))
 		card.disabled = not open
 		_dress(card, "paper", {"card": true, "cut": 14.0, "kerb": open and k == (next[0] if not next.is_empty() else cup.cup)})
 		card.add_theme_stylebox_override("disabled", TornBox.make("paper", {"card": true, "cut": 14.0}))
@@ -872,6 +863,75 @@ func cups() -> void:
 		_pop_in(card, 0.06 * k)
 		if open and (k == cup.cup or k == 0):
 			card.grab_focus.call_deferred()
+	_final_card()
+
+
+func _to_cup(k: int) -> void:
+	cup.cup = k
+	if cup.runs.has(k):
+		cup_page()
+	else:
+		car_select()
+
+
+## The Grand Final along the bottom: a slip of paper with its picture and a small trophy for each cup won so far.
+func _final_card() -> void:
+	var k := Championship.FINAL
+	var id := Championship.track(k, 0)
+	var open := cup.is_open(k)
+	var fresh: bool = open and not cup.best.has(k)
+	var card := _button("", _to_cup.bind(k), 0.0, fresh)
+	card.disabled = not open
+	_dress(card, "red" if fresh else "paper", {"card": true, "cut": 12.0, "fold": fresh})
+	card.add_theme_stylebox_override("disabled", TornBox.make("paper", {"card": true, "cut": 12.0}))
+	add_child(card)
+	card.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	card.offset_left = EDGE + 178.0
+	card.offset_right = -EDGE
+	card.offset_top = -122
+	card.offset_bottom = -22
+	var tight := size.x < 1450.0
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 10 if tight else 20)
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 12)
+	card.add_child(row)
+	var pic := TextureRect.new()
+	pic.texture = load("res://assets/tracks/%s.jpg" % id)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	pic.custom_minimum_size = Vector2(130 if tight else 190, 0)
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pic.modulate = Color.WHITE if open else Color(1, 1, 1, 0.55)
+	row.add_child(pic)
+	var words := VBoxContainer.new()
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.add_theme_constant_override("separation", -2)
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(words)
+	var ink := Color("#fff6e8") if fresh else Color("#2c231f")
+	words.add_child(_big("%s: %s" % [Tracks.GROUPS[k][0], Tracks.by_id(id).name], 28 if tight else 31, ink))
+	var says := "One last race. Win all five cups to open it."
+	if fresh:
+		says = "All five cups are yours. One race left to win."
+	elif open:
+		says = ("Won on %s" if cup.best[k].place == 1 else "Best so far: " + ordinal(cup.best[k].place) + ", on %s") % cup.best[k].level
+	var line := _text(says, 21, 700)
+	line.add_theme_color_override("font_color", ink if fresh else TornBox.KERB if open else Color("#5d4a3a"))
+	words.add_child(line)
+	var had: bool = cup.best.has(k)
+	for n in 1 if had else Championship.CUPS:
+		var won: bool = had or (cup.best.has(n) and cup.best[n].place == 1)
+		var prize := Trophy.new((cup.best[k].place if had else 1) if won else 0)
+		prize.custom_minimum_size = Vector2(76 if had else 42 if tight else 52, 0)
+		if not won:
+			prize.modulate = Color(1, 1, 1, 0.45)
+		row.add_child(prize)
+	row.add_child(Control.new())
+	_pop_in(card, 0.06 * k)
+	if open and k == cup.cup:
+		card.grab_focus.call_deferred()
 
 
 ## Two sheets of paper side by side between the heading and the bottom buttons. Returns the columns to fill.
@@ -909,9 +969,17 @@ func cup_page() -> void:
 	var on: bool = cup.runs.has(k)
 	var done := cup.done(k)
 	var over: bool = cup.complete(k)
-	_page(Championship.title(k), cups, "%s, %s rivals" % [Roster.by_id(cup.runs[k].car).name, cup.runs[k].level] if on else "Five races")
+	var final := k == Championship.FINAL
+	_page(Championship.title(k), cups, "%s, %s rivals" % [Roster.by_id(cup.runs[k].car).name, cup.runs[k].level] if on else "One race for everything" if final else "Five races")
 	var sheets := _two_sheets(1.15, 1.0)
 	var races: VBoxContainer = sheets[0]
+	if final:
+		var pic := TrackCard.new()
+		pic.def = Tracks.by_id(Championship.track(k, 0))
+		pic.photo = load("res://assets/tracks/%s.jpg" % Championship.track(k, 0))
+		pic.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		pic.size_flags_stretch_ratio = 5.0
+		races.add_child(pic)
 	for n in Championship.size(k):
 		var def := Tracks.by_id(Championship.track(k, n))
 		var next := n == done and (on or n == 0)
@@ -927,8 +995,8 @@ func cup_page() -> void:
 		row.add_theme_constant_override("separation", 14)
 		line.add_child(row)
 		var ink := Color("#fff6e8") if next else Color("#2c231f")
-		var number := _big(str(n + 1), 30, ink)
-		number.custom_minimum_size.x = 30
+		var number := _big("" if final else str(n + 1), 30, ink)
+		number.custom_minimum_size.x = 0 if final else 30
 		number.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(number)
 		var words := VBoxContainer.new()
@@ -943,7 +1011,7 @@ func cup_page() -> void:
 		words.add_child(sky)
 		var came := cup.place_in(k, n)
 		if came > 0:
-			var score := _text("%s   +%d" % [ordinal(came), Championship.points_for(came)], 23, 800)
+			var score := _text(ordinal(came) if final else "%s   +%d" % [ordinal(came), Championship.points_for(came)], 23, 800)
 			score.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			row.add_child(score)
 			var again := _button("Again", func(): start_cup.emit(n), 104)
@@ -983,8 +1051,8 @@ func cup_page() -> void:
 		change.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		mine.add_child(change)
 		side.add_child(mine)
-		side.add_child(_note("The same car and the same seven rivals for all five races. Three laps each."))
-		_go("Start cup", func():
+		side.add_child(_note("One race of three laps. Win it and the championship is yours." if final else "The same car and the same seven rivals for all five races. Three laps each, in each track's own weather."))
+		_go("Start final" if final else "Start cup", func():
 			cup.begin(k, level, car_id)
 			start_cup.emit(0))
 		return
@@ -1023,10 +1091,11 @@ func _note(text: String) -> Label:
 
 func _standings(v: VBoxContainer, k: int) -> void:
 	v.add_theme_constant_override("separation", 0)
-	v.add_child(_big("Standings", 27))
+	var final := k == Championship.FINAL      # one race: the points say nothing the places do not
+	v.add_child(_big("Result" if final else "Standings", 27))
 	var table := cup.table(k)
 	for i in table.size():
-		_line(v, ["%d." % (i + 1), table[i][0], str(table[i][1])], table[i][0] == Championship.ME, 24)
+		_line(v, ["%d." % (i + 1), table[i][0]] + ([] if final else [str(table[i][1])]), table[i][0] == Championship.ME, 24)
 
 
 ## One line of a table; the player's own is on red paper.
@@ -1067,11 +1136,11 @@ func cup_results(heading: String, lines: Array, mine: int, counts: bool) -> void
 	_back = func(): quit_to_title.emit()
 	_shade()
 	var last := cup.round == Championship.size(cup.cup) - 1
-	_heading(heading, "%s, race %d of %d" % [Championship.title(cup.cup), cup.round + 1, Championship.size(cup.cup)])
+	_heading(heading, Championship.title(cup.cup) if cup.cup == Championship.FINAL else "%s, race %d of %d" % [Championship.title(cup.cup), cup.round + 1, Championship.size(cup.cup)])
 	var v := _board(860, 126.0, 122.0)
 	v.add_theme_constant_override("separation", 1)
 	for i in lines.size():
-		_line(v, lines[i] + ["+%d" % Championship.points_for(i + 1)], i == mine, 25)
+		_line(v, lines[i] + (["+%d" % Championship.points_for(i + 1)] if cup.cup != Championship.FINAL else []), i == mine, 25)
 	if not counts:
 		v.add_child(_note("Your earlier result was better, so that one still counts."))
 	_corner(_button("Main menu", func(): quit_to_title.emit(), 240), false)
@@ -1099,19 +1168,56 @@ func cup_end() -> void:
 	prize.custom_minimum_size = Vector2(210, 230)
 	prize.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(prize)
-	var says := "The %s Cup is open!" % Tracks.GROUPS[k + 1][0] if k + 1 < Tracks.GROUPS.size() and place <= Championship.GOOD else ""
-	if place > Championship.GOOD:
-		says = "The top three open the next cup. Run any race again to pick up more points." if k + 1 < Tracks.GROUPS.size() else "Run any race again to pick up more points."
-	elif place > 1 and says == "":
-		says = "On the podium. Run any race again to go one better."
-	elif says == "":
-		says = "Champion of the lot."
+	var final := k == Championship.FINAL
+	var says := "On the podium. Run any race again to go one better."
+	if final:
+		says = "Paper Racers champion! Every cup and the Grand Final are yours." if place == 1 else "So close. Run it again and take the title."
+	elif cup.just_opened >= 0 and place <= Championship.GOOD:
+		says = "All five cups won: the Grand Final is open!" if cup.just_opened == Championship.FINAL else "The %s is open!" % Championship.title(cup.just_opened)
+	elif place > Championship.GOOD:
+		says = "The top three open the next cup. Run any race again to pick up more points." if k + 1 < Championship.CUPS else "Run any race again to pick up more points."
+	elif place == 1:
+		var left := Championship.CUPS - cup.won()
+		says = "A cup to keep. %s to win before the Grand Final." % ("One more" if left == 1 else "%d more" % left) if left > 0 else "A cup to keep."
+	cup.just_opened = -1
 	var words := _text(says, 23, 800)
 	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(words)
 	_standings(sheets[1], k)
 	_go("All cups", cups)
+	if place == 1:
+		_confetti(150 if final else 60)
+
+
+## Scraps of coloured paper come down over a page.
+func _confetti(many: int) -> void:
+	var p := CPUParticles2D.new()
+	p.amount = many
+	p.lifetime = 6.0
+	p.one_shot = many < 100
+	p.explosiveness = 0.25 if p.one_shot else 0.0
+	p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	p.emission_rect_extents = Vector2(size.x * 0.55, 30)
+	p.position = Vector2(size.x * 0.5, -60)
+	p.direction = Vector2.DOWN
+	p.spread = 30.0
+	p.initial_velocity_min = 60.0
+	p.initial_velocity_max = 170.0
+	p.gravity = Vector2(0, 46)
+	p.damping_min = 4.0
+	p.damping_max = 16.0
+	p.angle_max = 360.0
+	p.angular_velocity_min = -220.0
+	p.angular_velocity_max = 220.0
+	p.scale_amount_min = 7.0
+	p.scale_amount_max = 15.0
+	var dyes := Gradient.new()
+	dyes.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
+	dyes.offsets = PackedFloat32Array([0.0, 0.2, 0.4, 0.6, 0.8])
+	dyes.colors = PackedColorArray([TornBox.KERB, Color("#f0b93a"), Color("#3f8f8a"), Color("#fff6e8"), Color("#4a6fb0")])
+	p.color_initial_ramp = dyes
+	add_child(p)
 
 
 ## Photo mode has the screen to itself.
