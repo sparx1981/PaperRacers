@@ -197,7 +197,9 @@ func _bridge() -> void:
 			b.quad(Vector3(x0, 0, z0), Vector3(x1, 0, z0), Vector3(x1, 0, z1), Vector3(x0, 0, z1), Vector3.UP, PaperKit.lin(Color("#5b5a62").darkened(0.07 * (k % 2))))
 			b.quad(Vector3(x0, 0.02, z1), Vector3(x1, 0.02, z1), Vector3(x1, 0.02, z1 + side * 0.45), Vector3(x0, 0.02, z1 + side * 0.45), Vector3.UP, PaperKit.lin(STRIPE if k % 2 == 0 else DARK))
 			# Underneath: painted steel, creased into struts.
+			b.skin = PaperKit.BRICK
 			b.quad(Vector3(x0, -0.4, z0), Vector3(x1, -0.4, z0), Vector3(x1, -0.4, z1), Vector3(x0, -0.4, z1), Vector3.DOWN, PaperKit.lin(Color("#a5402f") if k % 2 == 0 else Color("#8c3527")))
+			b.skin = PaperKit.CARD
 			b.quad(Vector3(x0, -0.42, z0), Vector3(x0 + 0.35, -0.42, z0), Vector3(x1, -0.42, z1), Vector3(x1 - 0.35, -0.42, z1), Vector3.DOWN, PaperKit.lin(Color("#e9d8bf")))
 			b.quad(Vector3(x0, -0.4, z1), Vector3(x1, -0.4, z1), Vector3(x1, 0.02, z1), Vector3(x0, 0.02, z1), Vector3(0, 0, -side), PaperKit.lin(Color("#d8ae74")))
 		_add(b, _world.mat, true, hinge)
@@ -208,9 +210,15 @@ func _bridge() -> void:
 		for side: float in [-1.0, 1.0]:
 			var z := side * (wide + 2.0)
 			var top: float = end[1] + 4.6
+			b.skin = PaperKit.BLOCKS
 			b.box(Vector3(end[0], (top - 4.0) * 0.5, z), Vector3(2.4, top + 4.0, 2.4), Transform3D(), Color("#a59a88"))
+			b.skin = PaperKit.CARD
+			b.skin = PaperKit.GRANITE
 			b.box(Vector3(end[0], top + 0.2, z), Vector3(3.0, 0.5, 3.0), Transform3D(), Color("#c9bfab"))
+			b.skin = PaperKit.CARD
+			b.skin = PaperKit.BRICK
 			b.box(Vector3(end[0], top + 0.9, z), Vector3(1.5, 1.0, 1.5), Transform3D(), Color("#a5402f"))
+			b.skin = PaperKit.CARD
 			var lamp := MeshInstance3D.new()
 			var ball := BoxMesh.new()
 			ball.size = Vector3(0.7, 0.6, 0.7)
@@ -321,8 +329,10 @@ func _motorway() -> void:
 		if top - foot < 1.6 or _track.clearance(p, true) < Track.WIDTH * 0.5 + 1.6 or absf(p.y - float(_track.def.metro)) < 3.6:
 			continue
 		var turn := Transform3D(Basis(Vector3.UP, atan2(_track.tang[i].x, _track.tang[i].y)), Vector3(p.x, 0, p.y))
+		b.skin = PaperKit.GRANITE
 		b.box(Vector3(0, (top - 1.2 + foot - 1.0) * 0.5, 0), Vector3(2.8, top - 1.2 - foot + 1.0, 1.5), turn, CONCRETE.darkened(0.12))
 		b.box(Vector3(0, top - 0.6, 0), Vector3(12.6, 1.2, 1.8), turn, CONCRETE)
+		b.skin = PaperKit.CARD
 		b.box(Vector3(0, foot + 0.35, 0), Vector3(3.2, 0.7, 1.9), turn, STRIPE)
 	_add(b, _world.mat)
 	# Green signs over the carriageway, held on one leg, telling you where the road goes.
@@ -399,7 +409,9 @@ func _underpass() -> void:
 		var wide := Track.WIDTH + 1.6
 		var i := _track.index_at(mouth)
 		var turn := Transform3D(Basis(Vector3.UP, atan2(_track.tang[i].x, _track.tang[i].y)), Vector3(_track.pts[i].x, 0, _track.pts[i].y))
+		b.skin = PaperKit.GRANITE
 		b.box(Vector3(0, 0.35, 0), Vector3(wide, 0.7, 0.9), turn, CONCRETE)
+		b.skin = PaperKit.CARD
 		for k in 10:
 			b.box(Vector3((k - 4.5) * wide / 10.0, 0.35, 0), Vector3(wide / 20.0, 0.72, 0.94), turn, STRIPE if k % 2 == 0 else DARK)
 		_add(b, _world.mat)
@@ -972,22 +984,30 @@ static func home(seed_v: int) -> Mesh:
 	var tiles := [tile, tile.lightened(0.07), tile.darkened(0.05)]
 	var side := 1.0 if seed_v % 2 == 0 else -1.0
 	var kind := seed_v % 3
-	b.skin = PaperKit.BRICK if kind == 1 else PaperKit.CARD
+	b.skin = PaperKit.BRICK if kind == 1 else PaperKit.PLASTER
 	Folds.house(b, Folds.at(-side * 1.2, 0, 0), 6.0, 5.2, 2 if kind != 2 else 1, wall, tiles, trim, gay if kind != 1 else Color(-1, 0, 0), 2.0 if kind != 2 else 2.8, Color("#a79c8c") if kind == 1 else Color(-1, 0, 0))
 	b.skin = PaperKit.CARD
 	# The garage, its door in panels, and the drive.
+	b.skin = PaperKit.PLASTER
 	b.box(Vector3(side * 3.35, 1.1, -0.3), Vector3(3.1, 3.0, 4.6), Folds.I, wall.darkened(0.06))
 	Folds.gable(b, Folds.at(side * 3.35, 2.6, -0.3, PI * 0.5), 4.6, 3.1, 1.1, tiles, 0.3, 3, wall.darkened(0.06))
+	b.skin = PaperKit.CARD
 	for k in 4:
+		b.skin = PaperKit.PLANKS
 		b.box(Vector3(side * 3.35, 0.42 + k * 0.5, 2.04), Vector3(2.3, 0.46, 0.08), Folds.I, trim.darkened(0.05 * (k % 2)))
+		b.skin = PaperKit.CARD
 	b.box(Vector3(side * 3.35, 2.32, 2.06), Vector3(2.6, 0.14, 0.14), Folds.I, gay)
+	b.skin = PaperKit.GRANITE
 	b.box(Vector3(side * 3.35, 0.03, 3.4), Vector3(2.5, 0.06, 2.8), Folds.I, Color("#8d8a86"))
+	b.skin = PaperKit.CARD
 	var front := -side * 1.2
 	var way_in := front + 1.5      # where Folds.house puts its door
 	match kind:
 		0:      # a bay window up both floors, with a little roof of its own
 			var x := front - 1.5
+			b.skin = PaperKit.PLASTER
 			b.box(Vector3(x, 2.15, 2.9), Vector3(1.96, 4.8, 0.9), Folds.I, wall.lightened(0.05))
+			b.skin = PaperKit.CARD
 			for y: float in [1.65, 3.7]:
 				Folds.window(b, Folds.at(x, y, 3.35), 1.3, 1.2, trim)
 			b.box(Vector3(x, 2.65, 3.37), Vector3(1.96, 0.5, 0.06), Folds.I, gay)
@@ -999,7 +1019,9 @@ static func home(seed_v: int) -> Mesh:
 			b.box(Vector3(front, 3.45, 3.64), Vector3(4.2, 0.1, 0.12), Folds.I, gay)
 		2:      # dormers in a steep roof
 			for x: float in [front - 1.5, front + 1.5]:
+				b.skin = PaperKit.PLASTER
 				b.box(Vector3(x, 3.75, 1.35), Vector3(1.3, 1.5, 1.7), Folds.I, wall)
+				b.skin = PaperKit.CARD
 				Folds.window(b, Folds.at(x, 3.85, 2.2), 0.72, 0.85, trim)
 				Folds.gable(b, Folds.at(x, 4.5, 1.35, PI * 0.5), 1.7, 1.3, 0.75, tiles, 0.16, 2, wall)
 	if kind != 1:      # the porch
@@ -1011,7 +1033,9 @@ static func home(seed_v: int) -> Mesh:
 		b.box(Vector3(way_in, 2.33, 3.98), Vector3(2.5, 0.12, 0.08), Folds.I, trim)
 	# The path, the hedge and the letter box.
 	for k in 4:
+		b.skin = PaperKit.GRANITE
 		b.box(Vector3(way_in, 0.03, 3.3 + k * 0.62), Vector3(1.0, 0.07, 0.5), Folds.I, Color("#a9a08f").darkened(0.05 * (k % 2)))
+		b.skin = PaperKit.CARD
 	for k in 5:
 		var x := way_in - 1.1 - k * 0.62
 		Folds.lathe(b, Folds.at(x, 0, 4.9, k * 1.3), [[0.36, -0.3], [0.44, 0.45], [0.30, 0.82], [0.0, 0.94]], [Color("#4f7a3a"), Color("#5d8a42"), Color("#6b9a4a")], 7, 0.12)

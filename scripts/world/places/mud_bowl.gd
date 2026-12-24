@@ -68,6 +68,7 @@ func make() -> void:
 ## Painted boards all round the foot of the bank, with stripes, stars and chequers, and flags above them.
 func _hoardings() -> void:
 	var b := PaperKit.Builder.new(5)
+	b.skin = PaperKit.PLANKS
 	var cream := Color("#e8dcc4")
 	var ring := [Vector2(-64.5, -13.5), Vector2(190.5, -13.5), Vector2(190.5, 124.5), Vector2(-64.5, 124.5)]
 	var n := 0
@@ -246,26 +247,37 @@ func dress() -> void:
 ## A team's pit: a peaked awning in its colour, a car's worth of tyres, tool chests and two mechanics.
 func _tent(col: Color) -> Mesh:
 	var b := PaperKit.Builder.new(24)
+	b.skin = PaperKit.CANVAS
 	var cream := Color("#e8dcc4")
 	for x: float in [-3.0, 3.0]:
 		for z: float in [-2.2, 2.2]:
+			b.skin = PaperKit.CARD
 			Folds.strut(b, Vector3(x, 0, z), Vector3(x, 2.5, z), 0.14, Color("#c9ced2"))
+			b.skin = PaperKit.CANVAS
 	Folds.hip(b, Folds.at(0, 2.5, 0), 6.8, 5.2, 2.0, [col, cream, col, cream], 0.0, 6)
 	for k in 14:
 		b.box(Vector3(-3.2 + k * 0.49, 2.36, 2.62), Vector3(0.47, 0.4 + 0.12 * (k % 2), 0.05), Folds.I, col if k % 2 else cream)
 		b.box(Vector3(-3.2 + k * 0.49, 2.36, -2.62), Vector3(0.47, 0.4 + 0.12 * (k % 2), 0.05), Folds.I, col if k % 2 else cream)
 	b.box(Vector3(0, 1.1, -2.2), Vector3(6.0, 2.2, 0.08), Folds.I, col.darkened(0.12))
+	b.skin = PaperKit.CARD
 	b.box(Vector3(0, 1.3, -2.14), Vector3(4.0, 0.8, 0.06), Folds.I, cream)
 	b.box(Vector3(2.0, 0.5, -1.2), Vector3(1.4, 1.0, 0.7), Folds.I, Color("#c9402f"), Color("#d85a44"))
+	b.skin = PaperKit.CANVAS
 	for k in 3:
+		b.skin = PaperKit.CARD
 		b.box(Vector3(2.0, 0.25 + k * 0.28, -0.83), Vector3(1.2, 0.05, 0.04), Folds.I, cream)
 		_tyre(b, Vector3(-2.2, k * 0.42, -0.9), Color("#2f2c30"))
 		_tyre(b, Vector3(3.9, k * 0.42, 1.4), Color("#2f2c30"))
+		b.skin = PaperKit.CANVAS
 	for k in 2:
 		Folds.person(b, Folds.at(-0.8 + k * 1.8, 0, 0.3 + k * 0.8, k * 1.4), col, col.darkened(0.3), Folk.SKINS[k], cream, {"hat": "cap", "pose": ["hips", "point"][k]})
+	b.skin = PaperKit.CARD
 	Folds.strut(b, Vector3(-3.4, 0, 2.6), Vector3(-3.4, 5.4, 2.6), 0.1, Color("#c9ced2"))
+	b.skin = PaperKit.CANVAS
 	b.box(Vector3(-2.7, 4.7, 2.6), Vector3(1.4, 1.2, 0.05), Folds.I, col)
+	b.skin = PaperKit.CARD
 	b.box(Vector3(-2.7, 4.7, 2.6), Vector3(1.0, 0.3, 0.08), Folds.I, cream)
+	b.skin = PaperKit.CANVAS
 	return b.mesh()
 
 
@@ -312,7 +324,9 @@ func _floodlight() -> Mesh:
 ## The bowl's own monument: a giant golden tyre on a heap of clay.
 func _wheelmark() -> Mesh:
 	var b := PaperKit.Builder.new(23)
+	b.skin = PaperKit.ROCK
 	Folds.lathe(b, Folds.I, [[4.2, -0.6], [3.4, 0.7], [2.2, 1.3], [0.0, 1.5]], [CLAY[1], CLAY[0], CLAY[2]], 9, 0.12)
+	b.skin = PaperKit.CARD
 	var xf := Transform3D(Basis(Vector3.RIGHT, PI * 0.5 - 0.35), Vector3(0, 4.1, -0.6))
 	Folds.lathe(b, xf, [[1.5, 0.1], [2.4, 0.0], [2.9, 0.3], [2.9, 1.1], [2.4, 1.4], [1.5, 1.3], [1.4, 0.7]], [Color("#dcae3c"), Color("#f0c23c"), Color("#c99a2e"), Color("#f0c23c"), Color("#ffd86a"), Color("#8a6a20")], 18, 0.1)
 	for k in 18:

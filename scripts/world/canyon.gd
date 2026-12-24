@@ -73,9 +73,11 @@ func _wall(b: PaperKit.Builder, ink: Chalk, ends: Array, shift: int) -> void:
 		var face := along.cross(rise).normalized()
 		if face.dot(out) > 0.0:
 			face = -face
+		b.skin = PaperKit.PLANKS
 		b.quad(a, c, tc, ta, face, PaperKit.lin([CARD, Color("#b5875a")][k % 2]))
 		b.quad(ta, tc, tc + oc * 0.3, ta + oa * 0.3, Vector3.UP, PaperKit.lin(CARD_PALE))
 		b.quad(ta + oa * 0.3, tc + oc * 0.3, c + oc * 3.0, a + oa * 3.0, out, PaperKit.lin(CARD_DARK))
+		b.skin = PaperKit.CARD
 		var mid := (a + c) * 0.5 + rise * 0.52 + face * 0.08
 		var up := rise.normalized() * 2.35
 		var side := along * 2.35
@@ -226,7 +228,9 @@ static func grandstand(seed_v: int, wide := 13.0) -> Array:
 	var team: Color = [Color("#c4433a"), Color("#3f7fae"), Color("#e2a33c")][seed_v % 3]
 	for r in rows:
 		var top := 0.7 + r * 0.72
+		b.skin = PaperKit.PLANKS
 		b.box(Vector3(0, top * 0.5, -r * 1.15), Vector3(wide, top, 1.15), at, CARD if r % 2 == 0 else CARD_PALE)
+		b.skin = PaperKit.CARD
 		b.box(Vector3(0, top + 0.26, -r * 1.15 - 0.14), Vector3(wide - 0.4, 0.09, 0.46), at, team.lightened(0.1 * (r % 2)))
 		var x := -wide * 0.5 + 0.6
 		while x < wide * 0.5 - 0.5:
@@ -235,7 +239,9 @@ static func grandstand(seed_v: int, wide := 13.0) -> Array:
 			x += rng.randf_range(0.64, 0.78)
 	var back := -rows * 1.15 + 0.4
 	var high := 0.7 + rows * 0.72 + 2.6
+	b.skin = PaperKit.PLANKS
 	b.box(Vector3(0, high * 0.5, back - 0.25), Vector3(wide + 0.3, high, 0.2), at, CARD_DARK)
+	b.skin = PaperKit.CARD
 	for side: float in [-1.0, 1.0]:
 		var x := side * (wide * 0.5 + 0.1)
 		var n := Vector3(side, 0, 0)
@@ -280,7 +286,7 @@ static func arch(span: float) -> Mesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 12
 	var b := PaperKit.Builder.new(12)
-	b.skin = PaperKit.ROCK
+	b.skin = PaperKit.SANDSTONE
 	var rings: Array = []
 	var steps := 14
 	for k in steps + 1:

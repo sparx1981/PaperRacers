@@ -234,6 +234,7 @@ func _breakwater() -> void:
 		node.material_override = _world.mat
 		add_child(node)
 	var b := PaperKit.Builder.new(9)
+	b.skin = PaperKit.BLOCKS
 	Harbour._drum(b, Vector3(LIGHTHOUSE.x, -5.0, LIGHTHOUSE.y), 5.2, 5.6, Color("#a49c90"), Color("#c4bcae"), 12)
 	_add(b, _world.mat)
 

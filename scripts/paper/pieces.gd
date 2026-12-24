@@ -428,7 +428,7 @@ static func house(pal: Dictionary, rng: RandomNumberGenerator, cabin: bool, vari
 	var roof: Color = pal["roof"]
 	var snow_roof := cabin and Color(pal["ground"]).v > 0.85
 	var I := Transform3D()
-	b.skin = PaperKit.PLANKS if cabin else (PaperKit.BRICK if wall == walls[0] or wall == walls[3] else PaperKit.CARD)
+	b.skin = PaperKit.PLANKS if cabin else (PaperKit.BRICK if wall == walls[0] or wall == walls[3] else PaperKit.PLASTER)
 	b.box(Vector3(0, h * 0.5, 0), Vector3(w, h, d), I, wall)
 	var rh := h * (0.78 if region in ["alpine", "taiga"] else (0.32 if region == "harbour" else 0.55))
 	# Gable ends.
@@ -603,6 +603,7 @@ static func logs(pal: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
 
 static func tent(pal: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
 	var b := PaperKit.Builder.new(rng.randi())
+	b.skin = PaperKit.CANVAS
 	var w := rng.randf_range(2.0, 2.6)
 	var h := w * 0.6
 	var d := w * 1.1

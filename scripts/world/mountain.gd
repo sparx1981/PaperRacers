@@ -206,7 +206,7 @@ func _portal(s: float, way: float, half: float) -> void:
 	arch.append([Vector2(-half + 0.1, 0.0), Vector2(-half - 3.4, 0.0)])
 	for side: float in [1.0, -1.0]:
 		var b := PaperKit.Builder.new(61)
-		b.skin = PaperKit.STONE
+		b.skin = PaperKit.BLOCKS
 		var gate := Node3D.new()
 		gate.position = _edge(s, side * (half + 3.4), 0.0)
 		add_child(gate)

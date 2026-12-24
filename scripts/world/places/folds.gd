@@ -57,9 +57,9 @@ static func bar(b: PaperKit.Builder, a: Vector3, c: Vector3, r0: float, r1: floa
 
 
 ## A gable roof over a w (x) by d (z) house, ridge along x, with courses of tiles in the given colours.
-static func gable(b: PaperKit.Builder, xf: Transform3D, w: float, d: float, h: float, cols: Array, over := 0.4, rows := 5, ends := Color(-1, 0, 0)) -> void:
+static func gable(b: PaperKit.Builder, xf: Transform3D, w: float, d: float, h: float, cols: Array, over := 0.4, rows := 5, ends := Color(-1, 0, 0), made := PaperKit.TILES) -> void:
 	var was := b.skin
-	b.skin = PaperKit.TILES
+	b.skin = made
 	var hw := w * 0.5 + over
 	var hd := d * 0.5 + over
 	for side: float in [-1.0, 1.0]:
@@ -76,6 +76,7 @@ static func gable(b: PaperKit.Builder, xf: Transform3D, w: float, d: float, h: f
 			b.quad(xf * (under - Vector3(hw, 0, 0)), xf * (under + Vector3(hw, 0, 0)), xf * (a + Vector3(hw, 0, 0)), xf * (a - Vector3(hw, 0, 0)), (xf.basis * Vector3(0, 0, side)).normalized(), PaperKit.lin(col.darkened(0.3)))
 	b.box(Vector3(0, h + 0.04, 0), Vector3(hw * 2.0 + 0.06, 0.16, 0.24), xf, (cols[0] as Color).lightened(0.12))
 	if ends.r >= 0.0:
+		b.skin = was if was != PaperKit.TILES else PaperKit.PLASTER
 		for side: float in [-1.0, 1.0]:
 			var c := PaperKit.lin(ends)
 			b.tri3(xf * Vector3(side * w * 0.5, 0, -d * 0.5), xf * Vector3(side * w * 0.5, 0, d * 0.5), xf * Vector3(side * w * 0.5, h * d / (d + over * 2.0), 0), (xf.basis * Vector3(side, 0, 0)).normalized(), c, c, c)
@@ -83,9 +84,9 @@ static func gable(b: PaperKit.Builder, xf: Transform3D, w: float, d: float, h: f
 
 
 ## A hipped roof: four slopes to a short ridge, in courses. `flare` lifts the eaves' corners, as on a temple.
-static func hip(b: PaperKit.Builder, xf: Transform3D, w: float, d: float, h: float, cols: Array, ridge := 0.35, rows := 4, flare := 0.0) -> void:
+static func hip(b: PaperKit.Builder, xf: Transform3D, w: float, d: float, h: float, cols: Array, ridge := 0.35, rows := 4, flare := 0.0, made := PaperKit.TILES) -> void:
 	var was := b.skin
-	b.skin = PaperKit.TILES
+	b.skin = made
 	var ring := func(t: float) -> Array:
 		var x := lerpf(w * 0.5, w * 0.5 * ridge, t)
 		var z := lerpf(d * 0.5, 0.02 if ridge > 0.0 else 0.0, t)
@@ -187,7 +188,7 @@ static func house(b: PaperKit.Builder, xf: Transform3D, w: float, d: float, floo
 ## A column with a base and a capital, whole or broken off.
 static func column(b: PaperKit.Builder, xf: Transform3D, h: float, r: float, col: Color, broken := false) -> void:
 	var was := b.skin
-	b.skin = PaperKit.CARD
+	b.skin = PaperKit.GRANITE
 	b.box(Vector3(0, 0.12, 0), Vector3(r * 2.7, 0.5, r * 2.7), xf, col.darkened(0.08))
 	lathe(b, xf, [[r * 1.2, 0.35], [r, 0.6], [r * 0.86, h]], [col, col.darkened(0.04)], 10, 0.12)
 	if broken:

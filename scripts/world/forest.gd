@@ -239,9 +239,12 @@ static func trunk(k: int, count: int, long: float) -> Mesh:
 
 static func campfire() -> Mesh:
 	var b := PaperKit.Builder.new(3)
+	b.skin = PaperKit.BARK
 	for k in 7:
 		var a := TAU * k / 7.0
+		b.skin = PaperKit.GRANITE
 		b.box(Vector3(cos(a), 0.12, sin(a)) * Vector3(0.95, 1, 0.95), Vector3(0.42, 0.34, 0.42), Transform3D(), STONE[k % 4])
+		b.skin = PaperKit.BARK
 	for k in 4:
 		var a := TAU * k / 4.0 + 0.3
 		_limb(b, Vector3(cos(a) * 0.75, 0.1, sin(a) * 0.75), Vector3(0, 0.85, 0), 0.13, 0.08, BARK, k)

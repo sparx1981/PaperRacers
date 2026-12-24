@@ -186,7 +186,9 @@ static func make(w: float, floors: int, d: float, style: int, way: float, seed_v
 	for k in stripes:
 		var a := lerpf(-x + 0.3, x - 0.3, float(k) / stripes)
 		var e := lerpf(-x + 0.3, x - 0.3, float(k + 1) / stripes)
+		b.skin = PaperKit.CANVAS
 		b.quad(Vector3(a, shop * 0.80, z + 0.02), Vector3(e, shop * 0.80, z + 0.02), Vector3(e, shop * 0.62, z + 1.1), Vector3(a, shop * 0.62, z + 1.1), Vector3(0, 0.95, 0.3).normalized(), PaperKit.lin(cloth if k % 2 == 0 else Color("#f0e6d2")))
+		b.skin = PaperKit.CARD
 	var tint: Color = Color.BLACK
 	var board := 8 + rng.randi() % 8
 	b.sign(Vector3(-way * w * 0.12, shop + 0.55, z + 0.45), Vector3.RIGHT, Vector3(0, 0.88, -0.47), 3.6, 1.8, board, rng.randf_range(0.1, 0.6), g)

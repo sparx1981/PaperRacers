@@ -13,6 +13,8 @@ const I := Transform3D()
 
 ## Stripes of cloth sloping from one edge to another: corners in order round it, stripes across the first edge.
 static func cloth(b: PaperKit.Builder, a: Vector3, c: Vector3, d: Vector3, e: Vector3, n: int, col: Color) -> void:
+	var was := b.skin
+	b.skin = PaperKit.CANVAS
 	var up := (c - a).cross(e - a).normalized()
 	if up.y < 0.0:
 		up = -up
@@ -22,6 +24,7 @@ static func cloth(b: PaperKit.Builder, a: Vector3, c: Vector3, d: Vector3, e: Ve
 		var ink := PaperKit.lin(col if k % 2 == 0 else CREAM)
 		b.quad(a.lerp(c, u), a.lerp(c, v), e.lerp(d, v), e.lerp(d, u), up, ink)
 		b.quad(a.lerp(c, u), a.lerp(c, v), e.lerp(d, v), e.lerp(d, u), -up, PaperKit.lin((col if k % 2 == 0 else CREAM).darkened(0.25)))
+	b.skin = was
 
 
 static func palm(seed_v: int) -> Mesh:
@@ -73,11 +76,15 @@ static func parasol(seed_v: int) -> Mesh:
 		var p := Vector3(cos(TAU * k / 8.0), 0, sin(TAU * k / 8.0)) * 1.45
 		var q := Vector3(cos(TAU * (k + 1) / 8.0), 0, sin(TAU * (k + 1) / 8.0)) * 1.45
 		var ink := PaperKit.lin(col if k % 2 == 0 else CREAM)
+		b.skin = PaperKit.CANVAS
 		b.tri3(tilt * Vector3(0, 2.5, 0), tilt * (p + Vector3(0, 1.95, 0)), tilt * (q + Vector3(0, 1.95, 0)), (p + q + Vector3(0, 4, 0)).normalized(), ink, ink, ink)
+		b.skin = PaperKit.CARD
 	var towel := Transform3D(Basis(Vector3.UP, rng.randf_range(-0.5, 0.5)), Vector3(1.7, 0, 0.2))
 	var tint: Color = BRIGHT[(seed_v + 2) % 6]
 	for k in 5:
+		b.skin = PaperKit.CANVAS
 		b.box(Vector3(0, 0.05, -0.8 + k * 0.4), Vector3(1.0, 0.05, 0.4), towel, tint if k % 2 == 0 else CREAM)
+		b.skin = PaperKit.CARD
 	if seed_v % 3 != 0:
 		var skin: Color = SKIN[rng.randi() % 4]
 		Folk.add(b, towel * Transform3D(Basis(Vector3.RIGHT, -PI * 0.5) * Basis(Vector3.UP, PI if seed_v % 2 else 0.0), Vector3(0, 0.19, 0.86)), BRIGHT[(seed_v + 4) % 6], skin, skin, {"pose": "stand", "hat": "sun" if seed_v % 2 == 0 else "none", "hat_col": CREAM})
@@ -89,11 +96,17 @@ static func trinket(kind: String, seed_v: int) -> Mesh:
 	match kind:
 		"castle":
 			var sand := Color("#d9b577")
+			b.skin = PaperKit.SANDSTONE
 			b.box(Vector3(0, 0.2, 0), Vector3(1.5, 0.4, 1.5), I, sand)
+			b.skin = PaperKit.CARD
 			for k in 4:
 				var p := Vector3(0.62 * (1 if k % 2 == 0 else -1), 0, 0.62 * (1 if k < 2 else -1))
+				b.skin = PaperKit.SANDSTONE
 				Harbour._drum(b, p, 0.3, 0.75, sand.lightened(0.05), Color(-1, 0, 0), 6)
+				b.skin = PaperKit.CARD
+			b.skin = PaperKit.SANDSTONE
 			Harbour._drum(b, Vector3.ZERO, 0.4, 1.0, sand, Color(-1, 0, 0), 6)
+			b.skin = PaperKit.CARD
 			b.box(Vector3(0, 1.3, 0), Vector3(0.05, 0.6, 0.05), I, WOOD)
 			b.box(Vector3(0.2, 1.48, 0), Vector3(0.4, 0.24, 0.04), I, BRIGHT[seed_v % 6])
 		"ball":
@@ -112,8 +125,10 @@ static func trinket(kind: String, seed_v: int) -> Mesh:
 				b.box(Vector3(0, 2.1, 0), Vector3(0.3, 0.26, 0.09), lean, BRIGHT[(seed_v + k) % 6])
 				b.box(Vector3(0, 1.1, 0.06), Vector3(0.1, 1.7, 0.02), lean, CREAM)
 		"bench":
+			b.skin = PaperKit.PLANKS
 			b.box(Vector3(0, 0.5, 0), Vector3(2.2, 0.1, 0.6), I, Color("#3f8f86"))
 			b.box(Vector3(0, 0.9, -0.28), Vector3(2.2, 0.5, 0.08), I, Color("#4aa399"))
+			b.skin = PaperKit.CARD
 			for side: float in [-0.9, 0.9]:
 				b.box(Vector3(side, 0.25, 0), Vector3(0.1, 0.5, 0.56), I, Color("#3a4046"))
 		"kiosk":
@@ -148,13 +163,15 @@ static func shop(seed_v: int) -> Mesh:
 	var wall: Color = PASTEL[seed_v % 6]
 	var col: Color = BRIGHT[(seed_v * 5 + 1) % 6]
 	var w := 8.0
-	b.skin = PaperKit.BRICK if seed_v % 3 == 0 else PaperKit.CARD
+	b.skin = PaperKit.BRICK if seed_v % 3 == 0 else PaperKit.PLASTER if seed_v % 3 == 1 else PaperKit.PLANKS
 	b.box(Vector3(0, 2.0, -3.0), Vector3(w, 4.0, 5.6), I, wall, wall.lightened(0.1))
 	b.box(Vector3(0, 4.15, -3.0), Vector3(w + 0.3, 0.35, 5.9), I, CREAM)
 	if seed_v % 2 == 0:      # a second floor with a gable
 		b.box(Vector3(0, 5.5, -3.6), Vector3(w * 0.72, 2.6, 4.0), I, wall.darkened(0.06))
 		for side: float in [-1.5, 1.5]:
+			b.skin = PaperKit.CARD
 			b.box(Vector3(side, 5.6, -1.57), Vector3(1.1, 1.3, 0.06), I, Color("#ffe2a0"), Color(-1, 0, 0), true)
+			b.skin = PaperKit.BRICK if seed_v % 3 == 0 else PaperKit.PLASTER if seed_v % 3 == 1 else PaperKit.PLANKS
 			b.box(Vector3(side, 4.9, -1.5), Vector3(1.4, 0.14, 0.24), I, CREAM)
 		b.skin = PaperKit.TILES
 		var roof := [Vector3(0, 8.4, -3.6), Vector3(w * 0.42, 6.7, -3.6)]
@@ -187,9 +204,13 @@ static func hotel(seed_v: int) -> Mesh:
 	var w := 13.0
 	var floors := 4 + seed_v % 2
 	var tall := floors * 2.9 + 0.8
+	b.skin = PaperKit.PLASTER
 	b.box(Vector3(0, tall * 0.5, -4.0), Vector3(w, tall, 7.6), I, wall, CREAM)
+	b.skin = PaperKit.CARD
 	b.box(Vector3(0, tall + 0.2, -4.0), Vector3(w + 0.5, 0.5, 8.1), I, CREAM)
+	b.skin = PaperKit.PLASTER
 	b.box(Vector3(0, tall + 1.4, -4.0), Vector3(4.0, 2.0, 3.6), I, wall.darkened(0.08), col)
+	b.skin = PaperKit.CARD
 	for f in floors:
 		var y := 1.7 + f * 2.9
 		for k in 4:
@@ -209,30 +230,41 @@ static func yacht(seed_v: int) -> Mesh:
 	var hull: Color = [CREAM, BRIGHT[1], BRIGHT[0]][seed_v % 3]
 	b.prism(PackedVector2Array([Vector2(3.4, 1.0), Vector2(2.2, -0.3), Vector2(-2.8, -0.3), Vector2(-3.0, 0.9)]), -0.55, 0.55, I, hull)
 	b.prism(PackedVector2Array([Vector2(2.2, 0.95), Vector2(1.2, -0.2), Vector2(-2.8, -0.2), Vector2(-3.0, 0.88)]), -1.0, 1.0, I, hull.darkened(0.08))
+	b.skin = PaperKit.PLANKS
 	b.box(Vector3(0, 0.98, -0.6), Vector3(1.8, 0.1, 4.4), I, WOOD)
+	b.skin = PaperKit.CARD
 	b.box(Vector3(0, 1.3, 0.3), Vector3(1.1, 0.6, 1.6), I, CREAM)
+	b.skin = PaperKit.PLANKS
 	b.box(Vector3(0, 4.4, 0.5), Vector3(0.13, 7.0, 0.13), I, Color("#8a6a48"))
+	b.skin = PaperKit.CARD
 	var sail: Color = [BRIGHT[0], CREAM, BRIGHT[2]][seed_v % 3]
 	for f: Array in [[Vector3(0.0, 7.7, 0.4), Vector3(0.7, 1.7, -2.9), Vector3(0.0, 1.7, 0.4), sail], [Vector3(0.0, 7.0, 0.6), Vector3(0.0, 1.5, 3.3), Vector3(0.5, 1.6, 0.8), CREAM if sail != CREAM else BRIGHT[1]]]:
 		var ink := PaperKit.lin(f[3])
+		b.skin = PaperKit.CANVAS
 		b.tri3(f[0], f[1], f[2], Vector3(0.9, 0.4, 0).normalized(), ink, ink, ink)
+		b.skin = PaperKit.CARD
 		var dim := PaperKit.lin((f[3] as Color).darkened(0.12))
+		b.skin = PaperKit.CANVAS
 		b.tri3(f[0], f[1], f[2], Vector3(-0.9, 0.4, 0).normalized(), dim, dim, dim)
+		b.skin = PaperKit.CARD
 	return b.mesh()
 
 
 ## The three parts of a beach hut, to be painted by its tint: walls, roof, door.
 static func hut_parts() -> Array:
 	var walls := PaperKit.Builder.new(1)
+	walls.skin = PaperKit.PLANKS
 	for k in 5:
 		walls.box(Vector3(-0.88 + k * 0.44, 0, 0), Vector3(0.44, 1.9, 2.0), I, Color("#ffffff") if k % 2 == 0 else Color("#d9d4cc"))
 	var white := PaperKit.lin(Color("#ffffff"))
 	for side: float in [-1.0, 1.0]:
 		walls.tri3(Vector3(-1.1, 0.95, side), Vector3(1.1, 0.95, side), Vector3(0, 1.7, side), Vector3(0, 0, side), white, white, white)
 	var roof := PaperKit.Builder.new(2)
+	roof.skin = PaperKit.PLANKS
 	for side: float in [-1.0, 1.0]:
 		roof.box(Vector3(side * 0.62, 0, 0), Vector3(1.5, 0.12, 2.5), Transform3D(Basis(Vector3.BACK, -side * 0.6), Vector3.ZERO), Color("#ffffff"))
 	var door := PaperKit.Builder.new(3)
+	door.skin = PaperKit.PLANKS
 	door.box(Vector3.ZERO, Vector3(0.95, 1.5, 0.1), I, Color("#ffffff"))
 	door.box(Vector3(0, 0.3, 0.06), Vector3(0.6, 0.5, 0.04), I, Color("#cfcac0"))
 	door.box(Vector3(0.34, -0.1, 0.08), Vector3(0.1, 0.1, 0.06), I, Color("#7a7468"))
@@ -241,14 +273,18 @@ static func hut_parts() -> Array:
 
 static func deckchair(b: PaperKit.Builder) -> void:
 	for side: float in [-0.42, 0.42]:
+		b.skin = PaperKit.PLANKS
 		b.box(Vector3(side, 0.05, 0), Vector3(0.07, 0.07, 1.5), Transform3D(Basis(Vector3.RIGHT, -0.55), Vector3.ZERO), Color("#c9a071"))
 		b.box(Vector3(side, -0.05, 0.05), Vector3(0.07, 0.07, 1.2), Transform3D(Basis(Vector3.RIGHT, 0.6), Vector3.ZERO), Color("#b98d5e"))
+		b.skin = PaperKit.CARD
 	for k in 5:
 		var x := -0.4 + k * 0.16
 		var ink := PaperKit.lin(Color("#ffffff") if k % 2 == 0 else Color("#6a6a6a"))
 		var prev := Vector3(x, 0.44, -0.62)
 		for p: Vector3 in [Vector3(x, 0.02, -0.12), Vector3(x, -0.06, 0.24), Vector3(x, 0.06, 0.60)]:
 			var w := Vector3(0.16, 0, 0)
+			b.skin = PaperKit.CANVAS
 			b.quad(prev, prev + w, p + w, p, Vector3(0, 0.8, 0.6), ink)
 			b.quad(prev, prev + w, p + w, p, Vector3(0, -0.8, -0.6), ink)
+			b.skin = PaperKit.CARD
 			prev = p

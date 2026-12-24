@@ -66,7 +66,8 @@ func _quays() -> void:
 	var land := PaperKit.Builder.new(1)
 	var wall := PaperKit.Builder.new(2)
 	var stones := PaperKit.Builder.new(3)
-	stones.skin = PaperKit.STONE
+	stones.skin = PaperKit.BLOCKS
+	wall.skin = PaperKit.GRANITE
 	var rects := _track.terrain.quays
 	var tones := [Color("#8b8983"), Color("#807f7b"), Color("#949088"), Color("#87857d")]
 	for k in rects.size():
@@ -107,8 +108,10 @@ func _quays() -> void:
 					continue
 				if i % 3 == 1:
 					var at := mid - out * 1.1
+					wall.skin = PaperKit.CARD
 					_drum(wall, Vector3(at.x, Terrain.QUAY, at.y), 0.28, 0.5, DARK)
 					_drum(wall, Vector3(at.x, Terrain.QUAY + 0.5, at.y), 0.42, 0.18, DARK.lightened(0.15))
+					wall.skin = PaperKit.GRANITE
 				elif i % 3 == 2:
 					wall.box(Vector3(mid.x + out.x * 0.2, -1.2, mid.y + out.y * 0.2), Vector3(0.4 + absf(along.x) * 0.9, 1.2, 0.4 + absf(along.y) * 0.9), Transform3D(), Color("#25262a"))
 	_add(land, _world.concrete(), false)

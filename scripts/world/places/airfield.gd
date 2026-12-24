@@ -316,23 +316,38 @@ func _ribs() -> Mesh:
 
 func _tower() -> Node3D:
 	var b := PaperKit.Builder.new(87)
+	b.skin = PaperKit.PLASTER
 	b.box(Vector3(0, 3.2, 0), Vector3(10.0, 6.6, 8.0), Folds.I, CREAM)
+	b.skin = PaperKit.GRANITE
 	b.box(Vector3(0, 6.7, 0), Vector3(11.4, 0.4, 9.4), Folds.I, CREAM.darkened(0.15), CONCRETE[1])
+	b.skin = PaperKit.PLASTER
+	b.skin = PaperKit.BRICK
 	b.box(Vector3(0, 0.5, 0), Vector3(10.2, 1.2, 8.2), Folds.I, OLIVE)
+	b.skin = PaperKit.PLASTER
+	b.skin = PaperKit.CARD
 	b.box(Vector3(0, 5.9, 0), Vector3(10.1, 0.5, 8.1), Folds.I, RED)
+	b.skin = PaperKit.PLASTER
 	for x: float in [-3.4, 0.0, 3.4]:
 		for y: float in [2.3, 4.6]:
 			if x != 0.0 or y > 3.0:
+				b.skin = PaperKit.CARD
 				Folds.window(b, Folds.at(x, y, 4.03), 1.6, 1.0, Color("#f0ead8"))
+				b.skin = PaperKit.PLASTER
+	b.skin = PaperKit.CARD
 	Folds.door(b, Folds.at(0, 0, 4.03), 1.3, 2.4, BLUE, Color("#f0ead8"))
+	b.skin = PaperKit.PLASTER
 	for s in 4:      # the balcony rail
 		var xf := Folds.at(0, 0, 0, s * PI * 0.5)
 		var half: float = 5.6 if s % 2 else 4.6
 		var wide: float = 4.6 if s % 2 else 5.6
 		for y: float in [7.4, 7.9]:
+			b.skin = PaperKit.CARD
 			b.box(Vector3(0, y, half), Vector3(wide * 2.0, 0.09, 0.09), xf, Color("#f0ead8"))
+			b.skin = PaperKit.PLASTER
 		for k in 7:
+			b.skin = PaperKit.CARD
 			b.box(Vector3(-wide + k * wide / 3.0, 7.4, half), Vector3(0.09, 1.1, 0.09), xf, Color("#f0ead8"))
+			b.skin = PaperKit.PLASTER
 	b.box(Vector3(0, 7.3, 0), Vector3(6.6, 1.0, 5.4), Folds.I, CREAM)
 	b.box(Vector3(0, 8.7, 0), Vector3(6.9, 1.9, 5.7), Folds.I, Color("#ffe9b4"), Color(-1, 0, 0), true)
 	for s in 4:
@@ -340,18 +355,28 @@ func _tower() -> Node3D:
 		var half: float = 3.5 if s % 2 else 2.9
 		var wide: float = 2.9 if s % 2 else 3.5
 		for k in 6:
+			b.skin = PaperKit.CARD
 			b.box(Vector3(-wide + k * wide * 0.4, 8.7, half), Vector3(0.16, 1.9, 0.16), xf, Color("#3d4448"))
+			b.skin = PaperKit.PLASTER
+	b.skin = PaperKit.CARD
 	b.box(Vector3(0, 9.9, 0), Vector3(8.4, 0.45, 7.2), Folds.I, Color("#4b5a58"), Color("#6a7c78"))
+	b.skin = PaperKit.PLASTER
 	for x: float in [-1.4, 1.2]:
 		Folds.person(b, Folds.at(x, 6.9, 4.0), BLUE, Color("#38425a"), Folk.SKINS[0 if x < 0.0 else 2], BLUE.darkened(0.3), {"hat": "cap", "pose": "phone" if x < 0.0 else "point"})
 	for q in 12:      # outside stairs
+		b.skin = PaperKit.CARD
 		b.box(Vector3(5.6, 0.4 + q * 0.55, -3.4 + q * 0.55), Vector3(1.2, 0.12, 0.6), Folds.I, SILVER)
+		b.skin = PaperKit.PLASTER
+	b.skin = PaperKit.CARD
 	Folds.strut(b, Vector3(6.2, 1.4, -3.4), Vector3(6.2, 8.0, 3.0), 0.09, RED)
 	b.box(Vector3(-3.0, 12.0, -2.0), Vector3(0.14, 4.2, 0.14), Folds.I, RED)
+	b.skin = PaperKit.PLASTER
 	for k in 3:
 		b.box(Vector3(-3.0, 12.2 + k * 0.7, -2.0), Vector3(1.6 - k * 0.4, 0.07, 0.07), Folds.I, CREAM)
 	b.box(Vector3(-3.0, 14.2, -2.0), Vector3(0.34, 0.34, 0.34), Folds.I, Color("#ff4a3a"), Color(-1, 0, 0), true)
+	b.skin = PaperKit.CARD
 	b.box(Vector3(1.6, 10.6, 0), Vector3(0.4, 1.2, 0.4), Folds.I, SILVER)
+	b.skin = PaperKit.PLASTER
 	var node := node_of(b.mesh())
 	var d := PaperKit.Builder.new(88)
 	for k in 6:
@@ -369,11 +394,15 @@ func _tower() -> Node3D:
 func _sock() -> Node3D:
 	var b := PaperKit.Builder.new(89)
 	b.box(Vector3(0, 3.4, 0), Vector3(0.2, 7.0, 0.2), Folds.I, CREAM)
+	b.skin = PaperKit.GRANITE
 	b.box(Vector3(0, 0.2, 0), Vector3(1.2, 0.5, 1.2), Folds.I, CONCRETE[0])
+	b.skin = PaperKit.CARD
 	var node := node_of(b.mesh())
 	var s := PaperKit.Builder.new(90)
 	for k in 5:
+		s.skin = PaperKit.CANVAS
 		Folds.lathe(s, Transform3D(Basis(Vector3.BACK, -PI * 0.5 - 0.06 * k), Vector3(0.1 + k * 0.85, -0.05 * k * k, 0)), [[0.62 - k * 0.09, 0.0], [0.54 - k * 0.09, 0.87]], [RED if k % 2 == 0 else CREAM], 9, 0.03)
+		s.skin = PaperKit.CARD
 	var sock := node_of(s.mesh())
 	sock.position = Vector3(0, 6.6, 0)
 	node.add_child(sock)

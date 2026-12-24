@@ -459,6 +459,7 @@ func library(lib: Dictionary) -> void:
 
 func _burnt(k: int) -> Mesh:
 	var b := PaperKit.Builder.new(40 + k)
+	b.skin = PaperKit.BARK
 	var bark := [Color("#2f2829"), Color("#453a38")]
 	Folds.bar(b, Vector3.ZERO, Vector3(0.3, 2.4, 0.1), 0.34, 0.22, bark, 6, false)
 	Folds.bar(b, Vector3(0.3, 2.4, 0.1), Vector3(0.1, 4.6 + k, -0.2), 0.22, 0.07, bark, 5, false)
@@ -583,7 +584,9 @@ func _camp() -> Mesh:
 	var pale := Color("#e6dccf")
 	for t: Array in [[-2.4, 0.4, 0.3, orange], [1.5, -1.5, -0.5, Color("#d8a02c")]]:
 		var at := Folds.at(t[0], 0.0, t[1], t[2])
+		b.skin = PaperKit.CANVAS
 		Folds.lathe(b, at, [[1.75, -0.1], [1.7, 0.35], [1.4, 1.0], [0.8, 1.5], [0.0, 1.7]], [(t[3] as Color).darkened(0.2), t[3], t[3], (t[3] as Color).lightened(0.15)], 12, 0.12)
+		b.skin = PaperKit.CARD
 		for k in 6:
 			var a := PI * k / 6.0
 			Folds.strut(b, at * Vector3(cos(a) * 1.42, 1.02, sin(a) * 1.42), at * Vector3(0, 1.74, 0), 0.07, pale)
@@ -591,7 +594,9 @@ func _camp() -> Mesh:
 		b.box(Vector3(0, 0.55, 1.62), Vector3(0.9, 1.1, 0.14), at, Color("#2e2830"))
 		b.box(Vector3(0.52, 0.55, 1.68), Vector3(0.14, 1.15, 0.14), at, pale)
 		b.box(Vector3(-0.52, 0.55, 1.68), Vector3(0.14, 1.15, 0.14), at, pale)
+	b.skin = PaperKit.PLANKS
 	b.box(Vector3(1.6, 0.82, 1.6), Vector3(1.9, 0.08, 0.9), Folds.I, Color("#a98a63"))
+	b.skin = PaperKit.CARD
 	for x: float in [0.75, 2.45]:
 		for z: float in [1.25, 1.95]:
 			b.box(Vector3(x, 0.4, z), Vector3(0.08, 0.84, 0.08), Folds.I, Color("#5d6873"))
@@ -605,7 +610,9 @@ func _camp() -> Mesh:
 	for k in 3:
 		Folds.lathe(b, Folds.at(-3.6 + k * 0.42, 0, 2.2), [[0.18, 0.0], [0.18, 0.95], [0.1, 1.1], [0.05, 1.25], [0.0, 1.25]], [[Color("#c8372a"), Color("#d8ccc0"), Color("#3f7fae")][k], Color("#c9ced2")], 8, 0.08)
 	b.box(Vector3(-4.2, 1.6, 0.4), Vector3(0.09, 3.4, 0.09), Folds.I, pale)
+	b.skin = PaperKit.CANVAS
 	b.box(Vector3(-3.65, 3.0, 0.4), Vector3(1.0, 0.6, 0.04), Folds.I, orange)
+	b.skin = PaperKit.CARD
 	return b.mesh()
 
 

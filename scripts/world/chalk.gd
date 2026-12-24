@@ -26,13 +26,13 @@ const SETS := {
 	"pyramid": ["hot", "snake", "lost", "bead", "skull", "crown"]}
 const ANY := ["send", "turbo", "fold", "corners", "bolt", "wheel", "crown", "faster", "drift", "bomb", "cat", "car", "kings", "sendit", "skull"]
 ## Walls put up for the painters: what they are made of, their colours, how many, and how many bays long.
-const WALLS := {"harbour": ["tin", ["#5f7f8c", "#a8543a", "#6b7078"], 4], "city": ["brick", ["#8a4a3a", "#6f5560", "#9a6a4a"], 5], "stadium": ["card", ["#8d8a84", "#7a7872"], 4],
-	"beach": ["planks", ["#6fa8b0", "#e0c79a", "#d88a72"], 4], "mud": ["tin", ["#8a7a68", "#a86a3c", "#6d6a66"], 4], "quarry": ["card", ["#9a958c", "#87827a"], 4], "airfield": ["tin", ["#7c8468", "#8f9288", "#6a7258"], 4],
+const WALLS := {"harbour": ["tin", ["#5f7f8c", "#a8543a", "#6b7078"], 4], "city": ["brick", ["#8a4a3a", "#6f5560", "#9a6a4a"], 5], "stadium": ["granite", ["#8d8a84", "#7a7872"], 4],
+	"beach": ["planks", ["#6fa8b0", "#e0c79a", "#d88a72"], 4], "mud": ["tin", ["#8a7a68", "#a86a3c", "#6d6a66"], 4], "quarry": ["granite", ["#9a958c", "#87827a"], 4], "airfield": ["tin", ["#7c8468", "#8f9288", "#6a7258"], 4],
 	"fair": ["planks", ["#a8453c", "#3f6f9a", "#c9973c"], 4], "lake": ["planks", ["#a87a4c", "#946a42"], 3], "mountain": ["planks", ["#8a5f3a", "#a5784c"], 3], "hill": ["stone", ["#8f8a80", "#a39c8e"], 3],
-	"greek": ["card", ["#f0ece2", "#e4ded0"], 4], "lakes": ["stone", ["#c9b893", "#b5a47e"], 3], "jungle": ["stone", ["#8a8a6c", "#76785c"], 4], "volcano": ["tin", ["#5a4c4a", "#7a4a3a"], 4],
+	"greek": ["plaster", ["#f0ece2", "#e4ded0"], 4], "lakes": ["blocks", ["#c9b893", "#b5a47e"], 3], "jungle": ["blocks", ["#8a8a6c", "#76785c"], 4], "volcano": ["tin", ["#5a4c4a", "#7a4a3a"], 4],
 	"blossom": ["planks", ["#b8503c", "#d8c8a4"], 3], "aurora": ["planks", ["#a83c34", "#8f342e"], 3], "desk": ["card", ["#c79f6e", "#b5875a"], 4], "forest": ["planks", ["#6d5238", "#7d6044"], 3],
 	"venice": ["brick", ["#b0705a", "#c98f72"], 3], "west": ["planks", ["#a87850", "#8f6440"], 4], "safari": ["planks", ["#9a7a4c", "#86683e"], 3], "polar": ["tin", ["#c4482f", "#5f7f96"], 3],
-	"pyramid": ["stone", ["#d8bd86", "#c9ab72"], 4]}
+	"pyramid": ["blocks", ["#d8bd86", "#c9ab72"], 4]}
 const BAY := 6.0
 
 static var _mat: ShaderMaterial      # for walls; new for each level, as it carries that level's weather
@@ -220,7 +220,7 @@ static func bay(theme: String, k: int, name: String, card: Material) -> Node3D:
 	var paint := Color(how[1][k % how[1].size()]).lightened(0.12)
 	var high: float = 4.7 + 0.25 * sin(k * 2.3)
 	var back := 2.4
-	var skin_of: float = {"tin": PaperKit.TIN, "brick": PaperKit.BRICK, "planks": PaperKit.PLANKS, "stone": PaperKit.STONE}.get(how[0], PaperKit.CARD)
+	var skin_of: float = {"tin": PaperKit.TIN, "brick": PaperKit.BRICK, "planks": PaperKit.PLANKS, "stone": PaperKit.STONE, "blocks": PaperKit.BLOCKS, "plaster": PaperKit.PLASTER, "granite": PaperKit.GRANITE}.get(how[0], PaperKit.CARD)
 	b.skin = skin_of
 	b.prism(PackedVector2Array([Vector2(0, -0.6), Vector2(-back, high), Vector2(-back - 0.35, high), Vector2(-0.35, -0.6)]), -BAY * 0.5, BAY * 0.5, Transform3D(), paint)
 	b.skin = PaperKit.CARD

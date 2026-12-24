@@ -180,7 +180,7 @@ func library(lib: Dictionary) -> void:
 
 static func _pillar(b: PaperKit.Builder, xf: Transform3D, h: float, broken := false) -> void:
 	var was := b.skin
-	b.skin = PaperKit.STONE
+	b.skin = PaperKit.BLOCKS
 	Folds.block(b, xf * Folds.at(0, 0.25, 0), Vector3(1.5, 0.6, 1.5), STONE[0], 1)
 	var n := int(h / 0.8)
 	for k in n:
@@ -225,7 +225,7 @@ func dress() -> void:
 ## A stepped temple with a stair up the front, a carved band on every step and a shrine on top.
 func _pyramid(tiers: int, wide: float) -> Mesh:
 	var b := PaperKit.Builder.new(50 + tiers)
-	b.skin = PaperKit.STONE
+	b.skin = PaperKit.BLOCKS
 	var y := -0.6
 	var w := wide
 	for t in tiers:
@@ -261,7 +261,7 @@ func _pyramid(tiers: int, wide: float) -> Mesh:
 		b.box(Vector3(0, 0, 0.03), Vector3(1.3, 2.2, 0.1), Folds.on_wall(Folds.I, f, 0, top + 1.1), Color("#2d3028"))
 		b.box(Vector3(0, 0, 0.08), Vector3(0.8, 0.9, 0.08), Folds.on_wall(Folds.I, f, 0, top + 0.6), Color("#ffb347"), Color(-1, 0, 0), true)
 	b.box(Vector3(0, top + 3.3, 0), Vector3(s0 + 0.8, 0.6, s0 + 0.8), Folds.I, Color("#b5563a"), MOSS)
-	Folds.hip(b, Folds.at(0, top + 3.6, 0), s0, s0, 2.2, [STONE[0], STONE[2]], 0.5, 3)
+	Folds.hip(b, Folds.at(0, top + 3.6, 0), s0, s0, 2.2, [STONE[0], STONE[2]], 0.5, 3, 0.0, PaperKit.STONE)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = tiers
 	for k in tiers * 9:      # leaves growing out of the joints
@@ -278,7 +278,7 @@ func _pyramid(tiers: int, wide: float) -> Mesh:
 
 func _gate() -> Mesh:
 	var b := PaperKit.Builder.new(61)
-	b.skin = PaperKit.STONE
+	b.skin = PaperKit.BLOCKS
 	for x: float in [-8.6, 8.6]:
 		for k in 6:
 			Folds.block(b, Folds.at(x, 0.5 + k * 1.1, 0), Vector3(2.3 - k * 0.1, 1.08, 2.3 - k * 0.1), STONE[k % 3], k)
@@ -294,7 +294,9 @@ func _gate() -> Mesh:
 	for k in 12:
 		var x := -8.8 + k * 1.6
 		for q in 1 + (k * 5) % 3:
+			b.skin = PaperKit.CARD
 			b.box(Vector3(x, 6.5 - q * 0.55, 1.12), Vector3(0.45, 0.5, 0.08), Folds.I, LEAF[(k + q) % 3])
+			b.skin = PaperKit.BLOCKS
 		if k % 3 == 0:
 			Folds.fronds(b, Folds.at(x, 7.7, 0.4), k, 6, 1.0, 0.3, 0.6, LEAF, 1.4)
 	return b.mesh()
@@ -303,7 +305,7 @@ func _gate() -> Mesh:
 ## A painted wooden guardian with a feathered crown.
 func _idol(k: int) -> Mesh:
 	var b := PaperKit.Builder.new(62 + k)
-	b.skin = PaperKit.ROCK
+	b.skin = PaperKit.PLANKS
 	var paints := [Color("#c4502f"), Color("#e0b03a"), Color("#2f8a86"), Color("#d8c9a0")]
 	Folds.block(b, Folds.at(0, 0.3, 0), Vector3(1.6, 0.8, 1.6), STONE[0], k)
 	for q in 3:
@@ -339,14 +341,20 @@ func _camp() -> Mesh:
 	var b := PaperKit.Builder.new(72)
 	var cloth := Color("#c2a86a")
 	for s: float in [-1.0, 1.0]:
+		b.skin = PaperKit.CANVAS
 		b.quad(Vector3(-1.8, 0, s * 1.7), Vector3(1.8, 0, s * 1.7), Vector3(1.8, 2.3, 0), Vector3(-1.8, 2.3, 0), Vector3(0, 0.6, s * 0.8), PaperKit.lin(cloth if s > 0 else cloth.darkened(0.12)))
+		b.skin = PaperKit.CARD
 	for x: float in [-1.8, 1.8]:
 		var c := PaperKit.lin(cloth.darkened(0.25))
+		b.skin = PaperKit.CANVAS
 		b.tri3(Vector3(x, 0, -1.7), Vector3(x, 0, 1.7), Vector3(x, 2.3, 0), Vector3(signf(x), 0, 0), c, c, c)
+		b.skin = PaperKit.CARD
 	for k in 4:
 		Folds.block(b, Folds.at(3.0 + (k % 2) * 1.0, 0.4 + (0.8 if k == 3 else 0.0), -0.6 + (k / 2) * 1.0, k * 0.3), Vector3(0.9, 0.8, 0.9), Color("#a87a4c"), k)
+	b.skin = PaperKit.PLANKS
 	b.box(Vector3(-3.2, 0.8, 0.4), Vector3(1.6, 0.1, 1.0), Folds.I, Color("#8a5a3b"), Color("#e2d3a8"))
 	b.box(Vector3(-3.2, 0.4, 0.4), Vector3(0.2, 0.8, 0.2), Folds.I, Color("#8a5a3b"))
+	b.skin = PaperKit.CARD
 	Folds.person(b, Folds.at(-3.2, 0, -0.7), Color("#c2a86a"), Color("#8a7a4a"), Color("#e8bf98"), Color("#c2a86a"), {"hat": "sun", "pose": "point"})
 	Folds.person(b, Folds.at(2.2, 0, 1.6, PI), Color("#7a8f5a"), Color("#8a7a4a"), Color("#b98a62"), Color("#c2a86a"), {"hat": "sun", "pose": "hips"})
 	return b.mesh()

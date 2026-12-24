@@ -93,9 +93,13 @@ func _garden(b: PaperKit.Builder) -> void:
 					Folds.lathe(b, Folds.at(c.x - 6.2 + k * 1.24, y, c.y - 0.75 + r * 1.5, k), [[0.42, 0.1], [0.5, 0.3], [0.0, 0.62]], [Color("#5f8f45"), bloom], 6, 0.12)
 			for x: float in [-7.3, 7.3]:      # clipped cones at the corners
 				Folds.lathe(b, Folds.at(c.x + x, y, c.y + sz * 2.0), [[0.75, 0.2], [0.55, 1.3], [0.0, 2.6]], [Color("#3f6f35"), Color("#558541")], 8, 0.12)
+	b.skin = PaperKit.GRANITE
 	Folds.lathe(b, Folds.at(40, y, 40.2), [[3.0, 0.0], [3.0, 0.6], [2.6, 0.62], [2.6, 0.3]], [CREAM, CREAM.lightened(0.08), CREAM.darkened(0.2)], 14)
+	b.skin = PaperKit.CARD
 	Folds.lathe(b, Folds.at(40, y, 40.2), [[2.6, 0.42], [0.0, 0.44]], [Color("#6cc0cc")], 14, 0.05)
+	b.skin = PaperKit.GRANITE
 	Folds.lathe(b, Folds.at(40, y, 40.2), [[0.4, 0.3], [0.25, 1.4], [1.2, 1.8], [0.0, 1.76]], [CREAM.darkened(0.1), CREAM, Color("#6cc0cc")], 10)
+	b.skin = PaperKit.CARD
 	for k in 6:
 		var a := TAU * k / 6.0
 		curtain(Vector3(40 + cos(a) * 0.9, y + 1.9, 40.2 + sin(a) * 0.9), Vector3(40 + cos(a + 0.7) * 0.9, y + 1.9, 40.2 + sin(a + 0.7) * 0.9), Vector3(cos(a + 0.35), 0.4, sin(a + 0.35)) * 1.1, y + 0.45, Color("#c4ecf0"), 0.85, false)
@@ -266,13 +270,15 @@ func _vine(part: int) -> Mesh:
 ## The chateau: a long pale front, slate roofs, round towers with pointed caps and a double stair.
 func _chateau() -> Mesh:
 	var b := PaperKit.Builder.new(40)
-	b.skin = PaperKit.STONE
+	b.skin = PaperKit.BLOCKS
 	var trim := Color("#ece4d2")
 	var quoin := Color("#c4b594")
 	for q: Array in [[0.0, 0.0, 7.4, 6.4, 8.4, 4.4], [-8.2, 0.2, 9.4, 5.4, 6.4, 3.4], [8.2, 0.2, 9.4, 5.4, 6.4, 3.4]]:
 		var xf := Folds.at(q[0], 0, q[1])
 		b.box(Vector3(0, q[4] * 0.5 - 0.4, 0), Vector3(q[2], q[4] + 0.8, q[3]), xf, CREAM)
+		b.skin = PaperKit.STONE
 		b.box(Vector3(0, 0.25, 0), Vector3(q[2] + 0.3, 1.3, q[3] + 0.3), xf, quoin)
+		b.skin = PaperKit.BLOCKS
 		b.box(Vector3(0, 3.35, 0), Vector3(q[2] + 0.2, 0.22, q[3] + 0.2), xf, trim)
 		b.box(Vector3(0, q[4] - 0.1, 0), Vector3(q[2] + 0.5, 0.36, q[3] + 0.5), xf, trim)
 		Folds.hip(b, Folds.at(q[0], q[4], q[1]), q[2] + 0.6, q[3] + 0.6, q[5], SLATE, 0.62, 6)
@@ -285,7 +291,9 @@ func _chateau() -> Mesh:
 						continue
 					Folds.window(b, Folds.on_wall(xf, f, x, y), 0.8, 1.5 if y < 7.0 else 1.0, trim)
 	for x: float in [-10.6, -5.8, 5.8, 10.6]:      # dormers in the wings' roofs
+		b.skin = PaperKit.PLASTER
 		b.box(Vector3(x, 7.3, 2.0), Vector3(1.1, 1.3, 1.6), Folds.I, CREAM)
+		b.skin = PaperKit.BLOCKS
 		Folds.window(b, Folds.at(x, 7.3, 2.82), 0.55, 0.8, trim)
 		Folds.hip(b, Folds.at(x, 7.95, 2.0), 1.5, 2.0, 0.9, SLATE, 0.0, 3)
 	for x: float in [-13.4, 13.4, -4.4, 4.4]:
@@ -294,14 +302,20 @@ func _chateau() -> Mesh:
 		var h := 8.4 if big else 9.6
 		var z := 0.4 if big else 3.1
 		Folds.lathe(b, Folds.at(x, 0, z), [[r + 0.25, -0.8], [r + 0.2, 1.0], [r, 1.05], [r, h], [r + 0.35, h + 0.2], [r + 0.35, h + 0.55]], [quoin, trim, CREAM, trim, trim], 14, 0.06)
+		b.skin = PaperKit.TILES
 		Folds.lathe(b, Folds.at(x, 0, z), [[r + 0.55, h + 0.5], [r * 0.62, h + 2.4 * r * 0.55], [0.0, h + 5.2 * r * 0.55]], SLATE, 14, 0.10)
+		b.skin = PaperKit.BLOCKS
+		b.skin = PaperKit.CARD
 		Folds.lathe(b, Folds.at(x, 0, z), [[0.08, h + 5.0 * r * 0.55], [0.2, h + 5.4 * r * 0.55], [0.0, h + 6.4 * r * 0.55]], [Color("#dcae3c")], 6)
+		b.skin = PaperKit.BLOCKS
 		for y: float in [2.2, 5.2, 7.6]:
 			for a: float in [-0.7, 0.0, 0.7]:
 				if y < h - 0.6 and (big or a == 0.0):
 					Folds.window(b, Transform3D(Basis(Vector3.UP, a), Vector3(x, 0, z)) * Folds.at(0, y, r - 0.02), 0.55, 1.1, trim)
 	for x: float in [-9.4, -2.4, 2.4, 9.4]:      # chimneys
+		b.skin = PaperKit.BRICK
 		b.box(Vector3(x, 10.8 if absf(x) < 5.0 else 8.6, -1.6), Vector3(0.9, 4.4, 0.8), Folds.I, Color("#b5684a"))
+		b.skin = PaperKit.BLOCKS
 		b.box(Vector3(x, 13.0 if absf(x) < 5.0 else 10.8, -1.6), Vector3(1.1, 0.24, 1.0), Folds.I, trim)
 	b.hearths = [[Vector3(-9.4, 11.0, -1.6), 1.0], [Vector3(2.4, 13.2, -1.6), 1.1]]
 	Folds.door(b, Folds.at(0, 0.9, 3.2), 1.7, 2.7, Color("#7a3f32"), trim)
@@ -321,23 +335,31 @@ func _village_church() -> Mesh:
 	for y: float in [3.6, 7.0, 10.4]:
 		b.box(Vector3(0, y, 5.4), Vector3(4.1, 0.25, 4.1), Folds.I, trim)
 	Folds.hip(b, Folds.at(0, 10.5, 5.4), 4.4, 4.4, 7.0, SLATE, 0.0, 6)
+	b.skin = PaperKit.CARD
 	b.box(Vector3(0, 18.2, 5.4), Vector3(0.12, 1.6, 0.12), Folds.I, Color("#dcae3c"))
 	b.box(Vector3(0, 18.4, 5.4), Vector3(0.7, 0.12, 0.12), Folds.I, Color("#dcae3c"))
+	b.skin = PaperKit.STONE
 	for f: Array in Folds.faces(3.8, 3.8):
 		var at := Transform3D(Basis(), Vector3(0, 0, 5.4))
 		for x: float in [-0.7, 0.7]:
+			b.skin = PaperKit.CARD
 			b.box(Vector3(x, 0, 0.02), Vector3(0.75, 1.9, 0.08), Folds.on_wall(at, f, 0, 8.8), Color("#3a3436"))
+			b.skin = PaperKit.STONE
 			for k in 4:
 				b.box(Vector3(x, -0.7 + k * 0.45, 0.07), Vector3(0.75, 0.12, 0.08), Folds.on_wall(at, f, 0, 8.8), wall.darkened(0.15))
 		Folds.lathe(b, Folds.on_wall(at, f, 0, 5.7) * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO), [[0.85, -0.02], [0.85, 0.12], [0.0, 0.13]], [trim, Color("#efe6d4")], 14, 0.0)
+		b.skin = PaperKit.CARD
 		b.box(Vector3(0, 0.25, 0.16), Vector3(0.08, 0.6, 0.03), Folds.on_wall(at, f, 0, 5.7), Color("#33302f"))
 		b.box(Vector3(0.18, 0, 0.16), Vector3(0.42, 0.08, 0.03), Folds.on_wall(at, f, 0, 5.7), Color("#33302f"))
+		b.skin = PaperKit.STONE
 	Folds.door(b, Folds.at(0, 0, 7.3), 1.5, 2.6, Color("#7a4a30"), trim)
 	for k in 4:
 		for s: float in [-1.0, 1.0]:
 			var w := Folds.at(s * 2.8, 2.5, -3.6 + k * 2.2, s * PI * 0.5)
 			Folds.window(b, w, 0.8, 2.0, trim)
+			b.skin = PaperKit.BLOCKS
 			b.box(Vector3(s * 3.1, 1.6, -4.7 + k * 2.2), Vector3(0.7, 4.0, 0.5), Folds.I, wall.darkened(0.08), trim)
+			b.skin = PaperKit.STONE
 	return b.mesh()
 
 
@@ -373,14 +395,20 @@ func _market() -> Mesh:
 	for k in 14:
 		var x := -3.6 + k * 0.515
 		var c := PaperKit.lin(stripe[k % 2])
+		b.skin = PaperKit.CANVAS
 		b.quad(Vector3(x, 2.25, 1.7), Vector3(x + 0.515, 2.25, 1.7), Vector3(x + 0.515, 3.0, -1.4), Vector3(x, 3.0, -1.4), Vector3(0, 0.95, 0.25), c)
+		b.skin = PaperKit.PLANKS
+		b.skin = PaperKit.CANVAS
 		b.box(Vector3(x + 0.257, 2.1, 1.7), Vector3(0.5, 0.32, 0.04), Folds.I, stripe[k % 2])
+		b.skin = PaperKit.PLANKS
 	b.box(Vector3(0, 0.45, 0.4), Vector3(7.0, 0.9, 1.3), Folds.I, Color("#a87a4c"), Color("#c29a6d"))
 	var goods := [Color("#d8402c"), Color("#f0a02e"), Color("#7aa352"), Color("#f0c23c"), Color("#6a3a78"), Color("#d8a860")]
 	for k in 6:
 		b.box(Vector3(-2.9 + k * 1.16, 1.0, 0.5), Vector3(1.0, 0.24, 0.9), Folds.I, Color("#8a5a3b"))
 		for q in 9:
+			b.skin = PaperKit.CARD
 			Folds.lathe(b, Folds.at(-3.2 + k * 1.16 + (q % 3) * 0.3, 1.08, 0.22 + (q / 3) * 0.28), [[0.13, 0.0], [0.15, 0.12], [0.0, 0.26]], [goods[k], (goods[k] as Color).lightened(0.12)], 5, 0.1)
+			b.skin = PaperKit.PLANKS
 	for k in 2:
 		Folds.person(b, Folds.at(-1.6 + k * 3.0, 0, -0.7), [Color("#5f86a8"), Color("#ece4d2")][k], Color("#3b4252"), Color("#e8bf98"), [Color("#33302f"), Color("#d8b45a")][k], {"hat": ["cap", "sun"][k], "pose": ["chat", "wave"][k]})
 	return b.mesh()
@@ -389,7 +417,9 @@ func _market() -> Mesh:
 ## A little bandstand for the race-day fete.
 func _fete() -> Mesh:
 	var b := PaperKit.Builder.new(44)
+	b.skin = PaperKit.BLOCKS
 	Folds.lathe(b, Folds.I, [[3.6, -0.6], [3.6, 0.7], [0.0, 0.72]], [Color("#c4b594"), Color("#a87a4c")], 8)
+	b.skin = PaperKit.CARD
 	for k in 8:
 		var a := TAU * (k + 0.5) / 8.0
 		var c := TAU * (k + 1.5) / 8.0
@@ -397,7 +427,9 @@ func _fete() -> Mesh:
 		if k != 1:
 			Folds.strut(b, Vector3(cos(a) * 3.2, 1.6, sin(a) * 3.2), Vector3(cos(c) * 3.2, 1.6, sin(c) * 3.2), 0.09, Color("#5f86a8"))
 		Folds.bunting(b, Vector3(cos(a) * 3.7, 3.5, sin(a) * 3.7), Vector3(cos(c) * 3.7, 3.5, sin(c) * 3.7), 0.3, 4, [Color("#3a5fa0"), Color("#ece4d2"), Color("#c4302b")])
+	b.skin = PaperKit.CANVAS
 	Folds.lathe(b, Folds.at(0, 3.4, 0), [[4.0, 0.0], [2.2, 1.0], [0.9, 2.0], [0.0, 2.9]], [Color("#5f86a8"), Color("#ece4d2"), Color("#5f86a8")], 8, 0.12)
+	b.skin = PaperKit.CARD
 	for k in 4:
 		var a := TAU * k / 4.0 + 0.4
 		Folds.person(b, Folds.at(cos(a) * 1.7, 0.7, sin(a) * 1.7, PI * 0.5 - a), Color("#a84d4a"), Color("#ece4d2"), Folk.SKINS[k], Color("#33302f"), {"hat": "cap", "pose": "phone"})

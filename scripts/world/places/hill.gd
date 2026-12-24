@@ -68,13 +68,17 @@ func _tower(b: PaperKit.Builder) -> void:
 		b.box(Vector3.ZERO, Vector3(0.75, 1.5, 0.2), w, STONE[2])
 		b.box(Vector3(0, 0, 0.1), Vector3(0.35, 1.1, 0.1), w, Color("#ffcf7a"), Color(-1, 0, 0), true)
 	Folds.door(b, xf * Folds.at(0, 0.4, -3.5, PI), 1.2, 2.1, Color("#8c3b2e"), STONE[2])
+	b.skin = PaperKit.CARD
 	Folds.lathe(b, xf, [[0.5, 9.8], [0.8, 11.0], [1.1, 11.4]], [Color("#34343a")], 8)
 	Folds.lathe(b, xf, [[0.9, 11.3], [0.5, 12.2], [0.0, 13.2]], [Color("#ff9a2e"), Color("#ffd25a")], 7)
 	Folds.bar(b, Vector3(TOWER.x + 2.4, y + 10.0, TOWER.y), Vector3(TOWER.x + 2.4, y + 16.0, TOWER.y), 0.1, 0.06, [Color("#d8d2c4")], 6)
+	b.skin = PaperKit.STONE
 	glow(Vector3(TOWER.x, y + 13.5, TOWER.y), 7.0, Color("#ff9a3c"), 2.6)
 	var f := PaperKit.Builder.new(3)
 	for k in 5:
+		f.skin = PaperKit.CANVAS
 		f.box(Vector3(0.28 + k * 0.5, 0, 0), Vector3(0.52, 1.5 - k * 0.12, 0.05), Folds.I, [Color("#c4302b"), Color("#efe6d4")][k % 2])
+		f.skin = PaperKit.CARD
 	_pennant = add(f)
 	_pennant.position = Vector3(TOWER.x + 2.4, y + 15.1, TOWER.y)
 	# A mast with a red lamp that blinks.
@@ -87,7 +91,9 @@ func _tower(b: PaperKit.Builder) -> void:
 			var r0 := 1.1 - k * 0.16
 			var r1 := 0.94 - k * 0.16
 			Folds.strut(b, Vector3(m.x + cos(a) * r0, g + k * 2.6, m.y + sin(a) * r0), Vector3(m.x + cos(a) * r1, g + (k + 1) * 2.6, m.y + sin(a) * r1), 0.14, Color("#c4302b") if k % 2 == 0 else Color("#e9e2d4"))
+			b.skin = PaperKit.CARD
 			Folds.strut(b, Vector3(m.x + cos(a) * r0, g + k * 2.6, m.y + sin(a) * r0), Vector3(m.x + cos(c) * r1, g + (k + 1) * 2.6, m.y + sin(c) * r1), 0.08, Color("#d8d2c4"))
+			b.skin = PaperKit.STONE
 	var lamp := PaperKit.Builder.new(4)
 	lamp.box(Vector3.ZERO, Vector3(0.6, 0.6, 0.6), Folds.I, Color("#ff5a3c"), Color(-1, 0, 0), true)
 	_blink = add(lamp, null, false)
@@ -95,9 +101,13 @@ func _tower(b: PaperKit.Builder) -> void:
 	for mill: Array in MILLS:
 		var p: Vector2 = mill[0]
 		var mg := _track.ground(p)
+		b.skin = PaperKit.CARD
 		Folds.lathe(b, Folds.at(p.x, mg, p.y), [[0.75, -0.6], [0.62, 1.0], [0.34, 15.0]], [Color("#c4302b"), Color("#e4dfd3")], 9)
+		b.skin = PaperKit.STONE
 		var head := Folds.at(p.x, mg + 15.2, p.y, mill[1] + PI)
+		b.skin = PaperKit.CARD
 		b.box(Vector3(0, 0, -0.5), Vector3(0.9, 0.95, 2.6), head, Color("#d9d3c6"))
+		b.skin = PaperKit.STONE
 		var r := PaperKit.Builder.new(5)
 		Folds.lathe(r, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO), [[0.5, 0.0], [0.4, 0.4], [0.0, 0.8]], [Color("#c4302b")], 8)
 		for k in 3:
@@ -195,22 +205,31 @@ func dress() -> void:
 
 func _marquee() -> Mesh:
 	var b := PaperKit.Builder.new(31)
+	b.skin = PaperKit.CANVAS
 	var white := Color("#e6dfd0")
 	for x: float in [-4.6, 0.0, 4.6]:
 		for z: float in [-2.4, 2.4]:
+			b.skin = PaperKit.PLANKS
 			b.box(Vector3(x, 1.2, z), Vector3(0.14, 2.4, 0.14), Folds.I, Color("#8a5a3b"))
+			b.skin = PaperKit.CANVAS
 	for k in 2:
 		var cx := -2.3 + k * 4.6
-		Folds.hip(b, Folds.at(cx, 2.4, 0), 4.9, 5.3, 2.0, [white, Color("#c4302b"), white, white], 0.0, 4)
+		Folds.hip(b, Folds.at(cx, 2.4, 0), 4.9, 5.3, 2.0, [white, Color("#c4302b"), white, white], 0.0, 4, 0.0, PaperKit.CANVAS)
+		b.skin = PaperKit.PLANKS
 		Folds.strut(b, Vector3(cx, 4.3, 0), Vector3(cx, 5.4, 0), 0.08, Color("#8a5a3b"))
+		b.skin = PaperKit.CANVAS
 		b.box(Vector3(cx + 0.4, 5.2, 0), Vector3(0.8, 0.4, 0.04), Folds.I, Color("#2f6f8f"))
 	for k in 24:      # the scalloped edge
 		var x := -4.5 + k * 0.39
 		b.box(Vector3(x, 2.25, 2.62), Vector3(0.36, 0.3 + 0.1 * (k % 2), 0.04), Folds.I, white if k % 2 else Color("#c4302b"))
 	b.box(Vector3(0, 0.9, -2.3), Vector3(9.2, 1.8, 0.08), Folds.I, white.darkened(0.08))
+	b.skin = PaperKit.PLANKS
 	b.box(Vector3(-1.6, 0.5, 0.6), Vector3(4.0, 0.9, 0.9), Folds.I, Color("#c29a6d"), Color("#e6dfd0"))
+	b.skin = PaperKit.CANVAS
 	for k in 4:
+		b.skin = PaperKit.CARD
 		Folds.lathe(b, Folds.at(-3.0 + k * 0.9, 0.95, 0.6), [[0.14, 0.0], [0.16, 0.28], [0.0, 0.32]], [[Color("#c4302b"), Color("#e8b04a"), Color("#3f7a4a"), Color("#2f6f8f")][k]], 7)
+		b.skin = PaperKit.CANVAS
 	for k in 3:
 		Folds.person(b, Folds.at(-2.6 + k * 1.5, 0, -0.5, 0.2 * k), [Color("#2f6f8f"), Color("#e8b04a"), Color("#a8332a")][k], Color("#4a4438"), Folk.SKINS[k], [Color("#c4302b"), Color("#2f8f8a"), Color("#e8b04a")][k], {"hat": "wool"})
 	return b.mesh()
@@ -218,19 +237,25 @@ func _marquee() -> Mesh:
 
 func _hut() -> Mesh:
 	var b := PaperKit.Builder.new(32)
-	b.skin = PaperKit.STONE
+	b.skin = PaperKit.PLANKS
 	b.box(Vector3(0, 1.15, 0), Vector3(3.0, 2.3, 2.2), Folds.I, Color("#3f7a4a"))
 	for k in 6:
 		b.box(Vector3(-1.25 + k * 0.5, 1.15, 1.12), Vector3(0.05, 2.2, 0.04), Folds.I, Color("#336640"))
 	b.box(Vector3(0, 1.45, 1.13), Vector3(2.0, 0.8, 0.08), Folds.I, Color("#ffdf9e"), Color(-1, 0, 0), true)
 	b.box(Vector3(0, 1.0, 1.35), Vector3(2.3, 0.1, 0.5), Folds.I, Color("#c29a6d"))
 	Folds.gable(b, Folds.at(0, 2.3, 0), 3.0, 2.2, 0.9, [Color("#5d6670"), Color("#6a737c")], 0.35, 3, Color("#3f7a4a"))
+	b.skin = PaperKit.CARD
 	Folds.lathe(b, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 3.5, 0.6)), [[0.75, -0.1], [0.75, 0.12], [0.0, 0.13]], [Color("#33302f"), Color("#efe6d4")], 14, 0.0)      # the big clock
+	b.skin = PaperKit.PLANKS
 	for k in 12:
 		var a := TAU * k / 12.0
+		b.skin = PaperKit.CARD
 		b.box(Vector3(cos(a) * 0.6, 3.5 + sin(a) * 0.6, 0.75), Vector3(0.08, 0.08, 0.03), Folds.I, Color("#33302f"))
+		b.skin = PaperKit.PLANKS
+	b.skin = PaperKit.CARD
 	b.box(Vector3(0, 3.74, 0.76), Vector3(0.07, 0.5, 0.03), Folds.I, Color("#33302f"))
 	b.box(Vector3(0.17, 3.5, 0.76), Vector3(0.36, 0.07, 0.03), Folds.I, Color("#c4302b"))
+	b.skin = PaperKit.PLANKS
 	return b.mesh()
 
 
@@ -277,12 +302,16 @@ func _bank() -> Mesh:
 			var x := -4.4 + r * 0.6 + k * 1.45
 			var i := (k * 3 + r * 5) % 7
 			if (k + r) % 4 == 3:
+				b.skin = PaperKit.THATCH
 				b.box(Vector3(x, y + 0.24, -1.2 * r), Vector3(1.0, 0.48, 0.55), Folds.at(0, 0, 0), Color("#c9a043"), Color("#dcb95a"))
+				b.skin = PaperKit.STONE
 				continue
 			Folds.person(b, Folds.at(x, y, -1.2 * r, 0.3 * sin(k * 2.0 + r)), coats[i], Color("#3b4252"), Color("#e8bf98"), coats[(i + 3) % 7], {"light": true, "hat": ["wool", "cap", "wool"][k % 3]})
 			if (k + r) % 3 == 0:      # an umbrella
 				Folds.strut(b, Vector3(x + 0.35, y + 1.0, -1.2 * r), Vector3(x + 0.35, y + 2.2, -1.2 * r), 0.05, Color("#33302f"))
+				b.skin = PaperKit.CANVAS
 				Folds.lathe(b, Folds.at(x + 0.35, y + 1.9, -1.2 * r), [[0.85, 0.0], [0.5, 0.3], [0.0, 0.45]], [coats[(i + 2) % 7], Color("#efe6d4")], 8, 0.14)
+				b.skin = PaperKit.STONE
 	return b.mesh()
 
 
@@ -300,19 +329,29 @@ func _arch() -> Mesh:
 	var b := PaperKit.Builder.new(37)
 	for x: float in [-1.0, 1.0]:
 		var xf := Folds.at(x * 8.0, 0, 0)
+		b.skin = PaperKit.BLOCKS
 		b.box(Vector3(0, 2.6, 0), Vector3(1.3, 5.6, 1.3), xf, STONE[0])
+		b.skin = PaperKit.CARD
 		for k in 5:
+			b.skin = PaperKit.BLOCKS
 			b.box(Vector3(0, 0.6 + k * 1.05, 0), Vector3(1.42, 0.5, 1.42), xf, STONE[1 + k % 2])
+			b.skin = PaperKit.CARD
+		b.skin = PaperKit.BLOCKS
 		b.box(Vector3(0, 5.6, 0), Vector3(1.7, 0.4, 1.7), xf, STONE[2])
 		Folds.lathe(b, xf * Folds.at(0, 5.8, 0), [[0.6, 0.0], [0.7, 0.5], [0.0, 1.2]], [STONE[1], STONE[2]], 8)
+		b.skin = PaperKit.CARD
+	b.skin = PaperKit.CANVAS
 	b.box(Vector3(0, 5.6, 0), Vector3(14.6, 1.7, 0.12), Folds.I, Color("#2f6f8f"))
+	b.skin = PaperKit.CARD
 	b.box(Vector3(0, 6.38, 0.03), Vector3(14.6, 0.16, 0.14), Folds.I, Color("#efe6d4"))
 	b.box(Vector3(0, 4.82, 0.03), Vector3(14.6, 0.16, 0.14), Folds.I, Color("#efe6d4"))
 	for k in 9:      # a row of peaks
 		var x := -5.6 + k * 1.4
 		var c := PaperKit.lin(Color("#efe6d4") if k % 2 == 0 else Color("#e8b04a"))
 		for z: float in [-0.08, 0.08]:
+			b.skin = PaperKit.CANVAS
 			b.tri3(Vector3(x - 0.75, 5.05, z), Vector3(x + 0.75, 5.05, z), Vector3(x, 6.1 - 0.25 * (k % 2), z), Vector3(0, 0, signf(z)), c, c, c)
+			b.skin = PaperKit.CARD
 	return b.mesh()
 
 

@@ -176,6 +176,7 @@ func swings() -> Node3D:
 ## A striped tower with a slide winding down it.
 static func helter_skelter() -> Mesh:
 	var b := PaperKit.Builder.new(9)
+	b.skin = PaperKit.PLANKS
 	var n := 12
 	for r in 7:
 		var y0 := r * 1.5
@@ -192,7 +193,9 @@ static func helter_skelter() -> Mesh:
 		var p := Vector3(cos(TAU * k / n), 0, sin(TAU * k / n)) * 2.3 + Vector3(0, 12.1, 0)
 		var q := Vector3(cos(TAU * (k + 1) / n), 0, sin(TAU * (k + 1) / n)) * 2.3 + Vector3(0, 12.1, 0)
 		var ink := PaperKit.lin(BLUE if k % 2 == 0 else CREAM)
+		b.skin = PaperKit.CANVAS
 		b.tri3(Vector3(0, 14.2, 0), p, q, ((p + q) * Vector3(1, 0, 1) + Vector3(0, 3, 0)).normalized(), ink, ink, ink)
+		b.skin = PaperKit.PLANKS
 	var steps := 54
 	for k in steps:       # the slide, two and a half times round
 		var ends: Array = []
@@ -203,25 +206,32 @@ static func helter_skelter() -> Mesh:
 			var y := lerpf(10.2, 0.5, u)
 			var r := lerpf(2.5, 1.5, y / 10.5)
 			ends.append([out * r + Vector3(0, y, 0), out * (r + 1.1) + Vector3(0, y, 0), out * (r + 1.1) + Vector3(0, y + 0.4, 0), out])
+		b.skin = PaperKit.CARD
 		b.quad(ends[0][0], ends[0][1], ends[1][1], ends[1][0], Vector3.UP, PaperKit.lin(GOLD if k % 4 < 2 else GOLD.lightened(0.2)))
 		b.quad(ends[0][1], ends[1][1], ends[1][2], ends[0][2], ends[0][3], PaperKit.lin(BLUE))
 		b.quad(ends[0][1], ends[1][1], ends[1][2], ends[0][2], -ends[0][3], PaperKit.lin(BLUE.lightened(0.15)))
+		b.skin = PaperKit.PLANKS
 	return b.mesh()
 
 
 ## The way on to the pier: two striped towers and an arch of bulbs. Faces +z.
 static func gateway() -> Mesh:
 	var b := PaperKit.Builder.new(10)
+	b.skin = PaperKit.PLANKS
 	for side: float in [-1.0, 1.0]:
 		for r in 6:
 			b.box(Vector3(side * 8.6, 0.6 + r * 1.2, 0), Vector3(2.0, 1.2, 2.0), I, RED if r % 2 == 0 else CREAM)
+		b.skin = PaperKit.CARD
 		b.box(Vector3(side * 8.6, 7.4, 0), Vector3(2.5, 0.3, 2.5), I, GOLD)
+		b.skin = PaperKit.PLANKS
 		for f in 4:
 			var out := Vector3(sin(f * PI * 0.5), 0, cos(f * PI * 0.5))
 			var across := out.cross(Vector3.UP) * 1.2
 			var ink := PaperKit.lin(BLUE if f % 2 == 0 else BLUE.lightened(0.2))
 			var c := Vector3(side * 8.6, 7.55, 0) + out * 1.2
+			b.skin = PaperKit.CARD
 			b.tri3(c - across, c + across, Vector3(side * 8.6, 10.2, 0), (out + Vector3(0, 0.5, 0)).normalized(), ink, ink, ink)
+			b.skin = PaperKit.PLANKS
 	var n := 12
 	for k in n:
 		var a := PI * k / n

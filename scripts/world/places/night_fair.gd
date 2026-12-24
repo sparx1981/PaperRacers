@@ -186,13 +186,17 @@ func _clown() -> Node3D:
 	var b := PaperKit.Builder.new(33)
 	var skin := Color("#e8dccb")
 	for s: float in [-1.0, 1.0]:
+		b.skin = PaperKit.PLASTER
 		b.box(Vector3(s * 9.2, 3.4, 0), Vector3(2.4, 7.6, 1.6), Folds.I, skin)
+		b.skin = PaperKit.CARD
 		Folds.lathe(b, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(s * 9.0, 7.0, 0.6)), [[1.5, 0.0], [1.4, 0.4], [0.0, 0.75]], [Color("#e88a9a"), Color("#f0a0ae")], 12)
 		for k in 6:      # orange hair in tufts
 			var a := k * 0.5
 			Folds.lathe(b, Folds.at(s * (10.6 + 0.8 * sin(a * 2.0)), 6.6 + k * 1.15, -0.3), [[1.0, -0.8], [1.5, 0.0], [0.9, 0.9], [0.0, 1.2]], [Color("#ee7a28"), Color("#f59038"), Color("#de6a1e")], 8, 0.14)
+	b.skin = PaperKit.PLASTER
 	b.box(Vector3(0, 10.4, 0), Vector3(19.0, 6.0, 1.6), Folds.I, skin)
 	b.box(Vector3(0, 13.8, 0), Vector3(15.0, 1.6, 1.5), Folds.I, skin)
+	b.skin = PaperKit.CARD
 	for k in 17:      # lips round the mouth, and teeth
 		var a0 := PI * k / 17.0
 		var a1 := PI * (k + 1) / 17.0
@@ -221,6 +225,7 @@ func _clown() -> Node3D:
 
 func _big_top() -> Mesh:
 	var b := PaperKit.Builder.new(34)
+	b.skin = PaperKit.CANVAS
 	var n := 16
 	for k in n:
 		var a := TAU * k / n
@@ -239,9 +244,13 @@ func _big_top() -> Mesh:
 				var t := (s + 0.5) / 5.0
 				b.box(p.lerp(p, t) * lerpf(9.4, 1.4, t) + Vector3(0, lerpf(3.6, 9.6, t * t * 0.6 + t * 0.4), 0), Vector3(0.24, 0.24, 0.24), Folds.I, LAMP, Color(-1, 0, 0), true)
 			Folds.strut(b, p * 10.2 + Vector3(0, 3.1, 0), p * 12.2 - Vector3(0, 0.1, 0), 0.06, CREAM)
+	b.skin = PaperKit.PLANKS
 	b.box(Vector3(0, 12.4, 0), Vector3(0.16, 2.2, 0.16), Folds.I, GOLD)
+	b.skin = PaperKit.CANVAS
 	b.box(Vector3(0.8, 13.1, 0), Vector3(1.5, 0.8, 0.05), Folds.I, BLUE)
+	b.skin = PaperKit.PLANKS
 	b.box(Vector3(0, 1.8, 9.9), Vector3(4.6, 4.0, 0.8), Folds.I, BLUE, GOLD)
+	b.skin = PaperKit.CANVAS
 	b.box(Vector3(0, 1.4, 10.34), Vector3(2.8, 3.0, 0.1), Folds.I, Color("#ffd89a"), Color(-1, 0, 0), true)
 	for s: float in [-1.0, 1.0]:
 		b.quad(Vector3(s * 1.4, 2.9, 10.45), Vector3(s * 0.4, 2.9, 10.45), Vector3(s * 1.1, 0.0, 10.45), Vector3(s * 1.4, 0.0, 10.45), Vector3.BACK, PaperKit.lin(RED))
@@ -258,15 +267,23 @@ func _stall(k: int) -> Mesh:
 	b.box(Vector3(0, 1.4, -1.4), Vector3(6.4, 3.0, 0.2), Folds.I, a.darkened(0.25))
 	for x: float in [-3.1, 3.1]:
 		b.box(Vector3(x, 1.4, 0), Vector3(0.2, 3.0, 2.8), Folds.I, a.darkened(0.1))
+	b.skin = PaperKit.CANVAS
 	b.box(Vector3(0, 0.55, 1.2), Vector3(6.4, 1.1, 0.4), Folds.I, a, CREAM)
+	b.skin = PaperKit.PLANKS
 	for q in 8:
+		b.skin = PaperKit.CANVAS
 		b.box(Vector3(-2.8 + q * 0.8, 0.55, 1.42), Vector3(0.4, 0.95, 0.04), Folds.I, CREAM)
+		b.skin = PaperKit.PLANKS
 	for q in 13:      # the awning
 		var x := -3.25 + q * 0.5
 		var c := PaperKit.lin(a if q % 2 == 0 else CREAM)
+		b.skin = PaperKit.CANVAS
+		b.skin = PaperKit.CARD
 		b.quad(Vector3(x, 2.55, 2.3), Vector3(x + 0.5, 2.55, 2.3), Vector3(x + 0.5, 3.35, -0.2), Vector3(x, 3.35, -0.2), Vector3(0, 0.95, 0.3), c)
 		b.quad(Vector3(x, 3.35, -0.2), Vector3(x + 0.5, 3.35, -0.2), Vector3(x + 0.5, 2.9, -1.6), Vector3(x, 2.9, -1.6), Vector3(0, 0.95, -0.3), c)
+		b.skin = PaperKit.CANVAS
 		b.box(Vector3(x + 0.25, 2.4, 2.3), Vector3(0.48, 0.34, 0.05), Folds.I, a if q % 2 == 0 else CREAM)
+		b.skin = PaperKit.PLANKS
 		if q % 2 == 0:
 			b.box(Vector3(x + 0.25, 2.62, 2.36), Vector3(0.2, 0.2, 0.2), Folds.I, LAMP, Color(-1, 0, 0), true)
 	b.box(Vector3(0, 1.9, -1.26), Vector3(6.0, 1.7, 0.06), Folds.I, Color("#ffdf9e"), Color(-1, 0, 0), true)
@@ -275,10 +292,14 @@ func _stall(k: int) -> Mesh:
 			for q in 10:
 				var c: Color = [Color("#efb230"), Color("#d86a9a"), Color("#6ab0d8"), Color("#a87a4c")][q % 4]
 				var at := Vector3(-2.5 + (q % 5) * 1.25, 2.1 - (q / 5) * 0.75, -1.05)
+				b.skin = PaperKit.CARD
 				b.box(at, Vector3(0.42, 0.45, 0.3), Folds.I, c)
 				b.box(at + Vector3(0, 0.36, 0), Vector3(0.34, 0.3, 0.3), Folds.I, c.lightened(0.1))
+				b.skin = PaperKit.PLANKS
 				for s: float in [-0.13, 0.13]:
+					b.skin = PaperKit.CARD
 					b.box(at + Vector3(s, 0.56, 0), Vector3(0.12, 0.14, 0.1), Folds.I, c.darkened(0.1))
+					b.skin = PaperKit.PLANKS
 		1:      # a trough of ducks
 			b.box(Vector3(0, 1.0, 0.3), Vector3(5.4, 0.2, 1.4), Folds.I, Color("#58b4c8"))
 			for q in 9:
@@ -288,11 +309,17 @@ func _stall(k: int) -> Mesh:
 				b.box(at + Vector3(0, 0.17, 0.26), Vector3(0.09, 0.05, 0.09), Folds.I, Color("#e8702a"))
 		2:      # coconuts
 			for q in 5:
+				b.skin = PaperKit.CANVAS
 				b.box(Vector3(-2.3 + q * 1.15, 1.0, -0.7), Vector3(0.14, 1.8, 0.14), Folds.I, RED if q % 2 else CREAM)
+				b.skin = PaperKit.PLANKS
+				b.skin = PaperKit.CARD
 				Folds.lathe(b, Folds.at(-2.3 + q * 1.15, 1.9, -0.7), [[0.16, 0.0], [0.28, 0.2], [0.0, 0.5]], [Color("#7a5538"), Color("#8a6444")], 7)
+				b.skin = PaperKit.PLANKS
 		3:      # a giant hot dog on the roof
+			b.skin = PaperKit.CARD
 			Folds.lathe(b, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(1.9, 3.9, -0.2)), [[0.0, 0.0], [0.5, 0.25], [0.55, 1.9], [0.5, 3.5], [0.0, 3.8]], [Color("#d99a52"), Color("#e2a860"), Color("#d99a52")], 9)
 			Folds.lathe(b, Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(2.2, 4.25, -0.2)), [[0.0, 0.0], [0.3, 0.2], [0.32, 2.2], [0.3, 4.1], [0.0, 4.4]], [Color("#b5482e"), Color("#c4543a")], 8)
+			b.skin = PaperKit.PLANKS
 			for q in 9:
 				b.box(Vector3(-1.8 + q * 0.42, 4.58, -0.2 + 0.12 * (1 if q % 2 else -1)), Vector3(0.44, 0.1, 0.12), Folds.I, GOLD)
 	Folds.person(b, Folds.at(1.2 - (k % 3) * 1.1, 0.0, -0.2), CREAM, Color("#38425a"), Folk.SKINS[k % 5], a, {"hat": "cap", "pose": ["wave", "chat", "hips"][k % 3]})
@@ -353,7 +380,9 @@ func _pirates(p: Vector2) -> void:
 	var s := PaperKit.Builder.new(43)
 	var hull := PackedVector2Array([Vector2(-5.6, -6.4), Vector2(-4.2, -8.6), Vector2(-2.0, -9.4), Vector2(2.0, -9.4), Vector2(4.2, -8.6), Vector2(5.8, -6.2), Vector2(4.4, -7.0), Vector2(0, -7.7), Vector2(-4.4, -7.0)])
 	var turn := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)
+	s.skin = PaperKit.PLANKS
 	s.prism(PackedVector2Array(Array(hull).slice(0, 6)), -1.5, 1.5, turn, Color("#8a4f34"))
+	s.skin = PaperKit.CARD
 	for q in 6:
 		s.box(Vector3(-3.6 + q * 1.44, -7.05 + 0.10 * absf(q - 2.5), 0), Vector3(0.5, 0.5, 2.6), Folds.I, RED)
 		for z: float in [-0.7, 0.0, 0.7]:
@@ -435,7 +464,9 @@ func _haunted() -> Mesh:
 		Folds.hip(b, xf * Folds.at(0, q[2], 0), float(q[1]) + 0.8, 4.4, 3.4, [Color("#3a3352"), Color("#453c60")], 0.0, 5)
 		b.box(Vector3(0, float(q[2]) * 0.5, 1.84), Vector3(1.1, 1.5, 0.1), xf, Color("#8aff7a"), Color(-1, 0, 0), true)
 		b.box(Vector3(0, float(q[2]) * 0.5, 1.94), Vector3(1.6, 0.2, 0.08), xf * Transform3D(Basis(Vector3.BACK, 0.3), Vector3(0.2, 0, 0)), Color("#8a6a4a"))
+	b.skin = PaperKit.BONE
 	b.box(Vector3(0, 2.3, 3.2), Vector3(4.6, 4.6, 0.5), Folds.I, Color("#e2d9c6"))      # the skull
+	b.skin = PaperKit.PLANKS
 	for s: float in [-1.0, 1.0]:
 		b.box(Vector3(s * 1.1, 3.4, 3.5), Vector3(1.1, 1.1, 0.12), Folds.I, Color("#ff4a5a"), Color(-1, 0, 0), true)
 		b.box(Vector3(s * 4.2, 2.2, 3.1), Vector3(1.5, 1.7, 0.12), Folds.I, Color("#ffb24a"), Color(-1, 0, 0), true)

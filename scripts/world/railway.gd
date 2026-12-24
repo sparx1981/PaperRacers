@@ -170,7 +170,7 @@ func _pier(b: PaperKit.Builder, xf: Transform3D, z: float, what: String) -> void
 				Folds.lathe(b, xf * Transform3D(Basis(), Vector3(0, g + k * h, z)), [[1.25, 0.0], [1.25, h * 0.14], [0.8, h * 0.2], [0.8, h * 0.8], [1.25, h * 0.86], [1.25, h], [0.0, h]], [Color("#e2c79a"), Color("#d6b985"), col, Color("#d6b985"), Color("#e2c79a")], 12, 0.06)
 		_:
 			var stone := Color("#ad9d82") if what == "stone" else Color("#d9cfba")
-			b.skin = PaperKit.STONE
+			b.skin = PaperKit.BLOCKS
 			b.wear = 0.0
 			b.prism(PackedVector2Array([Vector2(-1.35, g), Vector2(1.35, g), Vector2(0.95, y), Vector2(-0.95, y)]), -1.6, 1.6, xf * Transform3D(Basis(), Vector3(0, 0, z)), stone)
 			b.box(Vector3(0, y - 0.1, z), Vector3(3.7, 0.4, 2.3), xf, stone.lightened(0.1))
