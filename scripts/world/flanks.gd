@@ -8,8 +8,8 @@ const WIDE := 72.0
 const MADE := {"lake": PaperKit.STONE, "mountain": PaperKit.STONE, "forest": PaperKit.STONE, "canyon": PaperKit.ROCK,
 	"harbour": PaperKit.BLOCKS, "city": PaperKit.CARD, "stadium": PaperKit.PLANKS, "beach": PaperKit.BLOCKS, "jungle": PaperKit.BLOCKS, "lakes": PaperKit.BLOCKS,
 	"mud": PaperKit.PLANKS, "volcano": PaperKit.ROCK, "quarry": PaperKit.TIN, "airfield": PaperKit.CARD,
-	"fair": PaperKit.PLANKS, "desk": PaperKit.TIN, "west": PaperKit.PLANKS, "safari": PaperKit.ROCK, "polar": PaperKit.CARD, "pyramid": PaperKit.STONE, "venice": PaperKit.BLOCKS}
-const DRY := ["canyon", "desk", "stadium", "city", "fair", "volcano", "quarry", "west", "polar", "pyramid"]      # nothing green at the foot of these
+	"fair": PaperKit.PLANKS, "desk": PaperKit.TIN, "west": PaperKit.PLANKS, "safari": PaperKit.ROCK, "polar": PaperKit.CARD, "pyramid": PaperKit.STONE, "venice": PaperKit.BLOCKS, "turbine": PaperKit.BRICK}
+const DRY := ["canyon", "desk", "stadium", "city", "fair", "volcano", "quarry", "west", "polar", "pyramid", "turbine"]      # nothing green at the foot of these
 
 var skin := 1.0
 var coping := true

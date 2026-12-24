@@ -23,7 +23,7 @@ const SETS := {
 	"aurora": ["brrr", "deer", "yeti", "snow", "owl", "bolt"], "desk": ["bend", "scissors", "fold", "kings", "fragile", "corners"],
 	"venice": ["wave", "crown", "cat", "octopus", "drift", "ship"], "west": ["devils", "skull", "wheel", "send", "cactus", "bomb"],
 	"safari": ["rawr", "snake", "tiger", "monkey", "faster", "lost"], "polar": ["brrr", "snow", "wave", "yeti", "shark", "ship"],
-	"pyramid": ["hot", "snake", "lost", "bead", "skull", "crown"]}
+	"pyramid": ["hot", "snake", "lost", "bead", "skull", "crown"], "turbine": ["bolt", "boom", "nobrakes", "robot", "turbo", "flame", "wheel"]}
 const ANY := ["send", "turbo", "fold", "corners", "bolt", "wheel", "crown", "faster", "drift", "bomb", "cat", "car", "kings", "sendit", "skull"]
 ## Walls put up for the painters: what they are made of, their colours, how many, and how many bays long.
 const WALLS := {"harbour": ["tin", ["#5f7f8c", "#a8543a", "#6b7078"], 4], "city": ["brick", ["#8a4a3a", "#6f5560", "#9a6a4a"], 5], "stadium": ["granite", ["#8d8a84", "#7a7872"], 4],
@@ -32,7 +32,7 @@ const WALLS := {"harbour": ["tin", ["#5f7f8c", "#a8543a", "#6b7078"], 4], "city"
 	"greek": ["plaster", ["#f0ece2", "#e4ded0"], 4], "lakes": ["blocks", ["#c9b893", "#b5a47e"], 3], "jungle": ["blocks", ["#8a8a6c", "#76785c"], 4], "volcano": ["tin", ["#5a4c4a", "#7a4a3a"], 4],
 	"blossom": ["planks", ["#b8503c", "#d8c8a4"], 3], "aurora": ["planks", ["#a83c34", "#8f342e"], 3], "desk": ["card", ["#c79f6e", "#b5875a"], 4], "forest": ["planks", ["#6d5238", "#7d6044"], 3],
 	"venice": ["brick", ["#b0705a", "#c98f72"], 3], "west": ["planks", ["#a87850", "#8f6440"], 4], "safari": ["planks", ["#9a7a4c", "#86683e"], 3], "polar": ["tin", ["#c4482f", "#5f7f96"], 3],
-	"pyramid": ["blocks", ["#d8bd86", "#c9ab72"], 4]}
+	"pyramid": ["blocks", ["#d8bd86", "#c9ab72"], 4], "turbine": ["brick", ["#8f3f35", "#a04a3c"], 4]}
 const BAY := 6.0
 
 static var _mat: ShaderMaterial      # for walls; new for each level, as it carries that level's weather

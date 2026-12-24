@@ -66,7 +66,7 @@ var _mark_prev := {}
 var _mark_mat: StandardMaterial3D
 const BEDS := {"lake": [["birds", -9.0]], "lakes": [], "canyon": [["desert", -8.0]], "mountain": [["wind", -12.0]], "forest": [["forest", -4.0]], "harbour": [["harbour", -9.0]],
 	"city": [["city", -8.0]], "desk": [["desk", -3.0]], "greek": [["cicadas", -12.0]], "hill": [["birds", -13.0]], "airfield": [], "blossom": [],
-	"venice": [["harbour", -14.0]], "west": [["desert", -8.0]], "safari": [["cicadas", -11.0], ["birds", -15.0]], "polar": [["wind", -11.0]], "pyramid": [["desert", -9.0]]}
+	"venice": [["harbour", -14.0]], "west": [["desert", -8.0]], "safari": [["cicadas", -11.0], ["birds", -15.0]], "polar": [["wind", -11.0]], "pyramid": [["desert", -9.0]], "turbine": [["works", -16.0]]}
 var _engine: EngineSound
 var _music: Jukebox
 var _station := 0
@@ -352,6 +352,8 @@ func _new_race(kind: String, level: String, laps: int) -> void:
 		ghost.load_best(track.key.replace("~", "_back"), car_id if weather == "clear" and not night else "%s_%s%s" % [car_id, weather, "_night" if night else ""])
 		_ghost_car = _make_ghost()
 	car = race.player.car
+	if _world.place:
+		_world.place.laps = laps if laps > 0 else 3
 	for e: Dictionary in race.entries:
 		e.car.surface_grip = _weather.grip
 	_wire_cars()

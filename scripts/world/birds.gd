@@ -50,6 +50,7 @@ const HOMES := {
 	"west": [["round", "vulture", 5, 0.5, 18.0, [30, 26], 5.5, "wheel"], ["sit", "vulture", 4, 0.72, 12.5, 4.0], ["sit", "crow", 8, 0.2, 1.5, 3.0], ["sit", "crow", 7, 0.9, -11.5, 4.0]],
 	"safari": [["round", "vulture", 5, 0.75, 18.0, [30, 26], 5.5, "wheel"], ["round", "heron", 5, 0.3, 13.0, [40, 30], 6.0, "loose"], ["sit", "vulture", 5, 0.6, 12.0, 4.0], ["sit", "parakeet", 12, 0.15, 1.5, 3.5], ["round", "parakeet", 12, 0.9, 11.0, [28, 30], 9.0, "loose"], ["round", "eagle", 2, 0.45, 19.0, [30, 24], 6.0, "wheel"]],
 	"polar": [["round", "gull", 9, 0.3, 13.0, [48, 30], 7.0, "loose"], ["sit", "gull", 9, 0.6, 12.0, 4.0], ["round", "goose", 7, 0.8, 16.0, [64, 50], 8.5, "vee"]],
+	"turbine": [["round", "pigeon", 11, 0.62, 17.0, [34, 26], 9.0, "loose"], ["sit", "pigeon", 9, 0.10, 11.5, 4.0], ["sit", "crow", 7, 0.88, 11.0, 4.0], ["round", "gull", 6, 0.35, 19.0, [44, 34], 7.0, "loose"]],
 	"pyramid": [["round", "vulture", 4, 0.5, 19.0, [32, 28], 5.5, "wheel"], ["sit", "dove", 9, 0.12, 11.5, 4.0], ["round", "eagle", 2, 0.85, 18.0, [30, 24], 6.0, "wheel"], ["sit", "crow", 6, 0.35, 1.5, 3.0], ["round", "heron", 4, 0.2, 13.0, [40, 30], 6.0, "loose"]],
 }
 const BIGGER := 1.1

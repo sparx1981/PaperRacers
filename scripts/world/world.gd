@@ -134,7 +134,7 @@ const GROUND := {
 	"airfield": [["moss", 0.17, 0.8], ["dirt", 0.22, 0.5]],
 	"venice": [["setts", 0.22, 0.8], ["moss", 0.17, 0.5]], "west": [["dirt", 0.20, 0.5], ["cracked", 0.11, 0.8]],
 	"safari": [["dirt", 0.20, 0.5], ["cracked", 0.12, 0.7]], "polar": [["drift", 0.06, 1.5], ["crust", 0.08, 0.35]],
-	"pyramid": [["ripples", 0.10, 0.45], ["dirt", 0.20, 0.3]],
+	"pyramid": [["ripples", 0.10, 0.45], ["dirt", 0.20, 0.3]], "turbine": [["dirt", 0.20, 0.5], ["pebbles", 0.24, 0.5]],
 }
 
 
@@ -686,7 +686,7 @@ func _road() -> void:
 			elif not jump.water and not jump.get("gorge", false):   # piers holding up the flyover
 				for side: float in [-1.0, 1.0]:
 					var p := _v(i, side * (half - 0.8), top * 0.5 - 0.3)
-					wall.box(p, Vector3(1.2, top - 0.6, 1.2), Transform3D(), Color("#8d8a86"))
+					wall.box(p, Vector3(1.2, top - 0.6, 1.2), Transform3D(), look.get("pier", Color("#8d8a86")))
 	var hard := _dirt if track.dirt else _tarmac
 	var rank := {tarmac: [_spill(hard), 2 if track.dirt else 1, 13.0 if track.dirt else 6.0], setts: [null, 0, 0.0], road: [null, 0, 0.0], paved: [null, 1, 0.0]}
 	if _dirt:

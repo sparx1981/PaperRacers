@@ -53,6 +53,7 @@ const GROUPS := [
 	["Far Shores", ["canyon", "beach", "greek", "jungle", "harbour"]],
 	["Town and Show", ["city", "stadium", "fair", "airfield", "desk"]],
 	["World Tour", ["venice", "west", "safari", "polar", "pyramid"]],
+	["Grand Final", ["turbine"]],
 ]
 
 const LIST := {
@@ -681,6 +682,29 @@ const LIST := {
 		"storm": [[-124, 140], [-150, 0]],
 		"ball": [[226, 34], [226, 142]],
 		"paving": [["slabs", [-20, 0], [84, 0]], ["slabs", [100, 0], [144, 0]], ["tomb", [170, 168], [90, 168]], ["slabs", [6, 88], [-62, 88]], ["drift", [-140, 152], [-206, 62]]],
+	},
+	# Past the stand and the condemned chimney, between the turbines, three storeys up round the tall chimney and off the top of it
+	# over its own first turn, then up the coal belt, along one roof, over the lane to the next and home past the ash heaps.
+	"turbine": {
+		"name": "Turbine Hall", "blurb": "Between the turbines, up the corkscrew and over the rooftops of a power station.", "weather": "clear", "theme": "turbine", "dusk": true,
+		"verts": [[92, 0, 48], [134, -26, 48], [204, -26, 36], [204, 58, 40], [-42, 58, 36], [-42, 136, 36], [50, 136, 28], [50, 74, 28], [-26, 74, 23], [-26, 121, 23], [184, 121, 29.5], [184, 180, 29.5], [-118, 180, 30], [-118, 122, 28], [-160, 84, 28], [-160, 0, 32]],
+		"elev": [
+			[14, 0, 0.0], [44, 58, 0.0], [10, 136, 5.4], [14, 74, 10.8], [-2, 121, 16.0], [36, 121, 16.0], [68, 121, 13.0], [112, 121, 5.6], [122, 121, 5.6], [154, 121, 0.0],
+			[146, 180, 0.0], [80, 180, 12.4], [30, 180, 12.4], [0, 180, 11.0], [-46, 180, 11.0], [-90, 180, 0.0],
+			[-120, 126, 0.0], [-130, 111, 2.0], [-140, 102, 0.4], [-160, 70, 0.0], [-160, 58, 2.2], [-160, 46, 0.2], [-160, 34, 2.2], [-156, 14, 0.0], [-100, 0, 0.0],
+		],
+		"jumps": [
+			{"at": [36, 121], "ease": 0.96, "gap": 27.0, "ramp_h": 3.0, "ramp_len": 16.0, "water": false, "floor": 5.8, "back": {"ramp_h": 5.6, "ramp_len": 22.0}},
+			{"at": [30, 180], "gap": 27.0, "ramp_h": 3.2, "ramp_len": 16.0, "water": false, "floor": 0.0, "back": {"ramp_h": 4.6, "ramp_len": 20.0}},
+		],
+		"banked": [[[-18, 58], [6, 121], -0.10]],
+		"barriers": [
+			[72, 0, O, O], [124, -22, O, T], [204, -10, T, O], [204, 40, T, O], [164, 58, A, A], [56, 58, F, A], [30, 58, R, R], [150, 121, T, F], [184, 150, T, O], [150, 180, A, A], [138, 180, R, R], [-86, 180, T, F], [-118, 150, F, O], [-126, 114, O, T], [-150, 92, O, F], [-160, 74, O, O], [-160, 28, T, O], [-124, 0, O, O], [-44, 0, T, W],
+		],
+		"ice": [],
+		"cabins": [],
+		"tunnel": [[158, 58], [62, 58]],
+		"paving": [["plates", [166, 58], [54, 58]], ["grating", [31, 58], [150, 121]], ["belt", [142, 180], [80, 180]], ["felt", [80, 180], [-48, 180]], ["grating", [-48, 180], [-86, 180]], ["ash", [-118, 146], [-160, 40]]],
 	},
 }
 

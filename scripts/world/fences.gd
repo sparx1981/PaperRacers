@@ -37,6 +37,7 @@ const LEVELS := {
 	"safari": [["wattle", "corral", "cane"], ["ranch", "cane"]],
 	"polar": [["rails_grey", "pallets"], ["field_grey"]],
 	"pyramid": [["wattle", "cane_cross", "pallets"], ["cane"]],
+	"turbine": [["hoarding", "pallets", "rails_grey"], ["hoarding", "field_grey"]],
 }
 const CANDY := [Color("#e8453c"), Color("#f4ede0"), Color("#3f9fd0"), Color("#f4ede0"), Color("#f2b53a"), Color("#f4ede0")]
 

@@ -251,6 +251,7 @@ func _lamps_lit() -> void:
 func darken(want: float, delta: float, now := false) -> void:
 	if not dusk:
 		return
+	want *= float(_track.look.get("dusk_ends", 1.0))      # on some levels the sun never quite goes down
 	dark = clampf(want, 0.0, 1.0) if now else move_toward(dark, clampf(want, 0.0, 1.0), delta * 0.08)
 	if absf(dark - _shown) < 0.004 and _shown >= 0.0:
 		return
