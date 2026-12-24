@@ -107,6 +107,12 @@ func update(delta: float, entries: Array, player: Car, cam: RaceCamera, lake: La
 	_water(delta, cam, lake, kind, night, quality)
 
 
+## A car that is no longer in the race.
+func leave(c: Car) -> void:
+	if _swirls.has(c):
+		(_swirls[c] as CPUParticles3D).emitting = false
+
+
 func _swirl(c: Car, night: bool) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.amount = 13

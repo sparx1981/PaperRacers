@@ -54,6 +54,10 @@ var _box: BlackBox
 var _hud: Hud
 var _record_until := 0.0
 var _record := ""
+var _out_for := 0.0          # knock-out race: how long you have been out
+var _leads_for := 0.0        # and how long somebody else than the car shown has been leading
+var _ending := -1.0          # it is decided: this long until the results
+var _tick := 0
 var _info: Label
 var _steer := 0.0
 var _smoke: MultiMesh
@@ -245,7 +249,7 @@ func _input(e: InputEvent) -> void:
 
 
 func _touch_wanted() -> bool:
-	return DisplayServer.is_touchscreen_available() and not (_by_pad and PadFeel.connected())
+	return DisplayServer.is_touchscreen_available() and not _is_out() and not (_by_pad and PadFeel.connected())
 
 
 ## Buttons and sticks count from any controller: one that drops out for a moment may come back with another number.
@@ -335,6 +339,12 @@ func _new_race(kind: String, level: String, laps: int) -> void:
 	add_child(race)
 	race.player_car = car_id
 	race.props = _props
+	race.knockout = kind == "knockout"
+	_out_for = 0.0
+	_ending = -1.0
+	_tick = 0
+	_record_until = 0.0
+	_hud.watch("")
 	if kind == "cup":
 		race.player_car = _cup.runs[_cup.cup].car
 		race.day = _cup.cup * 10 + _cup.round
@@ -342,7 +352,7 @@ func _new_race(kind: String, level: String, laps: int) -> void:
 	else:
 		_set_weather(menu.weather, menu.night, menu.dusk)
 	if kind != "trial":
-		race.setup(track, _paper, level, laps, Race.FIELD, _auto)
+		race.setup(track, _paper, level, laps if kind != "knockout" else 0, Race.FIELD, _auto)
 	else:
 		race.setup(track, _paper, level, 0, 1, _auto)
 		car = race.player.car
@@ -351,11 +361,13 @@ func _new_race(kind: String, level: String, laps: int) -> void:
 		_ghost_car = _make_ghost()
 	car = race.player.car
 	if _world.place:
-		_world.place.laps = laps if laps > 0 else 3
+		_world.place.laps = laps if laps > 0 and kind != "knockout" else 3
 	for e: Dictionary in race.entries:
 		e.car.surface_grip = _weather.grip
 	_wire_cars()
 	race.player_finished.connect(_show_results)
+	race.put_out.connect(_on_put_out)
+	race.decided.connect(_on_decided)
 	race.lap_done.connect(_on_lap)
 	race.respawned.connect(_on_respawn)
 	race.splashed.connect(_on_splashed)
@@ -385,6 +397,8 @@ func _set_weather(kind: String, at_night: bool, at_dusk := false) -> void:
 func _nightfall(delta: float) -> void:
 	var laps: int = race.laps_total if race.laps_total > 0 else 3
 	var gone := clampf(car.progress / (track.length * laps * 0.45), 0.0, 1.0) if mode != "title" else 0.62
+	if mode == "knockout":
+		gone = clampf(race.time / 95.0, 0.0, 1.0)
 	_weather.darken(gone, delta, mode == "title")
 	if _weather.night != night:
 		night = _weather.night
@@ -462,6 +476,8 @@ func _on_thumped(entry: Dictionary, at: Vector3, strength: float) -> void:
 
 
 func _buzz(k: float, always := false) -> void:
+	if _is_out() and not always:
+		return
 	_feel.hit(k)
 	var now := Time.get_ticks_msec()      # scraping a wall asks for this over and over; the motor takes one at a time
 	if now < _buzz_until and k <= _buzz_k:
@@ -751,6 +767,70 @@ func _resume() -> void:
 	get_tree().paused = false
 
 
+## Knocked out, and only looking on.
+func _is_out() -> bool:
+	return race != null and race.player.has("out")
+
+
+func _on_put_out(entry: Dictionary) -> void:
+	_mark_prev.erase(entry.car)
+	_weather.leave(entry.car)
+	_life.leave(entry.car)
+	var mine: bool = entry == race.player
+	_note("%s is out at %.0f s" % [entry.name, race.time])
+	if menu.visible:
+		return
+	_fx.burst(entry.car.position + Vector3.UP * 0.5, 9.0)
+	_sfx.play("unfold", -2.0 if mine else -8.0)
+	_record = "YOU ARE OUT: %s" % _ordinal(race.position_of(entry)).to_upper() if mine else "%s IS OUT" % String(entry.name).to_upper()
+	_record_until = _t + (2.4 if mine else 1.5)
+	if mine:
+		_buzz(1.0, haptics)
+		touch.release_all()
+		touch.visible = false
+
+
+func _on_decided() -> void:
+	if menu.visible:
+		return
+	_ending = 3.0
+	if not _is_out():
+		_record = "YOU WIN!"
+		_record_until = _t + 3.0
+
+
+## A knock-out race, every frame: the last seconds are counted, whoever is out watches the leader, and in the end come the results.
+func _knockout(delta: float) -> void:
+	if _is_out():
+		_out_for += delta
+		if _out_for > 2.6:
+			var first: Dictionary = race.order()[0]
+			_leads_for = _leads_for + delta if first.car != car else 0.0
+			if _leads_for > 1.5 or not race.entries.any(func(e): return e.car == car):
+				car = first.car
+				cam.snap(car)
+				_leads_for = 0.0
+				_hud.watch(first.name)
+	if menu.visible:
+		return
+	if _ending >= 0.0:
+		_ending -= delta
+		if _ending < 0.0:
+			_show_results()
+		return
+	if _is_out() and _out_for > 2.6 and Input.is_action_just_pressed("reset"):
+		_show_results()
+		return
+	var left := ceili(race.knock_in())
+	if left != _tick and left <= 5 and left > 0 and race.time > 1.0:
+		var last: bool = not _is_out() and race.position_of(race.player) == race.entries.size()
+		_sfx.play("beep", -6.0 if last else -14.0)
+		if last:
+			_record = str(left)
+			_record_until = _t + 0.8
+	_tick = left
+
+
 func _show_results() -> void:
 	_note("you finished: results page")
 	_sfx.play("fanfare", -4.0)
@@ -760,7 +840,10 @@ func _show_results() -> void:
 	var list := race.order()
 	for i in list.size():
 		var e: Dictionary = list[i]
-		rows.append(["%d." % (i + 1), e.name, _clock(e.finish) if e.finish != INF else "still racing"])
+		var how := _clock(e.finish) if e.finish != INF else "still racing"
+		if mode == "knockout":
+			how = "out at %s" % _clock(e.out) if e.has("out") else "winner" if e.finish != INF else "still racing"
+		rows.append(["%d." % (i + 1), e.name, how])
 	var place := race.position_of(race.player)
 	var heading := "You won!" if place == 1 else "You finished %s" % _ordinal(place)
 	if mode == "cup":
@@ -833,7 +916,9 @@ func _drive(dt: float) -> void:
 func _physics_process(dt: float) -> void:
 	if race == null or mode == "title" or get_tree().paused:
 		return
-	if race.player.finish != INF and race.player.driver == null:
+	if _is_out():
+		pass      # nobody at the wheel
+	elif race.player.finish != INF and race.player.driver == null:
 		car.throttle = 0.0
 		car.brake = 0.4
 		car.steer = 0.0
@@ -860,7 +945,9 @@ func _process(delta: float) -> void:
 		_survey()
 	if not paused:
 		_t += delta
-		if mode != "title" and race.started():
+		if mode == "knockout":
+			_knockout(delta)
+		if mode != "title" and race.started() and not _is_out():
 			if Input.is_action_just_pressed("reset") or touch.take_reset():
 				race.respawn(race.player, track.safe_s(car.s))
 		if Input.is_action_just_pressed("zoom") or touch.take_zoom():
@@ -969,6 +1056,7 @@ func _ui() -> void:
 	_hud = Hud.new()
 	layer.add_child(_hud)
 	_hud.show_track(track)
+	_hud.skipped.connect(_show_results)
 	_info = _hud.fps
 	touch = TouchPad.new()
 	layer.add_child(touch)
@@ -1184,7 +1272,10 @@ func _update_audio(delta: float) -> void:
 		_feel.hush()
 	else:
 		_engine.update(delta, car, track, race.entries, weather, _weather.snowy)
-		_feel.update(car, track, _weather.snowy)
+		if _is_out():
+			_feel.hush()
+		else:
+			_feel.update(car, track, _weather.snowy)
 	for air in _bed:
 		air.loud = LoopPlayer.SILENT if quiet else float(air.get_meta("loud"))
 	# Three, two, one, go.

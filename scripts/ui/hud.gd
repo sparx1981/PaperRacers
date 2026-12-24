@@ -24,6 +24,10 @@ var _strip: Strip
 var _big: PanelContainer
 var _hint: PanelContainer
 var _said := ""
+var _hot := false
+var _skip: Button              # while watching the rest of a knock-out race
+var _seen: PanelContainer
+signal skipped
 var _note: PanelContainer      # which view, which station: a slip that goes again
 var _note_way: Tween
 var _notes: Array = []      # [lap distance where it starts, where it ends, kind, way (-1 left, 1 right), how sharp 1-6, hairpin]
@@ -89,6 +93,31 @@ func _ready() -> void:
 	_big = plate("", 84)
 	middle.add_child(_big)
 	_big.visible = false
+	_seen = chip("", 26)
+	add_child(_seen)
+	_seen.anchor_left = 0.5
+	_seen.anchor_right = 0.5
+	_seen.anchor_top = 1.0
+	_seen.anchor_bottom = 1.0
+	_seen.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_seen.offset_top = -136
+	_seen.offset_bottom = -96
+	_skip = Button.new()
+	_skip.text = "RESULTS"
+	_skip.add_theme_font_override("font", PaperCraft.font("cond", 800))
+	_skip.focus_mode = Control.FOCUS_NONE
+	_skip.add_theme_font_size_override("font_size", 28)
+	add_child(_skip)
+	_skip.anchor_left = 1.0
+	_skip.anchor_right = 1.0
+	_skip.anchor_top = 1.0
+	_skip.anchor_bottom = 1.0
+	_skip.offset_left = -240
+	_skip.offset_right = -28
+	_skip.offset_top = -98
+	_skip.offset_bottom = -28
+	_skip.pressed.connect(func(): skipped.emit())
+	watch("")
 	fps = _words("", 18)
 	fps.add_theme_color_override("font_color", Color("#fff6e6"))
 	fps.add_theme_color_override("font_outline_color", Color("#2a1c12"))
@@ -174,6 +203,14 @@ func shout(text: String) -> void:
 	tw.tween_property(_big, "rotation", 0.0, 0.1)
 
 
+## Out of the race and looking on: whose car this is, and a button to have done with it. Nothing for an empty name.
+func watch(who: String) -> void:
+	_seen.visible = who != ""
+	_skip.visible = who != ""
+	if who != "":
+		_put(_seen, "WATCHING  %s" % who.to_upper())
+
+
 ## A few words under the buttons for a moment.
 func note(text: String) -> void:
 	_put(_note, text)
@@ -198,6 +235,25 @@ func drive(car: Car, race: Race, trial: bool, best: float) -> void:
 		_put(_time, clock(lap_time))
 		_put(_lap, "LAP %d" % (int(p.laps) + 1))
 		_line("BEST %s" % clock(best), "LAST %s" % clock(p.last) if p.last != INF else "", p.last <= best + 0.001)
+	elif race.knockout:
+		_put(_time, clock(maxf(race.time if p.finish == INF else p.finish, 0.0)))
+		var left := race.entries.size()
+		var at := race.position_of(p)
+		_put(_place, "%d/%d" % [at, left if at <= left else Race.FIELD])
+		var soon := ceili(race.knock_in())
+		_put(_lap, "WINNER" if left < 2 else "LAST CAR OUT  0:%02d" % mini(soon, int(Race.EVERY)))
+		var hot := left > 1 and soon <= 10
+		if hot != _hot:
+			_hot = hot
+			(_lap.get_child(0) as Label).add_theme_color_override("font_color", RED if hot else PaperCraft.INK)
+		# How far from trouble: ahead of the last car, or behind the one to be caught.
+		var gap := ""
+		if race.started() and at <= left and left > 1:
+			var list := race.order()
+			var other: Dictionary = list[left - 2 if at == left else left - 1]
+			gap = "%d m" % absi(roundi(car.progress - other.car.progress))
+		_line("" if p.has("out") else "YOU ARE LAST: CATCH UP" if at == left and left > 1 else "AHEAD OF LAST BY", gap, at < left)
+		_sub.visible = gap != ""
 	else:
 		_put(_time, clock(maxf(race.time if p.finish == INF else p.finish, 0.0)))
 		_put(_place, "%d/%d" % [race.position_of(p), race.entries.size()])

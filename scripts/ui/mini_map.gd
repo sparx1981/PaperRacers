@@ -60,7 +60,7 @@ func show_cars(race: Race) -> void:
 	for e: Dictionary in race.entries:
 		if e != race.player:
 			_dots.at.append(_spot(e.car.pos))
-	_dots.at.append(_spot(race.player.car.pos))     # last, so it lies on top
+	_dots.at.append(_spot((race.player if not race.player.has("out") else race.order()[0]).car.pos))     # last, so it lies on top
 	_dots.queue_redraw()
 
 

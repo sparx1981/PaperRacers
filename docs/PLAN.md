@@ -281,6 +281,11 @@ ones, reflections on every car and on any wet road, heat over the volcano's magm
 **Movement.** Cars are drawn between two steps of the physics, or a chase view shakes although the game runs fast. The chase camera
 looks ahead along the lap for bridges and comes down in one long sweep.
 
+**Knock-out race.** `race.knockout`: every 30 seconds (`Race.EVERY`) the car in last place is out, until one is left, so it takes three and
+a half minutes on any track. A car that is out leaves `entries` for `out`, so nothing that goes through the cars finds it any more, and
+`paper_fold.gd` turns it into a sheet of paper that folds up and flutters off. If it is the player's, the leader is shown
+(`main._knockout`; `car` is then a rival's, and `_is_out()` keeps the controls, the touch buttons and the vibration off it).
+
 **Controllers.** `pad_feel.gd` and `tools/pad_motor` feel for the motors over USB without taking the buttons away. A controller
 says something only when something changes, so holding the brake at a standstill is silence too: **never** let go of it, restart it or
 switch the shaking off because it is quiet (the game did until 0.25.3, and that is what killed the buttons). If only the motors stop

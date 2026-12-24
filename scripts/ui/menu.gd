@@ -30,6 +30,7 @@ signal photo
 signal car_changed(id: String)
 
 var mode := "race"
+const MODES := {"race": "Race", "knockout": "Knock-out race", "trial": "Time trial"}
 var level := "medium"
 var laps := 3
 var look: Look
@@ -353,17 +354,19 @@ func title() -> void:
 	tray.add_theme_stylebox_override("panel", TornBox.make("dark", {"cut": 12.0, "margins": Vector4(12, 12, 12, 16)}))
 	add_child(tray)
 	var tv := VBoxContainer.new()
-	tv.add_theme_constant_override("separation", 12)
+	tv.add_theme_constant_override("separation", 8)
 	tray.add_child(tv)
 	var first: Button = null
 	for item: Array in [["Race", func():
 			mode = "race"
+			car_select()], ["Knock-out", func():
+			mode = "knockout"
 			car_select()], ["Championship", cups], ["Time Trial", func():
 			mode = "trial"
 			car_select()], ["Settings", settings], ["Quit", func(): get_tree().quit()]]:
 		var b := _button(item[0], item[1], 350, false, first == null)
-		b.custom_minimum_size.y = 54
-		b.add_theme_font_size_override("font_size", 28)
+		b.custom_minimum_size.y = 46
+		b.add_theme_font_size_override("font_size", 26)
 		tv.add_child(b)
 		if first == null:
 			first = b
@@ -492,7 +495,7 @@ func _slider(v: VBoxContainer, heading: String, note: String, value: float, on: 
 
 
 func car_select() -> void:
-	_page("Choose your car", cups if mode == "cup" else title, {"race": "Race", "cup": Championship.title(cup.cup), "trial": "Time trial"}[mode], true)
+	_page("Choose your car", cups if mode == "cup" else title, Championship.title(cup.cup) if mode == "cup" else MODES[mode], true)
 	# The car stands on the painted ramp, so both move together to stay clear of the card on the right.
 	var k := maxf(size.x / 1700.0, size.y / 720.0)
 	var room := size.x - 588.0
@@ -654,7 +657,7 @@ static func _soft_spot() -> Texture2D:
 func track_select(group := -1) -> void:
 	if group < 0:
 		group = Tracks.group_of(track_id)
-	_page("Choose your track", car_select, "Race" if mode == "race" else "Time trial")
+	_page("Choose your track", car_select, MODES[mode])
 	var tabs := HBoxContainer.new()
 	var tight := size.x < 1450.0
 	tabs.add_theme_constant_override("separation", 8 if tight else 14)
@@ -755,8 +758,8 @@ func building(track_name: String) -> void:
 
 func race_setup() -> void:
 	var def := Tracks.by_id(track_id)
-	_page("Race" if mode == "race" else "Time trial", track_select, def.name)
-	var five := mode == "race"
+	_page(MODES[mode], track_select, def.name)
+	var five := mode != "trial"
 	var v := _board(1330, 118.0, 120.0)
 	v.add_theme_constant_override("separation", 6 if five else 12)
 	var tall := 58.0 if five else 68.0
@@ -765,6 +768,9 @@ func race_setup() -> void:
 				[["easy", "Easy"], ["medium", "Medium"], ["hard", "Hard"]], level, func(o):
 			level = o
 			race_setup(), 660.0, false, tall)
+		if mode == "knockout":
+			_line(v, ["Every %d seconds the car in last place is out. The last one left wins." % int(Race.EVERY)], false, 25)
+	if mode == "race":
 		_choice(v, "Laps", "How long the race is", [[1, "1 lap"], [3, "3 laps"], [5, "5 laps"]], laps, func(o):
 			laps = o
 			race_setup(), 660.0, false, tall)

@@ -424,6 +424,14 @@ func _bare(c: Car, out: float) -> bool:
 	return _track.kind[0][c.ti] == Track.RAIL or _track.in_tunnel(c.s) or _track.on_card(c.s) or (out < Track.WIDTH * 0.5 and _track.on_ice(c.s, c.lat))
 
 
+## A car that is no longer in the race leaves nothing hanging behind it.
+func leave(c: Car) -> void:
+	if _sprays.has(c):
+		(_sprays[c] as CPUParticles3D).emitting = false
+	for k in 40:
+		_wake.update(c, false, 0.0, 0.0, 0.05)
+
+
 func _spray(c: Car, moving: bool) -> void:
 	if not _sprays.has(c):
 		var p := _puffs({"low": 8, "medium": 14, "high": 22}[_quality], 0.9 if not snowy else 0.4, 0.55)
