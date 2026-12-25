@@ -442,3 +442,21 @@ After adding animals to a level, drive a lap both ways and check that none comes
   aeroplanes' `SmokeTrail`, smaller. Keep it to a couple per level: it is background.
 - Smoke from a damaged car is pale and thin (`main.gd`, `c.smoking`), so the road can always be seen through it.
 - `World.bends` says which barriers dent: Armco, and painted steel rails (Funfair, the Desk, Turbine Hall). Posts keep their foot in the ground.
+
+## The detailed car (since 0.29.0)
+
+The player's own car is built finer than the rivals', as in Paper Rally: on the car page, in the paint shop, in races, in photo mode and in
+replays. Rivals, the ghost and parked cars stay as they are. "Detailed car" among the picture effects switches it off for races (Low does);
+the car page and paint shop always show it.
+
+- `CarFinish.dress` (`scripts/car/car_finish.gd`) takes a finished car from `CarModel`, so the shape, dents, loose parts, patterns and stickers
+  are the same for every car. It gives each triangle a material (paint, black trim, metal, lamp glass, rubber) from its colour.
+- **Worn paint** needs no picture per car. Paper Rally keeps 33 MB of them; here the distance of each corner to its triangle's folds is worked
+  out from the mesh (`_folds`, kept for the last few cars), and `bodywork.gdshader` rubs the paint off there. What the paint shop lays on the car
+  remembers which triangle it lies on (`Builder.laid_on`), so it wears together with the panel below.
+- **Fittings** (`scripts/car/fittings.gd`, `assets/fittings`): vents, latches, coolers, sills, tow hook, exhaust, mud flaps, fan guards and wheel faces
+  from Paper Rally's kit, one mesh on the body and one on each wheel, with `fittings.gdshader`.
+- The two shaders share `car_look.gdshaderinc` and are on their own, or `paper.gdshader` would grow too large for the phone.
+- A dent used to show only on the light body drawn beyond 40 m, so the chase views and photo mode showed none. Now a dented rival keeps the
+  light body, dents and all, close by as well.
+- After changing how cars look, run `tools/car_thumbs.gd` again for the small pictures.

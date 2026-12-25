@@ -10,6 +10,8 @@ var still := false   # for photographs
 var _vp: SubViewport
 var _holder: Node3D
 var _fans: Array = []
+var _finish := CarFinish.new()
+var _coat := Shine.coat()
 var _t := 0.0
 var _landed := 1.0
 
@@ -42,6 +44,10 @@ func _ready() -> void:
 		l.light_energy = light[1]
 		l.rotation = Vector3(deg_to_rad(light[2]), deg_to_rad(light[3]), 0)
 		_vp.add_child(l)
+		if light[1] == 0.5:
+			_coat.set_shader_parameter("sun_way", l.basis.z)
+			_coat.set_shader_parameter("sun_k", 0.45)
+			_coat.set_shader_parameter("sky", Color(0.27, 0.32, 0.36))      # a grey hall: the paint must look like the pot
 	var cam := Camera3D.new()
 	cam.fov = 28
 	cam.position = Vector3(0, 6.2, 9.8)
@@ -75,7 +81,9 @@ func shot() -> Image:
 func show_car(c: Dictionary, drop := true) -> void:
 	for ch in _holder.get_children():
 		ch.queue_free()
-	var made := CarModel.build(c, PaintJob.number(c), mat)
+	var made := CarModel.build(c, PaintJob.number(c), mat, true)
+	_finish.dress(made, c, mat)
+	made.seen.material_overlay = _coat
 	_holder.add_child(made["root"])
 	_fans = made["fans"].map(func(f: Node3D) -> Node: return f.get_child(0))
 	if drop:

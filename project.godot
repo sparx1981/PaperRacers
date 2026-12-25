@@ -3,7 +3,7 @@ config_version=5
 [application]
 
 config/name="Paper Racers"
-config/version="0.28.0"
+config/version="0.29.0"
 boot_splash/bg_color=Color(0.804, 0.62, 0.42, 1)
 boot_splash/image="res://assets/title/boot.png"
 boot_splash/fullsize=true

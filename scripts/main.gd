@@ -20,6 +20,7 @@ var _cup := Championship.new()
 var ghost := Ghost.new()
 var mode := "title"            # title, race, trial
 var _paper: ShaderMaterial
+var _finish: CarFinish          # of the player's own car
 var _plants: ShaderMaterial   # the scenery's card, swaying in the wind
 var _scene: ShaderMaterial    # the scenery's card (cars, kerbs and barriers have their own)
 var _weather: Weather
@@ -128,6 +129,7 @@ func _ready() -> void:
 	Boards.worn.shader = preload("res://shaders/worn.gdshader")
 	Boards.worn.set_shader_parameter("skins", preload("res://assets/textures/skins.png"))
 	Boards.worn.set_shader_parameter("worn", preload("res://assets/textures/worn.png"))
+	_finish = CarFinish.new()
 	if _shot_dir == "":
 		_load_settings()
 	_sfx = Sfx.new()
@@ -169,6 +171,8 @@ func _build_world() -> void:
 	_world.build(track, _scene)
 	_world.materials.append(_plants)
 	_world.materials.append(_paper)
+	_world.materials.append_array(_finish.materials())
+	_world.finish = _finish
 	_world.materials.append(Boards.mat)
 	_world.materials.append(Boards.worn)
 	_world.wintry.append(_plants)
@@ -356,6 +360,7 @@ func _new_race(kind: String, level: String, laps: int) -> void:
 		_set_weather(track.def.weather, track.def.get("night", false), track.def.get("dusk", false))
 	else:
 		_set_weather(menu.weather, menu.night, menu.dusk)
+	race.finish = _finish if look.has("car") else null
 	if kind != "trial":
 		race.setup(track, _paper, level, laps if kind != "knockout" else 0, Race.FIELD, _auto)
 	else:
@@ -718,6 +723,7 @@ func _show_title(first := false) -> void:
 	add_child(race)
 	race.player_car = car_id
 	_set_weather(track.def.weather, false, track.def.get("dusk", false))
+	race.finish = _finish if look.has("car") else null
 	race.setup(track, _paper, "medium", 3, Race.FIELD)
 	car = race.player.car
 	cam.snap(car)

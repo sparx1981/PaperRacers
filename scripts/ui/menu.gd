@@ -454,7 +454,7 @@ func settings() -> void:
 	var ticked: Array = []
 	for e: Array in Look.EFFECTS:
 		ticked.append([e[0], e[1]])
-	_choice(v, "Effects", "Tap one to switch it on or off. Red is on", ticked, null, func(o): effect_changed.emit(o, not look.has(o)), 800.0, false, 58.0, func(o): return look.has(o))
+	_choice(v, "Effects", "Red is on. A detailed car comes with the next race", ticked, null, func(o): effect_changed.emit(o, not look.has(o)), 800.0, false, 58.0, func(o): return look.has(o))
 	var views: Array = []
 	for k in RaceCamera.VIEWS.size():
 		views.append([k, RaceCamera.VIEWS[k][0]])

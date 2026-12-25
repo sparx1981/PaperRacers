@@ -27,6 +27,7 @@ var shown: Array = []         # all entries as they stood on the grid, for a rep
 var _next_event := 0
 var out: Array = []           # entries that were knocked out, the first to go first. `out` in an entry says when
 var player_car := "comet"
+var finish: CarFinish      # for the player's car, if it is to be the detailed one
 var day := -1                 # in a cup: which race it is. Every rival has better and worse days
 
 
@@ -62,7 +63,7 @@ func setup(trk: Track, mat: Material, level_id: String, laps: int, field: int, a
 			stats.merge(mine, true)
 		var car := Car.new()
 		add_child(car)
-		car.setup(stats, track, mat)
+		car.setup(stats, track, mat, finish if is_player else null)
 		var entry := {"car": car, "driver": null, "name": display, "laps": 0, "lap_start": 0.0, "best": INF, "finish": INF, "falls": 0, "resets": 0, "last": INF}
 		if not is_player:
 			car.ramp_share = Car.RAMP_SHARE_RIVAL

@@ -58,6 +58,7 @@ static func _outside(from: PaperKit.Builder, P: Dictionary) -> PaperKit.Builder:
 		var m := (from.v[i] + from.v[i + 1] + from.v[i + 2]) / 3.0
 		if m.y < up and absf(m.x) < float(P.W) * 0.41 and m.z > float(P.cab_r) + 0.02 and m.z < float(P.cab_f) - 0.02:
 			continue
+		out.laid_on.append(from.laid_on[i / 3])
 		for k in 3:
 			out.v.append(from.v[i + k])
 			out.n.append(from.n[i + k])
@@ -185,6 +186,7 @@ static func _lay(out: PaperKit.Builder, b: PaperKit.Builder, only: PackedByteArr
 						var at := piece[tris[t + j]]
 						c3.append(xf * Vector3(at.x, at.y, p.z - (up.x * (at.x - p.x) + up.y * (at.y - p.y)) / up.z) + n * high)
 					out.tri3(c3[0], c3[1], c3[2], n, cols[k], cols[k], cols[k])
+					out.laid_on.append(i)
 
 
 ## One mesh out of the car's and what lies on it.

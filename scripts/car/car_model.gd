@@ -713,7 +713,9 @@ static func _assemble(car: Dictionary, number: int, mat: Material, keep_detail: 
 	var print_mesh := livery_mesh(car, number)
 	if print_mesh.get_surface_count() > 0:
 		b.add_mesh(print_mesh, Transform3D())
-	on.add_mesh(Paintwork.stickers_on(car, b).mesh(), Transform3D())
+	var stickers := Paintwork.stickers_on(car, b)
+	on.add_mesh(stickers.mesh(), Transform3D())
+	on.laid_on.append_array(stickers.laid_on)
 	var artwork := on.mesh(true)
 
 	for i in beams.size():
@@ -814,7 +816,7 @@ static func _assemble(car: Dictionary, number: int, mat: Material, keep_detail: 
 	if style in ["buggy", "scorpion", "sandrail"]:
 		head = Vector3(0.0, y0 + 1.0, 0.0)
 	return {"root": root, "body": body, "wheels": wheels, "length": L, "width": W, "wheel_r": wr, "head": head,
-		"lamp": Vector3(0, y0 + float(P["nose"]) * 0.7, L * 0.5 + 0.1), "exhaust": Vector3(-W * 0.29, y0 + 0.03, -L * 0.5 - 0.12), "style": style, "beam_mounts": beams, "rear_lenses": rear_lenses, "detach": detach, "seen": seen, "glazing": panes, "flaps": flap_nodes, "fans": Concepts.fan_rotors(body, style, mat)}
+		"lamp": Vector3(0, y0 + float(P["nose"]) * 0.7, L * 0.5 + 0.1), "exhaust": Vector3(-W * 0.29, y0 + 0.03, -L * 0.5 - 0.12), "style": style, "beam_mounts": beams, "rear_lenses": rear_lenses, "detach": detach, "seen": seen, "laid": {"from": b.v.size(), "on": on.laid_on}, "glazing": panes, "flaps": flap_nodes, "fans": Concepts.fan_rotors(body, style, mat)}
 
 
 static var _glass: ShaderMaterial

@@ -81,6 +81,7 @@ var _glass_arrays: Array = []     # chip in the middle of a race stalls phones a
 var _pristine_shell := PackedVector3Array()
 var _pristine_glass := PackedVector3Array()
 var _crack := 0.0
+var _lit := PackedInt32Array()      # which corners of the bodywork are lamp glass
 var _damage_count := 0
 var _wounds := 0.0       # every hard knock added up
 var lost := {}           # lamps that no longer work: "head1", "head-1", "tail1", "tail-1" (the number is the side)
@@ -95,11 +96,14 @@ var _pitch := 0.0
 var _roll := 0.0
 
 
-func setup(car_stats: Dictionary, trk: Track, mat: Material) -> void:
+## With a `finish` it is the detailed car.
+func setup(car_stats: Dictionary, trk: Track, mat: Material, finish: CarFinish = null) -> void:
 	stats = car_stats
 	era = CarEraProfile.for_stats(stats)
 	track = trk
-	var m := CarModel.build(stats, PaintJob.number(stats), mat)
+	var m := CarModel.build(stats, PaintJob.number(stats), mat, finish != null)
+	if finish:
+		finish.dress(m, stats, mat)
 	add_child(m["root"])
 	_body = m["body"]
 	_model = m
@@ -468,6 +472,10 @@ func add_damage(at: Vector2, strength: float) -> void:
 	var vertices := before.duplicate()
 	if _pristine_shell.is_empty():
 		_pristine_shell = vertices.duplicate()
+		var inks: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		for i in inks.size():
+			if inks[i].a < 0.01:
+				_lit.append(i)
 	var outward := Vector3(signf(x), 0, 0) if side_hit else Vector3(0, 0, signf(z))
 	var center := Vector3(x, _model["lamp"].y, z)
 	if side_hit:
@@ -476,9 +484,14 @@ func add_damage(at: Vector2, strength: float) -> void:
 		center.z = outward.z * half_len
 	var crush := clampf(strength * 0.02, 0.09, 0.36)
 	var radius := 0.7 + crush * 2.0
+	var bent := {}      # the triangles that move
+	var near := radius * radius
 	for i in vertices.size():
-		var original := _pristine_shell[i]
-		vertices[i] = _crush_point(original, vertices[i], center, outward, radius, crush)
+		var off := _pristine_shell[i] - center
+		off.y *= 1.55
+		if off.length_squared() < near:
+			vertices[i] = _crush_point(_pristine_shell[i], vertices[i], center, outward, radius, crush)
+			bent[i - i % 3] = true
 	if strength > 7.0:
 		_torn_edges(center - outward * crush * 0.5, outward, crush)
 	# Keep the thin panes seated in the folded window seals after a side impact.
@@ -505,7 +518,7 @@ func add_damage(at: Vector2, strength: float) -> void:
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-	for i in range(0, vertices.size(), 3):
+	for i: int in bent:
 		if vertices[i] == before[i] and vertices[i + 1] == before[i + 1] and vertices[i + 2] == before[i + 2]:
 			continue
 		var normal := (vertices[i + 2] - vertices[i]).cross(vertices[i + 1] - vertices[i]).normalized()
@@ -521,7 +534,7 @@ func add_damage(at: Vector2, strength: float) -> void:
 					var value := colors[v]
 					var wear := smoothstep(0.035,0.18,shift)*0.30
 					colors[v] = value.lerp(Color(0.28,0.24,0.20,value.a),wear)
-	for v in vertices.size():
+	for v in _lit:
 		if colors[v].a < 0.01:
 			var lo: Vector3 = _pristine_shell[v] - center
 			lo.y *= 1.55
@@ -532,6 +545,11 @@ func add_damage(at: Vector2, strength: float) -> void:
 	var dented := ArrayMesh.new()
 	dented.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	shell.mesh = dented
+	var full := _body.get_child(0) as MeshInstance3D
+	if full != shell:                      # from now on the dented one is drawn close by as well (the glass hangs on the full one)
+		full.layers = 0
+		full.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		shell.visibility_range_begin = 0.0
 	_damage_count += 1
 
 

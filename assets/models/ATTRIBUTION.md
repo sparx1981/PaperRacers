@@ -14,3 +14,6 @@ coloured card, with the legs, neck and tail marked so that `shaders/beast.gdshad
   December 2026 on the project owner's account and cut down by `tools/statues.py`.
 - `guardian`, `stump` (jungle), `toycar`, `duck`, `jack`, `top`, `yarn` (desk), `raptor` (quarry), `coffin`, `canopic` (pyramid),
   `wreck`, `chest`, `turtle`, `shark` (beach) come from Marblix (Maze3D), the owner's own game, by way of `tools/marblix.py`.
+
+`assets/fittings` (the bolted-on parts of the detailed car and their two pictures) comes from Paper Rally, the owner's own game:
+`hopper_exterior_fleet_high` and `hopper_exterior_high`.

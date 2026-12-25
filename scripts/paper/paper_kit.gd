@@ -56,6 +56,7 @@ class Builder:
 					rim.append(Vector2(FAR, FAR))
 					rim2.append(Vector2(FAR, FAR))
 	var aged := false
+	var laid_on := PackedInt32Array()      # for what is cut to fit another mesh: the triangle each of these lies on
 	var hearths: Array = []      # tops of chimneys: [where, how big a smoke]
 	var rim := PackedVector2Array()
 	var rim2 := PackedVector2Array()
