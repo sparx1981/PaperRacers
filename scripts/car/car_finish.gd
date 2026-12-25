@@ -18,6 +18,7 @@ const METAL := 3
 const LAMP := 4
 const RUBBER := 5
 const KEPT := 32
+static var _PLAIN_SLOTS: Array[int] = [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR]      # not a const: see CLAUDE.md on threads
 static var _known := {}       # car and part -> its folds, for the last few cars seen
 
 var skin := ShaderMaterial.new()
@@ -95,11 +96,18 @@ func _dressed_shell(mesh: Mesh, model: Dictionary, car: Dictionary) -> ArrayMesh
 	var on: PackedInt32Array = model.laid.on
 	var cuts := PackedInt32Array(model.laid.pieces_of) if model.laid.pieces_of != null else PackedInt32Array()
 	var folds := PackedVector3Array()
+	var plain: int = model.laid.plain
+	var fine := whole_v.size() / 3      # from `plain` to here is the fine finish (CarModel._fine_finish)
 	if cuts.is_empty():
 		folds = known.duplicate()
 		folds.resize(v.size())
 		for i in range(bare, v.size()):
 			folds[i] = Vector3(FAR, FAR, FAR)
+		paint = paint.duplicate()
+		var known_to := paint.size()
+		paint.resize(fine)
+		for t in range(known_to, fine):
+			paint[t] = _fine_kind(a[Mesh.ARRAY_COLOR][t * 3]) if t >= plain else PAINT
 	else:      # a concept car's own design is cut into its paint: each piece wears where the whole panel would
 		folds.resize(v.size())
 		folds.fill(Vector3(FAR, FAR, FAR))
@@ -107,7 +115,7 @@ func _dressed_shell(mesh: Mesh, model: Dictionary, car: Dictionary) -> ArrayMesh
 		is_paint.resize(cuts.size())
 		for t in cuts.size():
 			if cuts[t] * 3 >= bare:
-				is_paint[t] = 1      # a number, printed on
+				is_paint[t] = _fine_kind(a[Mesh.ARRAY_COLOR][t * 3]) if cuts[t] >= plain else PAINT      # a number, printed on
 				continue
 			is_paint[t] = paint[cuts[t]]
 			for k in 3:
@@ -137,7 +145,20 @@ static func _across(folds: PackedVector3Array, v: PackedVector3Array, i: int, p:
 	return out
 
 
+## The same for a few cards made while racing. Nothing is remembered, so any thread may ask.
+static func finished(a: Array, car: Dictionary) -> void:
+	var folds := _folds(a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_NORMAL], "")
+	_mark_up(a, folds, _kinds(a[Mesh.ARRAY_COLOR], _inks(car), false, PackedByteArray()))
+
+
 func _put_together(a: Array, folds: PackedVector3Array, kinds: PackedByteArray) -> ArrayMesh:
+	_mark_up(a, folds, kinds)
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return m
+
+
+static func _mark_up(a: Array, folds: PackedVector3Array, kinds: PackedByteArray) -> void:
 	var uv := PackedVector2Array()
 	var uv2 := PackedVector2Array()
 	uv.resize(folds.size())
@@ -147,9 +168,6 @@ func _put_together(a: Array, folds: PackedVector3Array, kinds: PackedByteArray) 
 		uv2[i] = Vector2(folds[i].z, kinds[i / 3] * 0.1)
 	a[Mesh.ARRAY_TEX_UV] = uv
 	a[Mesh.ARRAY_TEX_UV2] = uv2
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-	return m
 
 
 ## One surface of loose triangles, as PaperKit builds them.
@@ -158,7 +176,7 @@ static func _plain(mesh: Mesh) -> Array:
 	a[Mesh.ARRAY_TANGENT] = null
 	if a[Mesh.ARRAY_INDEX] != null and not a[Mesh.ARRAY_INDEX].is_empty():
 		var index: PackedInt32Array = a[Mesh.ARRAY_INDEX]
-		for k in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR]:
+		for k in _PLAIN_SLOTS:
 			var from: Variant = a[k]
 			var to: Variant = from.duplicate()
 			to.resize(index.size())
@@ -169,7 +187,12 @@ static func _plain(mesh: Mesh) -> Array:
 	return a
 
 
-func _inks(car: Dictionary) -> Array:
+## The fine finish: steel surrounds and rivets, black plates and slots, and the paint's own edges.
+static func _fine_kind(q: Color) -> int:
+	return LAMP if q.a < 0.5 else TRIM if q.v < 0.05 else METAL if q.s < 0.14 and q.v < 0.80 else PAINT
+
+
+static func _inks(car: Dictionary) -> Array:
 	return ["body", "roof", "accent", "stripe", "wheels"].filter(func(k): return car.has(k)).map(func(k): return PaperKit.lin(car[k]))
 
 
@@ -180,7 +203,10 @@ static func _kinds(c: PackedColorArray, inks: Array, wheel: bool, bodywork: Pack
 	out.resize(c.size() / 3)
 	var seen := {}
 	for t in out.size():
-		if bodywork.size() > 0 and (t >= bodywork.size() or bodywork[t] == 1):
+		if t < bodywork.size() and bodywork[t] > PAINT:
+			out[t] = bodywork[t]
+			continue
+		if bodywork.size() > 0 and (t >= bodywork.size() or bodywork[t] == PAINT):
 			out[t] = PAINT if c[t * 3].a > 0.5 else LAMP
 			continue
 		var q := c[t * 3]
@@ -210,7 +236,7 @@ static func _kind(q: Color, inks: Array, wheel: bool) -> int:
 
 ## For every corner, how far it is from each of its triangle's three edges, if there is a fold or a crease there.
 static func _folds(v: PackedVector3Array, n: PackedVector3Array, key: String) -> PackedVector3Array:
-	if _known.has(key) and _known[key].size() == v.size():
+	if key != "" and _known.has(key) and _known[key].size() == v.size():
 		return _known[key]
 	var out := PackedVector3Array()
 	out.resize(v.size())
@@ -245,6 +271,8 @@ static func _folds(v: PackedVector3Array, n: PackedVector3Array, key: String) ->
 			var way := 1.0 if n[i].dot(middle - v[i + e]) < 0.0 else -1.0
 			_mark(out, v, i, e, way)
 			_mark(out, v, j, other % 3, way)
+	if key == "":
+		return out
 	if _known.size() >= KEPT:
 		_known.erase(_known.keys()[0])
 	_known[key] = out

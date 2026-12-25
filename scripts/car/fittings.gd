@@ -4,6 +4,19 @@ extends RefCounted
 ## as in Paper Rally (its fleet_exterior.gd and hopper_exterior.gd). Everything fixed is one mesh, and a wheel's face another
 ## that turns with it.
 
+## Bolt-on parts for each concept car: part, place (mirrored unless it is on the centre line), size and turn round the vertical.
+const CONCEPTS := {
+	"concept_apex": [["Outlet", Vector3(0, 0.62, -2.40), Vector3.ONE, 0.0], ["Fin", Vector3(1.052, 0.275, 2.14), Vector3(1.3, 1.1, 1.5), 0.0],
+		["Brace", Vector3(0.918, 0.30, -0.45), Vector3(1.0, 0.60, 0.60), PI * 0.5], ["Latch", Vector3(0.18, 1.19, -2.07), Vector3(0.9, 0.9, 0.9), 0.0]],
+	"concept_halo": [["Outlet", Vector3(0.30, 0.42, -2.40), Vector3.ONE, 0.0], ["Cooler", Vector3(0, 0.535, -2.372), Vector3(1.30, 0.60, 1.2), 0.0],
+		["Brace", Vector3(1.236, 0.27, 0.28), Vector3(0.9, 0.60, 0.60), PI * 0.5], ["Tow", Vector3(0.62, 0.30, -2.34), Vector3(0.8, 0.8, 0.8), 0.0]],
+	"concept_aurelia": [["Outlet", Vector3(0, 0.44, -2.39), Vector3(1.4, 1.4, 1.0), 0.0], ["Latch", Vector3(0.36, 0.985, -2.10), Vector3(0.9, 0.9, 0.9), 0.0],
+		["Cooler", Vector3(0.80, 0.545, 0.606), Vector3(0.38, 0.62, 0.5), PI], ["Tow", Vector3(0.62, 0.30, -2.30), Vector3(0.8, 0.8, 0.8), 0.0]],
+	"concept_relay": [["Outlet", Vector3(0.86, 0.33, -1.02), Vector3(0.7, 0.7, 1.0), 0.0], ["Vent", Vector3(0, 0.872, -1.60), Vector3(0.62, 0.7, 0.9), 0.0]],
+	"concept_wedge": [["Outlet", Vector3(0.20, 0.72, -2.31), Vector3(0.8, 0.8, 1.0), 0.0], ["Cooler", Vector3(0, 0.50, -2.225), Vector3(0.62, 0.80, 1.2), 0.0],
+		["Brace", Vector3(0.44, 0.335, -2.24), Vector3(0.7, 0.7, 0.7), 0.0], ["Latch", Vector3(0.46, 1.085, -2.13), Vector3(0.9, 0.9, 0.9), 0.0]],
+}
+
 static var _parts := {}       # kit -> {part: Mesh}
 
 var _mounts: Array = []       # [part, where]
@@ -113,7 +126,11 @@ func _choose(model: Dictionary, P: Dictionary) -> void:
 		_put("Brace", Vector3(0, 0.584, -1.79), Vector3(1.19, 1.4, 1.4))
 		_put("Tow", Vector3(0, 0.56, -1.82))
 		return
-	if concept:      # concept_bodies.gd gives each its own coolers, pipes and fins, in places of its own
+	if concept:
+		for item: Array in CONCEPTS[style]:
+			var at: Vector3 = item[1]
+			for side: float in ([-1.0, 1.0] if at.x > 0.0 else [1.0]):
+				_put(item[0], Vector3(at.x * side, at.y, at.z), item[2], Basis(Vector3.UP, (-side if at.x > 0.0 else 1.0) * float(item[3])))
 		return
 	var taper := CarModel._body_taper(style).y
 	var ride: float = P.ride

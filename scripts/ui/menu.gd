@@ -1477,7 +1477,7 @@ class Thumb:
 		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		pic.position = Vector2(22, 5)
 		pic.size = Vector2(86, 56)
-		pic.self_modulate = Color(1.22, 1.22, 1.22)
+		pic.material = CarPreview.strong()
 		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(pic)
 		var l := Label.new()

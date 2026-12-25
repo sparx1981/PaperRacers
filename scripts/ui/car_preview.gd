@@ -27,7 +27,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE if still else Control.MOUSE_FILTER_STOP
 	expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	stretch_mode = TextureRect.STRETCH_SCALE
-	self_modulate = Color(1.2, 1.2, 1.2)
+	material = strong()
 	_vp = SubViewport.new()
 	_vp.own_world_3d = true
 	_vp.transparent_bg = true
@@ -73,6 +73,17 @@ func _fit() -> void:
 	_vp.size = Vector2i((size * 1.6).max(Vector2(8, 8)))
 
 
+static var _strong: ShaderMaterial
+
+
+## The colour of pictures of cars in the menus.
+static func strong() -> ShaderMaterial:
+	if _strong == null:
+		_strong = ShaderMaterial.new()
+		_strong.shader = preload("res://shaders/showroom.gdshader")
+	return _strong
+
+
 ## A picture of it standing still, for the row of cars.
 func portrait() -> Image:
 	still = true
@@ -94,6 +105,7 @@ func show_car(c: Dictionary, drop := true) -> void:
 	var made := CarModel.build(c, PaintJob.number(c), mat, true)
 	_finish.dress(made, c, mat)
 	made.seen.material_overlay = _coat
+	Showcase.dress(made, String(c.id), 0.0)
 	_holder.add_child(made["root"])
 	_fans = made["fans"].map(func(f: Node3D) -> Node: return f.get_child(0))
 	if drop:

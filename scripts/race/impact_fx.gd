@@ -40,6 +40,56 @@ func _ready() -> void:
 		_next[kind[0]] = 0
 
 
+## Sparks from loose metal dragging along the road: up to three cars at once.
+var _sparks: Array[CPUParticles3D] = []
+
+
+func _spark() -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.local_coords = false
+	p.emitting = false
+	p.amount = 26
+	p.lifetime = 0.42
+	p.spread = 34.0
+	p.initial_velocity_min = 2.5
+	p.initial_velocity_max = 8.0
+	p.gravity = Vector3(0, -13, 0)
+	p.particle_flag_align_y = true
+	p.scale_amount_min = 0.4
+	p.scale_amount_max = 1.2
+	var fade := Curve.new()
+	fade.add_point(Vector2(0, 1))
+	fade.add_point(Vector2(1, 0.1))
+	p.scale_amount_curve = fade
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.035, 0.26)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(1.0, 0.72, 0.30)
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	quad.material = m
+	p.mesh = quad
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(p)
+	return p
+
+
+func drag(cars: Array, seen_from: Vector3) -> void:
+	if _sparks.is_empty():
+		for k in 3:
+			_sparks.append(_spark())
+	var k := 0
+	for c: Car in cars:
+		if k < 3 and c.visible and c.damage.spark_at != Vector3.INF and c.damage.spark_at.distance_squared_to(seen_from) < 90.0 * 90.0:
+			_sparks[k].global_position = c.damage.spark_at
+			_sparks[k].direction = (Vector3(-c.vel.x, 0, -c.vel.y).normalized() + Vector3.UP * 0.55).normalized()
+			_sparks[k].emitting = true
+			k += 1
+	for rest in range(k, 3):
+		_sparks[rest].emitting = false
+
+
 ## Scale the scraps' brightness, for night.
 func tint(k: float) -> void:
 	for c: Array in _colours:

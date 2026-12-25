@@ -102,8 +102,9 @@ class Builder:
 		n.append(nn); n.append(nn); n.append(nn)
 		if aged:
 			var q := _rims if _rims else [Vector4(0, _off(a, b, d), 0, FAR), Vector4(0, 0, _off(b, d, a), FAR), Vector4(_off(d, a, b), 0, 0, FAR)]
-			for k: int in ([0, 2, 1] if v[-1] == b and b != d else [0, 1, 2]):
-				var w: Vector4 = q[k]
+			var turned := v[-1] == b and b != d
+			for k in 3:      # no list to loop over: the thread that dents the cars builds cards as well
+				var w: Vector4 = q[(3 - k) % 3 if turned else k]
 				rim.append(Vector2(w.x, w.y))
 				rim2.append(Vector2(w.z, w.w))
 
