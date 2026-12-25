@@ -109,14 +109,14 @@ func _car(c: Car, track: Track, lamps: bool, night: bool, kind: String, cam: Rac
 	var rise := maxf(_road(c, track, c.half_len + 3.0, 0.0) - ground.y + 0.1, 0.0)
 	for side: float in [-1.0, 1.0]:
 		var x := side * c.half_wid * 0.62
-		if not c.lost.has("tail%d" % int(side)):
+		if not c.damage.lost.has("tail%d" % int(side)):
 			var tail := (0.45 if lamps else 0.0) + brake * (0.95 if lamps else 0.8)
 			if tail > 0.02:
 				var at := body * (c.tail_lamp * Vector3(side, 1, 1))
 				_put(at + toward, _facing, Vector2.ONE * (0.8 + brake * 1.0), RED, tail)
 				if wet:
 					_put(ground - f * c.half_len + c_side(c) * x + away * 1.7, mirror, Vector2(0.5, 4.2), RED, tail * 0.55)
-		if lamps and not c.lost.has("head%d" % int(side)):
+		if lamps and not c.damage.lost.has("head%d" % int(side)):
 			var at := body * (c.head_lamp * Vector3(side, 1, 1))
 			_put(at + toward, _facing, Vector2.ONE * (1.7 if night or kind == "fog" else 1.3), WARM, 0.75 if night else 0.55)
 			if wet:

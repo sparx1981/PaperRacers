@@ -1,6 +1,7 @@
 extends RefCounted
 ## The inside of a closed car as seen from outside: a tub sunk between the doors, with a dash, seats, tunnel and rear bay. It goes into
-## the body's own mesh, so it costs triangles but no extra draw. Coachwork.shell() leaves the body open where plan() says. From Paper Rally.
+## the body's own mesh, so it costs triangles but no extra draw. The body panel that used to run through the cabin at window height is
+## left open by Coachwork.shell, which reads the same measurements from plan(). From Paper Rally.
 
 const Coachwork := preload("res://scripts/car/coachwork.gd")
 
@@ -10,7 +11,7 @@ const CARD := Color("#8f8780")
 const SEAT := Color("#6a6364")
 const METAL := Color("#ada99d")
 const DARK := Color("#3b383d")
-const LOW := 0.80      # vertex alpha at the bottom of the tub: the shader reads it as shade in a deep fold
+const LOW := 0.80      # shade at the bottom of the tub
 
 
 ## Where the tub fits, in body space. The rear wheels need the outer part of the car behind `mid`, so the bay is narrower there unless
@@ -31,7 +32,8 @@ static func plan(p: Dictionary, style: String) -> Dictionary:
 
 
 ## `eye` is the centre of the driver's helmet as CarModel.seat_place() gives it, so the seat and wheel meet the driver.
-static func build(b: PaperKit.Builder, car: Dictionary, p: Dictionary, style: String, eye: Vector3) -> void:
+static func build(car: Dictionary, p: Dictionary, style: String, eye: Vector3) -> ArrayMesh:
+	var b := PaperKit.Builder.new(59)
 	var at := plan(p, style)
 	# Short cabins (the city car, the beetle) have the wheel right under the windscreen: the dash gives way, never the glass.
 	var dash: float = minf(maxf(minf(float(at.scuttle) - 0.30, float(at.front) - 0.05), eye.z + 0.45), float(at.scuttle) - 0.22)
@@ -54,10 +56,11 @@ static func build(b: PaperKit.Builder, car: Dictionary, p: Dictionary, style: St
 	var room: float = eye.z - 0.32 - float(at.back)
 	if room > 0.66:
 		_spare(b, Vector3(0, deep + 0.14, float(at.back) + room * 0.5), minf(0.29, float(at.slim) - 0.05))
+	return b.mesh()
 
 
 static func _shade(c: Color, a: float) -> Color:
-	return PaperKit.lin(c, a)
+	return PaperKit.lin(c.darkened(1.0 - a))
 
 
 ## An upright wall, lit at the top and shaded towards the floor.

@@ -12,6 +12,8 @@ var still := false   # for photographs
 var _vp: SubViewport
 var _holder: Node3D
 var _fans: Array = []
+var _finish := CarFinish.new()
+var _coat := Shine.coat()
 var _t := 0.0
 var _landed := 1.0
 var _yaw := POSE
@@ -25,7 +27,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE if still else Control.MOUSE_FILTER_STOP
 	expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	stretch_mode = TextureRect.STRETCH_SCALE
-	self_modulate = Color(1.2, 1.2, 1.2)
+	material = strong()
 	_vp = SubViewport.new()
 	_vp.own_world_3d = true
 	_vp.transparent_bg = true
@@ -49,6 +51,13 @@ func _ready() -> void:
 		l.light_energy = light[1]
 		l.rotation = Vector3(deg_to_rad(light[2]), deg_to_rad(light[3]), 0)
 		_vp.add_child(l)
+		if light[1] == 0.5:
+			_coat.set_shader_parameter("sun_way", l.basis.z)
+			_coat.set_shader_parameter("sun_k", 0.45)
+			var even := Image.create(1, 1, false, Image.FORMAT_RGBA8)      # and no clouds, which break into squares on fine folds
+			even.fill(Color(1, 1, 1, 0.52))
+			_coat.set_shader_parameter("clouds", ImageTexture.create_from_image(even))
+			_coat.set_shader_parameter("sky", Color(0.27, 0.32, 0.36))      # a grey hall: the paint must look like the pot
 	var cam := Camera3D.new()
 	cam.fov = 28
 	cam.position = Vector3(0, 6.2, 9.8)
@@ -62,6 +71,17 @@ func _ready() -> void:
 ## Drawn finer than the menu's own units, as phones show about two pixels to each.
 func _fit() -> void:
 	_vp.size = Vector2i((size * 1.6).max(Vector2(8, 8)))
+
+
+static var _strong: ShaderMaterial
+
+
+## The colour of pictures of cars in the menus.
+static func strong() -> ShaderMaterial:
+	if _strong == null:
+		_strong = ShaderMaterial.new()
+		_strong.shader = preload("res://shaders/showroom.gdshader")
+	return _strong
 
 
 ## A picture of it standing still, for the row of cars.
@@ -82,7 +102,10 @@ func shot() -> Image:
 func show_car(c: Dictionary, drop := true) -> void:
 	for ch in _holder.get_children():
 		ch.queue_free()
-	var made := CarModel.build(c, PaintJob.number(c), mat)
+	var made := CarModel.build(c, PaintJob.number(c), mat, true)
+	_finish.dress(made, c, mat)
+	made.seen.material_overlay = _coat
+	Showcase.dress(made, String(c.id), 0.0)
 	_holder.add_child(made["root"])
 	_fans = made["fans"].map(func(f: Node3D) -> Node: return f.get_child(0))
 	if drop:

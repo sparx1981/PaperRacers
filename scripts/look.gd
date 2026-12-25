@@ -2,11 +2,11 @@ class_name Look
 extends RefCounted
 ## How much of the picture is drawn. Low, Medium and High are fixed mixes; switching any one effect makes it Custom.
 
-const EFFECTS := [["colour", "Colour mood"], ["glow", "Lamp glow"], ["sun", "Sun rays"], ["shine", "Reflections"]]
+const EFFECTS := [["colour", "Colour mood"], ["glow", "Lamp glow"], ["sun", "Sun rays"], ["shine", "Reflections"], ["car", "Detailed car"]]
 const MIXES := {
-	"low": {"scenery": "low", "colour": false, "glow": false, "sun": false, "shine": false},
-	"medium": {"scenery": "medium", "colour": true, "glow": true, "sun": false, "shine": false},
-	"high": {"scenery": "high", "colour": true, "glow": true, "sun": true, "shine": true},
+	"low": {"scenery": "low", "colour": false, "glow": false, "sun": false, "shine": false, "car": false},
+	"medium": {"scenery": "medium", "colour": true, "glow": true, "sun": false, "shine": false, "car": true},
+	"high": {"scenery": "high", "colour": true, "glow": true, "sun": true, "shine": true, "car": true},
 }
 
 var graphics := "high"      # low, medium, high or custom

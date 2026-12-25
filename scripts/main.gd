@@ -20,6 +20,7 @@ var _cup := Championship.new()
 var ghost := Ghost.new()
 var mode := "title"            # title, race, trial
 var _paper: ShaderMaterial
+var _finish: CarFinish          # of the player's own car
 var _plants: ShaderMaterial   # the scenery's card, swaying in the wind
 var _scene: ShaderMaterial    # the scenery's card (cars, kerbs and barriers have their own)
 var _weather: Weather
@@ -78,6 +79,7 @@ var _count := 9
 var _unsaved := 0
 var volumes := Mixer.NORMAL.duplicate()
 var _photo: PhotoMode
+var _lenses: MeshInstance3D      # over the car's lamps while it is photographed
 var _tape: ReplayTape         # the race as it is written down, for a replay
 var _show: ReplayShow          # and while it is shown
 var _rest := false             # a replay has been watched: its cars stand still behind the results
@@ -129,6 +131,7 @@ func _ready() -> void:
 	Boards.worn.shader = preload("res://shaders/worn.gdshader")
 	Boards.worn.set_shader_parameter("skins", preload("res://assets/textures/skins.png"))
 	Boards.worn.set_shader_parameter("worn", preload("res://assets/textures/worn.png"))
+	_finish = CarFinish.new()
 	if _shot_dir == "":
 		_load_settings()
 	_sfx = Sfx.new()
@@ -170,6 +173,8 @@ func _build_world() -> void:
 	_world.build(track, _scene)
 	_world.materials.append(_plants)
 	_world.materials.append(_paper)
+	_world.materials.append_array(_finish.materials())
+	_world.finish = _finish
 	_world.materials.append(Boards.mat)
 	_world.materials.append(Boards.worn)
 	_world.wintry.append(_plants)
@@ -357,6 +362,7 @@ func _new_race(kind: String, level: String, laps: int) -> void:
 		_set_weather(track.def.weather, track.def.get("night", false), track.def.get("dusk", false))
 	else:
 		_set_weather(menu.weather, menu.night, menu.dusk)
+	race.finish = _finish if look.has("car") else null
 	if kind != "trial":
 		race.setup(track, _paper, level, laps if kind != "knockout" else 0, Race.FIELD, _auto or _bench != null)
 	else:
@@ -438,8 +444,8 @@ func _on_hit(at: Vector2, strength: float, c: Car) -> void:
 		_fx.burst(Vector3(at.x, c.level_at(at) + 0.6, at.y), strength, "snow" if at_edge and fence == Track.BANK else "paper")
 		if at_edge and _world.bends(fence):
 			_world.armco.bend(at, c.y, track.nrm[near] * way, strength)
+	c.add_damage(at, strength, c.struck_by)
 	if strength > 4.0:
-		c.add_damage(at, strength)
 		var i := track.index_at(c.s)
 		var side := 0 if c.lat >= 0.0 else 1
 		if track.kind[side][i] == Track.TYRES and absf(c.lat) > Track.WIDTH * 0.5 - c.half_wid - 0.6:
@@ -741,6 +747,7 @@ func _show_title(first := false) -> void:
 	add_child(race)
 	race.player_car = car_id
 	_set_weather(track.def.weather, false, track.def.get("dusk", false))
+	race.finish = _finish if look.has("car") else null
 	race.setup(track, _paper, "medium", 3, Race.FIELD)
 	car = race.player.car
 	cam.snap(car)
@@ -768,9 +775,11 @@ func _open_photo() -> void:
 	_photo.closed.connect(_close_photo)
 	menu.hand_over(_photo)
 	_survey(true)
+	_lenses = car.show_glass(1.0 if night or weather != "clear" else 0.0)
 
 
 func _close_photo() -> void:
+	car.hide_glass(_lenses)
 	_photo.leave()
 	_photo = null
 	_survey(true)
@@ -1290,6 +1299,7 @@ func _pool(mesh: Mesh, count: int) -> MultiMesh:
 
 
 func _update_effects(delta: float) -> void:
+	_fx.drag(race.entries.map(func(e: Dictionary) -> Car: return e.car), cam.global_position)
 	for e: Dictionary in race.entries:
 		var c: Car = e.car
 		var sliding := not c.airborne and c.speed() > 6.0 and (c.slip > 0.16 or c.rear_lock > 0.5) and race.started()
@@ -1299,9 +1309,9 @@ func _update_effects(delta: float) -> void:
 		var dusty := (off or loose) and not track.awash(c.s) and track.paving_at(c.s) != "wash" and not c.airborne and c.speed() > 5.0 and not _weather.snowy and not e.has("rescue") and not (track.dirt and not off and weather == "rain")
 		# On a dirt road everyone trails dust, thickest when sliding and thin for cars far from the player.
 		var dust := 1.0 if off or not loose else (0.30 + clampf(c.slip * 2.0, 0.0, 0.7)) * (1.0 if c == car else 0.6)
-		if c.smoking > 0.0 and randf() < delta * (5.0 + 7.0 * c.smoking):
-			var grey := 0.80 - 0.18 * c.smoking + randf() * 0.08      # pale wisps, a shade darker once the engine is really done for
-			_puff(c.position + Vector3(c.fwd().x, 0, c.fwd().y) * c.half_len * 0.6 + Vector3(randf_range(-0.3, 0.3), 1.0, randf_range(-0.3, 0.3)), _airy(Color(grey, grey, grey * 1.03), 0.24 + 0.08 * c.smoking), 0.8, 2.6, c)
+		if c.damage.smoking > 0.0 and randf() < delta * (5.0 + 7.0 * c.damage.smoking):
+			var grey := 0.80 - 0.18 * c.damage.smoking + randf() * 0.08      # pale wisps, a shade darker once the engine is really done for
+			_puff(c.position + Vector3(c.fwd().x, 0, c.fwd().y) * c.half_len * 0.6 + Vector3(randf_range(-0.3, 0.3), 1.0, randf_range(-0.3, 0.3)), _airy(Color(grey, grey, grey * 1.03), 0.24 + 0.08 * c.damage.smoking), 0.8, 2.6, c)
 		if not _mark_prev.has(c):
 			_mark_prev[c] = [null, null]
 		for w in 2:
@@ -1457,3 +1467,7 @@ func _shots(delta: float) -> void:
 	if _shot_i == 710:
 		get_viewport().get_texture().get_image().save_png("%s/results.png" % _shot_dir)
 		get_tree().quit()
+
+
+func _exit_tree() -> void:
+	DentJob.close()

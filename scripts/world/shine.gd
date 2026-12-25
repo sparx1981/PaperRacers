@@ -7,17 +7,22 @@ static var _around: ImageTexture
 
 var on := false
 var wet := false             # a tarmac road in the rain
-var _coat := ShaderMaterial.new()
+var _coat := coat()
 var _mirrors := {}           # car -> [the upside-down copy, its material]
 var _world: World
 
 
 func _init(world: World) -> void:
 	_world = world
-	_coat.shader = preload("res://shaders/gloss.gdshader")
-	_coat.set_shader_parameter("around", around())
-	_coat.set_shader_parameter("clouds", preload("res://assets/textures/surf_ground.png"))
-	_coat.render_priority = 1
+
+
+static func coat() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/gloss.gdshader")
+	m.set_shader_parameter("around", around())
+	m.set_shader_parameter("clouds", preload("res://assets/textures/surf_ground.png"))
+	m.render_priority = 1
+	return m
 
 
 ## A small picture of what is overhead: sky in the middle, a ragged skyline round the rim, and lamps along it.
@@ -48,6 +53,8 @@ static func around() -> ImageTexture:
 func tone(dark: float, clear: bool) -> void:
 	var sky: Color = _world.env.background_color
 	_coat.set_shader_parameter("sky", sky.lightened(0.25))
+	if _world.finish:
+		_world.finish.tone(sky.lightened(0.25), sky.darkened(0.45))
 	_coat.set_shader_parameter("rim", (_world.materials[0] as ShaderMaterial).get_shader_parameter("leak") if not _world.materials.is_empty() else Color("#a0602c"))
 	_coat.set_shader_parameter("sun_way", _world.sun.global_basis.z)
 	_coat.set_shader_parameter("sun_ink", _world.sun.light_color)

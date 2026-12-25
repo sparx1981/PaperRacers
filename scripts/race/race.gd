@@ -27,6 +27,7 @@ var shown: Array = []         # all entries as they stood on the grid, for a rep
 var _next_event := 0
 var out: Array = []           # entries that were knocked out, the first to go first. `out` in an entry says when
 var player_car := "comet"
+var finish: CarFinish      # for the player's car, if it is to be the detailed one
 var day := -1                 # in a cup: which race it is. Every rival has better and worse days
 
 
@@ -62,7 +63,7 @@ func setup(trk: Track, mat: Material, level_id: String, laps: int, field: int, a
 			stats.merge(mine, true)
 		var car := Car.new()
 		add_child(car)
-		car.setup(stats, track, mat)
+		car.setup(stats, track, mat, finish if is_player else null)
 		var entry := {"car": car, "driver": null, "name": display, "laps": 0, "lap_start": 0.0, "best": INF, "finish": INF, "falls": 0, "resets": 0, "last": INF}
 		if not is_player:
 			car.ramp_share = Car.RAMP_SHARE_RIVAL
@@ -123,7 +124,9 @@ func _again(event: Array, tape: ReplayTape) -> void:
 		"hit":
 			if not e.has("rescue"):
 				tape.pose(car, event[2], event[0])
+			car.struck_by = _hitter(event)
 			car.struck.emit(event[3], event[4])
+			car.struck_by = null
 		"land":
 			car.landed.emit(event[3])
 		"fell":
@@ -135,6 +138,11 @@ func _again(event: Array, tape: ReplayTape) -> void:
 			if not e.has("rescue"):
 				tape.pose(car, event[2], event[0])
 			_knock_out(e)
+
+
+## The car that did it, if the tape says it was one.
+func _hitter(event: Array) -> Car:
+	return shown[event[5]].car if event.size() > 5 and event[5] >= 0 else null
 
 
 ## Straight on to a later moment. Dents are there and cars that are out are gone, but nothing is seen or heard of it.
@@ -151,7 +159,7 @@ func skip(tape: ReplayTape, to: float) -> void:
 		var e: Dictionary = shown[event[2]]
 		if event[1] == "hit" and event[4] > 4.0 and not e.has("out"):
 			tape.pose(e.car, event[2], event[0])
-			e.car.add_damage(event[3], event[4])
+			e.car.add_damage(event[3], event[4], _hitter(event), event[0])
 		elif event[1] == "out" and not e.has("out"):
 			e["out"] = event[0]
 			entries.erase(e)
@@ -320,8 +328,12 @@ func _contacts() -> void:
 				var closing := (a.vel - b.vel).dot(n)
 				if closing > 2.0:
 					var at := (a.pos + b.pos) * 0.5
+					a.struck_by = b
+					b.struck_by = a
 					a.struck.emit(at, closing)
 					b.struck.emit(at, closing)
+					a.struck_by = null
+					b.struck_by = null
 				if closing > 0.0:
 					a.vel -= n * closing * 0.6
 					b.vel += n * closing * 0.6

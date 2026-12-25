@@ -34,13 +34,15 @@ static func look(car: Dictionary) -> int:
 
 
 ## A concept car's shell, or the bumper `part`, with its design cut into the paint. `least` leaves out smaller triangles first, as the
-## distant copy does: afterwards the slivers along every edge would go missing.
-static func designed(car: Dictionary, b: PaperKit.Builder, part := "", least := 0.0) -> ArrayMesh:
+## distant copy does: afterwards the slivers along every edge would go missing. An array given as `pieces_of` is told which triangle of `b`
+## each new one was cut from.
+static func designed(car: Dictionary, b: PaperKit.Builder, part := "", least := 0.0, pieces_of: Variant = null) -> ArrayMesh:
 	var paint := _bodywork(car, part)
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var c := PackedColorArray()
 	var shade := PackedFloat32Array()
+	var whole := PackedFloat32Array()
 	var full := PaperKit.lin(car.body)
 	for i in range(0, b.v.size(), 3):
 		if least > 0.0 and b.c[i].a >= 0.5 and (b.v[i + 1] - b.v[i]).cross(b.v[i + 2] - b.v[i]).length() < 2.0 * least:
@@ -49,12 +51,17 @@ static func designed(car: Dictionary, b: PaperKit.Builder, part := "", least := 
 			v.append(b.v[i + k])
 			n.append(b.n[i + k])
 			c.append(b.c[i + k])
+			if pieces_of != null:
+				whole.append(i / 3)
 			# The cut edges of a sheet are the same paint, only darker.
 			var q := b.c[i + k]
 			var deep := (q.r * full.r + q.g * full.g + q.b * full.b) / maxf(full.r * full.r + full.g * full.g + full.b * full.b, 0.0001)
 			shade.append(clampf(deep, 0.0, 1.0) if i / 3 < paint.size() and paint[i / 3] else -1.0)
 	var out := PaperKit.Builder.new()
-	var cut := Liveries.paint(Liveries.shapes(car), car.body, v, n, c, shade, PackedVector2Array(), PackedFloat32Array(), 2.0 * least)
+	var cut := Liveries.paint(Liveries.shapes(car), car.body, v, n, c, shade, PackedVector2Array(), whole, 2.0 * least)
+	if pieces_of != null:
+		for i in range(0, cut[4].size(), 3):
+			pieces_of.append(int(cut[4][i]))
 	out.v = cut[0]
 	out.n = cut[1]
 	out.c = cut[2]
@@ -108,6 +115,7 @@ static func _outside(from: PaperKit.Builder, P: Dictionary) -> PaperKit.Builder:
 		var m := (from.v[i] + from.v[i + 1] + from.v[i + 2]) / 3.0
 		if m.y < up and absf(m.x) < float(P.W) * 0.41 and m.z > float(P.cab_r) + 0.02 and m.z < float(P.cab_f) - 0.02:
 			continue
+		out.laid_on.append(from.laid_on[i / 3])
 		for k in 3:
 			out.v.append(from.v[i + k])
 			out.n.append(from.n[i + k])
@@ -237,6 +245,7 @@ static func _lay(out: PaperKit.Builder, b: PaperKit.Builder, only: PackedByteArr
 						var at := piece[tris[t + j]]
 						c3.append(xf * Vector3(at.x, at.y, p.z - (up.x * (at.x - p.x) + up.y * (at.y - p.y)) / up.z) + n * high)
 					out.tri3(c3[0], c3[1], c3[2], n, cols[k], cols[k], cols[k])
+					out.laid_on.append(i)
 
 
 ## One mesh out of the car's and what lies on it.

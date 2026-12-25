@@ -12,6 +12,7 @@ var _fence_line: Array = [[], []]      # on either side: [i, from, to, inward]
 var sun: DirectionalLight3D
 var env: Environment
 var grade: Grade
+var finish: CarFinish      # of the player's own car: it mirrors this sky
 var materials: Array = []   # every material here, so the weather can tint their shadows
 var wintry: Array = []      # the card ones that snow settles on
 var _tarmac: ShaderMaterial

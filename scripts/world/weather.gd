@@ -74,9 +74,6 @@ var _wake: Wake              # what cars throw up where water lies over the road
 var _splash_i := 0
 var _wet_cars := {}           # car -> the puddle it is in
 var _wheels := {}             # car -> where its wheels last cut
-var _lamp_quads := {}         # car -> its head and tail lamps
-var _head_mat: StandardMaterial3D
-var _tail_mat: StandardMaterial3D
 var _bolt := 8.0              # seconds to the next flash
 var _flash := 0.0
 var _rumble := -1.0
@@ -124,8 +121,6 @@ func setup(track: Track, lake: Lake, world: World, sfx: Sfx) -> void:
 	_beams = Sunbeams.new()
 	add_child(_beams)
 	_beams.build(track)
-	_head_mat = _unshaded(Color("#fff3c4"))
-	_tail_mat = _unshaded(Color("#ff3b2a"))
 	_rain_sound = LoopPlayer.new(Sfx.loop("rain"))
 	add_child(_rain_sound)
 	_rain_sound.play()
@@ -316,7 +311,6 @@ func new_race() -> void:
 	_sprays.clear()
 	_wet_cars.clear()
 	_wheels.clear()
-	_lamp_quads.clear()   # they belong to the cars and go with them
 	_bolt = 5.0
 	_flash = 0.0
 	_rumble = -1.0
@@ -486,28 +480,7 @@ func _headlights(entries: Array) -> void:
 			var f := c.fwd()
 			var at := c.pos + f * (c.half_len - 0.2)
 			v = Vector4(at.x, at.y, f.x, f.y)
-			if not _lamp_quads.has(c):
-				_lamp_quads[c] = _car_lamps(c)
-			if not c.lost.is_empty():
-				for k in 4:
-					_lamp_quads[c][k].visible = not c.lost.has(["head-1", "head1", "tail-1", "tail1"][k])
 		_share("w_head%d" % i, v)
-
-
-func _car_lamps(c: Car) -> Array:
-	var out: Array = []
-	for end: float in [1.0, -1.0]:
-		for side: float in [-1.0, 1.0]:
-			var m := MeshInstance3D.new()
-			var box := BoxMesh.new()
-			box.size = Vector3(0.34, 0.16, 0.08)
-			m.mesh = box
-			m.material_override = _head_mat if end > 0.0 else _tail_mat
-			m.position = Vector3(side * c.half_wid * 0.62, 0.62, end * (c.half_len + 0.02))
-			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			c.add_child(m)
-			out.append(m)
-	return out
 
 
 # --- lightning -----------------------------------------------------------------------------------

@@ -460,7 +460,7 @@ func settings() -> void:
 	var ticked: Array = []
 	for e: Array in Look.EFFECTS:
 		ticked.append([e[0], e[1]])
-	_choice(v, "Effects", "Tap one to switch it on or off. Red is on", ticked, null, func(o): effect_changed.emit(o, not look.has(o)), 800.0, false, 58.0, func(o): return look.has(o))
+	_choice(v, "Effects", "Red is on. A detailed car comes with the next race", ticked, null, func(o): effect_changed.emit(o, not look.has(o)), 800.0, false, 58.0, func(o): return look.has(o))
 	var views: Array = []
 	for k in RaceCamera.VIEWS.size():
 		views.append([k, RaceCamera.VIEWS[k][0]])
@@ -1477,7 +1477,7 @@ class Thumb:
 		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		pic.position = Vector2(22, 5)
 		pic.size = Vector2(86, 56)
-		pic.self_modulate = Color(1.22, 1.22, 1.22)
+		pic.material = CarPreview.strong()
 		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(pic)
 		var l := Label.new()

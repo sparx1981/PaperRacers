@@ -7,6 +7,7 @@ extends RefCounted
 
 const Concepts := preload("res://scripts/car/concept_coachwork.gd")
 const Coachwork := preload("res://scripts/car/coachwork.gd")
+const Trim := preload("res://scripts/car/car_trim.gd")
 const Cabin := preload("res://scripts/car/cabin.gd")
 
 
@@ -289,6 +290,23 @@ static func _rear_finish(tail: PaperKit.Builder, bumper: PaperKit.Builder, car: 
 			Transform3D.IDENTITY, rubber)
 
 
+## The close-up finish of the detailed car (see car_trim.gd). Lettering that belongs on the bumper goes into `bumper`, so it is torn off
+## with it.
+static func _fine_finish(b: PaperKit.Builder, bumper: PaperKit.Builder, car: Dictionary, number: int, lenses: Array[Rect2]) -> void:
+	var style: String = car.style
+	var fine := PaperKit.Builder.new(36)
+	if Concepts.handles(style) or style == "buggy":
+		Trim.open_rear(fine, car, number)
+	else:
+		var profile := shape(style)
+		var fold := _body_taper(style)
+		var table := lenses.map(func(r: Rect2) -> Array: return [r.position.x, r.position.y, r.size.x, r.size.y])
+		Trim.body(fine, car, profile, {"rear_lenses": table}, fold.y)
+		_fold_overhang(fine, float(profile.L), fold)
+		Trim.bumper_name(bumper, car, profile, str(REAR_VARIANT.get(style, "")))
+	b.add_mesh(fine.mesh(), Transform3D())
+
+
 static func shape(style: String) -> Dictionary:
 	var P: Dictionary = Concepts.profile(style) if Concepts.handles(style) else STYLES.get(style, STYLES["evo"]).duplicate()
 	P["cab_h"] = P["cab"]
@@ -446,7 +464,6 @@ static func _assemble(car: Dictionary, number: int, mat: Material, keep_detail: 
 			cab_col = PaperKit.CREAM if body_c.v < 0.8 else Color("#2b2b2b")
 		cab_col = car.get("roof", cab_col)
 		Coachwork.cabin(b,glazing,style,cab,cw,cab_col)
-		Cabin.build(b, car, P, style, seat_place(style, Vector3(0.36, top_y + cab_h * 0.55, _seat_z(P))))
 		_windscreen_wipers(b, cab, cw*0.92, ink)
 		for xs in [1.0, -1.0]:
 			var dz := (cab_r + cab_f) * 0.5
@@ -716,13 +733,21 @@ static func _assemble(car: Dictionary, number: int, mat: Material, keep_detail: 
 	var taper := _body_taper(style)
 	_fold_overhang(b, L, taper)
 	_fold_overhang(det["sp"], L, taper)
+	# Driver's eyes: left seat, just behind the windscreen base, below the roof line.
+	var head := Vector3(0.36, top_y + cab_h * 0.55, _seat_z(P))
+	if style in ["buggy", "scorpion", "sandrail"]:
+		head = Vector3(0.0, y0 + 1.0, 0.0)
+	if style != "buggy" and not Concepts.handles(style):
+		b.add_mesh(Cabin.build(car, P, style, seat_place(style, head)), Transform3D())
 	if shell_only:
 		return {"shell": b, "parts": det}
 	var on := Paintwork.pattern_on(car, b)
 	var print_mesh := livery_mesh(car, number)
 	if print_mesh.get_surface_count() > 0:
 		b.add_mesh(print_mesh, Transform3D())
-	on.add_mesh(Paintwork.stickers_on(car, b).mesh(), Transform3D())
+	var stickers := Paintwork.stickers_on(car, b)
+	on.add_mesh(stickers.mesh(), Transform3D())
+	on.laid_on.append_array(stickers.laid_on)
 	var artwork := on.mesh(true)
 
 	for i in beams.size():
@@ -731,12 +756,16 @@ static func _assemble(car: Dictionary, number: int, mat: Material, keep_detail: 
 	for i in rear_lenses.size():
 		rear_lenses[i].position.x *= 1.0-taper.y
 		rear_lenses[i].size.x *= 1.0-taper.y
+	var plain := b.v.size() / 3      # from here on it is the fine finish
+	if keep_detail:
+		_fine_finish(b, det["br"], car, number, rear_lenses)
 	var root := Node3D.new()
 	var body := Node3D.new()
 	root.add_child(body)
 	var mi := MeshInstance3D.new()
 	var is_designed := Paintwork.Liveries.has(style) and int(car.look) >= 0
-	mi.mesh = Paintwork.designed(car, b) if is_designed else b.mesh(true)
+	var pieces_of: Variant = [] if keep_detail and is_designed else null
+	mi.mesh = Paintwork.designed(car, b, "", 0.0, pieces_of) if is_designed else b.mesh(true)
 	mi.material_override = mat
 	body.add_child(mi)
 	var panes: MeshInstance3D
@@ -820,12 +849,8 @@ static func _assemble(car: Dictionary, number: int, mat: Material, keep_detail: 
 			_add_inner_wheel(steer, spin, bound.size.x * .5, bound.size.y * .5, mat, car["style"] == "buggy")
 		root.add_child(steer)
 		wheels.append(steer)
-	# Driver's eyes: left seat, just behind the windscreen base, below the roof line.
-	var head := Vector3(0.36, top_y + cab_h * 0.55, _seat_z(P))
-	if style in ["buggy", "scorpion", "sandrail"]:
-		head = Vector3(0.0, y0 + 1.0, 0.0)
 	return {"root": root, "body": body, "wheels": wheels, "length": L, "width": W, "wheel_r": wr, "head": head,
-		"lamp": Vector3(0, y0 + float(P["nose"]) * 0.7, L * 0.5 + 0.1), "exhaust": Vector3(-W * 0.29, y0 + 0.03, -L * 0.5 - 0.12), "style": style, "beam_mounts": beams, "rear_lenses": rear_lenses, "detach": detach, "seen": seen, "glazing": panes, "flaps": flap_nodes, "fans": Concepts.fan_rotors(body, style, mat)}
+		"lamp": Vector3(0, y0 + float(P["nose"]) * 0.7, L * 0.5 + 0.1), "exhaust": Vector3(-W * 0.29, y0 + 0.03, -L * 0.5 - 0.12), "style": style, "beam_mounts": beams, "rear_lenses": rear_lenses, "detach": detach, "seen": seen, "laid": {"on": on.laid_on, "plain": plain, "whole": [b.v, b.n], "pieces_of": pieces_of}, "glazing": panes, "flaps": flap_nodes, "fans": Concepts.fan_rotors(body, style, mat)}
 
 
 static var _glass: ShaderMaterial
@@ -1037,7 +1062,7 @@ static func livery_mesh(car: Dictionary, number: int) -> ArrayMesh:
 	var plate_y: float = y0 + p.tail * 0.60
 	var plate := Transform3D(Basis(Vector3.UP, PI), Vector3(0, plate_y, -L * 0.5 - 0.012))
 	if car.get("on_back", "") == "" or float(p.get("deck", 0.0)) >= 0.55:
-		_print_number(b, number, plate.translated_local(Vector3(0, 0, 0.034)), 0.086, ink)
+		Trim.plate(b, plate, W * 0.246, car, number)
 	# Lay the print against the folded bonnet, including the short Mini bonnet.
 	var rear_z := maxf(bon_end, cab_f)
 	var tip_z := L * 0.5 - 0.25
@@ -1449,7 +1474,7 @@ static func seat_place(style: String, eye: Vector3) -> Vector3:
 	match style:
 		"berlinette":   # the pointed apex cabin is low: seat the driver lower so the helmet stays under the glass
 			return Vector3(.31, eye.y - .1, eye.z + .08)
-		"beetle":   # the low round cabin: driver and seat sit lower so they stay inside the glass from outside
+		"beetle":   # the Scarab's low cabin: driver and seat sit lower so they stay inside the glass from outside
 			return Vector3(.31, eye.y - .09, eye.z)
 	# Fastbacks slope down right behind the helmet: move the crew forward, then lower, until it is under the rear glass.
 	var p := shape(style)
