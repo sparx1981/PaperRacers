@@ -113,6 +113,7 @@ func setup(car_stats: Dictionary, trk: Track, mat: Material) -> void:
 	_shell_arrays = (_model.get("seen", _body.get_child(0)) as MeshInstance3D).mesh.surface_get_arrays(0)
 	if _model.glazing:
 		_glass_arrays = (_model.glazing as MeshInstance3D).mesh.surface_get_arrays(0)
+	_body.add_child(CarModel.exterior_cabin(String(stats["style"]), m["head"], mat))      # somebody at the wheel
 	half_len = float(m["length"]) * 0.5
 	half_wid = float(m["width"]) * 0.5
 	head_lamp = Vector3(half_wid * 0.62, 0.62, half_len + 0.04)

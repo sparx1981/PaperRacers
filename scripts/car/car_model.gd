@@ -7,6 +7,7 @@ extends RefCounted
 
 const Concepts := preload("res://scripts/car/concept_coachwork.gd")
 const Coachwork := preload("res://scripts/car/coachwork.gd")
+const Cabin := preload("res://scripts/car/cabin.gd")
 
 
 ## Shape table. Profiles are side views (z forward, y up) built from: L length, W width, low body
@@ -434,7 +435,7 @@ static func _assemble(car: Dictionary, number: int, mat: Material, keep_detail: 
 		var arch_r := wr + 0.075
 		var deck := PackedVector2Array([Vector2(L*0.5,nose_y),Vector2(L*0.5-0.25,top_y-0.04),
 			Vector2(bon_end,top_y),Vector2(-L*0.5+float(P.deck),top_y),Vector2(-L*0.5+0.12,tail_y+0.04),Vector2(-L*0.5,tail_y)])
-		Coachwork.shell(b,style,P,deck,body_c)
+		Coachwork.shell(b,style,P,deck,body_c,Cabin.plan(P,style))
 		if style == "truck":
 			_truck_bed(b, P, body_c, acc)
 		# Cabin: raked windscreen and rear window printed as glass strips.
@@ -444,7 +445,8 @@ static func _assemble(car: Dictionary, number: int, mat: Material, keep_detail: 
 		if P.get("roof2", false):
 			cab_col = PaperKit.CREAM if body_c.v < 0.8 else Color("#2b2b2b")
 		cab_col = car.get("roof", cab_col)
-		Coachwork.cabin(b,glazing,style,cab,cw,cab_col,stripe)
+		Coachwork.cabin(b,glazing,style,cab,cw,cab_col)
+		Cabin.build(b, car, P, style, seat_place(style, Vector3(0.36, top_y + cab_h * 0.55, _seat_z(P))))
 		_windscreen_wipers(b, cab, cw*0.92, ink)
 		for xs in [1.0, -1.0]:
 			var dz := (cab_r + cab_f) * 0.5
@@ -1438,6 +1440,25 @@ static func _wheel_mesh(hub: Color, r: float, width: float, style: String) -> Ar
 static var _occupants := {}
 
 
+## The centre of the driver's helmet as seen from outside. The seat and the wheel are built around it (see cabin.gd).
+static func seat_place(style: String, eye: Vector3) -> Vector3:
+	if style.begins_with("concept_"):
+		return Vector3(.12, eye.y - .045, eye.z)
+	if style in ["buggy", "sandrail", "scorpion"]:
+		return eye + Vector3(.22 if style == "buggy" else 0., -.125, -.16)
+	match style:
+		"berlinette":   # the pointed apex cabin is low: seat the driver lower so the helmet stays under the glass
+			return Vector3(.31, eye.y - .1, eye.z + .08)
+		"beetle":   # the low round cabin: driver and seat sit lower so they stay inside the glass from outside
+			return Vector3(.31, eye.y - .09, eye.z)
+	# Fastbacks slope down right behind the helmet: move the crew forward, then lower, until it is under the rear glass.
+	var p := shape(style)
+	var behind: float = eye.z - .10 - float(p.cab_r)
+	var glass: float = float(p.ride) + float(p.low) + float(p.cab) * clampf(behind / float(p.back), 0., 1.)
+	var over := maxf(0., eye.y + .17 - glass)
+	return Vector3(.31, eye.y - clampf(over - .06, 0., .09), eye.z + minf(over, .08))
+
+
 static func exterior_cabin(style: String, eye: Vector3, mat: Material) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	node.name = "ExteriorCabin"
@@ -1447,19 +1468,7 @@ static func exterior_cabin(style: String, eye: Vector3, mat: Material) -> MeshIn
 	node.visibility_range_end_margin = 3.0
 	var prototype := style.begins_with("concept_")
 	var buggy := style in ["buggy", "sandrail", "scorpion"]
-	node.position = eye
-	if prototype:
-		node.position.x = .12
-		node.position.y -= .045
-	elif buggy:
-		node.position += Vector3(.22 if style == "buggy" else 0., -.125, -.16)
-	else:
-		node.position.x = .31
-		if style == "berlinette":
-			node.position.z += .08
-			node.position.y -= .1   # the pointed apex cabin is low: seat the driver lower so the helmet stays under the glass
-		elif style == "beetle":
-			node.position.y -= .09   # the Scarab's low cabin: driver and seat sit lower so they stay inside the glass from outside
+	node.position = seat_place(style, eye)
 	if not _occupants.has(style):
 		_occupants[style] = _driver_mesh(node.position, buggy, prototype)
 	node.mesh = _occupants[style]
@@ -1492,16 +1501,19 @@ static func _driver_mesh(origin: Vector3, buggy: bool, prototype: bool) -> Array
 		var top: Vector3 = rings[4]
 		var c := PaperKit.lin(shell)
 		b.tri3(r*top+Vector3.UP*top.y,t*top+Vector3.UP*top.y,cap,Vector3.UP,c,c,c)
-	# Reclined bucket, suit and fascia. Keep the existing cage and door panels.
-	b.box(Vector3(0,-.315,-.177),Vector3(.445,.54,.08),identity,charcoal)
-	b.box(Vector3(0,-.055,-.19),Vector3(.255,.22,.085),identity,charcoal)
+	# Closed cars have their seat, dash and wheel in the body (cabin.gd); the open ones get a bucket and fascia here.
+	var closed := not buggy and not prototype
+	if not closed:
+		b.box(Vector3(0,-.315,-.177),Vector3(.445,.54,.08),identity,charcoal)
+		b.box(Vector3(0,-.055,-.19),Vector3(.255,.22,.085),identity,charcoal)
 	b.box(Vector3(0,-.359,0),Vector3(.385,.455,.248),identity,suit)
 	var hub := Vector3(0,-.213,.32) if prototype else Vector3(0,-.30,.405)
 	if prototype:
 		b.box(Vector3(-origin.x,.596-origin.y,.445),Vector3(.73,.116,.18),identity,charcoal)
-	else:
-		b.box(Vector3(-origin.x,-.368,.575),Vector3(.68 if buggy else 1.07,.155,.155),identity,charcoal)
-	b.box(hub,Vector3(.285,.047,.049),identity,charcoal)
+	elif buggy:
+		b.box(Vector3(-origin.x,-.368,.575),Vector3(.68,.155,.155),identity,charcoal)
+	if not closed:
+		b.box(hub,Vector3(.285,.047,.049),identity,charcoal)
 	for side: float in [-1.,1.]:
 		b.box(Vector3(side*.102,-.32,.13),Vector3(.058,.364,.016),identity,belt)
 		var shoulder := Vector3(side*.182,-.187,.037)
@@ -1512,6 +1524,10 @@ static func _driver_mesh(origin: Vector3, buggy: bool, prototype: bool) -> Array
 		b.box(hand,Vector3(.083,.098,.086),identity,Color("#706e66"))
 		if buggy:
 			Coachwork.rod(b,Vector3(side*.11,-.56,0),Vector3(side*.115,-.51,.43),.096,charcoal)
+		elif closed:
+			Coachwork.rod(b,Vector3(side*.10,-.52,.02),Vector3(side*.115,-.47,.40),.080,suit)
+	if closed:
+		return b.mesh()
 	for i in 10:
 		var a := Vector2.from_angle(i*TAU/10.)
 		var d := Vector2.from_angle((i+1)*TAU/10.)

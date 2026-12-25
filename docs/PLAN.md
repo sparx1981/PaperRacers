@@ -466,3 +466,9 @@ After adding animals to a level, drive a lap both ways and check that none comes
   lines of a design, so the colour bends, dents and shades with the car. `Paintwork.designed` does it for the shell, the bumpers and the distant copy.
 - In the paint shop they stand where the other cars have the works' stripes (`Paintwork.choices`). The second and third come in their own colours
   until the player picks others (`PaintJob.design`). Any other pattern goes on a plain body, without the design.
+
+### Real cabins (since 0.30.1)
+
+- Cars used to have a flat panel level with the dash and the windows, because the closed body ran through the cabin. Now the body is open at the top
+  and the floor, seats, dash and a driver are sunk into it: `scripts/car/cabin.gd`, with `coachwork.gd` and `car_model.gd`. It comes from Paper Rally, and the same
+  files are in Paper Racers Landmarks: change them together.
