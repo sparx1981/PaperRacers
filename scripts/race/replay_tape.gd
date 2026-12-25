@@ -24,7 +24,7 @@ func start(race: Race, what: String, how: String, times: int) -> void:
 		var e: Dictionary = race.entries[k]
 		var car: Car = e.car
 		cars.append(car)
-		car.struck.connect(func(at: Vector2, hard: float): _note(race, "hit", k, [at, hard]))
+		car.struck.connect(func(at: Vector2, hard: float): _note(race, "hit", k, [at, hard, cars.find(car.struck_by)]))
 		car.landed.connect(func(hard: float): _note(race, "land", k, [hard]))
 	race.fallen.connect(func(e: Dictionary):
 		var c: Car = e.car

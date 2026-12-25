@@ -5,8 +5,11 @@ extends RefCounted
 ## the cars, follow every fold, and bend with the metal, for they are part of the same mesh.
 
 const NAMES := {"sweep": "Works stripe", "twins": "Twin stripes", "safari": "Broad band", "plain": "Plain", "checks": "Checks", "dots": "Dots", "split": "Two halves",
-	"zigzag": "Zigzag", "tiger": "Tiger", "camo": "Camouflage", "rays": "Sun rays", "flames": "Flames", "splats": "Paint splats", "stars": "Stars", "harlequin": "Diamonds", "waves": "Waves"}
+	"zigzag": "Zigzag", "tiger": "Tiger", "camo": "Camouflage", "rays": "Sun rays", "flames": "Flames", "splats": "Paint splats", "stars": "Stars", "harlequin": "Diamonds", "waves": "Waves",
+	"own1": "Second design", "own2": "Third design"}
 const PRINTED := ["sweep", "twins", "safari"]      # drawn by CarModel.livery_mesh, as from the works
+const Liveries := preload("res://scripts/car/concept_liveries.gd")
+const OWN := {"sweep": 0, "own1": 1, "own2": 2}      # a concept car's own three designs, cut into its paint (concept_liveries.gd)
 const PLACES := {"roof": "Roof", "bonnet": "Bonnet", "door": "Doors", "back": "Back"}
 ## Cars without a panel for a sticker in some of these places.
 const NO_ROOM := {"buggy": ["door", "back"], "sandrail": ["back"]}
@@ -14,12 +17,63 @@ const PROBE := Color(1, 0, 1)
 static var _painted := {}      # style -> which triangles of its shell are bodywork
 
 
+## The patterns a car can have: the concept cars have designs of their own where the others have the works' stripes.
+static func choices(car: Dictionary) -> Array:
+	if Liveries.has(car.style):
+		return OWN.keys() + NAMES.keys().filter(func(id: String) -> bool: return not id in PRINTED and not OWN.has(id))
+	return NAMES.keys().filter(func(id: String) -> bool: return id in PRINTED or not OWN.has(id))
+
+
+static func title(id: String, car: Dictionary) -> String:
+	return Liveries.title(car.style, OWN[id]) if OWN.has(id) and Liveries.has(car.style) else str(NAMES[id])
+
+
+## Which of its own designs a concept car wears; -1 for none, under one of the other patterns.
+static func look(car: Dictionary) -> int:
+	return OWN.get(car.get("pattern", "sweep"), -1)
+
+
+## A concept car's shell, or the bumper `part`, with its design cut into the paint. `least` leaves out smaller triangles first, as the
+## distant copy does: afterwards the slivers along every edge would go missing. An array given as `pieces_of` is told which triangle of `b`
+## each new one was cut from.
+static func designed(car: Dictionary, b: PaperKit.Builder, part := "", least := 0.0, pieces_of: Variant = null) -> ArrayMesh:
+	var paint := _bodywork(car, part)
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var c := PackedColorArray()
+	var shade := PackedFloat32Array()
+	var whole := PackedFloat32Array()
+	var full := PaperKit.lin(car.body)
+	for i in range(0, b.v.size(), 3):
+		if least > 0.0 and b.c[i].a >= 0.5 and (b.v[i + 1] - b.v[i]).cross(b.v[i + 2] - b.v[i]).length() < 2.0 * least:
+			continue
+		for k in 3:
+			v.append(b.v[i + k])
+			n.append(b.n[i + k])
+			c.append(b.c[i + k])
+			if pieces_of != null:
+				whole.append(i / 3)
+			# The cut edges of a sheet are the same paint, only darker.
+			var q := b.c[i + k]
+			var deep := (q.r * full.r + q.g * full.g + q.b * full.b) / maxf(full.r * full.r + full.g * full.g + full.b * full.b, 0.0001)
+			shade.append(clampf(deep, 0.0, 1.0) if i / 3 < paint.size() and paint[i / 3] else -1.0)
+	var out := PaperKit.Builder.new()
+	var cut := Liveries.paint(Liveries.shapes(car), car.body, v, n, c, shade, PackedVector2Array(), whole, 2.0 * least)
+	if pieces_of != null:
+		for i in range(0, cut[4].size(), 3):
+			pieces_of.append(int(cut[4][i]))
+	out.v = cut[0]
+	out.n = cut[1]
+	out.c = cut[2]
+	return out.mesh(true)
+
+
 ## The pattern for the shell `b`, before its stripes and numbers are printed on.
 static func pattern_on(car: Dictionary, b: PaperKit.Builder) -> PaperKit.Builder:
 	var out := PaperKit.Builder.new(5)
 	var P := CarModel.shape(car.style)
 	var pattern: String = car.get("pattern", "sweep")
-	if not pattern in PRINTED and pattern != "plain":
+	if not pattern in PRINTED and not OWN.has(pattern) and pattern != "plain":
 		var paint := _bodywork(car)
 		var half := Vector2(float(P.W) * 0.5, float(P.L) * 0.5)
 		_lay(out, b, paint, Transform3D(Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP), Vector3.ZERO), pattern_top(pattern, half, car.accent, car.stripe), 0.0025, float(P.ride) + float(P.low) * 0.35, 0.5)
@@ -44,6 +98,9 @@ static func stickers_on(car: Dictionary, b: PaperKit.Builder) -> PaperKit.Builde
 			continue
 		for spot: Array in places(P, where):
 			var xf: Transform3D = spot[0]
+			# Clockwise as it is looked at. The far door gets it mirrored, so a rocket points to the nose on both.
+			var turn := deg_to_rad(float(car.get("turn_" + where, 0)))
+			xf.basis *= Basis(Vector3.BACK, turn if where == "door" and xf.basis.z.x > 0.0 else -turn)
 			var shapes := Stickers.layers(id).map(func(l): return [_sized(l[0], spot[1]), l[1]])
 			var skin := _depth(b, xf, spot[1])
 			_lay(out, b, paint, xf, shapes, 0.012, skin - 0.2, 0.35, true, skin + 0.05)
@@ -58,6 +115,7 @@ static func _outside(from: PaperKit.Builder, P: Dictionary) -> PaperKit.Builder:
 		var m := (from.v[i] + from.v[i + 1] + from.v[i + 2]) / 3.0
 		if m.y < up and absf(m.x) < float(P.W) * 0.41 and m.z > float(P.cab_r) + 0.02 and m.z < float(P.cab_f) - 0.02:
 			continue
+		out.laid_on.append(from.laid_on[i / 3])
 		for k in 3:
 			out.v.append(from.v[i + k])
 			out.n.append(from.n[i + k])
@@ -103,20 +161,22 @@ static func places(P: Dictionary, where: String) -> Array:
 			return [[Transform3D(Basis(Vector3.UP, PI), Vector3(0, float(P.ride) + float(P.get("tail", 0.5)) * 0.58, 0)), clampf(float(P.get("tail", 0.5)) * 0.8, 0.34, 0.6)]]
 
 
-## Which triangles are painted in the body's colour: found by building the same shell once in a colour nothing else has.
-static func _bodywork(car: Dictionary) -> PackedByteArray:
-	if not _painted.has(car.style):
+## Which triangles of the shell, or of a bumper, are painted in the body's colour: found by building the same car once in a colour nothing
+## else has.
+static func _bodywork(car: Dictionary, part := "") -> PackedByteArray:
+	var key: String = car.style + part
+	if not _painted.has(key):
 		var test := car.duplicate()
 		test["body"] = PROBE
 		test["roof"] = PROBE
-		var c := CarModel.shell_of(test).c
+		var c := CarModel.shell_of(test, part).c
 		var is_paint := PackedByteArray()
 		is_paint.resize(c.size() / 3)
 		for i in is_paint.size():
 			var q := c[i * 3]
 			is_paint[i] = 1 if q.a > 0.1 and q.r > 0.1 and q.g < q.r * 0.35 and absf(q.r - q.b) < q.r * 0.2 else 0
-		_painted[car.style] = is_paint
-	return _painted[car.style]
+		_painted[key] = is_paint
+	return _painted[key]
 
 
 ## How far out the bodywork comes in the middle of a sticker, so that nothing inside the car gets any of it.
@@ -185,6 +245,7 @@ static func _lay(out: PaperKit.Builder, b: PaperKit.Builder, only: PackedByteArr
 						var at := piece[tris[t + j]]
 						c3.append(xf * Vector3(at.x, at.y, p.z - (up.x * (at.x - p.x) + up.y * (at.y - p.y)) / up.z) + n * high)
 					out.tri3(c3[0], c3[1], c3[2], n, cols[k], cols[k], cols[k])
+					out.laid_on.append(i)
 
 
 ## One mesh out of the car's and what lies on it.

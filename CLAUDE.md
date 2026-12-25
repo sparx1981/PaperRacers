@@ -26,3 +26,5 @@ A papercraft racing game for Android, in Godot 4.4.1 (GL Compatibility). Sister 
 - A quiet controller is a healthy one: it says nothing while a button is held still. Never let go of it, restart it or release its buttons
   because it is silent (`scripts/race/pad_feel.gd`).
 - A controller can come back under another number in the middle of a press. Whatever was held under the old number must be released.
+- Two threads must never loop over the same `const` list (`for x in LIST`): Godot passes the values through one shared slot and each thread gets
+  the other's. Use a `static var`. Dictionaries and `LIST[i]` are fine. The dents are worked out on another thread (`scripts/car/dent_job.gd`).

@@ -30,6 +30,7 @@ void fragment() {
 	float toward = max(dot(r, sun_way), 0.0);
 	float flash = (pow(toward, 70.0) * 1.2 + pow(toward, 12.0) * 0.26) * sun_k;
 	float paint = smoothstep(0.010, 0.07, max(COLOR.r, max(COLOR.g, COLOR.b))) * step(0.5, COLOR.a);
+	paint *= UV2.y > 0.45 ? 0.0 : UV2.y > 0.25 ? 1.0 : UV2.y > 0.15 ? 0.35 : 1.0;      // the detailed car: rubber and black trim shine less
 	ALBEDO = (seen * edge + sun_ink * flash) * paint;
 	ALPHA = edge * paint * 0.38;          // most of it is added, or white paint would go grey
 }

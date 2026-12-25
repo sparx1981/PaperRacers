@@ -303,7 +303,16 @@ car in `Race.setup`, so replays, ghosts and photographs show it. Nothing in it t
 - Which triangles are bodywork is found by building the shell once in a colour nothing else has.
 - Eight patterns and eight stickers are free; the rest are won by races (any mode but time trial) or cups: `PaintJob.PRIZES`. The results page says so.
 - A rival whose body is close to the colour the player has chosen gets another colour (`PaintJob.keep_apart`). Pace and names stay the same.
+- A sticker can be turned in steps of 15 degrees ("turn_door" and so on in the design). The far door gets the turn mirrored, so both lean towards the nose.
 - After adding a car style: check its stickers have room (`Paintwork.NO_ROOM`).
+
+**Turning the car** (0.30.0, `car_preview.gd`). On the car page and in the paint shop a finger turns the car. It runs on after a flick and stays as it
+was left; another car brings the pose and the gentle sway back.
+
+**Benchmark** (0.30.0, Settings > Picture > Benchmark; `benchmark.gd`). The computer drives Autumn Lake, City Run and Rainy Harbour on Low, Medium and
+High, always in the same car and camera: 18 seconds each, with 8 seconds' rest on a still page before each. Each track starts with another setting, so
+heat is shared out. Meanwhile `main.gd` saves no settings, nothing shakes, and the player's own settings come back at the end. Pause, Back or leaving the
+app stops it, and a stopped run is not kept. The result is in `user://benchmark.cfg`; "Copy report" adds draws and triangles.
 
 **Controllers.** `pad_feel.gd` and `tools/pad_motor` feel for the motors over USB without taking the buttons away. A controller
 says something only when something changes, so holding the brake at a standstill is silence too: **never** let go of it, restart it or
@@ -440,5 +449,66 @@ After adding animals to a level, drive a lap both ways and check that none comes
   turquoise), Thunder Stadium (orange, purple), Mud Bowl (green, violet) and Turbine Hall (blue, red). `Place.smoke_fans` puts them
   beside the road, never within reach of a car (clearance over 7 m). Burns 9 seconds, rests 4 to 9, always blows away from the road. It uses the
   aeroplanes' `SmokeTrail`, smaller. Keep it to a couple per level: it is background.
-- Smoke from a damaged car is pale and thin (`main.gd`, `c.smoking`), so the road can always be seen through it.
+- Smoke from a damaged car is pale and thin (`main.gd`, `c.damage.smoking`), so the road can always be seen through it.
 - `World.bends` says which barriers dent: Armco, and painted steel rails (Funfair, the Desk, Turbine Hall). Posts keep their foot in the ground.
+
+### A body of its own for each concept car
+
+- `scripts/car/concept_bodies.gd` gives the Apex, Halo, Aurelia, Relay and Wedge their own bodywork; `concept_coachwork.gd` keeps what they share
+  (floor, arms, canopy, seats). Both files are the same as in Paper Rally: change them there and here together.
+- `LAYOUT` in that file says where each one carries its lamps, exhaust and number. `Car.head_lamp`, `tail_lamp` and `pipe` take it from there, so
+  the glow sits on the lamps. All other cars keep the places they had.
+- In a race they are 8,800 to 12,500 triangles each; the Scorpion, the heaviest car before, is 12,100.
+
+### Three designs of their own for the concept cars
+
+- `scripts/car/concept_liveries.gd` (the same file as in Paper Rally) holds three designs for each concept car. The painted panels are cut along the
+  lines of a design, so the colour bends, dents and shades with the car. `Paintwork.designed` does it for the shell, the bumpers and the distant copy.
+- In the paint shop they stand where the other cars have the works' stripes (`Paintwork.choices`). The second and third come in their own colours
+  until the player picks others (`PaintJob.design`). Any other pattern goes on a plain body, without the design.
+
+## The detailed car (since 0.31.0)
+
+The player's own car is built finer than the rivals', as in Paper Rally: on the car page, in the paint shop, in races, in photo mode and in
+replays. Rivals, the ghost and parked cars stay as they are. "Detailed car" among the picture effects switches it off for races (Low does);
+the car page and paint shop always show it.
+
+- `CarFinish.dress` (`scripts/car/car_finish.gd`) takes a finished car from `CarModel`, so the shape, dents, loose parts, patterns and stickers
+  are the same for every car. It gives each triangle a material (paint, black trim, metal, lamp glass, rubber) from its colour.
+- **Worn paint** needs no picture per car. Paper Rally keeps 33 MB of them; here the distance of each corner to its triangle's folds is worked
+  out from the mesh (`_folds`, kept for the last few cars), and `bodywork.gdshader` rubs the paint off there. What the paint shop lays on the car
+  remembers which triangle it lies on (`Builder.laid_on`), so it wears together with the panel below.
+- **Fittings** (`scripts/car/fittings.gd`, `assets/fittings`): vents, latches, coolers, sills, tow hook, exhaust, mud flaps, fan guards and wheel faces
+  from Paper Rally's kit, one mesh on the body and one on each wheel, with `fittings.gdshader`.
+  They are dented together with the body (`dent_job.gd`), and what sat on a bumper goes when the bumper does.
+- The two shaders share `car_look.gdshaderinc` and are on their own, or `paper.gdshader` would grow too large for the phone.
+- A dent used to show only on the light body drawn beyond 40 m, so the chase views and photo mode showed none. Now a dented rival keeps the
+  light body, dents and all, close by as well.
+- The concept cars get only the wheel faces of the kit: `concept_bodies.gd` gives each its own coolers and pipes. Their designs are cut into the paint, and
+  each piece remembers its panel (`pieces_of`), so the wear runs across the cut.
+- After changing how cars look, run `tools/car_thumbs.gd` again for the small pictures.
+
+### Lamps, windows and trim as in Paper Rally 1.0.211 (since 0.32.0)
+
+- `car_trim.gd`, `cabin.gd`, `lenses.gd` and `showcase.gd` come from Paper Rally: panel gaps, rivets, louvres, lettered plates, a rear wiper, the
+  name on the bumper, a high brake lamp, a furnished cabin, fitted parts for the concept cars (`fittings.gd`, `CONCEPTS`).
+- `Showcase.dress` adds ridged lamp glass over a foil bowl and a bulb, and cut-paper reflections in the windows. Only in the showroom, the paint
+  shop and photo mode (`Car.show_glass`): too dear for a race with eight cars.
+- `showroom.gdshader` gives the pictures of cars in the menus their full colour; the race is not touched by it.
+- The night glow sits on the car's real lamps (two thirds up its nose and tail). The glowing boxes that used to stand in for lamps are gone.
+
+## Damage (since 0.32.0)
+
+Looks only: it never changes how a car drives. `car_damage.gd` keeps count for one car, `dent_job.gd` works the new shapes out on another
+thread, `panel_cut.gd` cuts doors, bonnet and boot out of the shell and swings them.
+
+- It builds up by zone. A first hard knock dents, scrapes and tears a little card. The next one springs the struck door open and leaves the
+  bumper or the wing hanging. More opens bonnet and boot, lets the bumper drag and spark; it wears through after 14 s of driving or falls off at
+  the next blow. The numbers are at the top of `car_damage.gd`.
+- A knock from another car rubs its colour off on the paint (`scuff.gdshader`), a barrier leaves grey.
+- Torn pieces of card belong to the shell and hang on to one of its corners, so they never float beside the car. At most 18 a car.
+- An open door shows its card, arm rest and strap; the bonnet an engine, the boot a fuel cell. Concept cars have no doors or lids: they dent,
+  scrape and lose parts.
+- One car is worked out at a time, the player's first. **Two threads must not loop over the same `const` list:** Godot hands both the same scratch
+  value. That skipped slots of a mesh now and then, and crashed. Static variables, dictionaries and `LIST[i]` are safe.
+- `DentJob.close` waits for the thread when the game closes; without it the game ended in a crash.
