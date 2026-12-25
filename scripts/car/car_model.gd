@@ -149,10 +149,12 @@ static func _match_bounds(full: MeshInstance3D, lite: MeshInstance3D) -> void:
 
 static func _lod_node(source: ArrayMesh, mat: Material) -> MeshInstance3D:
 	var lm := _lod_mesh(source)
-	if lm == null:
-		return null
+	return null if lm == null else _far_node(lm, mat)
+
+
+static func _far_node(mesh: ArrayMesh, mat: Material) -> MeshInstance3D:
 	var n := MeshInstance3D.new()
-	n.mesh = lm
+	n.mesh = mesh
 	n.material_override = mat
 	n.visibility_range_begin = LOD_DISTANCE
 	return n
@@ -339,17 +341,17 @@ class Suspension extends Node3D:
 			var side := signf(p.x)
 			for level: float in [-.12,.12]:
 				for fore: float in [-.27,.27]:
-					mounts.append(Vector3(side*.39,p.y+level+.08,p.z+fore))
+					mounts.append(Vector3(side*.39,p.y+level+.08,p.z+fore) if dune else Concepts.Bodies.arm_mount(side,p,level > 0.,fore))
 					ends.append(Vector3(-side*.12,level,0))
 			mounts.append(Vector3(side*.24,p.y-.05,p.z+.13))
 			ends.append(Vector3(-side*.1,-.06,.1))
 			if hopper and p.z < 0:
 				tops.append(Vector3(side*.33,1.06,-.86))
 			else:
-				tops.append(Vector3(side*.46,p.y+(.43 if dune else .19),p.z-.13))
+				tops.append(Vector3(side*.46,p.y+.43,p.z-.13) if dune else Vector3(side*.36,p.y+.07,p.z-.13))
 			var top: Vector3 = tops.back()
 			# Tie the upper eye into the chassis rail.
-			var rail := Vector3(side*.30,p.y+.10,top.z)
+			var rail := Vector3(side*(.30 if dune else .22),p.y+(.10 if dune else .02),top.z)
 			arms.set_instance_transform(20+tops.size()-1,link(rail,top))
 		pose(model.body.transform, model.wheels)
 
@@ -378,12 +380,15 @@ class Suspension extends Node3D:
 
 
 ## Only the pieces of the main shell, before anything is printed on it.
-static func shell_of(car: Dictionary) -> PaperKit.Builder:
-	return _assemble(car, 1, null, true, true).shell
+static func shell_of(car: Dictionary, part := "") -> PaperKit.Builder:
+	var raw := _assemble(car, 1, null, true, true)
+	return raw.shell if part == "" else raw.parts[part]
 
 
 static func _assemble(car: Dictionary, number: int, mat: Material, keep_detail: bool, shell_only := false) -> Dictionary:
 	var style: String = car.get("style", "evo")
+	if Paintwork.Liveries.has(style):
+		car = car.merged({"look": Paintwork.look(car)}, true)
 	var P := shape(style)
 	var body_c: Color = car["body"]
 	var acc: Color = car["accent"]
@@ -414,6 +419,8 @@ static func _assemble(car: Dictionary, number: int, mat: Material, keep_detail: 
 		Concepts.build(b, glazing, det, P, car)
 		for side: float in [-1,1]:
 			beams.append(Vector3(side*W*.30, ride+.16, L*.5+.04))
+		if Concepts.Bodies.LAYOUT.has(style):
+			beams = Concepts.Bodies.beams(style)
 	elif style == "buggy":
 		for side: float in [-1,1]:
 			beams.append(Vector3(side*W*0.22,y0+0.42,L*0.48+0.065))
@@ -708,7 +715,7 @@ static func _assemble(car: Dictionary, number: int, mat: Material, keep_detail: 
 	_fold_overhang(b, L, taper)
 	_fold_overhang(det["sp"], L, taper)
 	if shell_only:
-		return {"shell": b}
+		return {"shell": b, "parts": det}
 	var on := Paintwork.pattern_on(car, b)
 	var print_mesh := livery_mesh(car, number)
 	if print_mesh.get_surface_count() > 0:
@@ -728,7 +735,9 @@ static func _assemble(car: Dictionary, number: int, mat: Material, keep_detail: 
 	var body := Node3D.new()
 	root.add_child(body)
 	var mi := MeshInstance3D.new()
-	mi.mesh = b.mesh(true)
+	var is_designed := Paintwork.Liveries.has(style) and int(car.look) >= 0
+	var pieces_of: Variant = [] if keep_detail and is_designed else null
+	mi.mesh = Paintwork.designed(car, b, "", 0.0, pieces_of) if is_designed else b.mesh(true)
 	mi.material_override = mat
 	body.add_child(mi)
 	var panes: MeshInstance3D
@@ -740,7 +749,8 @@ static func _assemble(car: Dictionary, number: int, mat: Material, keep_detail: 
 		mi.add_child(panes)
 	var detach := {}
 	for key in det.keys():
-		var dmesh: ArrayMesh = (det[key] as PaperKit.Builder).mesh(true)
+		var piece: PaperKit.Builder = det[key]
+		var dmesh := Paintwork.designed(car, piece, key) if is_designed and not piece.v.is_empty() else piece.mesh(true)
 		if dmesh.get_surface_count() == 0:
 			continue
 		var dn := MeshInstance3D.new()
@@ -750,7 +760,7 @@ static func _assemble(car: Dictionary, number: int, mat: Material, keep_detail: 
 		detach[key] = dn
 	var seen := mi   # the shell drawn at racing distance
 	if lod_enabled and not keep_detail:
-		var body_lod := _lod_node(mi.mesh as ArrayMesh, mat)
+		var body_lod := _far_node(Paintwork.designed(car, b, "", LOD_MIN_AREA), mat) if is_designed else _lod_node(mi.mesh as ArrayMesh, mat)
 		if body_lod != null:
 			mi.visibility_range_end = LOD_DISTANCE
 			_match_bounds(mi, body_lod)
@@ -816,7 +826,7 @@ static func _assemble(car: Dictionary, number: int, mat: Material, keep_detail: 
 	if style in ["buggy", "scorpion", "sandrail"]:
 		head = Vector3(0.0, y0 + 1.0, 0.0)
 	return {"root": root, "body": body, "wheels": wheels, "length": L, "width": W, "wheel_r": wr, "head": head,
-		"lamp": Vector3(0, y0 + float(P["nose"]) * 0.7, L * 0.5 + 0.1), "exhaust": Vector3(-W * 0.29, y0 + 0.03, -L * 0.5 - 0.12), "style": style, "beam_mounts": beams, "rear_lenses": rear_lenses, "detach": detach, "seen": seen, "laid": {"from": b.v.size(), "on": on.laid_on}, "glazing": panes, "flaps": flap_nodes, "fans": Concepts.fan_rotors(body, style, mat)}
+		"lamp": Vector3(0, y0 + float(P["nose"]) * 0.7, L * 0.5 + 0.1), "exhaust": Vector3(-W * 0.29, y0 + 0.03, -L * 0.5 - 0.12), "style": style, "beam_mounts": beams, "rear_lenses": rear_lenses, "detach": detach, "seen": seen, "laid": {"on": on.laid_on, "whole": [b.v, b.n], "pieces_of": pieces_of}, "glazing": panes, "flaps": flap_nodes, "fans": Concepts.fan_rotors(body, style, mat)}
 
 
 static var _glass: ShaderMaterial
@@ -1101,16 +1111,17 @@ static func _print_number(b: PaperKit.Builder, number: int, face: Transform3D, h
 
 ## A wing plane in two parts: a fixed main plane and a separate rear flap behind a real slot, joined by hinge brackets. Each flap becomes
 ## its own mesh pivoting at the hinge line (see the "flaps" entry of build()'s result); Car tips it up under braking.
-## Corners are the same quad slab() takes: a, b = rear left/right, d, e = front right/left.
+## a, bb = rear left and right, d, e = front right and left. slab() prints the face that its corners run round anticlockwise as seen
+## from outside, so they are handed on mirrored: this way round the paint faces up and the bare card down.
 static func _split_slab(b: PaperKit.Builder, flaps: Array, a: Vector3, bb: Vector3, d: Vector3, e: Vector3, thick: float, col: Color) -> void:
 	var m1l := e.lerp(a, 0.60)
 	var m1r := d.lerp(bb, 0.60)
 	var m2l := e.lerp(a, 0.67)
 	var m2r := d.lerp(bb, 0.67)
-	b.slab(m1l, m1r, d, e, thick, col)
+	b.slab(m1r, m1l, e, d, thick, col)
 	var hinge := (m2l + m2r) * 0.5
 	var fb := PaperKit.Builder.new(70 + flaps.size())
-	fb.slab(a - hinge, bb - hinge, m2r - hinge, m2l - hinge, thick * 0.8, col.lightened(0.07))
+	fb.slab(bb - hinge, a - hinge, m2l - hinge, m2r - hinge, thick * 0.8, col.lightened(0.07))
 	flaps.append({"pos": hinge, "builder": fb})
 	var gap_mid_l := (m1l + m2l) * 0.5
 	var gap_mid_r := (m1r + m2r) * 0.5
@@ -1150,8 +1161,8 @@ static func _wing(b: PaperKit.Builder, P: Dictionary, L: float, W: float, top_y:
 			# Spoiler off the back of the roof (hatchbacks).
 			var rz := cab_r + float(P["back"])
 			var ry := top_y + cab_h
-			_split_slab(b, flaps, Vector3(W * 0.4, ry - 0.08, rz - 0.45), Vector3(-W * 0.4, ry - 0.08, rz - 0.45),
-				Vector3(-W * 0.4, ry, rz + 0.05), Vector3(W * 0.4, ry, rz + 0.05), 0.05, acc)   # mirrored in x so the paint faces up as before
+			_split_slab(b, flaps, Vector3(-W * 0.4, ry - 0.08, rz - 0.45), Vector3(W * 0.4, ry - 0.08, rz - 0.45),
+				Vector3(W * 0.4, ry, rz + 0.05), Vector3(-W * 0.4, ry, rz + 0.05), 0.05, acc)
 			return
 		"boot":
 			var bz := -L * 0.5 + 0.25

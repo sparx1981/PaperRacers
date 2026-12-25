@@ -139,7 +139,7 @@ func _hint() -> String:
 	match tab:
 		"colour": return {"accent": "The stripes, the bumpers and wing, and the pattern's first colour.", "stripe": "The stripe along the doors and the pattern's second colour."}.get(part, "")
 		"number": return "Where there is a sticker there is no number."
-		"sticker": return "" if PaintJob.open_ones().size() == PaintJob.PRIZES.size() else "Win races and cups for the ones in grey."
+		"sticker": return "The arrows turn the sticker. Draw a finger over the car to see its other side." if PaintJob.open_ones().size() == PaintJob.PRIZES.size() else "Win races and cups for the ones in grey."
 	return "" if PaintJob.open_ones().size() == PaintJob.PRIZES.size() else "The colours are those of the two stripes. Win races and cups for the ones in grey."
 
 
@@ -199,7 +199,7 @@ func _patterns() -> void:
 	var car := _car()
 	var now: String = car.get("pattern", "sweep")
 	var g := _grid(4)
-	for id: String in Paintwork.NAMES:
+	for id: String in Paintwork.choices(car):
 		g.add_child(_choice(id, func(): _change("pattern", null if id == "sweep" else id), Vector2(113, 82), id == now, car))
 
 
@@ -239,9 +239,43 @@ func _stickers() -> void:
 			_fill(), (ROW - 8.0 * (where.size() - 1)) / where.size(), p == place, 50.0, 18))
 	var now: String = car.get("on_" + place, "")
 	var g := _grid(6)
-	g.add_child(_choice("", func(): _change("on_" + place, null), Vector2(73, 82), now == "", car))
+	g.add_child(_choice("", func(): _change("on_" + place, null), Vector2(73, 74), now == "", car))
 	for id: String in Stickers.NAMES:
-		g.add_child(_choice(id, func(): _change("on_" + place, id), Vector2(73, 82), id == now, car))
+		g.add_child(_choice(id, func(): _change("on_" + place, id), Vector2(73, 74), id == now, car))
+	var turn: int = car.get("turn_" + place, 0)
+	var turns := _row(8)
+	for by: int in [-90, -15, 0, 15, 90]:      # the middle one says how far it is turned, and puts it straight
+		var to := posmod(turn + by, 360) if by != 0 else 0
+		var b := _button("" if by != 0 else "%d°" % turn, "turn by %d" % by, _change.bind("turn_" + place, to if to > 0 else null), (ROW - 32.0) / 5.0, false, 50.0, 22)
+		if by != 0:
+			b.add_child(Turn.new(by))
+		b.disabled = now == ""
+		turns.add_child(b)
+	if now == "":
+		turns.modulate = Color(1, 1, 1, 0.4)
+
+
+## A bent arrow and how many degrees it stands for.
+class Turn:
+	extends Control
+	var _by := 0
+
+	func _init(by: int) -> void:
+		_by = by
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	func _draw() -> void:
+		var way := signf(_by)
+		var c := Vector2(size.x * 0.5 + 20.0 * way, size.y * 0.5 + 3.0)
+		var bow := PackedVector2Array()
+		for i in 13:
+			var a := lerpf(-2.7, 0.0, i / 12.0)
+			bow.append(c + Vector2(cos(a) * way, sin(a)) * 11.0)
+		draw_polyline(bow, TornBox.KERB, 5.0, true)
+		var tip := c + Vector2(11.0 * way, 0.0)
+		draw_colored_polygon(PackedVector2Array([tip + Vector2(-8, -1), tip + Vector2(8, -1), tip + Vector2(0, 9)]), TornBox.KERB)
+		draw_string(PaperCraft.font("cond", 900), Vector2(c.x - 28.0 * way - 20.0, size.y * 0.5 + 7.0), "%d°" % absi(_by), HORIZONTAL_ALIGNMENT_CENTER, 40.0, 20, Color("#2c231f"))
 
 
 ## Where this car has a panel a sticker will go on.
@@ -267,7 +301,7 @@ class Art:
 
 	func _draw() -> void:
 		var pattern := Paintwork.NAMES.has(_id)
-		var text: String = Paintwork.NAMES[_id] if pattern else Stickers.NAMES.get(_id, "None")
+		var text: String = Paintwork.title(_id, _car) if pattern else Stickers.NAMES.get(_id, "None")
 		var font := PaperCraft.font("cond", 800)
 		var letters := 14 if pattern else 12
 		var wide := font.get_string_size(text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x
@@ -276,6 +310,8 @@ class Art:
 		draw_string(font, Vector2(0, size.y - 2), text.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, size.x, letters, Color("#2c231f"))
 		var r := Rect2(0, 0, size.x, size.y - 18)
 		if pattern:
+			if Paintwork.OWN.has(_id) and Paintwork.Liveries.has(_car.style):
+				_car = Paintwork.Liveries.dressed(Roster.by_id(_car.id), Paintwork.OWN[_id])      # in the colours it comes in
 			draw_rect(r, _car.body)
 			var half := Vector2(0.8, 0.8 * r.size.x / r.size.y)      # lying on its side: the nose to the right
 			for s: Array in _shapes(half):
@@ -297,9 +333,24 @@ class Art:
 
 	func _shapes(half: Vector2) -> Array:
 		var one: Color = _car.accent
+		if _car.has("look"):
+			return _own()
 		match _id:
 			"plain": return []
 			"sweep": return [[Paintwork._box(-0.25, -9, 0.25, 9), one]]
 			"twins": return [[Paintwork._box(-0.4, -9, -0.14, 9), one], [Paintwork._box(0.14, -9, 0.4, 9), one]]
 			"safari": return [[Paintwork._box(-0.5, -9, 0.5, 9), one]]
 		return Paintwork.pattern_top(_id, half, one, _car.stripe)
+
+	## A concept car's own design from above. What is pushed through from the side shows along both flanks, or right across.
+	func _own() -> Array:
+		var out: Array = []
+		for shape: Paintwork.Liveries.Cut in Paintwork.Liveries.shapes(_car):
+			if shape.axis == 1:
+				out.append([PackedVector2Array(shape.outline.map(func(p: Vector2) -> Vector2: return Vector2(p.x, -p.y) * 0.62)), shape.colour])
+			else:
+				var ends := shape.outline.map(func(p: Vector2) -> float: return p.x * 0.62)
+				var x0 := maxf(shape.box.position.x, -2.0) * 0.62
+				var x1 := minf(shape.box.end.x, 2.0) * 0.62
+				out.append([Paintwork._box(x0, -float(ends.max()), x1, -float(ends.min())), shape.colour])
+		return out

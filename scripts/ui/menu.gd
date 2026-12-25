@@ -28,6 +28,7 @@ signal engine_changed(to: String)
 signal engine_tried(pack: String)
 signal photo
 signal replay
+signal benchmark_wanted
 signal car_changed(id: String)
 signal car_painted
 
@@ -408,6 +409,11 @@ func settings() -> void:
 		_corner(_button("Reset to default", func():
 			_touched = ""
 			reset_page.emit(_tab), 300), true)
+	if _tab == "look" and not paused:
+		var test := _button("Benchmark", benchmark, 240)
+		_corner(test, true)
+		test.offset_left -= 318.0
+		test.offset_right -= 318.0
 	var v := _board(1260 if _tab != "look" else 1400, 92.0 if _tab == "look" else 104.0, 104.0 if _tab == "look" else 122.0)
 	if _tab == "look" or _tab == "sound":
 		v.add_theme_constant_override("separation", 7 if _tab == "look" else 10)
@@ -788,12 +794,17 @@ func track_select(group := -1) -> void:
 
 ## Shown while another circuit is put together.
 func building(track_name: String) -> void:
+	notice("Unfolding\n%s..." % track_name)
+
+
+## A few big words on a page of their own, while something is got ready.
+func notice(words: String) -> void:
 	_clear()
 	_page_now = ""
 	_fresh = false
 	_backdrop()
 	var v := _board(760, 0.0, 0.0)
-	var note := _big("Unfolding\n%s..." % track_name, 50)
+	var note := _big(words, 50)
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(TornBox.Strip.new(12))
 	v.add_child(note)
@@ -1310,6 +1321,64 @@ func pause() -> void:
 	v.add_child(_button("Settings", settings))
 	v.add_child(_button("Main menu", func(): quit_to_title.emit()))
 	on.grab_focus.call_deferred()
+
+
+## What the last benchmark found, and a button to run it.
+func benchmark(say := "") -> void:
+	_page("Benchmark", settings)
+	var run := Benchmark.last()
+	var v := _board(1180)
+	v.add_theme_constant_override("separation", 10)
+	if run.is_empty():
+		v.add_child(_big("How fast is this phone?", 32))
+		v.add_child(_sentence("The game drives three tracks by itself on Low, Medium and High, then says which setting suits your phone. It takes about 5 minutes. Leave the phone alone until it is done."))
+	else:
+		var top := Benchmark.best(run)
+		_choice(v, "%s suits this phone" % top, "%s Tested %s, version %s" % ["The best picture that stays smooth." if Benchmark.is_smooth(run, top) else "The lightest one, though not always smooth here.", run.when, run.version], [["use", "Use %s" % top], ["copy", "Copy report"]], null, func(o: String):
+			if o == "copy":
+				DisplayServer.clipboard_set(Benchmark.report(run))
+				return
+			_tab = "look"
+			graphics_changed.emit(top), 480.0)
+		v.add_child(TornBox.Strip.new(8))
+		var g := GridContainer.new()
+		g.columns = Benchmark.LEVELS.size() + 1
+		g.add_theme_constant_override("h_separation", 12)
+		g.add_theme_constant_override("v_separation", 8)
+		v.add_child(g)
+		g.add_child(_text("Frames a second", 20, 800))
+		for level: String in Benchmark.LEVELS:
+			g.add_child(_figure(level.to_upper(), 24))
+		for t: Array in Benchmark.TRACKS:
+			var words := VBoxContainer.new()
+			words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			words.add_theme_constant_override("separation", 0)
+			words.add_child(_big(Tracks.by_id(t[0]).name, 27))
+			words.add_child(_note(t[1]))
+			g.add_child(words)
+			for level: String in Benchmark.LEVELS:
+				var r := Benchmark.row_of(run, t[0], level)
+				var cell := VBoxContainer.new()
+				cell.add_theme_constant_override("separation", 0)
+				cell.add_child(_figure(str(roundi(r.fps)), 32))
+				cell.add_child(_figure("slowest moments %d" % roundi(r.low), 17))
+				g.add_child(cell)
+	if say != "":
+		v.add_child(_note(say))
+	_go("Start" if run.is_empty() else "Test again", func(): benchmark_wanted.emit())
+
+
+func _figure(text: String, font_size: int) -> Label:
+	var l := _text(text, font_size, 800)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.custom_minimum_size.x = 210
+	return l
+
+
+func _sentence(text: String) -> Label:
+	var l := _text(text, 24)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return l
 
 
 ## After the game stopped by itself: what it was doing, to be sent on as a picture of the screen.

@@ -1,9 +1,11 @@
 class_name CarPreview
 extends TextureRect
-## The chosen paper car on its own, see-through behind, swaying gently so its sides can be seen. Whatever is
-## under this control is what the car stands on.
+## The chosen paper car on its own, see-through behind, swaying gently so its sides can be seen until a finger turns it.
+## Whatever is under this control is what the car stands on.
 
 const POSE := 0.72
+const REACH := 3.5      # radians for a finger drawn right across, so the side nearest the player stays under it
+const FASTEST := 14.0   # radians a second after a hard flick
 
 var mat: Material
 var still := false   # for photographs
@@ -14,10 +16,15 @@ var _finish := CarFinish.new()
 var _coat := Shine.coat()
 var _t := 0.0
 var _landed := 1.0
+var _yaw := POSE
+var _held := false       # a finger is on it
+var _turned := false     # it has been turned by hand, so it no longer sways
+var _drawn := 0.0        # how far the finger went since the last frame, radians
+var _spin := 0.0
 
 
 func _ready() -> void:
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mouse_filter = Control.MOUSE_FILTER_IGNORE if still else Control.MOUSE_FILTER_STOP
 	expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	stretch_mode = TextureRect.STRETCH_SCALE
 	self_modulate = Color(1.2, 1.2, 1.2)
@@ -47,6 +54,9 @@ func _ready() -> void:
 		if light[1] == 0.5:
 			_coat.set_shader_parameter("sun_way", l.basis.z)
 			_coat.set_shader_parameter("sun_k", 0.45)
+			var even := Image.create(1, 1, false, Image.FORMAT_RGBA8)      # and no clouds, which break into squares on fine folds
+			even.fill(Color(1, 1, 1, 0.52))
+			_coat.set_shader_parameter("clouds", ImageTexture.create_from_image(even))
 			_coat.set_shader_parameter("sky", Color(0.27, 0.32, 0.36))      # a grey hall: the paint must look like the pot
 	var cam := Camera3D.new()
 	cam.fov = 28
@@ -89,6 +99,31 @@ func show_car(c: Dictionary, drop := true) -> void:
 	if drop:
 		_t = 0.0
 		_landed = 0.0
+		_turned = false
+		_held = false
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and event.is_pressed():
+		_held = true
+		_turned = true
+		_drawn = 0.0
+		_spin = 0.0
+	elif _held and event is InputEventMouseMotion:
+		_drawn += (event as InputEventMouseMotion).relative.x / size.x * REACH
+
+
+## By hand, then running on for a moment after a flick. It stays as it was left.
+func _turn(delta: float) -> void:
+	if _held:
+		_yaw += _drawn
+		_spin = clampf(lerpf(_spin, _drawn / maxf(delta, 0.001), 1.0 - exp(-delta * 25.0)), -FASTEST, FASTEST)
+		_drawn = 0.0
+		# Asked for rather than waited for: leaving the app with a finger down never says it was lifted.
+		_held = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+		return
+	_yaw += _spin * delta
+	_spin *= exp(-delta * 3.0)
 
 
 func _process(delta: float) -> void:
@@ -96,7 +131,11 @@ func _process(delta: float) -> void:
 		return
 	_t += delta
 	_landed = minf(_landed + delta * 3.2, 1.0)
-	_holder.rotation.y = POSE + sin(_t * 0.7) * 0.3
+	if _turned:
+		_turn(delta)
+	else:
+		_yaw = POSE + sin(_t * 0.7) * 0.3
+	_holder.rotation.y = _yaw
 	for k in _fans.size():
 		_fans[k].rotation.z = _t * (5.0 if k % 2 else -5.0)
 	_holder.position.y = 0.7 * (1.0 - _landed) * (1.0 - _landed)   # set down on the ramp

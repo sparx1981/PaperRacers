@@ -67,7 +67,7 @@ func dress(model: Dictionary, car: Dictionary, mat: Material) -> void:
 			continue
 		if not done.has(mesh):
 			var wheel: bool = model.wheels.any(func(w: Node) -> bool: return w.is_ancestor_of(node))
-			done[mesh] = _dressed_shell(mesh, model, car) if node == shell else _dressed(mesh, car, wheel, "%s/%d" % [car.id, done.size()])
+			done[mesh] = _dressed_shell(mesh, model, car) if node == shell else _dressed(mesh, car, wheel, "%s%s/%d" % [car.id, car.get("pattern", ""), done.size()])
 		if node is MultiMeshInstance3D:
 			node.multimesh.mesh = done[mesh]
 		else:
@@ -88,23 +88,39 @@ func _dressed_shell(mesh: Mesh, model: Dictionary, car: Dictionary) -> ArrayMesh
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
 	var paint := Paintwork._bodywork(car)
-	var bare: int = mini(paint.size() * 3, v.size())
-	var folds := _folds(v.slice(0, bare), n.slice(0, bare), "%s/shell" % car.id).duplicate()
-	folds.resize(v.size())
-	for i in range(bare, v.size()):
-		folds[i] = Vector3(FAR, FAR, FAR)
-	var laid: Dictionary = model.get("laid", {})
-	if not laid.is_empty():
-		var on: PackedInt32Array = laid.on
-		for t in on.size():
-			var i := on[t]
-			if i + 2 >= bare:
+	var whole_v: PackedVector3Array = model.laid.whole[0]
+	var whole_n: PackedVector3Array = model.laid.whole[1]
+	var bare: int = mini(paint.size() * 3, whole_v.size())
+	var known := _folds(whole_v.slice(0, bare), whole_n.slice(0, bare), "%s/shell" % car.id)
+	var on: PackedInt32Array = model.laid.on
+	var cuts := PackedInt32Array(model.laid.pieces_of) if model.laid.pieces_of != null else PackedInt32Array()
+	var folds := PackedVector3Array()
+	if cuts.is_empty():
+		folds = known.duplicate()
+		folds.resize(v.size())
+		for i in range(bare, v.size()):
+			folds[i] = Vector3(FAR, FAR, FAR)
+	else:      # a concept car's own design is cut into its paint: each piece wears where the whole panel would
+		folds.resize(v.size())
+		folds.fill(Vector3(FAR, FAR, FAR))
+		var is_paint := PackedByteArray()
+		is_paint.resize(cuts.size())
+		for t in cuts.size():
+			if cuts[t] * 3 >= bare:
+				is_paint[t] = 1      # a number, printed on
 				continue
+			is_paint[t] = paint[cuts[t]]
 			for k in 3:
-				var at: int = laid.from + t * 3 + k
-				folds[at] = _across(folds, v, i, v[at])
-	var kinds := _kinds(a[Mesh.ARRAY_COLOR], _inks(car), false, paint)
-	return _put_together(a, folds, kinds)
+				folds[t * 3 + k] = _across(known, whole_v, cuts[t] * 3, v[t * 3 + k])
+		paint = is_paint
+	var from := v.size() - on.size() * 3
+	for t in on.size():
+		if on[t] + 2 >= bare:
+			continue
+		for k in 3:
+			var at := from + t * 3 + k
+			folds[at] = _across(known, whole_v, on[t], v[at])
+	return _put_together(a, folds, _kinds(a[Mesh.ARRAY_COLOR], _inks(car), false, paint))
 
 
 ## The distances at p, which lies on (or just above) the triangle that starts at i.

@@ -36,15 +36,17 @@ func bolt_on(model: Dictionary, car: Dictionary, mat: Material) -> void:
 	else:
 		_choose(model, CarModel.shape(car.style))
 		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for m: Array in _mounts:
-			st.append_from(_part("fleet", m[0]), 0, m[1])
-		fixed = _painted(st.commit(), paint)
+		if not _mounts.is_empty():
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			for m: Array in _mounts:
+				st.append_from(_part("fleet", m[0]), 0, m[1])
+			fixed = _painted(st.commit(), paint)
 		st = SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		st.append_from(_part("fleet", _hub), 0, _hub_pose)
 		face = _painted(st.commit(), paint)
-	(model.body as Node3D).add_child(_node(fixed, mat))
+	if fixed:
+		(model.body as Node3D).add_child(_node(fixed, mat))
 	for wheel: Node3D in model.wheels:
 		var trim := _node(face, mat)
 		trim.rotation.y = PI if wheel.position.x < 0.0 else 0.0
@@ -105,16 +107,7 @@ func _choose(model: Dictionary, P: Dictionary) -> void:
 		_put("Brace", Vector3(0, 0.584, -1.79), Vector3(1.19, 1.4, 1.4))
 		_put("Tow", Vector3(0, 0.56, -1.82))
 		return
-	if concept:
-		for side: float in [-1.0, 1.0]:
-			_put("Outlet", Vector3(0.47 * side, 0.45, -2.325))
-			if style != "concept_relay":
-				_put("Latch", Vector3(0.56 * side, 0.951, -2.054))
-			_put("Brace", Vector3(side * 0.977, 0.297, -0.37), Vector3(1.22, 0.76, 0.67), Basis(Vector3.UP, -side * PI * 0.5))
-			_put("Cooler", Vector3(side * 0.988, 0.48, -0.35), Vector3(0.64, 0.87, 0.47), Basis(Vector3.UP, -side * PI * 0.5))
-			_put("Fin", Vector3(1.055 * side, 0.30, half - 0.14), Vector3(1.5, 1.21, 1.64))
-		_put("Cooler", Vector3(0, 0.479, -2.229), Vector3(1.11, 0.87, 1.40))
-		_put("Brace", Vector3(0, 0.343, -2.293), Vector3(1.72, 0.68, 0.6))
+	if concept:      # concept_bodies.gd gives each its own coolers, pipes and fins, in places of its own
 		return
 	var taper := CarModel._body_taper(style).y
 	var ride: float = P.ride
