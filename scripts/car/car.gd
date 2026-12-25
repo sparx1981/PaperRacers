@@ -104,6 +104,7 @@ func setup(car_stats: Dictionary, trk: Track, mat: Material, finish: CarFinish =
 	_fans.assign(m["fans"].map(func(f: Node3D) -> Node: return f.get_child(0)))
 	_wheels = m["wheels"]
 	_wheel_r = m["wheel_r"]
+	_body.add_child(CarModel.exterior_cabin(String(stats["style"]), m["head"], mat))      # somebody at the wheel
 	half_len = float(m["length"]) * 0.5
 	half_wid = float(m["width"]) * 0.5
 	var form := CarModel.shape(String(stats["style"]))      # the lamps sit about two thirds up the nose and the tail

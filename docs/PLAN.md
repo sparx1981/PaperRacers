@@ -495,6 +495,7 @@ the car page and paint shop always show it.
 - `Showcase.dress` adds ridged lamp glass over a foil bowl and a bulb, and cut-paper reflections in the windows. Only in the showroom, the paint
   shop and photo mode (`Car.show_glass`): too dear for a race with eight cars.
 - `showroom.gdshader` gives the pictures of cars in the menus their full colour; the race is not touched by it.
+- Every car in a race has a driver at the wheel (`CarModel.exterior_cabin`, since 0.32.1). The cabins were open to view, but empty.
 - The night glow sits on the car's real lamps (two thirds up its nose and tail). The glowing boxes that used to stand in for lamps are gone.
 
 ## Damage (since 0.32.0)
