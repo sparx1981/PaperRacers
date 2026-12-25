@@ -30,6 +30,7 @@ func bolt_on(model: Dictionary, car: Dictionary, mat: Material) -> void:
 	var paint := PaperKit.lin(car.body)
 	var fixed: ArrayMesh
 	var face: ArrayMesh
+	var ends: Array = []      # [first corner, last corner, where] of each part, so a lost bumper takes its own with it
 	if kit(car) == "sandhopper":
 		fixed = _painted(_part("sandhopper", "Chassis"), paint)
 		face = _painted(_part("sandhopper", "WheelTrim"), paint)
@@ -39,14 +40,19 @@ func bolt_on(model: Dictionary, car: Dictionary, mat: Material) -> void:
 		if not _mounts.is_empty():
 			st.begin(Mesh.PRIMITIVE_TRIANGLES)
 			for m: Array in _mounts:
-				st.append_from(_part("fleet", m[0]), 0, m[1])
+				var part := _part("fleet", m[0])
+				st.append_from(part, 0, m[1])
+				var from: int = ends[-1][1] if ends else 0
+				ends.append([from, from + part.surface_get_array_len(0), m[1].origin])
 			fixed = _painted(st.commit(), paint)
 		st = SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		st.append_from(_part("fleet", _hub), 0, _hub_pose)
 		face = _painted(st.commit(), paint)
 	if fixed:
-		(model.body as Node3D).add_child(_node(fixed, mat))
+		model["fittings"] = _node(fixed, mat)
+		model["fitted"] = ends
+		(model.body as Node3D).add_child(model.fittings)
 	for wheel: Node3D in model.wheels:
 		var trim := _node(face, mat)
 		trim.rotation.y = PI if wheel.position.x < 0.0 else 0.0

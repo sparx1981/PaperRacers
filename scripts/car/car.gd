@@ -84,6 +84,8 @@ var _shell_arrays: Array = []     # the bodywork as it now is. Kept here, becaus
 var _glass_arrays: Array = []     # chip in the middle of a race stalls phones and some of their drivers fall over
 var _pristine_shell := PackedVector3Array()
 var _pristine_glass := PackedVector3Array()
+var _pristine_fittings := PackedVector3Array()
+var _fitting_arrays: Array = []
 var _crack := 0.0
 var _lit := PackedInt32Array()      # which corners of the bodywork are lamp glass
 var _damage_count := 0
@@ -117,6 +119,9 @@ func setup(car_stats: Dictionary, trk: Track, mat: Material, finish: CarFinish =
 	_shell_arrays = (_model.get("seen", _body.get_child(0)) as MeshInstance3D).mesh.surface_get_arrays(0)
 	if _model.glazing:
 		_glass_arrays = (_model.glazing as MeshInstance3D).mesh.surface_get_arrays(0)
+	if _model.has("fittings"):
+		_fitting_arrays = (_model.fittings as MeshInstance3D).mesh.surface_get_arrays(0)
+		_pristine_fittings = (_fitting_arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).duplicate()
 	half_len = float(m["length"]) * 0.5
 	half_wid = float(m["width"]) * 0.5
 	head_lamp = Vector3(half_wid * 0.62, 0.62, half_len + 0.04)
@@ -527,6 +532,8 @@ func add_damage(at: Vector2, strength: float) -> void:
 		var glass_mesh := ArrayMesh.new()
 		glass_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,glass_arrays)
 		panes.mesh = glass_mesh
+	if not _fitting_arrays.is_empty():
+		_bend_fittings(center, outward, radius, crush)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
@@ -575,6 +582,38 @@ func _break(side_hit: bool, x: float, z: float, strength: float) -> void:
 		_crack_glass(Vector3(x, 1.0, z))
 	if strength > 14.0 or (strength > BIG_HIT and _wounds > 45.0):
 		smoking = minf(smoking + 0.5, 1.0)
+
+
+## What is bolted on to the detailed car goes in with the bodywork it sits on.
+func _bend_fittings(center: Vector3, outward: Vector3, radius: float, crush: float) -> void:
+	var points: PackedVector3Array = _fitting_arrays[Mesh.ARRAY_VERTEX]
+	var near := radius * radius
+	for i in points.size():
+		var off := _pristine_fittings[i] - center
+		off.y *= 1.55
+		if off.length_squared() < near:
+			points[i] = _crush_point(_pristine_fittings[i], points[i], center, outward, radius, crush)
+	_refit(points)
+
+
+## And what was on a bumper goes with it.
+func _lose_fittings(part: AABB) -> void:
+	if _fitting_arrays.is_empty():
+		return
+	var points: PackedVector3Array = _fitting_arrays[Mesh.ARRAY_VERTEX]
+	for one: Array in _model.fitted:
+		if part.has_point(one[2]):
+			for i in range(one[0], one[1]):
+				points[i] = one[2]
+				_pristine_fittings[i] = Vector3.ONE * 99.0      # out of reach of the next dent
+	_refit(points)
+
+
+func _refit(points: PackedVector3Array) -> void:
+	_fitting_arrays[Mesh.ARRAY_VERTEX] = points
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _fitting_arrays)
+	(_model.fittings as MeshInstance3D).mesh = m
 
 
 ## White cracks spread over the glass nearest the blow, and over all of it after a second one.
@@ -638,6 +677,8 @@ func _tear_off(side_hit: bool, x: float, z: float) -> void:
 	for key: String in order:
 		if det.has(key) and (det[key] as MeshInstance3D).visible:
 			_throw_part(det[key], side_hit, signf(x) if side_hit else signf(z))
+			if key in ["bf", "br"]:
+				_lose_fittings((det[key] as MeshInstance3D).mesh.get_aabb().grow(0.16))
 			return
 
 

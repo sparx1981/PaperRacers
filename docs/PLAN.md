@@ -480,6 +480,7 @@ the car page and paint shop always show it.
   remembers which triangle it lies on (`Builder.laid_on`), so it wears together with the panel below.
 - **Fittings** (`scripts/car/fittings.gd`, `assets/fittings`): vents, latches, coolers, sills, tow hook, exhaust, mud flaps, fan guards and wheel faces
   from Paper Rally's kit, one mesh on the body and one on each wheel, with `fittings.gdshader`.
+  They are dented together with the body (`Car._bend_fittings`), and what sat on a bumper goes when the bumper does.
 - The two shaders share `car_look.gdshaderinc` and are on their own, or `paper.gdshader` would grow too large for the phone.
 - A dent used to show only on the light body drawn beyond 40 m, so the chase views and photo mode showed none. Now a dented rival keeps the
   light body, dents and all, close by as well.
