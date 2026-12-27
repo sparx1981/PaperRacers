@@ -31,6 +31,7 @@ signal replay
 signal benchmark_wanted
 signal car_changed(id: String)
 signal car_painted
+signal test_version(full: bool)
 
 var mode := "race"
 var can_replay := false
@@ -50,6 +51,7 @@ var volumes := Mixer.NORMAL.duplicate()
 var engine := EngineSound.BY_CAR
 var track_id := "lake"
 var reverse := false     # the lap run the other way round
+var store: Unlock        # Main's, for the full game page
 var cup: Championship
 var weather := "clear"   # the track's own to begin with
 var night := false
@@ -375,7 +377,13 @@ func title() -> void:
 			car_select()], ["Championship", cups], ["Time Trial", func():
 			mode = "trial"
 			car_select()], ["Settings", settings], ["Quit", func(): get_tree().quit()]]:
-		var b := _button(item[0], item[1], 350, false, first == null)
+		var label: String = item[0]
+		var shut: String = {"Knock-out": "knockout", "Championship": "cup", "Time Trial": "trial"}.get(label, "")
+		var go: Callable = item[1]
+		if shut != "" and not Unlock.mode_open(shut):
+			go = unlock_page.bind(title, "%s is part of the full game." % label)
+			label += "  ·  full game"
+		var b := _button(label, go, 350, false, first == null)
 		b.custom_minimum_size.y = 46
 		b.add_theme_font_size_override("font_size", 26)
 		tv.add_child(b)
@@ -383,6 +391,17 @@ func title() -> void:
 			first = b
 	tray.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 24)
 	tray.position.x = 48
+	if not Unlock.is_full():
+		var more := _button("Get the full game", unlock_page.bind(title, ""), 350, true)
+		more.custom_minimum_size.y = 46
+		tv.add_child(more)
+		# Settings and Quit share a line, so that one button more still fits under the painted title.
+		var last := HBoxContainer.new()
+		last.add_theme_constant_override("separation", 8)
+		for b: Button in [tv.get_child(tv.get_child_count() - 3), tv.get_child(tv.get_child_count() - 2)]:
+			b.reparent(last)
+			b.custom_minimum_size.x = 171
+		tv.add_child(last)
 	_pop_in(tray, 0.05)
 	first.grab_focus.call_deferred()
 
@@ -409,7 +428,7 @@ func settings() -> void:
 		_corner(_button("Reset to default", func():
 			_touched = ""
 			reset_page.emit(_tab), 300), true)
-	if _tab == "look" and not paused:
+	if _tab == "look" and not paused and Unlock.is_full():
 		var test := _button("Benchmark", benchmark, 240)
 		_corner(test, true)
 		test.offset_left -= 318.0
@@ -433,6 +452,10 @@ func settings() -> void:
 		_choice(v, "Mini map", "The whole track and every car on it", [[false, "Off"], [true, "On"]], minimap, func(o): map_changed.emit(o))
 		_choice(v, "Bend cards", "Which way the next bend goes, and how sharp", [[false, "Off"], [true, "On"]], bend_cards, func(o): cards_changed.emit(o))
 		_choice(v, "Jump zoom", "The view closes in on your car as it flies (test)", [[false, "Off"], [true, "On"]], jump_zoom, func(o): jump_zoom_changed.emit(o))
+		if Unlock.test_switch_allowed() and OS.has_feature("android") and not paused:
+			_choice(v, "Version for testing", "Only in test builds: what a free player sees, or a buyer", [[false, "Free"], [true, "Full"]], Unlock.is_full(), func(o):
+				test_version.emit(o)
+				settings(), 300.0)
 		var stop := BlackBox.last_stop()
 		if stop != "" and not paused:
 			_choice(v, "If the game stopped by itself", "What the phone said about it the last time", [["show", "Show me"]], null, func(_o): stopped(stop), 280.0)
@@ -625,6 +648,8 @@ func car_select() -> void:
 		bars[stat[1]] = sb
 
 	var cars := Roster.cars()
+	if not Unlock.is_full():     # the ones that can be driven come first
+		cars = cars.filter(func(c): return Unlock.car_open(c.id)) + cars.filter(func(c): return not Unlock.car_open(c.id))
 	var scroll := ScrollContainer.new()
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
@@ -682,10 +707,19 @@ func car_select() -> void:
 		b.position = Vector2(minf(92.0, room - 660.0 + 56.0) if dir < 0 else minf(836.0 * k, room - 96.0), size.y * 0.5 - 42)
 		b.size = Vector2(86, 84)
 		add_child(b)
-	var paint := _button("Paint", paint_shop, 150)
+	var paint := _button("Paint", func():
+		if Unlock.car_open(car_id):
+			paint_shop()
+		else:
+			unlock_page(car_select, "The %s is part of the full game." % Roster.by_id(car_id)["name"]), 150)
 	add_child(paint)
 	paint.position = Vector2(room - 176.0, size.y - 216.0)
-	_go("Select", cup_page if mode == "cup" else track_select)
+	var onward: Callable = cup_page if mode == "cup" else track_select
+	_go("Select", func():
+		if Unlock.car_open(car_id):
+			onward.call()
+		else:
+			unlock_page(car_select, "The %s is part of the full game. Free cars: Ventura 60, Marten RS and Sandhopper." % Roster.by_id(car_id)["name"]))
 	await get_tree().process_frame    # the row of cars has to be laid out before it can be scrolled
 	if is_instance_valid(scroll) and scroll.is_inside_tree():
 		refresh.call()
@@ -753,8 +787,12 @@ func track_select(group := -1) -> void:
 	for id: String in Tracks.GROUPS[group][1]:
 		var def: Dictionary = Tracks.LIST[id]
 		var on: bool = id == track_id
+		var shut := not Unlock.track_open(id)
 		var card := _button("", func():
-			reverse = reverse and track_id == id
+			if shut:
+				unlock_page(track_select.bind(group), "%s is part of the full game." % def.name)
+				return
+			reverse = reverse and track_id == id and Unlock.track_open(id, true)
 			track_id = id
 			weather = def.weather
 			night = def.get("night", false)
@@ -774,7 +812,7 @@ func track_select(group := -1) -> void:
 		pic.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		v.add_child(pic)
 		v.add_child(_big(def.name, 33 if wide > 400.0 else 29 if wide > 320.0 else 22, TornBox.KERB if on else Color("#2c231f")))
-		var line := _text(def.blurb, 20)
+		var line := _text("FULL GAME  ·  " + def.blurb if shut else def.blurb, 20)
 		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		line.custom_minimum_size.y = 52 if wide > 320.0 else 80
 		line.vertical_alignment = VERTICAL_ALIGNMENT_TOP
@@ -790,6 +828,34 @@ func track_select(group := -1) -> void:
 				if is_instance_valid(scroll):
 					scroll.scroll_horizontal = int(middle)).call_deferred()
 		n += 1
+
+
+## What the full game is and the button that buys it. `back` goes where the player came from; `reason` says what they ran into.
+func unlock_page(back: Callable, reason := "") -> void:
+	store.forget_answer()
+	_page("Full game", back)
+	var v := _board(900, 118.0, 120.0)
+	if reason != "":
+		v.add_child(_sentence(reason))
+	v.add_child(_sentence("All 38 cars, all 26 tracks both ways, time trial, knock-out and the championship. One purchase. No ads, no subscription."))
+	var msg := _sentence("")
+	var buy := _button("Unlock the full game", func(): msg.text = store.purchase(), 420, false, true)
+	v.add_child(buy)
+	v.add_child(_button("Restore purchase", func(): msg.text = store.restore(), 420))
+	v.add_child(msg)
+	buy.grab_focus.call_deferred()
+	var paint := func():
+		buy.text = ("Unlock the full game" + ("  ·  " + store.price_text if store.price_text != "" else "")).to_upper()
+		msg.text = store.status_text
+	paint.call()
+	# Google Play answers later: repaint the price, and leave as soon as the game is unlocked.
+	var answered := func():
+		if Unlock.is_full():
+			back.call_deferred()
+		else:
+			paint.call()
+	store.store_changed.connect(answered)
+	v.tree_exiting.connect(func(): store.store_changed.disconnect(answered))
 
 
 ## Shown while another circuit is put together.
@@ -829,7 +895,10 @@ func race_setup() -> void:
 		_choice(v, "Laps", "How long the race is", [[1, "1 lap"], [3, "3 laps"], [5, "5 laps"]], laps, func(o):
 			laps = o
 			race_setup(), 660.0, false, tall)
-	_choice(v, "Layout", "The lap run backwards, with its ramps turned round" if reverse else "The way the track was drawn", [[false, "Standard"], [true, "Reverse"]], reverse, func(o):
+	_choice(v, "Layout", "The lap run backwards, with its ramps turned round" if reverse else "The way the track was drawn", [[false, "Standard"], [true, "Reverse" if Unlock.track_open(track_id, true) else "Reverse  ·  full game"]], reverse, func(o):
+		if o and not Unlock.track_open(track_id, true):
+			unlock_page(race_setup, "Running a track backwards is part of the full game.")
+			return
 		reverse = o
 		race_setup(), 660.0, false, tall)
 	_choice(v, "Weather", "Usually %s here" % String(Weather.KINDS[def.weather].name).to_lower(), Weather.KINDS.keys().map(func(k): return [k, Weather.KINDS[k].name]), weather, func(o):
@@ -1489,6 +1558,15 @@ class Thumb:
 		l.size = Vector2(130, 20)
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(l)
+		if not Unlock.car_open(id):
+			var tag := Label.new()
+			tag.text = "FULL GAME"
+			tag.add_theme_font_override("font", PaperCraft.font("cond", 900))
+			tag.add_theme_font_size_override("font_size", 13)
+			tag.add_theme_color_override("font_color", TornBox.KERB)
+			tag.position = Vector2(8, 2)
+			tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			b.add_child(tag)
 
 	func choose(on: bool) -> void:
 		for state in ["normal", "hover", "pressed", "hover_pressed"]:

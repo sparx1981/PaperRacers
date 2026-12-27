@@ -3,7 +3,7 @@ config_version=5
 [application]
 
 config/name="Paper Racers"
-config/version="0.32.0"
+config/version="0.33.0"
 boot_splash/bg_color=Color(0.804, 0.62, 0.42, 1)
 boot_splash/image="res://assets/title/boot.png"
 boot_splash/fullsize=true
@@ -55,3 +55,7 @@ beam_d={
 "type": "vec4",
 "value": Vector4(0, 0, 1, 0)
 }
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/GodotGooglePlayBilling/plugin.cfg")
