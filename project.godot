@@ -55,3 +55,7 @@ beam_d={
 "type": "vec4",
 "value": Vector4(0, 0, 1, 0)
 }
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/GodotGooglePlayBilling/plugin.cfg")

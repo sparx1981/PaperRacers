@@ -89,6 +89,7 @@ var _looked := 0
 var _held := false       # dust stands still, see _hold_dust()
 var engine_choice := EngineSound.BY_CAR     # or one engine for every car, to compare them
 var _auto := false
+var _store: Unlock
 var _art_frames := 0
 var _shot_dir := ""
 var _shot_level := "medium"
@@ -134,6 +135,9 @@ func _ready() -> void:
 	_finish = CarFinish.new()
 	if _shot_dir == "":
 		_load_settings()
+	_store = Unlock.new()
+	add_child(_store)
+	_free_choices()
 	_sfx = Sfx.new()
 	add_child(_sfx)
 	_feel = PadFeel.new()
@@ -228,6 +232,9 @@ func set_track(id: String) -> void:
 
 ## From the menus: change circuit first if need be.
 func _start_race(kind: String, level: String, laps: int) -> void:
+	if not Unlock.race_open(kind, car_id, menu.track_id, menu.reverse):
+		menu.unlock_page(menu.title, "That race is part of the full game.")
+		return
 	await _go_to(menu.track_id + ("~" if menu.reverse else ""))
 	_new_race(kind, level, laps)
 
@@ -243,6 +250,9 @@ func _go_to(key: String) -> void:
 
 ## A race of a cup: always the circuit's own layout, weather and time of day.
 func _start_cup(n: int) -> void:
+	if not Unlock.mode_open("cup"):
+		menu.unlock_page(menu.title, "Championship is part of the full game.")
+		return
 	_cup.round = n
 	await _go_to(Championship.track(_cup.cup, n))
 	_new_race("cup", _cup.runs[_cup.cup].level, Championship.LAPS)
@@ -572,6 +582,36 @@ func wear(to: String) -> void:
 	quality = look.scenery()
 	TitleDust.few = quality == "low"
 	_weather.wear(look)
+
+
+## The one offer of the full game, between a finished race and what comes next. False when it is not the time.
+func _offer(then: Callable) -> bool:
+	if not Unlock.offer_due():
+		return false
+	menu.unlock_page(func():
+		menu.hide()
+		then.call(), "Enjoying Paper Racers? The full game adds every car and track.")
+	return true
+
+
+## A free game never starts on a car or a track that has to be bought (after a refund, or the test switch).
+func _free_choices() -> void:
+	if not Unlock.car_open(car_id):
+		car_id = Unlock.FREE_CARS[0]
+		if menu:
+			menu.car_id = car_id
+	var id := (menu.track_id if menu else track_id).trim_suffix("~")
+	var back := menu.reverse if menu else track_id.ends_with("~")
+	if not Unlock.track_open(id, back):
+		id = id if Unlock.track_open(id) else Unlock.FREE_TRACKS[0]
+		if menu:
+			menu.track_id = id
+			menu.reverse = false
+			menu.weather = Tracks.by_id(id).weather
+			menu.night = Tracks.by_id(id).get("night", false)
+			menu.dusk = Tracks.by_id(id).get("dusk", false)
+		else:
+			track_id = id
 
 
 func _benchmark() -> void:
@@ -1222,6 +1262,7 @@ func _ui() -> void:
 		_save_settings()
 		menu.settings())
 	menu.car_id = car_id
+	menu.store = _store
 	_cup.load_book()
 	PaintJob.load_book(_cup)
 	menu.cup = _cup
@@ -1256,11 +1297,19 @@ func _ui() -> void:
 	menu.replay.connect(_open_replay)
 	menu.benchmark_wanted.connect(_benchmark)
 	menu.restart.connect(func():
+		if mode == "race" and race and race.player.finish != INF and _offer(_new_race.bind(mode, menu.level, menu.laps)):
+			return
 		if mode == "cup":
 			_start_cup(_cup.round)
 		else:
 			_new_race(mode, menu.level, menu.laps))
-	menu.quit_to_title.connect(_show_title)
+	menu.quit_to_title.connect(func():
+		if race and race.player.finish != INF and _offer(_show_title):
+			return
+		_show_title())
+	menu.test_version.connect(func(full: bool):
+		_store.set_full(full, "debug")
+		_free_choices())
 
 
 func _effects() -> void:
